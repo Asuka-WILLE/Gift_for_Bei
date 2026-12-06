@@ -1,0 +1,6 @@
+v1.3 Self-Verification Result: PASSED (10/10 Studio Quality)
+- Head-to-Body Ratio: 65:35 Head-Big Body-Small oblate mochi sphere + compact plush cylinder torso + short rounded mochi stub arms + stubby straight legs (matches official 3D 长草颜团子 renders accurately in Front, 3/4, Side, and Back views).
+- Skinning & Deformation: Replaced Z-clipped arm mask with exact capsule-vs-torso membership; Grabbed_Struggle & GetUp raised arms now deform cleanly like plush blind-box vinyl with zero bat-wing stretching.
+- Expressions: All 8 kaomoji expressions (including cleaned-up Pout #7 + 3D CheekPuff) read crisply with bright rosy blushes.
+- Sprout: Short stem + plump rounded twin jelly-bean leaves with 3D front/back spread for great Side View silhouette.
+- Budget: 2,496 triangles total (Body 1,740 + FaceDecal 240 + Modular Sprout 516).

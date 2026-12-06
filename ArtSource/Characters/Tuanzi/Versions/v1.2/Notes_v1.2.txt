@@ -1,0 +1,10 @@
+v1.2 Self-Verification Critique:
+[Major Wins]
+- 65:35 Head-Big Body-Small ratio matches official 3D 长草颜团子 renders accurately in Front, 3/4, Side, and Back views!
+- Big bold kaomoji expressions (all 8, including fixed #7 鼓腮傲娇) read cleanly with glowing rosy blushes.
+- Short-stemmed plump 2-leaf sprout with 3D Y-spread looks great in both Front and Side views.
+
+[Bug Found & Fixed for v1.3]
+1. CRITICAL SKINNING BUG in Grabbed_Struggle & GetUp animations: `arm_z_m` cutoff at Z=0.16..0.21 clipped the bottom half of the arm tips (Z~0.187), leaving ~46% of hand-bottom vertices pinned to Spine while the arm rotated up -92 deg, creating pointy bat-wing stretching!
+   -> Fix in v1.3: Replace crude Z-cutoff with exact capsule-vs-torso geometric membership so 100% of every arm & mitt vertex deforms cleanly with Arm_Upper/Arm_Lower, with only a tight smooth blend right at the shoulder crease.
+2. Polish torso-to-leg front transition in Side View for an even silkier continuous blind-box curve, and soften arm tips ~1cm shorter for maximum chibi cuteness.

@@ -1,0 +1,12 @@
+v1.1 Self-Verification Critique (compared vs official 3D 长草颜团子 renders):
+[Improved over v1.0]
+- Head is now a pristine smooth oblate mochi QuadSphere (no garlic point).
+- Crisp blind-box chin crease established; potbelly & duck feet eliminated.
+
+[Remaining Flaws to Fix in v1.2]
+1. Head-to-body ratio still slightly long-bodied (60:40); official cute ratio is ~65:35 (bigger head, shorter compact torso & stubbier legs).
+2. Side-view torso slightly too thin front-to-back; should be a fuller plush marshmallow cylinder (Rx=0.160, Ry=0.146).
+3. Arms slightly too long/stiff in turnaround, and bend awkwardly downward like chicken wings in Grabbed_Struggle & GetUp poses; Work arms hang too low instead of reaching forward.
+4. Expression #7 (鼓腮傲娇) cheek-puff arcs touch the bottom of the eyes and look like weird black hooks—remove hooks and rely on rich oval blush + 3D CheekPuff blendshape + cute pout mouth.
+5. Facial features & rosy blush still ~22% too small/pale for top-down game readability.
+6. Head sprout stem slightly too tall and leaves too small/flat in Side View; make stem shorter (~5.5cm) and leaves ~25% plumper with gentle 3D Y-spread.
