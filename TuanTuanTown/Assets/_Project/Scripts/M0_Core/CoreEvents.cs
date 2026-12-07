@@ -246,4 +246,21 @@ namespace TuanTuanTown.Core
             DurationMs = durationMs;
         }
     }
+
+    /// <summary>Published by M4_GridBuilding when non-road terrain ground materials are painted or filled.</summary>
+    public readonly struct GroundMaterialChangedEvent
+    {
+        public readonly Vector2Int PrimaryCell;
+        public readonly string GroundId;
+        public readonly int BrushSize;
+        public readonly bool FilledAll;
+
+        public GroundMaterialChangedEvent(Vector2Int primaryCell, string groundId, int brushSize, bool filledAll)
+        {
+            PrimaryCell = primaryCell;
+            GroundId = groundId;
+            BrushSize = brushSize;
+            FilledAll = filledAll;
+        }
+    }
 }

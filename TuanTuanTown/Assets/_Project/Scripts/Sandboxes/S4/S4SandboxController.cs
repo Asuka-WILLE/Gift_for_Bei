@@ -19,11 +19,12 @@ namespace TuanTuanTown.Sandbox.S4
         {
             Buildings = 0,
             Roads = 1,
-            Lamps = 2,
-            Greenery = 3,
-            Flowers = 4,
-            StreetProps = 5,
-            Terrain = 6
+            Ground = 2,
+            Lamps = 3,
+            Greenery = 4,
+            Flowers = 5,
+            StreetProps = 6,
+            Terrain = 7
         }
 
         [Header("Scene References")]
@@ -39,6 +40,7 @@ namespace TuanTuanTown.Sandbox.S4
         private bool _showHud = true;
         private bool _isNightPreview;
         private bool _instantConstruction = false;
+        private bool _showBuildGrid = true;
 
         private readonly List<string> _eventLog = new List<string>(8);
         private readonly List<Rect> _uiBlockRects = new List<Rect>(4);
@@ -94,6 +96,7 @@ namespace TuanTuanTown.Sandbox.S4
             EventBus.Subscribe<RoadNetworkChangedEvent>(OnRoadChanged);
             EventBus.Subscribe<DecorChangedEvent>(OnDecorChanged);
             EventBus.Subscribe<NavMeshUpdatedEvent>(OnNavMeshUpdated);
+            EventBus.Subscribe<GroundMaterialChangedEvent>(OnGroundChanged);
         }
 
         private void OnDisable()
@@ -106,6 +109,7 @@ namespace TuanTuanTown.Sandbox.S4
             EventBus.Unsubscribe<RoadNetworkChangedEvent>(OnRoadChanged);
             EventBus.Unsubscribe<DecorChangedEvent>(OnDecorChanged);
             EventBus.Unsubscribe<NavMeshUpdatedEvent>(OnNavMeshUpdated);
+            EventBus.Unsubscribe<GroundMaterialChangedEvent>(OnGroundChanged);
         }
 
         private void Update()
@@ -201,6 +205,19 @@ namespace TuanTuanTown.Sandbox.S4
             if (gridBuilding == null) return;
             gridBuilding.EnsureInitialized();
             gridBuilding.ClearAll(rebuildNavMesh: false);
+
+            // 0. Cozy multi-biome non-road ground materials around starter zones
+            gridBuilding.ResetGroundToDefault();
+            gridBuilding.TryFillGroundRect(new Vector2Int(8, 14), new Vector2Int(9, 6), "CreamCourtyard");
+            gridBuilding.TryFillGroundRect(new Vector2Int(10, 15), new Vector2Int(3, 4), "SakuraGrass");
+            gridBuilding.TryFillGroundRect(new Vector2Int(16, 14), new Vector2Int(6, 5), "CloverWildflower");
+            gridBuilding.TryFillGroundRect(new Vector2Int(5, 6), new Vector2Int(6, 6), "AutumnGolden");
+            gridBuilding.TryFillGroundRect(new Vector2Int(6, 7), new Vector2Int(4, 4), "RichFarmSoil");
+            gridBuilding.TryFillGroundRect(new Vector2Int(17, 7), new Vector2Int(5, 5), "MossyForest");
+            gridBuilding.TryFillGroundRect(new Vector2Int(18, 8), new Vector2Int(3, 3), "SoftDirtPath");
+            gridBuilding.TryFillGroundRect(new Vector2Int(19, 15), new Vector2Int(4, 4), "MossyForest");
+            gridBuilding.TryFillGroundRect(new Vector2Int(10, 9), new Vector2Int(3, 3), "MintCeramicTile");
+            gridBuilding.TryFillGroundRect(new Vector2Int(15, 9), new Vector2Int(3, 3), "WarmBeachSand");
 
             // 1. Place all 5 core Pack1 buildings around the main boulevard (56x56m grid, center = 14,14)
             gridBuilding.TryPlaceBuilding("B_TownPlaza", 2, 0, new Vector2Int(12, 15), 0, false, out _, out _);
@@ -336,6 +353,12 @@ namespace TuanTuanTown.Sandbox.S4
         private void OnRoadChanged(RoadNetworkChangedEvent e) => PushLog($"{(e.Added ? "铺路" : "拆路")}: {e.StyleId} @ {e.PrimaryCell}");
         private void OnDecorChanged(DecorChangedEvent e) => PushLog($"{(e.Added ? "放置装饰" : "移除装饰")}: {e.DecorId} @ {e.SubCell}");
         private void OnNavMeshUpdated(NavMeshUpdatedEvent e) => PushLog($"NavMesh 增量更新 #{e.RebuildCount} ({e.DurationMs:F1}ms)");
+        private void OnGroundChanged(GroundMaterialChangedEvent e)
+        {
+            var gm = gridBuilding != null && gridBuilding.Catalog != null ? gridBuilding.Catalog.FindGroundMaterial(e.GroundId) : null;
+            string label = gm != null ? gm.displayName : e.GroundId;
+            PushLog(e.FilledAll ? $"整图地面切换: {label}" : $"粉刷地面 ({e.BrushSize}×{e.BrushSize}): {label} @ {e.PrimaryCell}");
+        }
 
         // -------------------------------------------------------------------
         // Clean Multi-Tab Build Toolbar & Building Inspector HUD
@@ -365,7 +388,12 @@ namespace TuanTuanTown.Sandbox.S4
 
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(_isNightPreview ? "切换白天光照" : "暖夜灯光预览", GUILayout.Height(24f))) ToggleDayNightPreview();
-            if (GUILayout.Button("放1只新团子", GUILayout.Height(24f))) SpawnExtraWalker();
+            if (GUILayout.Button(_showBuildGrid ? "隐藏网格线" : "显示网格线", GUILayout.Height(24f)))
+            {
+                _showBuildGrid = !_showBuildGrid;
+                gridBuilding.SetBuildGridVisible(_showBuildGrid);
+            }
+            if (GUILayout.Button("放1只团子", GUILayout.Height(24f))) SpawnExtraWalker();
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
@@ -479,7 +507,7 @@ namespace TuanTuanTown.Sandbox.S4
 
             // Row 1: Category Tabs + Core Tools
             GUILayout.BeginHorizontal();
-            string[] tabLabels = { "建筑 (5)", "道路 (10)", "路灯 (10)", "绿化 (10)", "花卉 (10)", "小品 (10)", "地貌 (10)" };
+            string[] tabLabels = { "建筑 (5)", "道路 (10)", "地面 (12)", "路灯 (10)", "绿化 (10)", "花卉 (10)", "小品 (10)", "地貌 (10)" };
             for (int i = 0; i < tabLabels.Length; i++)
             {
                 GUI.backgroundColor = (int)_activeTab == i ? new Color(0.65f, 0.92f, 1.0f) : Color.white;
@@ -554,6 +582,51 @@ namespace TuanTuanTown.Sandbox.S4
                     if (GUILayout.Button(rs.displayName, GUILayout.Width(104f), GUILayout.Height(42f)))
                     {
                         gridBuilding.EnterPlaceRoadMode(rs.styleId);
+                    }
+                }
+                GUI.backgroundColor = Color.white;
+                GUILayout.EndHorizontal();
+                GUILayout.EndScrollView();
+            }
+            else if (_activeTab == ToolbarTab.Ground)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("笔刷大小:", GUILayout.Width(60f));
+                for (int bs = 1; bs <= 3; bs++)
+                {
+                    GUI.backgroundColor = gridBuilding.GroundBrushSize == bs ? new Color(1f, 0.88f, 0.45f) : Color.white;
+                    if (GUILayout.Button($"{bs}×{bs}格 ({bs * 2}m)", GUILayout.Width(86f), GUILayout.Height(22f)))
+                    {
+                        gridBuilding.SetGroundBrushSize(bs);
+                    }
+                }
+                GUI.backgroundColor = Color.white;
+                GUILayout.Space(8f);
+                if (GUILayout.Button("整图铺满当前材质", GUILayout.Width(124f), GUILayout.Height(22f)))
+                {
+                    string gid = gridBuilding.ActiveGroundMaterial != null
+                        ? gridBuilding.ActiveGroundMaterial.groundId
+                        : (cat.groundMaterials.Count > 0 ? cat.groundMaterials[0].groundId : "PastelMeadow");
+                    gridBuilding.TryFillAllGround(gid);
+                }
+                if (GUILayout.Button("恢复默认草地", GUILayout.Width(96f), GUILayout.Height(22f)))
+                {
+                    gridBuilding.ResetGroundToDefault();
+                }
+                GUILayout.Label("<size=11>  按住左键拖动即可粉刷路面以外的地面，支持柔和边缘融合</size>");
+                GUILayout.FlexibleSpace();
+                GUILayout.EndHorizontal();
+
+                _paletteScroll = GUILayout.BeginScrollView(_paletteScroll, GUILayout.Height(62f));
+                GUILayout.BeginHorizontal();
+                for (int i = 0; i < cat.groundMaterials.Count; i++)
+                {
+                    var gm = cat.groundMaterials[i];
+                    bool active = gridBuilding.CurrentMode == BuildToolMode.PaintGround && gridBuilding.ActiveGroundMaterial == gm;
+                    GUI.backgroundColor = active ? new Color(0.55f, 1f, 0.72f) : Color.Lerp(Color.white, gm.swatchColor, 0.55f);
+                    if (GUILayout.Button($"{gm.displayName}\n#{gm.shaderIndex + 1}", GUILayout.Width(102f), GUILayout.Height(42f)))
+                    {
+                        gridBuilding.EnterPaintGroundMode(gm.groundId);
                     }
                 }
                 GUI.backgroundColor = Color.white;

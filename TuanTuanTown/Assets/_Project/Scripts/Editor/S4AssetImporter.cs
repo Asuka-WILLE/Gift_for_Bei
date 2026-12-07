@@ -230,8 +230,9 @@ namespace TuanTuanTown.Editor
             mat.SetFloat("_SubGridOpacity", 0.08f);
             mat.SetColor("_BorderColor", new Color(1.0f, 0.94f, 0.58f, 1f));
             mat.SetFloat("_PlayableHalfExtent", 28.0f);
-            mat.SetColor("_ShadowColor", new Color(0.45f, 0.65f, 0.47f, 1f));
-            mat.SetFloat("_ShadowStrength", 0.44f);
+            mat.SetFloat("_GridVisible", 1.0f);
+            mat.SetColor("_ShadowColor", new Color(0.44f, 0.60f, 0.52f, 1f));
+            mat.SetFloat("_ShadowStrength", 0.40f);
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -614,6 +615,19 @@ namespace TuanTuanTown.Editor
                 });
             }
 
+            // 5. 12 Cozy Non-Road Terrain Ground Materials (Single-Draw-Call URP Shader)
+            catalog.groundMaterials.Clear();
+            foreach (var gm in BuildGroundMaterialSpecs())
+            {
+                catalog.groundMaterials.Add(new GroundMaterialEntry
+                {
+                    shaderIndex = gm.index,
+                    groundId = gm.id,
+                    displayName = gm.cn,
+                    swatchColor = gm.swatch
+                });
+            }
+
             EditorUtility.SetDirty(catalog);
             return catalog;
         }
@@ -782,6 +796,25 @@ namespace TuanTuanTown.Editor
                 ("A_Plant_Sprout", "经典嫩芽",     "Plant",    "Sprout"),
                 ("A_Plant_Clover", "幸运四叶草",   "Plant",    "Sprout"),
                 ("A_Plant_Daisy",  "小雏菊",       "Plant",    "Sprout"),
+            };
+        }
+
+        private static List<(int index, string id, string cn, Color swatch)> BuildGroundMaterialSpecs()
+        {
+            return new List<(int, string, string, Color)>
+            {
+                ( 0, "PastelMeadow",     "清新嫩草地", new Color(0.66f, 0.87f, 0.58f, 1f)),
+                ( 1, "CloverWildflower", "三叶草花甸", new Color(0.46f, 0.78f, 0.45f, 1f)),
+                ( 2, "SakuraGrass",      "樱花飘落草", new Color(0.95f, 0.82f, 0.88f, 1f)),
+                ( 3, "AutumnGolden",     "金秋暖麦草", new Color(0.91f, 0.78f, 0.46f, 1f)),
+                ( 4, "MossyForest",      "森林青苔地", new Color(0.38f, 0.62f, 0.40f, 1f)),
+                ( 5, "WarmBeachSand",    "奶油细沙滩", new Color(0.96f, 0.89f, 0.72f, 1f)),
+                ( 6, "RichFarmSoil",     "松软耕作土", new Color(0.66f, 0.49f, 0.34f, 1f)),
+                ( 7, "SoftDirtPath",     "乡间暖土坡", new Color(0.81f, 0.67f, 0.51f, 1f)),
+                ( 8, "CreamCourtyard",   "奶油庭院石", new Color(0.95f, 0.92f, 0.84f, 1f)),
+                ( 9, "MintCeramicTile",  "薄荷糖瓷砖", new Color(0.71f, 0.92f, 0.87f, 1f)),
+                (10, "SnowFluffy",       "绵绵初雪地", new Color(0.92f, 0.96f, 1.00f, 1f)),
+                (11, "ShallowLagoon",    "浅蓝波光水", new Color(0.48f, 0.85f, 0.94f, 1f)),
             };
         }
 

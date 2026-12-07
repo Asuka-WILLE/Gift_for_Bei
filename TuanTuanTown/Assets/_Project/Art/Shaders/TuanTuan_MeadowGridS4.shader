@@ -2,18 +2,23 @@ Shader "TuanTuanTown/MeadowGridS4"
 {
     Properties
     {
-        _GrassColorA ("Grass Light Pastel", Color) = (0.64, 0.86, 0.56, 1)
-        _GrassColorB ("Grass Soft Meadow", Color) = (0.58, 0.82, 0.52, 1)
-        _OuterMeadowTint ("Outer Skirt Tint", Color) = (0.50, 0.72, 0.46, 1)
+        _GrassColorA ("Grass Light Pastel", Color) = (0.67, 0.88, 0.59, 1)
+        _GrassColorB ("Grass Soft Meadow", Color) = (0.60, 0.83, 0.53, 1)
+        _OuterMeadowTint ("Outer Skirt Tint", Color) = (0.50, 0.74, 0.46, 1)
         _PrimaryGridColor ("2m Primary Grid Color", Color) = (0.98, 1.0, 0.96, 1)
         _PrimaryGridOpacity ("2m Primary Grid Opacity", Range(0.0, 0.8)) = 0.24
         _SubGridColor ("1m Sub-Grid Color", Color) = (0.94, 0.99, 0.92, 1)
         _SubGridOpacity ("1m Sub-Grid Opacity", Range(0.0, 0.6)) = 0.08
+        _GridVisible ("Show Build Grid", Range(0.0, 1.0)) = 1.0
         _BorderColor ("Playable Border Color", Color) = (1.0, 0.94, 0.62, 1)
         _PlayableHalfExtent ("1-Star Half Extent (28m)", Float) = 28.0
-        _ShadowColor ("Cast Shadow Tint", Color) = (0.44, 0.64, 0.46, 1)
-        _ShadowStrength ("Shadow Strength", Range(0.0, 1.0)) = 0.44
+        _ShadowColor ("Cast Shadow Tint", Color) = (0.44, 0.60, 0.52, 1)
+        _ShadowStrength ("Shadow Strength", Range(0.0, 1.0)) = 0.40
         _GlobalTint ("Day Night Global Tint", Color) = (1, 1, 1, 1)
+
+        [NoScaleOffset] _GroundMap ("Ground Material Index Map (R = ID/255)", 2D) = "black" {}
+        _GridOrigin ("Grid Origin XZ", Vector) = (-28, -28, 28, 28)
+        _UseGroundMap ("Use Ground Index Map", Range(0.0, 1.0)) = 0.0
     }
 
     SubShader
@@ -44,6 +49,9 @@ Shader "TuanTuanTown/MeadowGridS4"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
+            TEXTURE2D(_GroundMap);
+            SAMPLER(sampler_GroundMap);
+
             half4 _GrassColorA;
             half4 _GrassColorB;
             half4 _OuterMeadowTint;
@@ -51,11 +59,14 @@ Shader "TuanTuanTown/MeadowGridS4"
             half _PrimaryGridOpacity;
             half4 _SubGridColor;
             half _SubGridOpacity;
+            half _GridVisible;
             half4 _BorderColor;
             float _PlayableHalfExtent;
             half4 _ShadowColor;
             half _ShadowStrength;
             half4 _GlobalTint;
+            float4 _GridOrigin; // xy = originXZ (-28,-28), zw = primaryDims (28,28)
+            half _UseGroundMap;
 
             struct Attributes
             {
@@ -83,6 +94,240 @@ Shader "TuanTuanTown/MeadowGridS4"
                 return output;
             }
 
+            float Hash21(float2 p)
+            {
+                p = frac(p * float2(123.34, 456.21));
+                p += dot(p, p + 45.32);
+                return frac(p.x * p.y);
+            }
+
+            float2 Hash22(float2 p)
+            {
+                float n = Hash21(p);
+                return float2(n, Hash21(p + n + 17.3));
+            }
+
+            float ValueNoise(float2 p)
+            {
+                float2 i = floor(p);
+                float2 f = frac(p);
+                f = f * f * (3.0 - 2.0 * f);
+                float a = Hash21(i);
+                float b = Hash21(i + float2(1.0, 0.0));
+                float c = Hash21(i + float2(0.0, 1.0));
+                float d = Hash21(i + float2(1.0, 1.0));
+                return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
+            }
+
+            float Fbm2(float2 p)
+            {
+                return ValueNoise(p) * 0.65 + ValueNoise(p * 2.17 + 13.7) * 0.35;
+            }
+
+            // Scattered cute rounded dots (flowers, petals, pebbles, sparkles)
+            void ScatterDot(float2 wp, float freq, float density, float radius, out float mask, out float seed)
+            {
+                float2 g = wp * freq;
+                float2 cell = floor(g);
+                float2 f = frac(g);
+                float2 rnd = Hash22(cell);
+                seed = Hash21(cell + 7.13);
+                float present = step(1.0 - density, seed);
+                float2 center = 0.22 + rnd * 0.56;
+                float dist = length(f - center);
+                mask = present * (1.0 - smoothstep(radius * 0.65, radius, dist));
+            }
+
+            // Evaluates 12 distinct cozy healing diorama ground styles
+            half3 EvalGroundSurface(int id, float2 wp)
+            {
+                float2 pCell = floor(wp * 0.5);
+                float checker = fmod(abs(pCell.x + pCell.y), 2.0);
+                float nSlow = Fbm2(wp * 0.55);
+                float nMed  = Fbm2(wp * 1.95);
+
+                // 0: PastelMeadow - Classic healing pastel grass
+                if (id == 0)
+                {
+                    half3 col = lerp(_GrassColorA.rgb, _GrassColorB.rgb, checker * 0.45h);
+                    col = lerp(col, col * 1.04h, (half)(nMed * 0.55));
+                    return col;
+                }
+                // 1: CloverWildflower - Lush emerald clover meadow with tiny wildflowers
+                if (id == 1)
+                {
+                    half3 col = lerp(half3(0.45, 0.77, 0.44), half3(0.38, 0.70, 0.39), (half)nSlow);
+                    col = lerp(col, half3(0.54, 0.83, 0.48), (half)smoothstep(0.55, 0.80, nMed) * 0.45h);
+                    float dotM, seed;
+                    ScatterDot(wp, 1.85, 0.46, 0.16, dotM, seed);
+                    half3 flowerCol = seed < 0.72 ? half3(1.00, 0.99, 0.90) : (seed < 0.86 ? half3(1.00, 0.87, 0.42) : half3(1.00, 0.70, 0.76));
+                    col = lerp(col, flowerCol, (half)dotM * 0.92h);
+                    return col;
+                }
+                // 2: SakuraGrass - Spring mint-pastel lawn sprinkled with fallen sakura petals
+                if (id == 2)
+                {
+                    half3 col = lerp(half3(0.68, 0.88, 0.64), half3(0.62, 0.84, 0.60), checker * 0.35h + (half)nSlow * 0.35h);
+                    float p1, s1, p2, s2;
+                    ScatterDot(wp, 2.3, 0.55, 0.15, p1, s1);
+                    ScatterDot(wp + 0.37, 3.1, 0.42, 0.13, p2, s2);
+                    col = lerp(col, half3(1.00, 0.79, 0.88), (half)p1 * 0.88h);
+                    col = lerp(col, half3(1.00, 0.91, 0.95), (half)p2 * 0.85h);
+                    return col;
+                }
+                // 3: AutumnGolden - Warm golden autumn meadow with maple leaf flecks
+                if (id == 3)
+                {
+                    half3 col = lerp(half3(0.90, 0.79, 0.47), half3(0.84, 0.70, 0.39), checker * 0.30h + (half)nSlow * 0.55h);
+                    float leafM, seed;
+                    ScatterDot(wp, 1.9, 0.50, 0.17, leafM, seed);
+                    half3 leafCol = seed < 0.75 ? half3(0.90, 0.50, 0.28) : half3(0.82, 0.36, 0.24);
+                    col = lerp(col, leafCol, (half)leafM * 0.82h);
+                    return col;
+                }
+                // 4: MossyForest - Soft woodland moss floor with velvet moss pillows
+                if (id == 4)
+                {
+                    half3 col = lerp(half3(0.34, 0.57, 0.37), half3(0.28, 0.49, 0.33), (half)nSlow);
+                    float pillow = smoothstep(0.45, 0.78, ValueNoise(wp * 1.45));
+                    col = lerp(col, half3(0.47, 0.69, 0.44), (half)pillow * 0.60h);
+                    float dotM, seed;
+                    ScatterDot(wp, 2.2, 0.30, 0.14, dotM, seed);
+                    col = lerp(col, half3(0.23, 0.40, 0.27), (half)dotM * 0.50h);
+                    return col;
+                }
+                // 5: WarmBeachSand - Creamy sunlit sand with soft wind ripples
+                if (id == 5)
+                {
+                    float ripple = sin(wp.x * 2.6 + wp.y * 1.9 + nSlow * 3.2) * 0.5 + 0.5;
+                    half3 col = lerp(half3(0.92, 0.84, 0.65), half3(0.97, 0.91, 0.75), (half)(ripple * 0.65 + nMed * 0.35));
+                    float shellM, seed;
+                    ScatterDot(wp, 2.1, 0.22, 0.11, shellM, seed);
+                    col = lerp(col, half3(1.00, 0.97, 0.92), (half)shellM * 0.75h);
+                    return col;
+                }
+                // 6: RichFarmSoil - Cozy warm tilled farmland with neat furrows
+                if (id == 6)
+                {
+                    float furrow = sin(wp.y * 9.42477 + nSlow * 0.55) * 0.5 + 0.5;
+                    furrow = smoothstep(0.18, 0.82, furrow);
+                    half3 darkLoam = half3(0.49, 0.34, 0.22);
+                    half3 warmRidge = half3(0.65, 0.48, 0.33);
+                    half3 col = lerp(darkLoam, warmRidge, (half)furrow);
+                    col = lerp(col, col * 1.07h, (half)(nMed * 0.4));
+                    return col;
+                }
+                // 7: SoftDirtPath - Gentle warm countryside earth with small pebbles
+                if (id == 7)
+                {
+                    half3 col = lerp(half3(0.79, 0.66, 0.50), half3(0.72, 0.58, 0.43), (half)nSlow);
+                    float pebM, seed;
+                    ScatterDot(wp, 2.4, 0.38, 0.14, pebM, seed);
+                    half3 pebCol = seed < 0.76 ? half3(0.87, 0.81, 0.72) : half3(0.64, 0.55, 0.45);
+                    col = lerp(col, pebCol, (half)pebM * 0.68h);
+                    return col;
+                }
+                // 8: CreamCourtyard - Staggered warm cream flagstones with neat mortar
+                if (id == 8)
+                {
+                    float row = floor(wp.y * 1.5);
+                    float2 st = float2(wp.x * 1.0 + fmod(abs(row), 2.0) * 0.5, wp.y * 1.5);
+                    float2 tileId = floor(st);
+                    float2 f = frac(st);
+                    float mortarX = smoothstep(0.035, 0.075, min(f.x, 1.0 - f.x));
+                    float mortarY = smoothstep(0.050, 0.100, min(f.y, 1.0 - f.y));
+                    float mortar = mortarX * mortarY;
+                    float tint = Hash21(tileId);
+                    half3 stoneCol = lerp(half3(0.91, 0.87, 0.78), half3(0.97, 0.94, 0.87), (half)tint);
+                    half3 groutCol = half3(0.78, 0.73, 0.64);
+                    return lerp(groutCol, stoneCol, (half)mortar);
+                }
+                // 9: MintCeramicTile - Crisp mint & cream pastel cafe mosaic tiles
+                if (id == 9)
+                {
+                    float2 st = wp * 1.5;
+                    float2 tid = floor(st);
+                    float2 f = frac(st);
+                    float chk = fmod(abs(tid.x + tid.y), 2.0);
+                    float grout = smoothstep(0.04, 0.085, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
+                    half3 tileCol = lerp(half3(0.69, 0.90, 0.85), half3(0.96, 0.96, 0.91), (half)chk);
+                    half3 groutCol = half3(0.81, 0.86, 0.82);
+                    return lerp(groutCol, tileCol, (half)grout);
+                }
+                // 10: SnowFluffy - Soft powdery winter snow with subtle ice sparkles
+                if (id == 10)
+                {
+                    float drift = ValueNoise(wp * 0.45 + float2(0.0, wp.x * 0.25));
+                    half3 col = lerp(half3(0.85, 0.91, 0.98), half3(0.96, 0.98, 1.00), (half)smoothstep(0.25, 0.78, drift));
+                    float spk, seed;
+                    ScatterDot(wp, 3.2, 0.28, 0.09, spk, seed);
+                    col = lerp(col, half3(1.00, 1.00, 1.00), (half)spk * 0.70h);
+                    return col;
+                }
+                // 11: ShallowLagoon - Animated pastel turquoise lagoon water with soft caustics
+                {
+                    float t = _Time.y * 0.75;
+                    float w1 = sin(wp.x * 2.1 + wp.y * 1.4 + t) * 0.5 + 0.5;
+                    float w2 = cos(wp.x * 1.6 - wp.y * 2.4 - t * 0.85) * 0.5 + 0.5;
+                    float caustic = smoothstep(0.68, 0.93, (w1 + w2) * 0.5 + nSlow * 0.25);
+                    half3 deepPastel = half3(0.36, 0.76, 0.89);
+                    half3 brightAqua = half3(0.50, 0.87, 0.95);
+                    half3 col = lerp(deepPastel, brightAqua, (half)(w1 * 0.5 + nSlow * 0.5));
+                    col = lerp(col, half3(0.88, 0.98, 1.00), (half)caustic * 0.65h);
+                    return col;
+                }
+            }
+
+            int SampleGroundId(int cx, int cz)
+            {
+                int gw = max(1, (int)round(_GridOrigin.z));
+                int gh = max(1, (int)round(_GridOrigin.w));
+                int x = clamp(cx, 0, gw - 1);
+                int z = clamp(cz, 0, gh - 1);
+                float2 uv = (float2(x, z) + 0.5) / float2(gw, gh);
+                half r = SAMPLE_TEXTURE2D(_GroundMap, sampler_GroundMap, uv).r;
+                return (int)round(r * 255.0h);
+            }
+
+            half3 SampleBlendedGround(float2 wp)
+            {
+                if (_UseGroundMap < 0.5h)
+                {
+                    return EvalGroundSurface(0, wp);
+                }
+
+                float2 cellF = (wp - _GridOrigin.xy) * 0.5;
+                // Gentle organic wobble so painted terrain borders look soft & hand-crafted
+                float2 wobble = float2(
+                    sin(wp.y * 1.35 + wp.x * 0.60) * 0.085,
+                    cos(wp.x * 1.35 - wp.y * 0.60) * 0.085
+                );
+                float2 s = cellF + wobble - 0.5;
+                int2 baseCell = (int2)floor(s);
+                float2 f = frac(s);
+                float2 w = smoothstep(0.22, 0.78, f);
+
+                int id00 = SampleGroundId(baseCell.x,     baseCell.y);
+                int id10 = SampleGroundId(baseCell.x + 1, baseCell.y);
+                int id01 = SampleGroundId(baseCell.x,     baseCell.y + 1);
+                int id11 = SampleGroundId(baseCell.x + 1, baseCell.y + 1);
+
+                // Fast path when all 4 corners share the same material
+                if (id00 == id10 && id00 == id01 && id00 == id11)
+                {
+                    return EvalGroundSurface(id00, wp);
+                }
+
+                half3 c00 = EvalGroundSurface(id00, wp);
+                half3 c10 = (id10 == id00) ? c00 : EvalGroundSurface(id10, wp);
+                half3 c01 = (id01 == id00) ? c00 : ((id01 == id10) ? c10 : EvalGroundSurface(id01, wp));
+                half3 c11 = (id11 == id00) ? c00 : ((id11 == id10) ? c10 : ((id11 == id01) ? c01 : EvalGroundSurface(id11, wp)));
+
+                half3 bx0 = lerp(c00, c10, (half)w.x);
+                half3 bx1 = lerp(c01, c11, (half)w.x);
+                return lerp(bx0, bx1, (half)w.y);
+            }
+
             float ComputeGridLineMask(float2 wp, float cellSize, float lineWidthPixels)
             {
                 float2 coord = wp / cellSize;
@@ -94,31 +339,30 @@ Shader "TuanTuanTown/MeadowGridS4"
             half4 frag(Varyings input) : SV_Target
             {
                 float2 wp = input.positionWS.xz;
-
-                // Subtle 2.0m checkerboard matching primary build grid
-                float2 pCell = floor(wp * 0.5);
-                float checker = fmod(abs(pCell.x + pCell.y), 2.0);
-                half3 baseGrass = lerp(_GrassColorA.rgb, _GrassColorB.rgb, checker * 0.45h);
+                half3 baseGround = SampleBlendedGround(wp);
 
                 float edgeDist = max(abs(wp.x), abs(wp.y));
                 float insidePlayable = 1.0 - smoothstep(_PlayableHalfExtent - 0.08, _PlayableHalfExtent + 0.08, edgeDist);
 
                 // Crisp 1.0m sub-grid & 2.0m primary grid lines inside playable 56x56m core
-                float subMask = ComputeGridLineMask(wp, 1.0, 0.75) * insidePlayable;
-                float priMask = ComputeGridLineMask(wp, 2.0, 1.15) * insidePlayable;
+                if (_GridVisible > 0.01h)
+                {
+                    float subMask = ComputeGridLineMask(wp, 1.0, 0.75) * insidePlayable * _GridVisible;
+                    float priMask = ComputeGridLineMask(wp, 2.0, 1.15) * insidePlayable * _GridVisible;
+                    baseGround = lerp(baseGround, _SubGridColor.rgb, subMask * _SubGridOpacity);
+                    baseGround = lerp(baseGround, _PrimaryGridColor.rgb, priMask * _PrimaryGridOpacity);
+                }
 
-                baseGrass = lerp(baseGrass, _SubGridColor.rgb, subMask * _SubGridOpacity);
-                baseGrass = lerp(baseGrass, _PrimaryGridColor.rgb, priMask * _PrimaryGridOpacity);
-
-                // Outer non-buildable meadow skirt + warm border frame at +-28m
-                baseGrass = lerp(_OuterMeadowTint.rgb, baseGrass, insidePlayable);
+                // Harmonized outer non-buildable skirt + warm border frame at +-28m
+                half3 outerCol = lerp(baseGround * 0.87h, _OuterMeadowTint.rgb, 0.18h);
+                baseGround = lerp(outerCol, baseGround, (half)insidePlayable);
                 float borderBand = 1.0 - smoothstep(0.06, 0.22, abs(edgeDist - _PlayableHalfExtent));
-                baseGrass = lerp(baseGrass, _BorderColor.rgb, borderBand * 0.65);
+                baseGround = lerp(baseGround, _BorderColor.rgb, (half)(borderBand * 0.65));
 
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
                 half shadowTerm = lerp(1.0h, mainLight.shadowAttenuation, _ShadowStrength);
-                half3 litCol = lerp(_ShadowColor.rgb, baseGrass, shadowTerm) * _GlobalTint.rgb;
+                half3 litCol = lerp(baseGround * _ShadowColor.rgb * 1.15h, baseGround, shadowTerm) * _GlobalTint.rgb;
 
                 litCol = MixFog(litCol, input.fogFactor);
                 return half4(litCol, 1.0h);

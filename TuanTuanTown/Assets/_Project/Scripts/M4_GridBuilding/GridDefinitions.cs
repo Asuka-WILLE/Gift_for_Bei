@@ -60,7 +60,8 @@ namespace TuanTuanTown.GridBuilding
         EraseRoad = 3,
         PlaceDecor = 4,
         Relocate = 5,
-        Demolish = 6
+        Demolish = 6,
+        PaintGround = 7
     }
 
     public enum BuildingBuildState

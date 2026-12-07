@@ -172,12 +172,18 @@ namespace TuanTuanTown.Editor
             var gb = gbGo.AddComponent<GridBuildingController>();
             var navMgr = gbGo.AddComponent<TownNavMeshManager>();
             var previewCtrl = gbGo.AddComponent<PlacementPreviewController>();
+            var groundPaint = gbGo.AddComponent<TownGroundPaintController>();
+
+            var gpSo = new SerializedObject(groundPaint);
+            gpSo.FindProperty("groundRenderer").objectReferenceValue = groundGo.GetComponent<Renderer>();
+            gpSo.ApplyModifiedPropertiesWithoutUndo();
 
             var gbSo = new SerializedObject(gb);
             gbSo.FindProperty("catalog").objectReferenceValue = catalog;
             gbSo.FindProperty("raycastCamera").objectReferenceValue = cam;
             gbSo.FindProperty("navMeshManager").objectReferenceValue = navMgr;
             gbSo.FindProperty("previewController").objectReferenceValue = previewCtrl;
+            gbSo.FindProperty("groundPaintController").objectReferenceValue = groundPaint;
             gbSo.ApplyModifiedPropertiesWithoutUndo();
             gb.EnsureInitialized();
 

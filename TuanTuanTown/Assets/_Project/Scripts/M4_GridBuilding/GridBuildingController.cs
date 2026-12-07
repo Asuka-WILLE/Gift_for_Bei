@@ -21,6 +21,7 @@ namespace TuanTuanTown.GridBuilding
         [SerializeField] private UnityEngine.Camera raycastCamera;
         [SerializeField] private TownNavMeshManager navMeshManager;
         [SerializeField] private PlacementPreviewController previewController;
+        [SerializeField] private TownGroundPaintController groundPaintController;
 
         [Header("Scene Containers")]
         [SerializeField] private Transform buildingsContainer;
@@ -41,6 +42,8 @@ namespace TuanTuanTown.GridBuilding
         private int _activePlaceVariant = 0;
         private RoadStyleDefinitionSO _activeRoadStyle;
         private DecorDefinitionSO _activeDecorDef;
+        private GroundMaterialEntry _activeGroundMaterial;
+        private int _groundBrushSize = 1;
         private int _previewRotationSteps;
         private PlacedBuildingInstance _selectedBuilding;
         private PlacedBuildingInstance _relocatingBuilding;
@@ -48,6 +51,8 @@ namespace TuanTuanTown.GridBuilding
         // Input tracking (avoids hijacking camera right-drag pan or UI clicks)
         private bool _isPaintingRoads;
         private Vector2Int _lastPaintedRoadCell = new Vector2Int(int.MinValue, int.MinValue);
+        private bool _isPaintingGround;
+        private Vector2Int _lastPaintedGroundCell = new Vector2Int(int.MinValue, int.MinValue);
         private Vector3 _rightDownPos;
         private bool _rightMouseTracking;
 
@@ -58,6 +63,7 @@ namespace TuanTuanTown.GridBuilding
         public TownGridData Grid => _grid;
         public TownNavMeshManager NavMeshManager => navMeshManager;
         public PlacementPreviewController PreviewController => previewController;
+        public TownGroundPaintController GroundPaintController => groundPaintController;
         public BuildToolMode CurrentMode => _mode;
         public int PreviewRotationSteps => _previewRotationSteps;
         public PlacedBuildingInstance SelectedBuilding => _selectedBuilding;
@@ -65,6 +71,8 @@ namespace TuanTuanTown.GridBuilding
         public BuildingDefinitionSO ActiveBuildingDef => _activeBuildingDef;
         public RoadStyleDefinitionSO ActiveRoadStyle => _activeRoadStyle;
         public DecorDefinitionSO ActiveDecorDef => _activeDecorDef;
+        public GroundMaterialEntry ActiveGroundMaterial => _activeGroundMaterial;
+        public int GroundBrushSize { get => _groundBrushSize; set => _groundBrushSize = Mathf.Clamp(value, 1, 3); }
         public int ActivePlaceLevel { get => _activePlaceLevel; set => _activePlaceLevel = Mathf.Clamp(value, 1, 4); }
         public int ActivePlaceVariant { get => _activePlaceVariant; set => _activePlaceVariant = Mathf.Clamp(value, 0, 3); }
 
@@ -123,6 +131,14 @@ namespace TuanTuanTown.GridBuilding
                 if (previewController == null) previewController = gameObject.AddComponent<PlacementPreviewController>();
             }
             previewController.Initialize(catalog != null ? catalog.config : null);
+
+            if (groundPaintController == null)
+            {
+                groundPaintController = GetComponentInChildren<TownGroundPaintController>();
+                if (groundPaintController == null) groundPaintController = gameObject.AddComponent<TownGroundPaintController>();
+            }
+            if (catalog != null) catalog.EnsureDefaultGroundMaterials();
+            groundPaintController.Initialize(null, catalog != null ? catalog.config : null);
         }
 
         private void RehydrateFromHierarchy()
@@ -272,12 +288,32 @@ namespace TuanTuanTown.GridBuilding
             PublishModeChanged();
         }
 
+        public void EnterPaintGroundMode(string groundId)
+        {
+            EnsureInitialized();
+            var entry = catalog != null ? catalog.FindGroundMaterial(groundId) : null;
+            if (entry == null) return;
+
+            CancelActiveRelocation();
+            SelectBuilding(null);
+            _mode = BuildToolMode.PaintGround;
+            _activeGroundMaterial = entry;
+            PublishModeChanged();
+        }
+
+        public void SetGroundBrushSize(int size)
+        {
+            _groundBrushSize = Mathf.Clamp(size, 1, 3);
+        }
+
         public void ExitBuildMode()
         {
             CancelActiveRelocation();
             _mode = BuildToolMode.None;
             _isPaintingRoads = false;
             _lastPaintedRoadCell = new Vector2Int(int.MinValue, int.MinValue);
+            _isPaintingGround = false;
+            _lastPaintedGroundCell = new Vector2Int(int.MinValue, int.MinValue);
             if (previewController != null) previewController.Hide();
             PublishModeChanged();
         }
@@ -606,6 +642,59 @@ namespace TuanTuanTown.GridBuilding
             if (rebuildNavMesh) navMeshManager.RequestIncrementalUpdate();
         }
 
+        public bool TryPaintGroundBrush(Vector2Int centerPrimaryCell, string groundId, int brushSize = 1)
+        {
+            EnsureInitialized();
+            if (groundPaintController == null || catalog == null) return false;
+            var entry = catalog.FindGroundMaterial(groundId);
+            if (entry == null) return false;
+
+            int changed = groundPaintController.PaintBrush(centerPrimaryCell, brushSize, (byte)Mathf.Clamp(entry.shaderIndex, 0, 255));
+            if (changed > 0)
+            {
+                EventBus.Publish(new GroundMaterialChangedEvent(centerPrimaryCell, entry.groundId, Mathf.Clamp(brushSize, 1, 3), filledAll: false));
+                return true;
+            }
+            return false;
+        }
+
+        public bool TryFillGroundRect(Vector2Int origin, Vector2Int size, string groundId)
+        {
+            EnsureInitialized();
+            if (groundPaintController == null || catalog == null) return false;
+            var entry = catalog.FindGroundMaterial(groundId);
+            if (entry == null) return false;
+
+            groundPaintController.FillRect(origin, size, (byte)Mathf.Clamp(entry.shaderIndex, 0, 255));
+            return true;
+        }
+
+        public bool TryFillAllGround(string groundId)
+        {
+            EnsureInitialized();
+            if (groundPaintController == null || catalog == null) return false;
+            var entry = catalog.FindGroundMaterial(groundId);
+            if (entry == null) return false;
+
+            groundPaintController.FillAll((byte)Mathf.Clamp(entry.shaderIndex, 0, 255));
+            EventBus.Publish(new GroundMaterialChangedEvent(Vector2Int.zero, entry.groundId, _grid.PrimaryWidth, filledAll: true));
+            return true;
+        }
+
+        public void ResetGroundToDefault()
+        {
+            EnsureInitialized();
+            if (groundPaintController == null) return;
+            groundPaintController.ResetToDefault();
+            EventBus.Publish(new GroundMaterialChangedEvent(Vector2Int.zero, "PastelMeadow", _grid.PrimaryWidth, filledAll: true));
+        }
+
+        public void SetBuildGridVisible(bool visible)
+        {
+            EnsureInitialized();
+            if (groundPaintController != null) groundPaintController.SetGridVisible(visible);
+        }
+
         public PlacedRoadInstance GetRoadAt(Vector2Int primaryCell)
         {
             _roads.TryGetValue(primaryCell, out var road);
@@ -682,7 +771,11 @@ namespace TuanTuanTown.GridBuilding
             if (overUi)
             {
                 if (previewController != null) previewController.Hide();
-                if (Input.GetMouseButtonUp(0)) _isPaintingRoads = false;
+                if (Input.GetMouseButtonUp(0))
+                {
+                    _isPaintingRoads = false;
+                    _isPaintingGround = false;
+                }
                 return;
             }
 
@@ -711,6 +804,9 @@ namespace TuanTuanTown.GridBuilding
                     break;
                 case BuildToolMode.Demolish:
                     UpdateDemolishClick();
+                    break;
+                case BuildToolMode.PaintGround:
+                    UpdatePaintGroundPreviewAndDrag(groundPoint);
                     break;
                 case BuildToolMode.None:
                 default:
@@ -873,6 +969,47 @@ namespace TuanTuanTown.GridBuilding
             }
         }
 
+        private void UpdatePaintGroundPreviewAndDrag(Vector3 groundPoint)
+        {
+            if (_activeGroundMaterial == null || groundPaintController == null)
+            {
+                previewController.Hide();
+                return;
+            }
+
+            Vector2Int cell = _grid.WorldToPrimaryCell(groundPoint);
+            int size = Mathf.Clamp(_groundBrushSize, 1, 3);
+            int half = size / 2;
+            Vector2Int origin = new Vector2Int(cell.x - half, cell.y - half);
+            Vector3 center = _grid.GetPrimaryFootprintWorldCenter(origin, new Vector2Int(size, size));
+            bool inBounds = groundPaintController.IsInBounds(cell);
+
+            previewController.Show(
+                null,
+                0f,
+                center,
+                0,
+                new Vector2(size * GridConstants.PrimaryCellSize, size * GridConstants.PrimaryCellSize),
+                inBounds,
+                showFrontArrow: false);
+
+            if (Input.GetMouseButtonDown(0))
+            {
+                _isPaintingGround = true;
+                _lastPaintedGroundCell = new Vector2Int(int.MinValue, int.MinValue);
+            }
+            if (Input.GetMouseButtonUp(0))
+            {
+                _isPaintingGround = false;
+            }
+
+            if (_isPaintingGround && Input.GetMouseButton(0) && inBounds && cell != _lastPaintedGroundCell)
+            {
+                _lastPaintedGroundCell = cell;
+                TryPaintGroundBrush(cell, _activeGroundMaterial.groundId, size);
+            }
+        }
+
         private void UpdateDemolishClick()
         {
             previewController.Hide();
@@ -968,6 +1105,7 @@ namespace TuanTuanTown.GridBuilding
             public List<BuildingSaveItem> buildings = new List<BuildingSaveItem>();
             public List<RoadSaveItem> roads = new List<RoadSaveItem>();
             public List<DecorSaveItem> decorations = new List<DecorSaveItem>();
+            public string groundCellsBase64;
         }
 
         [Serializable]
@@ -1035,6 +1173,10 @@ namespace TuanTuanTown.GridBuilding
                     rot = d.RotationSteps
                 });
             }
+            if (groundPaintController != null)
+            {
+                payload.groundCellsBase64 = Convert.ToBase64String(groundPaintController.ExportCells());
+            }
             return JsonUtility.ToJson(payload);
         }
 
@@ -1045,6 +1187,17 @@ namespace TuanTuanTown.GridBuilding
             if (payload == null) return;
 
             ClearAll(rebuildNavMesh: false);
+            if (groundPaintController != null)
+            {
+                if (!string.IsNullOrEmpty(payload.groundCellsBase64))
+                {
+                    groundPaintController.ImportCells(Convert.FromBase64String(payload.groundCellsBase64));
+                }
+                else
+                {
+                    groundPaintController.ResetToDefault();
+                }
+            }
             for (int i = 0; i < payload.roads.Count; i++)
             {
                 var r = payload.roads[i];

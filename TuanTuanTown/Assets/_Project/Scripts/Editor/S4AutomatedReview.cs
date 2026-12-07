@@ -127,7 +127,10 @@ namespace TuanTuanTown.Editor
                 // 5. Road auto-tiling (16 bitmasks + 10 styles showcase)
                 VerifyRoadAutoTiling(gb, camCtrl, outDir, Record);
 
-                // 6. Incremental NavMesh & 1.0m Tuanzi detour + night glow shot
+                // 6. 12 Cozy Non-Road Ground Materials Painting & ISaveable Persistence
+                VerifyGroundMaterialsAndPainting(gb, camCtrl, outDir, Record);
+
+                // 7. Incremental NavMesh & 1.0m Tuanzi detour + night glow shot
                 VerifyIncrementalNavMeshAndPathing(gb, sandbox, camCtrl, outDir, Record);
 
                 // Restore untouched pristine S4 scene
@@ -318,6 +321,7 @@ namespace TuanTuanTown.Editor
             EventBus.Subscribe(onD);
 
             // 1. Bounds & Overlap Rejection
+            gb.ResetGroundToDefault();
             bool oobRejected = !gb.TryPlaceBuilding("B_MushroomCottage", 1, 0, new Vector2Int(-1, 5), 0, false, out _, out var oobReason) &&
                                oobReason == PlacementFailReason.OutOfBounds;
             bool placedOk = gb.TryPlaceBuilding("B_MushroomCottage", 1, 0, new Vector2Int(11, 13), 0, false, out var cottage, out _);
@@ -461,6 +465,7 @@ namespace TuanTuanTown.Editor
 
             // 2. Paint all 10 road styles in clean 5-piece connected puzzles (2 rows x 5 cols)
             gb.ClearAll(rebuildNavMesh: false);
+            gb.ResetGroundToDefault();
             var styles = gb.Catalog.roadStyles;
             bool allShapesMatched = true;
             for (int idx = 0; idx < styles.Count; idx++)
@@ -508,6 +513,63 @@ namespace TuanTuanTown.Editor
             bool ok = maskPasses == 16 && styles.Count == 10 && allShapesMatched && straightAndTOk && eraseRefreshOk;
             record("10-Style Road 4-Neighbor Bitmask Auto-Tiling (16/16 Masks)", ok,
                 $"Masks={maskPasses}/16, Styles={styles.Count}/10, MultiJunctions={allShapesMatched}, T&Straight={straightAndTOk}, EraseRefresh={eraseRefreshOk}");
+        }
+
+        private static void VerifyGroundMaterialsAndPainting(
+            GridBuildingController gb,
+            TownCameraController camCtrl,
+            string outDir,
+            Action<string, bool, string> record)
+        {
+            var gms = gb.Catalog.groundMaterials;
+            bool countOk = gms != null && gms.Count >= 12;
+
+            gb.ClearAll(rebuildNavMesh: false);
+            gb.ResetGroundToDefault();
+
+            // Verify 1x1, 2x2, 3x3 brush painting & FillAll
+            bool brush1Ok = gb.TryPaintGroundBrush(new Vector2Int(3, 3), "WarmBeachSand", 1) &&
+                            gb.GroundPaintController.GetCellMaterial(new Vector2Int(3, 3)) == 5;
+            bool brush3Ok = gb.TryPaintGroundBrush(new Vector2Int(8, 8), "SnowFluffy", 3) &&
+                            gb.GroundPaintController.GetCellMaterial(new Vector2Int(7, 7)) == 10 &&
+                            gb.GroundPaintController.GetCellMaterial(new Vector2Int(9, 9)) == 10;
+
+            // Verify ISaveable JSON round-trip preserves painted ground materials
+            string savedJson = gb.CaptureStateJson();
+            gb.TryFillAllGround("ShallowLagoon");
+            bool fillAllOk = gb.GroundPaintController.GetCellMaterial(new Vector2Int(0, 0)) == 11 &&
+                             gb.GroundPaintController.GetCellMaterial(new Vector2Int(27, 27)) == 11;
+            gb.RestoreStateJson(savedJson);
+            bool saveRestoreOk = gb.GroundPaintController.GetCellMaterial(new Vector2Int(3, 3)) == 5 &&
+                                 gb.GroundPaintController.GetCellMaterial(new Vector2Int(8, 8)) == 10 &&
+                                 gb.GroundPaintController.GetCellMaterial(new Vector2Int(0, 0)) == 0;
+
+            // Paint a clean 3x4 showcase of all 12 ground materials (each 4x3 primary cells = 8x6m)
+            gb.ResetGroundToDefault();
+            for (int i = 0; i < Mathf.Min(12, gms.Count); i++)
+            {
+                int col = i % 4;
+                int row = i / 4;
+                int ox = 4 + col * 5;
+                int oz = 17 - row * 4;
+                gb.TryFillGroundRect(new Vector2Int(ox, oz), new Vector2Int(4, 3), gms[i].groundId);
+            }
+
+            if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+            {
+                gb.SetBuildGridVisible(false);
+                var cam = camCtrl.ControlledCamera;
+                cam.transform.position = new Vector3(-1.0f, 30.0f, -26.0f);
+                cam.transform.LookAt(new Vector3(-1.0f, 0.0f, 1.0f));
+                cam.fieldOfView = 36f;
+                CaptureCameraPng(cam, 1280, 720, Path.Combine(outDir, "Review_S4_06_TwelveGroundMaterialsShowcase.png"));
+                gb.SetBuildGridVisible(true);
+            }
+
+            gb.ResetGroundToDefault();
+            bool ok = countOk && brush1Ok && brush3Ok && fillAllOk && saveRestoreOk;
+            record("12 Non-Road Ground Materials, Multi-Brush Painting & Save/Load", ok,
+                $"GroundStyles={gms?.Count ?? 0}/12, Brush1x1={brush1Ok}, Brush3x3={brush3Ok}, FillAll={fillAllOk}, SaveRestore={saveRestoreOk}");
         }
 
         private static void VerifyIncrementalNavMeshAndPathing(
