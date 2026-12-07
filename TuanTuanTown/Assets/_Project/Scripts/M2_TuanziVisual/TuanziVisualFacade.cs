@@ -76,11 +76,19 @@ namespace TuanTuanTown.TuanziVisual
             PlayAnimation(animState, animPhaseOffset);
         }
 
-        public void PlayAnimation(TuanziAnimState state, float normalizedOffset = 0f)
+        public void PlayAnimation(TuanziAnimState state, float normalizedOffset = 0f, float transitionDuration = 0.16f)
         {
             AutoBindComponents();
             if (animator == null || animator.runtimeAnimatorController == null) return;
-            animator.Play(state.ToString(), 0, normalizedOffset);
+
+            if (Application.isPlaying && transitionDuration > 0.001f)
+            {
+                animator.CrossFadeInFixedTime(state.ToString(), transitionDuration, 0, normalizedOffset);
+            }
+            else
+            {
+                animator.Play(state.ToString(), 0, normalizedOffset);
+            }
         }
     }
 }

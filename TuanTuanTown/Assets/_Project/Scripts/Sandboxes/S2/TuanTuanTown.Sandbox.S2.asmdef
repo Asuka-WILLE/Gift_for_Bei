@@ -1,0 +1,19 @@
+{
+    "name": "TuanTuanTown.Sandbox.S2",
+    "rootNamespace": "TuanTuanTown.Sandbox.S2",
+    "references": [
+        "TuanTuanTown.Core",
+        "TuanTuanTown.Camera",
+        "TuanTuanTown.TuanziVisual",
+        "TuanTuanTown.GrabPhysics"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

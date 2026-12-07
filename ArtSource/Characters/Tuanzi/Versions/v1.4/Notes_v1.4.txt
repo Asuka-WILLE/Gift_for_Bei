@@ -1,0 +1,4 @@
+v1.4 Upgrade Notes (Triggered by S2 Grab Physics Review):
+- Armpit Webbing Eliminated: Separated left/right rounded mochi stub arms from lower-body voxel remesh so torso flanks remain silky smooth and each arm rotates as a clean blind-box ball-socket joint (100% pure Arm_Upper/Arm_Lower skinning, ZERO torso dragging or armpit webbing at -90 deg overhead raise in Grabbed_Struggle & GetUp).
+- Silhouette Preserved: Front, 3/4, Side, and Back turnaround views retain exact 65:35 head-to-body ratio, plump mochi arms, and zero seam gaps.
+- Total Budget: 3,974 triangles (Body 3,218 + FaceDecal 240 + Modular Sprout 516).

@@ -5,7 +5,9 @@
         "TuanTuanTown.Core",
         "TuanTuanTown.Camera",
         "TuanTuanTown.TuanziVisual",
+        "TuanTuanTown.GrabPhysics",
         "TuanTuanTown.Sandbox.S1",
+        "TuanTuanTown.Sandbox.S2",
         "Unity.RenderPipelines.Universal.Runtime",
         "Unity.RenderPipelines.Core.Runtime"
     ],
