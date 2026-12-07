@@ -7,9 +7,11 @@
         "TuanTuanTown.TuanziVisual",
         "TuanTuanTown.GrabPhysics",
         "TuanTuanTown.GridBuilding",
+        "TuanTuanTown.TuanziAI",
         "TuanTuanTown.Sandbox.S1",
         "TuanTuanTown.Sandbox.S2",
         "TuanTuanTown.Sandbox.S4",
+        "TuanTuanTown.Sandbox.S5",
         "Unity.AI.Navigation",
         "Unity.RenderPipelines.Universal.Runtime",
         "Unity.RenderPipelines.Core.Runtime"

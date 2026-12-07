@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using TuanTuanTown.Core;
 using UnityEngine;
 
 namespace TuanTuanTown.GrabPhysics
@@ -40,7 +42,7 @@ namespace TuanTuanTown.GrabPhysics
         // Active grab state
         private TuanziGrabbable _grabbedTarget;
         private readonly List<AnchorSample> _samples = new List<AnchorSample>(24);
-        private GrabDropZoneTrigger _hoveredZone;
+        private IGrabDropZone _hoveredZone;
         private Vector3 _currentCursorGroundPos;
         private Vector3 _predictedLandingPos;
         private Vector3 _currentThrowVelocity;
@@ -48,10 +50,11 @@ namespace TuanTuanTown.GrabPhysics
 
         public bool IsGrabbing => _grabbedTarget != null;
         public TuanziGrabbable GrabbedTarget => _grabbedTarget;
-        public GrabDropZoneTrigger HoveredZone => _hoveredZone;
+        public IGrabDropZone HoveredZone => GrabDropZoneRegistry.IsAlive(_hoveredZone) ? _hoveredZone : null;
         public Vector3 PredictedLandingPosition => _predictedLandingPos;
         public Vector3 CurrentCalculatedThrowVelocity => _currentThrowVelocity;
         public bool InputEnabled { get; set; } = true;
+        public Func<Vector2, bool> PointerOverUIChecker { get; set; }
 
         private float PickHoldThreshold => config != null ? config.pickHoldThreshold : 0.12f;
         private float PickDragPixelThreshold => config != null ? config.pickDragPixelThreshold : 10f;
@@ -83,7 +86,15 @@ namespace TuanTuanTown.GrabPhysics
 
         private void Update()
         {
-            if (!InputEnabled) return;
+            if (!InputEnabled)
+            {
+                _pendingTarget = null;
+                if (_grabbedTarget != null && Input.GetMouseButtonUp(0))
+                {
+                    ReleaseGrabProgrammatic();
+                }
+                return;
+            }
             if (raycastCamera == null) raycastCamera = UnityEngine.Camera.main;
             if (raycastCamera == null) return;
 
@@ -92,18 +103,25 @@ namespace TuanTuanTown.GrabPhysics
 
         private void HandleMouseGrabInput()
         {
-            // 1. Left mouse down -> detect grabbable Tuanzi into pending state (won't block double-click!)
+            // 1. Left mouse down -> detect grabbable Tuanzi into pending state (won't block double-click or HUD clicks!)
             if (Input.GetMouseButtonDown(0) && _grabbedTarget == null)
             {
-                Ray ray = raycastCamera.ScreenPointToRay(Input.mousePosition);
-                if (Physics.Raycast(ray, out RaycastHit hit, 200f, GrabbableMask))
+                if (PointerOverUIChecker != null && PointerOverUIChecker(Input.mousePosition))
                 {
-                    var grabbable = hit.collider.GetComponentInParent<TuanziGrabbable>();
-                    if (grabbable != null)
+                    _pendingTarget = null;
+                }
+                else
+                {
+                    Ray ray = raycastCamera.ScreenPointToRay(Input.mousePosition);
+                    if (Physics.Raycast(ray, out RaycastHit hit, 200f, GrabbableMask))
                     {
-                        _pendingTarget = grabbable;
-                        _mouseDownTime = Time.unscaledTime;
-                        _mouseDownScreenPos = Input.mousePosition;
+                        var grabbable = hit.collider.GetComponentInParent<TuanziGrabbable>();
+                        if (grabbable != null)
+                        {
+                            _pendingTarget = grabbable;
+                            _mouseDownTime = Time.unscaledTime;
+                            _mouseDownScreenPos = Input.mousePosition;
+                        }
                     }
                 }
             }
@@ -176,13 +194,18 @@ namespace TuanTuanTown.GrabPhysics
             // Gentle drop inside a highlighted drop zone: guide cleanly onto the hovered zone center
             float releaseHorizSpeed = new Vector2(launchVel.x, launchVel.z).magnitude;
             if (explicitLaunchVelocity == null &&
-                _hoveredZone != null &&
+                GrabDropZoneRegistry.IsAlive(_hoveredZone) &&
+                _hoveredZone.CanAccept(_grabbedTarget.gameObject) &&
                 releaseHorizSpeed < 5.0f)
             {
                 Vector3 curPos = _grabbedTarget.transform.position;
                 Vector3 toZone = _hoveredZone.CenterPosition - curPos;
+                float horizDist = new Vector2(toZone.x, toZone.z).magnitude;
                 float fallTime = Mathf.Sqrt(Mathf.Max(0.08f, 2f * Mathf.Max(0.15f, curPos.y) / Mathf.Max(1f, Gravity)));
-                launchVel = new Vector3(toZone.x / fallTime, 0f, toZone.z / fallTime);
+                float maxGuidedHoriz = Mathf.Min(MaxHorizThrow, 11.5f);
+                float flightTime = Mathf.Clamp(Mathf.Max(fallTime, horizDist / Mathf.Max(1f, maxGuidedHoriz)), 0.14f, 0.65f);
+                float vy = Mathf.Clamp((-curPos.y + 0.5f * Gravity * flightTime * flightTime) / flightTime, 0f, MaxVertThrow);
+                launchVel = new Vector3(toZone.x / flightTime, vy, toZone.z / flightTime);
             }
 
             _grabbedTarget.ReleaseAndThrow(launchVel);
@@ -297,19 +320,21 @@ namespace TuanTuanTown.GrabPhysics
             // - Unless doing a strong trick-shot flick (>= 5 m/s), if your mouse cursor is inside a ring
             //   on the ground, THAT ring highlights immediately and releasing drops straight into it!
             // - During a strong flick, the predicted parabolic landing zone highlights so cross-map tosses work too!
-            GrabDropZoneTrigger cursorZone = GrabDropZoneTrigger.FindBestZoneAt(_currentCursorGroundPos, grabbableObj);
-            GrabDropZoneTrigger landingZone = GrabDropZoneTrigger.FindBestZoneAt(_predictedLandingPos, grabbableObj);
-            GrabDropZoneTrigger zone = isStrongFlick ? (landingZone ?? cursorZone) : (cursorZone ?? landingZone);
+            IGrabDropZone cursorZone = GrabDropZoneRegistry.FindBestZoneAt(_currentCursorGroundPos, grabbableObj);
+            IGrabDropZone landingZone = GrabDropZoneRegistry.FindBestZoneAt(_predictedLandingPos, grabbableObj);
+            IGrabDropZone zone = isStrongFlick ? (landingZone ?? cursorZone) : (cursorZone ?? landingZone);
 
-            if (_hoveredZone != zone)
+            if (!ReferenceEquals(_hoveredZone, zone))
             {
-                if (_hoveredZone != null) _hoveredZone.SetHoverHighlight(false);
+                if (GrabDropZoneRegistry.IsAlive(_hoveredZone)) _hoveredZone.SetHoverHighlight(false);
                 _hoveredZone = zone;
-                if (_hoveredZone != null) _hoveredZone.SetHoverHighlight(true);
+                if (GrabDropZoneRegistry.IsAlive(_hoveredZone)) _hoveredZone.SetHoverHighlight(true);
             }
 
+            bool hasAliveHover = GrabDropZoneRegistry.IsAlive(_hoveredZone);
+
             // When cursor is aiming inside a zone (not strong cross-map flick), keep arc & reticle locked onto that zone
-            if (!isStrongFlick && _hoveredZone != null && _arcBuffer.Count >= 2)
+            if (!isStrongFlick && hasAliveHover && _arcBuffer.Count >= 2)
             {
                 Vector3 endPt = new Vector3(_hoveredZone.CenterPosition.x, 0f, _hoveredZone.CenterPosition.z);
                 _arcBuffer[_arcBuffer.Count - 1] = endPt;
@@ -326,21 +351,21 @@ namespace TuanTuanTown.GrabPhysics
 
             if (landingRingRenderer != null)
             {
-                Vector3 ringPos = _hoveredZone != null
+                Vector3 ringPos = hasAliveHover
                     ? _hoveredZone.CenterPosition
                     : (horizSpeed >= FlickSpeedThreshold ? _predictedLandingPos : _currentCursorGroundPos);
                 landingRingRenderer.transform.position = new Vector3(ringPos.x, 0.03f, ringPos.z);
 
                 _ringMpb ??= new MaterialPropertyBlock();
                 landingRingRenderer.GetPropertyBlock(_ringMpb);
-                _ringMpb.SetColor(BaseColorId, _hoveredZone != null ? landingAdsorbColor : landingNeutralColor);
-                _ringMpb.SetFloat(HighlightAmountId, _hoveredZone != null ? 1f : 0f);
+                _ringMpb.SetColor(BaseColorId, hasAliveHover ? landingAdsorbColor : landingNeutralColor);
+                _ringMpb.SetFloat(HighlightAmountId, hasAliveHover ? 1f : 0f);
                 landingRingRenderer.SetPropertyBlock(_ringMpb);
             }
 
             if (trajectoryLine != null)
             {
-                Color arcCol = _hoveredZone != null ? landingAdsorbColor : landingNeutralColor;
+                Color arcCol = hasAliveHover ? landingAdsorbColor : landingNeutralColor;
                 trajectoryLine.startColor = new Color(arcCol.r, arcCol.g, arcCol.b, 0.35f);
                 trajectoryLine.endColor = arcCol;
             }
@@ -348,11 +373,11 @@ namespace TuanTuanTown.GrabPhysics
 
         private void ClearHoverZone()
         {
-            if (_hoveredZone != null)
+            if (GrabDropZoneRegistry.IsAlive(_hoveredZone))
             {
                 _hoveredZone.SetHoverHighlight(false);
-                _hoveredZone = null;
             }
+            _hoveredZone = null;
         }
 
         private void SetAimVisualsVisible(bool visible)

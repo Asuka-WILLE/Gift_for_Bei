@@ -59,6 +59,7 @@ namespace TuanTuanTown.GrabPhysics
             {
                 ActiveRegistry.Add(this);
             }
+            GrabDropZoneRegistry.Register(this);
             CacheRingScale();
             ApplyVisuals(0f);
         }
@@ -66,6 +67,7 @@ namespace TuanTuanTown.GrabPhysics
         private void OnDisable()
         {
             ActiveRegistry.Remove(this);
+            GrabDropZoneRegistry.Unregister(this);
         }
 
         private void Update()
@@ -183,9 +185,13 @@ namespace TuanTuanTown.GrabPhysics
             var found = FindObjectsOfType<GrabDropZoneTrigger>();
             for (int i = 0; i < found.Length; i++)
             {
-                if (found[i] != null && !ActiveRegistry.Contains(found[i]))
+                if (found[i] != null)
                 {
-                    ActiveRegistry.Add(found[i]);
+                    if (!ActiveRegistry.Contains(found[i]))
+                    {
+                        ActiveRegistry.Add(found[i]);
+                    }
+                    GrabDropZoneRegistry.Register(found[i]);
                 }
             }
         }

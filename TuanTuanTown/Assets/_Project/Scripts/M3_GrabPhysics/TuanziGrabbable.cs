@@ -49,7 +49,7 @@ namespace TuanTuanTown.GrabPhysics
         private bool _savedRestAppearance;
 
         // Drop zone adsorption tracking
-        private GrabDropZoneTrigger _adsorbedZone;
+        private IGrabDropZone _adsorbedZone;
         private bool _zoneTriggeredThisFlight;
 
         public GrabState State => _state;
@@ -58,7 +58,7 @@ namespace TuanTuanTown.GrabPhysics
         public float CurrentStretch => _currentStretch;
         public float LastImpactSpeed => _firstImpactSpeed;
         public TuanziVisualFacade VisualFacade => visualFacade;
-        public GrabDropZoneTrigger AdsorbedZone => _adsorbedZone;
+        public IGrabDropZone AdsorbedZone => _adsorbedZone;
 
         private float HoverHeight => config != null ? config.hoverHeight : 1.45f;
         private float SpringStiffness => config != null ? config.springStiffness : 220f;
@@ -110,7 +110,7 @@ namespace TuanTuanTown.GrabPhysics
         public void BeginGrab(Vector3 initialAnchorWorld)
         {
             AutoBind();
-            if (!_savedRestAppearance && visualFacade != null && visualFacade.ExpressionController != null)
+            if ((_state == GrabState.Grounded || !_savedRestAppearance) && visualFacade != null && visualFacade.ExpressionController != null)
             {
                 _restExpression = visualFacade.ExpressionController.CurrentExpression;
                 _savedRestAppearance = true;
@@ -394,7 +394,7 @@ namespace TuanTuanTown.GrabPhysics
             p.y = 0f;
 
             // Smoothly snap gently toward adsorbed drop zone center if caught in a ring
-            if (_adsorbedZone != null)
+            if (GrabDropZoneRegistry.IsAlive(_adsorbedZone))
             {
                 Vector3 targetCenter = _adsorbedZone.CenterPosition;
                 targetCenter.y = 0f;
@@ -414,7 +414,7 @@ namespace TuanTuanTown.GrabPhysics
             transform.rotation = Quaternion.Euler(swayX, _baseYaw, swayZ);
 
             // Shorter dizzy if adsorbed into a target zone so player gets snappy joyful job feedback
-            float targetDizzyTime = _adsorbedZone != null ? Mathf.Min(0.65f, DizzyDuration) : DizzyDuration;
+            float targetDizzyTime = GrabDropZoneRegistry.IsAlive(_adsorbedZone) ? Mathf.Min(0.65f, DizzyDuration) : DizzyDuration;
             if (_stateTimer >= targetDizzyTime)
             {
                 BeginGetUpRecovery();
@@ -430,8 +430,9 @@ namespace TuanTuanTown.GrabPhysics
             {
                 if (visualFacade.ExpressionController != null)
                 {
-                    var expr = _adsorbedZone != null
-                        ? _adsorbedZone.AcceptedExpression
+                    bool zoneAlive = GrabDropZoneRegistry.IsAlive(_adsorbedZone);
+                    var expr = zoneAlive && _adsorbedZone is GrabDropZoneTrigger triggerZone
+                        ? triggerZone.AcceptedExpression
                         : TuanziExpressionController.TuanziExpression.Happy;
                     visualFacade.ExpressionController.SetExpression(expr);
                 }
@@ -443,7 +444,7 @@ namespace TuanTuanTown.GrabPhysics
         {
             Vector3 p = transform.position;
             p.y = 0f;
-            if (_adsorbedZone != null)
+            if (GrabDropZoneRegistry.IsAlive(_adsorbedZone))
             {
                 Vector3 targetCenter = _adsorbedZone.CenterPosition;
                 targetCenter.y = 0f;
@@ -477,8 +478,21 @@ namespace TuanTuanTown.GrabPhysics
 
             if (visualFacade != null)
             {
-                var finalExpr = _adsorbedZone != null ? _adsorbedZone.AcceptedExpression : _restExpression;
-                var finalAnim = _adsorbedZone != null ? _adsorbedZone.AcceptedAnimState : _restAnimState;
+                var finalExpr = _restExpression;
+                var finalAnim = _restAnimState;
+                if (GrabDropZoneRegistry.IsAlive(_adsorbedZone))
+                {
+                    if (_adsorbedZone is GrabDropZoneTrigger triggerZone)
+                    {
+                        finalExpr = triggerZone.AcceptedExpression;
+                        finalAnim = triggerZone.AcceptedAnimState;
+                    }
+                    else
+                    {
+                        finalExpr = TuanziExpressionController.TuanziExpression.Happy;
+                        finalAnim = TuanziVisualFacade.TuanziAnimState.Idle;
+                    }
+                }
 
                 if (visualFacade.ExpressionController != null)
                 {
@@ -503,8 +517,8 @@ namespace TuanTuanTown.GrabPhysics
         private void TryTriggerDropZoneAtCurrentPosition()
         {
             if (_zoneTriggeredThisFlight) return;
-            var zone = GrabDropZoneTrigger.FindBestZoneAt(transform.position, gameObject);
-            if (zone != null)
+            var zone = GrabDropZoneRegistry.FindBestZoneAt(transform.position, gameObject);
+            if (GrabDropZoneRegistry.IsAlive(zone))
             {
                 _zoneTriggeredThisFlight = true;
                 _adsorbedZone = zone;

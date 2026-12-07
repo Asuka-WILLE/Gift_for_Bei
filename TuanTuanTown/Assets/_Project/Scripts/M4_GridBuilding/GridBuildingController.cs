@@ -471,6 +471,7 @@ namespace TuanTuanTown.GridBuilding
 
             _grid.ClearInstance(id);
             _buildings.Remove(id);
+            TownBuildingRegistry.Unregister(building);
 
             if (Application.isPlaying) Destroy(building.gameObject);
             else DestroyImmediate(building.gameObject);
@@ -613,6 +614,7 @@ namespace TuanTuanTown.GridBuilding
             {
                 if (kv.Value != null)
                 {
+                    TownBuildingRegistry.Unregister(kv.Value);
                     if (Application.isPlaying) Destroy(kv.Value.gameObject);
                     else DestroyImmediate(kv.Value.gameObject);
                 }
@@ -743,6 +745,14 @@ namespace TuanTuanTown.GridBuilding
         private void OnBuildingConstructionFinished(PlacedBuildingInstance b)
         {
             navMeshManager.RequestIncrementalUpdate();
+            if (b != null)
+            {
+                EventBus.Publish(new BuildingConstructionCompletedEvent(
+                    b.gameObject,
+                    b.BuildingId,
+                    b.CurrentLevel,
+                    b.PrimaryOrigin));
+            }
         }
 
         // -------------------------------------------------------------------

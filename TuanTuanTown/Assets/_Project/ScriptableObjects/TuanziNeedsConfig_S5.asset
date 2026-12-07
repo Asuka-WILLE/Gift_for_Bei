@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8bcd837a327d6974da1dec2e9ba89555, type: 3}
+  m_Name: TuanziNeedsConfig_S5
+  m_EditorClassIdentifier: 
+  baseMoveSpeed: 2.35
+  roadSpeedMultiplier: 1.35
+  wanderRadius: 11.5
+  playableBoundsMin: {x: -27.4, y: -27.4}
+  playableBoundsMax: {x: 27.4, y: 27.4}
+  energeticThreshold: 70
+  hungryThreshold: 25
+  exhaustedThreshold: 20
+  poutThreshold: 25
+  energeticWorkMultiplier: 1.2
+  hungryMoveMultiplier: 0.5
+  hungryWorkMultiplier: 0.5
+  workSatietyDrain: 1.1
+  workStaminaDrain: 1.35
+  workMoodDrain: 0.8
+  moveSatietyDrain: 0.45
+  moveStaminaDrain: 0.4
+  idleMoodDrain: 0.22
+  eatRecoveryPerSec: 26
+  eatTargetSatiety: 88
+  cottageRestStaminaPerSec: 20
+  cottageRestMoodPerSec: 10
+  restTargetStamina: 90
+  slackSleepStaminaPerSec: 8.5
+  slackMinDuration: 5.5
+  slackWakeStamina: 65
+  grabWakeMinStamina: 45
+  grabWakeGraceSeconds: 8
+  poutStrikeDuration: 15
+  poutRecoverMood: 60
+  plazaCheerMoodPerSec: 22
+  slackCheckInterval: 11
+  slackChanceBelowHalfStamina: 0.32
+  ambientQuipIntervalMin: 6.5
+  ambientQuipIntervalMax: 13.5
+  bubbleDefaultDuration: 3.2

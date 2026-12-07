@@ -263,4 +263,80 @@ namespace TuanTuanTown.Core
             FilledAll = filledAll;
         }
     }
+
+    /// <summary>Published by M4_GridBuilding when a building finishes construction and becomes operational.</summary>
+    public readonly struct BuildingConstructionCompletedEvent
+    {
+        public readonly GameObject BuildingObject;
+        public readonly string BuildingId;
+        public readonly int Level;
+        public readonly Vector2Int PrimaryCell;
+
+        public BuildingConstructionCompletedEvent(GameObject buildingObject, string buildingId, int level, Vector2Int primaryCell)
+        {
+            BuildingObject = buildingObject;
+            BuildingId = buildingId;
+            Level = level;
+            PrimaryCell = primaryCell;
+        }
+    }
+
+    // -------------------------------------------------------------------
+    // S5: M5_TuanziAI Decoupled Lifecycle Events
+    // -------------------------------------------------------------------
+
+    /// <summary>Published by M5_TuanziAI when a Tuanzi changes profession/job role and accessories.</summary>
+    public readonly struct TuanziProfessionChangedEvent
+    {
+        public readonly GameObject TuanziObject;
+        public readonly string OldProfessionId;
+        public readonly string NewProfessionId;
+        public readonly GameObject WorkplaceBuildingObject;
+
+        public TuanziProfessionChangedEvent(
+            GameObject tuanziObject,
+            string oldProfessionId,
+            string newProfessionId,
+            GameObject workplaceBuildingObject)
+        {
+            TuanziObject = tuanziObject;
+            OldProfessionId = oldProfessionId;
+            NewProfessionId = newProfessionId;
+            WorkplaceBuildingObject = workplaceBuildingObject;
+        }
+    }
+
+    /// <summary>Published by M5_TuanziAI when a Tuanzi's autonomous AI state changes.</summary>
+    public readonly struct TuanziAIStateChangedEvent
+    {
+        public readonly GameObject TuanziObject;
+        public readonly string OldState;
+        public readonly string NewState;
+        public readonly string Reason;
+
+        public TuanziAIStateChangedEvent(GameObject tuanziObject, string oldState, string newState, string reason)
+        {
+            TuanziObject = tuanziObject;
+            OldState = oldState;
+            NewState = newState;
+            Reason = reason;
+        }
+    }
+
+    /// <summary>Published by M5_TuanziAI when a Tuanzi displays a 3D mood/quip bubble.</summary>
+    public readonly struct TuanziQuipEvent
+    {
+        public readonly GameObject TuanziObject;
+        public readonly string QuipText;
+        public readonly int ExpressionIndex;
+        public readonly string StateName;
+
+        public TuanziQuipEvent(GameObject tuanziObject, string quipText, int expressionIndex, string stateName)
+        {
+            TuanziObject = tuanziObject;
+            QuipText = quipText;
+            ExpressionIndex = expressionIndex;
+            StateName = stateName;
+        }
+    }
 }
