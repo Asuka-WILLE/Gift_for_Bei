@@ -1,0 +1,23 @@
+{
+    "name": "TuanTuanTown.Editor",
+    "rootNamespace": "TuanTuanTown.Editor",
+    "references": [
+        "TuanTuanTown.Core",
+        "TuanTuanTown.Camera",
+        "TuanTuanTown.TuanziVisual",
+        "TuanTuanTown.Sandbox.S1",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

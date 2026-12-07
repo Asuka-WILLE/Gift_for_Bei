@@ -1,0 +1,18 @@
+{
+    "name": "TuanTuanTown.WorldLoop",
+    "rootNamespace": "TuanTuanTown.WorldLoop",
+    "references": [
+        "TuanTuanTown.Core",
+        "TuanTuanTown.TuanziAI",
+        "TuanTuanTown.EconomyProd"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
