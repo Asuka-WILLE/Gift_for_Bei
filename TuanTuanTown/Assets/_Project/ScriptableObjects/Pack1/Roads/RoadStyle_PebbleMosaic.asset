@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8d0e3d983db09145ac5cafd76709d9f, type: 3}
+  m_Name: RoadStyle_PebbleMosaic
+  m_EditorClassIdentifier: 
+  styleId: PebbleMosaic
+  displayName: "\u7CD6\u679C\u5F69\u77F3\u82B1"
+  speedBonusRatio: 0.35
+  straightPrefab: {fileID: 2671992687117534242, guid: ce0c9e0fc2a27ec46825a2c456c0bd09, type: 3}
+  cornerPrefab: {fileID: 986881449810047060, guid: 2c8715c46e0c38d43a17c947fd5958d9, type: 3}
+  tPrefab: {fileID: 4605761158628223168, guid: 78dfb1a25fa7b734fbcbecbf768c597c, type: 3}
+  crossPrefab: {fileID: 3594316618534263733, guid: 98406d99a3288274ab6fe55c7e2affac, type: 3}
+  endPrefab: {fileID: 4248345043434151636, guid: cecbf4892ca4ff143adb6da6dcdfb1f8, type: 3}

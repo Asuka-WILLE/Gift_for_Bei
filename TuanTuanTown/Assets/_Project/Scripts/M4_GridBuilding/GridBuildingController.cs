@@ -1,0 +1,1219 @@
+using System;
+using System.Collections.Generic;
+using TuanTuanTown.Core;
+using UnityEngine;
+
+namespace TuanTuanTown.GridBuilding
+{
+    /// <summary>
+    /// Core orchestrator of M4_GridBuilding:
+    ///   - Manages the dual-precision 2.0m primary / 1.0m sub-grid occupancy layer
+    ///   - Drives ghost placement preview (Green/Red), R-key 90 deg rotation, placement,
+    ///     in-place Lv1->Lv4 upgrades, A/B/C/D style switching, free relocation, and demolition
+    ///   - Drives 10-style 4-neighbor bitmask road auto-tiling + incremental NavMesh updates
+    ///   - Strictly decoupled via M0_Core EventBus and ISaveable
+    /// </summary>
+    [DisallowMultipleComponent]
+    public class GridBuildingController : MonoBehaviour, ISaveable
+    {
+        [Header("Catalog & References")]
+        [SerializeField] private GridBuildingCatalogSO catalog;
+        [SerializeField] private UnityEngine.Camera raycastCamera;
+        [SerializeField] private TownNavMeshManager navMeshManager;
+        [SerializeField] private PlacementPreviewController previewController;
+        [SerializeField] private TownGroundPaintController groundPaintController;
+
+        [Header("Scene Containers")]
+        [SerializeField] private Transform buildingsContainer;
+        [SerializeField] private Transform roadsContainer;
+        [SerializeField] private Transform decorationsContainer;
+
+        private TownGridData _grid;
+        private int _nextInstanceId = 1;
+
+        private readonly Dictionary<int, PlacedBuildingInstance> _buildings = new Dictionary<int, PlacedBuildingInstance>();
+        private readonly Dictionary<Vector2Int, PlacedRoadInstance> _roads = new Dictionary<Vector2Int, PlacedRoadInstance>();
+        private readonly Dictionary<int, PlacedDecorInstance> _decorations = new Dictionary<int, PlacedDecorInstance>();
+
+        // Active tool state
+        private BuildToolMode _mode = BuildToolMode.None;
+        private BuildingDefinitionSO _activeBuildingDef;
+        private int _activePlaceLevel = 1;
+        private int _activePlaceVariant = 0;
+        private RoadStyleDefinitionSO _activeRoadStyle;
+        private DecorDefinitionSO _activeDecorDef;
+        private GroundMaterialEntry _activeGroundMaterial;
+        private int _groundBrushSize = 1;
+        private int _previewRotationSteps;
+        private PlacedBuildingInstance _selectedBuilding;
+        private PlacedBuildingInstance _relocatingBuilding;
+
+        // Input tracking (avoids hijacking camera right-drag pan or UI clicks)
+        private bool _isPaintingRoads;
+        private Vector2Int _lastPaintedRoadCell = new Vector2Int(int.MinValue, int.MinValue);
+        private bool _isPaintingGround;
+        private Vector2Int _lastPaintedGroundCell = new Vector2Int(int.MinValue, int.MinValue);
+        private Vector3 _rightDownPos;
+        private bool _rightMouseTracking;
+
+        public Func<Vector2, bool> PointerOverUIChecker { get; set; }
+        public bool InputEnabled { get; set; } = true;
+
+        public GridBuildingCatalogSO Catalog => catalog;
+        public TownGridData Grid => _grid;
+        public TownNavMeshManager NavMeshManager => navMeshManager;
+        public PlacementPreviewController PreviewController => previewController;
+        public TownGroundPaintController GroundPaintController => groundPaintController;
+        public BuildToolMode CurrentMode => _mode;
+        public int PreviewRotationSteps => _previewRotationSteps;
+        public PlacedBuildingInstance SelectedBuilding => _selectedBuilding;
+        public PlacedBuildingInstance RelocatingBuilding => _relocatingBuilding;
+        public BuildingDefinitionSO ActiveBuildingDef => _activeBuildingDef;
+        public RoadStyleDefinitionSO ActiveRoadStyle => _activeRoadStyle;
+        public DecorDefinitionSO ActiveDecorDef => _activeDecorDef;
+        public GroundMaterialEntry ActiveGroundMaterial => _activeGroundMaterial;
+        public int GroundBrushSize { get => _groundBrushSize; set => _groundBrushSize = Mathf.Clamp(value, 1, 3); }
+        public int ActivePlaceLevel { get => _activePlaceLevel; set => _activePlaceLevel = Mathf.Clamp(value, 1, 4); }
+        public int ActivePlaceVariant { get => _activePlaceVariant; set => _activePlaceVariant = Mathf.Clamp(value, 0, 3); }
+
+        public int BuildingCount => _buildings.Count;
+        public int RoadCount => _roads.Count;
+        public int DecorCount => _decorations.Count;
+
+        public string SaveKey => "M4_GridBuilding";
+
+        private static readonly Vector2Int[] CardinalOffsets =
+        {
+            new Vector2Int(0, 1),  // North (+Z)
+            new Vector2Int(1, 0),  // East (+X)
+            new Vector2Int(0, -1), // South (-Z)
+            new Vector2Int(-1, 0)  // West (-X)
+        };
+
+        private static readonly RoadNeighborMask[] CardinalBits =
+        {
+            RoadNeighborMask.North,
+            RoadNeighborMask.East,
+            RoadNeighborMask.South,
+            RoadNeighborMask.West
+        };
+
+        private void Awake()
+        {
+            EnsureInitialized();
+        }
+
+        public void EnsureInitialized()
+        {
+            if (_grid == null)
+            {
+                var cfg = catalog != null ? catalog.config : null;
+                int pw = cfg != null ? cfg.primaryGridWidth : GridConstants.DefaultPrimaryWidth;
+                int ph = cfg != null ? cfg.primaryGridHeight : GridConstants.DefaultPrimaryHeight;
+                Vector3 org = cfg != null ? cfg.gridOrigin : new Vector3(-28f, 0f, -28f);
+                _grid = new TownGridData(pw, ph, org);
+                RehydrateFromHierarchy();
+            }
+
+            if (raycastCamera == null) raycastCamera = UnityEngine.Camera.main;
+            EnsureContainers();
+
+            if (navMeshManager == null)
+            {
+                navMeshManager = GetComponentInChildren<TownNavMeshManager>();
+                if (navMeshManager == null) navMeshManager = gameObject.AddComponent<TownNavMeshManager>();
+            }
+            navMeshManager.Initialize(navMeshManager.Surface, catalog != null ? catalog.config : null);
+
+            if (previewController == null)
+            {
+                previewController = GetComponentInChildren<PlacementPreviewController>();
+                if (previewController == null) previewController = gameObject.AddComponent<PlacementPreviewController>();
+            }
+            previewController.Initialize(catalog != null ? catalog.config : null);
+
+            if (groundPaintController == null)
+            {
+                groundPaintController = GetComponentInChildren<TownGroundPaintController>();
+                if (groundPaintController == null) groundPaintController = gameObject.AddComponent<TownGroundPaintController>();
+            }
+            if (catalog != null) catalog.EnsureDefaultGroundMaterials();
+            groundPaintController.Initialize(null, catalog != null ? catalog.config : null);
+        }
+
+        private void RehydrateFromHierarchy()
+        {
+            _buildings.Clear();
+            _roads.Clear();
+            _decorations.Clear();
+            _grid.ClearAll();
+            int maxId = 0;
+
+            var cfg = catalog != null ? catalog.config : null;
+
+            foreach (var b in GetComponentsInChildren<PlacedBuildingInstance>(true))
+            {
+                if (b == null || b.Definition == null) continue;
+                int id = b.InstanceId > 0 ? b.InstanceId : ++maxId;
+                if (id > maxId) maxId = id;
+                b.RehydrateRuntime(id, cfg, OnBuildingConstructionFinished);
+                _buildings[id] = b;
+                _grid.OccupyPrimary(b.PrimaryOrigin, b.RotatedPrimarySize, GridOccupantKind.Building, id);
+            }
+
+            foreach (var r in GetComponentsInChildren<PlacedRoadInstance>(true))
+            {
+                if (r == null || r.Style == null) continue;
+                int id = r.InstanceId > 0 ? r.InstanceId : ++maxId;
+                if (id > maxId) maxId = id;
+                r.RehydrateRuntime(id);
+                _roads[r.PrimaryCell] = r;
+                _grid.OccupyPrimary(r.PrimaryCell, Vector2Int.one, GridOccupantKind.Road, id);
+            }
+
+            foreach (var d in GetComponentsInChildren<PlacedDecorInstance>(true))
+            {
+                if (d == null || d.Definition == null) continue;
+                int id = d.InstanceId > 0 ? d.InstanceId : ++maxId;
+                if (id > maxId) maxId = id;
+                d.RehydrateRuntime(id);
+                _decorations[id] = d;
+                _grid.OccupySubRect(d.SubOrigin, d.RotatedSubSize, GridOccupantKind.Decor, id, asRoadOverlay: d.Definition.allowOverRoad);
+            }
+
+            _nextInstanceId = Mathf.Max(_nextInstanceId, maxId + 1);
+        }
+
+        private void EnsureContainers()
+        {
+            if (buildingsContainer == null)
+            {
+                var go = new GameObject("Placed_Buildings");
+                go.transform.SetParent(transform, false);
+                buildingsContainer = go.transform;
+            }
+            if (roadsContainer == null)
+            {
+                var go = new GameObject("Placed_Roads");
+                go.transform.SetParent(transform, false);
+                roadsContainer = go.transform;
+            }
+            if (decorationsContainer == null)
+            {
+                var go = new GameObject("Placed_Decorations");
+                go.transform.SetParent(transform, false);
+                decorationsContainer = go.transform;
+            }
+        }
+
+        public void SetCatalog(GridBuildingCatalogSO newCatalog)
+        {
+            catalog = newCatalog;
+            _grid = null;
+            EnsureInitialized();
+        }
+
+        // -------------------------------------------------------------------
+        // Mode Switching API
+        // -------------------------------------------------------------------
+        public void EnterPlaceBuildingMode(string buildingId, int level = 1, int variant = 0)
+        {
+            EnsureInitialized();
+            var def = catalog != null ? catalog.FindBuilding(buildingId) : null;
+            if (def == null) return;
+
+            CancelActiveRelocation();
+            SelectBuilding(null);
+            _mode = BuildToolMode.PlaceBuilding;
+            _activeBuildingDef = def;
+            _activePlaceLevel = Mathf.Clamp(level, 1, 4);
+            _activePlaceVariant = Mathf.Clamp(variant, 0, 3);
+            PublishModeChanged();
+        }
+
+        public void EnterPlaceRoadMode(string styleId)
+        {
+            EnsureInitialized();
+            var style = catalog != null ? catalog.FindRoadStyle(styleId) : null;
+            if (style == null) return;
+
+            CancelActiveRelocation();
+            SelectBuilding(null);
+            _mode = BuildToolMode.PlaceRoad;
+            _activeRoadStyle = style;
+            PublishModeChanged();
+        }
+
+        public void EnterEraseRoadMode()
+        {
+            EnsureInitialized();
+            CancelActiveRelocation();
+            SelectBuilding(null);
+            _mode = BuildToolMode.EraseRoad;
+            PublishModeChanged();
+        }
+
+        public void EnterPlaceDecorMode(string decorId)
+        {
+            EnsureInitialized();
+            var def = catalog != null ? catalog.FindDecoration(decorId) : null;
+            if (def == null) return;
+
+            CancelActiveRelocation();
+            SelectBuilding(null);
+            _mode = BuildToolMode.PlaceDecor;
+            _activeDecorDef = def;
+            PublishModeChanged();
+        }
+
+        public void EnterRelocateMode(PlacedBuildingInstance building)
+        {
+            EnsureInitialized();
+            if (building == null) return;
+            CancelActiveRelocation();
+            SelectBuilding(building);
+            _relocatingBuilding = building;
+            _relocatingBuilding.SetHiddenForRelocation(true);
+            _previewRotationSteps = building.RotationSteps;
+            _mode = BuildToolMode.Relocate;
+            PublishModeChanged();
+        }
+
+        public void EnterDemolishMode()
+        {
+            EnsureInitialized();
+            CancelActiveRelocation();
+            SelectBuilding(null);
+            _mode = BuildToolMode.Demolish;
+            PublishModeChanged();
+        }
+
+        public void EnterPaintGroundMode(string groundId)
+        {
+            EnsureInitialized();
+            var entry = catalog != null ? catalog.FindGroundMaterial(groundId) : null;
+            if (entry == null) return;
+
+            CancelActiveRelocation();
+            SelectBuilding(null);
+            _mode = BuildToolMode.PaintGround;
+            _activeGroundMaterial = entry;
+            PublishModeChanged();
+        }
+
+        public void SetGroundBrushSize(int size)
+        {
+            _groundBrushSize = Mathf.Clamp(size, 1, 3);
+        }
+
+        public void ExitBuildMode()
+        {
+            CancelActiveRelocation();
+            _mode = BuildToolMode.None;
+            _isPaintingRoads = false;
+            _lastPaintedRoadCell = new Vector2Int(int.MinValue, int.MinValue);
+            _isPaintingGround = false;
+            _lastPaintedGroundCell = new Vector2Int(int.MinValue, int.MinValue);
+            if (previewController != null) previewController.Hide();
+            PublishModeChanged();
+        }
+
+        public void SelectBuilding(PlacedBuildingInstance building)
+        {
+            if (_selectedBuilding == building) return;
+            if (_selectedBuilding != null) _selectedBuilding.SetSelected(false);
+            _selectedBuilding = building;
+            if (_selectedBuilding != null) _selectedBuilding.SetSelected(true);
+        }
+
+        public void RotatePreview90()
+        {
+            if (_mode == BuildToolMode.None && _selectedBuilding != null)
+            {
+                int nextRot = GridMath.NormalizeRotationSteps(_selectedBuilding.RotationSteps + 1);
+                Vector2Int rotatedSize = GridMath.GetRotatedSize(_selectedBuilding.Definition.primaryFootprint, nextRot);
+                if (_grid.CanPlaceBuilding(_selectedBuilding.PrimaryOrigin, rotatedSize, _selectedBuilding.InstanceId, out _))
+                {
+                    TryRelocateBuilding(_selectedBuilding, _selectedBuilding.PrimaryOrigin, nextRot, out _);
+                }
+                return;
+            }
+            _previewRotationSteps = GridMath.NormalizeRotationSteps(_previewRotationSteps + 1);
+        }
+
+        private void CancelActiveRelocation()
+        {
+            if (_relocatingBuilding != null)
+            {
+                _relocatingBuilding.SetHiddenForRelocation(false);
+                _relocatingBuilding = null;
+            }
+        }
+
+        private void PublishModeChanged()
+        {
+            EventBus.Publish(new BuildModeChangedEvent(_mode != BuildToolMode.None, _mode.ToString()));
+        }
+
+        // -------------------------------------------------------------------
+        // Core Building / Road / Decor Operations (Public + Testable)
+        // -------------------------------------------------------------------
+        public bool TryPlaceBuilding(
+            string buildingId,
+            int level,
+            int variantIndex,
+            Vector2Int primaryOrigin,
+            int rotationSteps,
+            bool startUnderConstruction,
+            out PlacedBuildingInstance placed,
+            out PlacementFailReason failReason)
+        {
+            EnsureInitialized();
+            placed = null;
+            var def = catalog != null ? catalog.FindBuilding(buildingId) : null;
+            if (def == null)
+            {
+                failReason = PlacementFailReason.MissingCatalog;
+                return false;
+            }
+
+            int normRot = GridMath.NormalizeRotationSteps(rotationSteps);
+            Vector2Int rotSize = GridMath.GetRotatedSize(def.primaryFootprint, normRot);
+            if (!_grid.CanPlaceBuilding(primaryOrigin, rotSize, 0, out failReason))
+            {
+                return false;
+            }
+
+            int id = _nextInstanceId++;
+            Vector3 worldCenter = _grid.GetPrimaryFootprintWorldCenter(primaryOrigin, rotSize);
+            var go = new GameObject($"Building_{def.buildingId}_{id}");
+            go.transform.SetParent(buildingsContainer, false);
+
+            placed = go.AddComponent<PlacedBuildingInstance>();
+            placed.Initialize(
+                id, def, primaryOrigin, normRot, level, variantIndex,
+                worldCenter, startUnderConstruction, catalog != null ? catalog.config : null,
+                OnBuildingConstructionFinished);
+
+            _buildings[id] = placed;
+            _grid.OccupyPrimary(primaryOrigin, rotSize, GridOccupantKind.Building, id);
+            navMeshManager.RequestIncrementalUpdate();
+
+            EventBus.Publish(new BuildingPlacedEvent(go, def.buildingId, placed.CurrentLevel, placed.CurrentVariant, primaryOrigin, normRot));
+            return true;
+        }
+
+        public bool TryUpgradeBuilding(PlacedBuildingInstance building, int targetLevel, bool withConstructionFence)
+        {
+            if (building == null) return false;
+            int oldLv = building.CurrentLevel;
+            int clampedTarget = Mathf.Clamp(targetLevel, 1, 4);
+            if (!building.SetLevelAndVariant(clampedTarget, building.CurrentVariant, withConstructionFence, catalog != null ? catalog.config : null))
+            {
+                return false;
+            }
+            EventBus.Publish(new BuildingUpgradedEvent(building.gameObject, building.Definition.buildingId, oldLv, clampedTarget, building.CurrentVariant));
+            return true;
+        }
+
+        public bool TrySetBuildingVariant(PlacedBuildingInstance building, int variantIndex)
+        {
+            if (building == null) return false;
+            int oldVar = building.CurrentVariant;
+            int clampedVar = Mathf.Clamp(variantIndex, 0, 3);
+            if (!building.SetLevelAndVariant(building.CurrentLevel, clampedVar, withConstructionFence: false, catalog != null ? catalog.config : null))
+            {
+                return false;
+            }
+            EventBus.Publish(new BuildingVariantChangedEvent(building.gameObject, building.Definition.buildingId, building.CurrentLevel, oldVar, clampedVar));
+            return true;
+        }
+
+        public bool TryRelocateBuilding(PlacedBuildingInstance building, Vector2Int newPrimaryOrigin, int newRotationSteps, out PlacementFailReason failReason)
+        {
+            EnsureInitialized();
+            if (building == null || building.Definition == null)
+            {
+                failReason = PlacementFailReason.MissingCatalog;
+                return false;
+            }
+
+            int normRot = GridMath.NormalizeRotationSteps(newRotationSteps);
+            Vector2Int rotSize = GridMath.GetRotatedSize(building.Definition.primaryFootprint, normRot);
+            if (!_grid.CanPlaceBuilding(newPrimaryOrigin, rotSize, building.InstanceId, out failReason))
+            {
+                return false;
+            }
+
+            Vector2Int oldOrigin = building.PrimaryOrigin;
+            _grid.ClearInstance(building.InstanceId);
+            _grid.OccupyPrimary(newPrimaryOrigin, rotSize, GridOccupantKind.Building, building.InstanceId);
+
+            Vector3 newCenter = _grid.GetPrimaryFootprintWorldCenter(newPrimaryOrigin, rotSize);
+            building.SetHiddenForRelocation(false);
+            building.UpdatePlacement(newPrimaryOrigin, normRot, newCenter);
+            navMeshManager.RequestIncrementalUpdate();
+
+            EventBus.Publish(new BuildingRelocatedEvent(building.gameObject, building.Definition.buildingId, oldOrigin, newPrimaryOrigin, normRot));
+            return true;
+        }
+
+        public bool TryDemolishBuilding(PlacedBuildingInstance building)
+        {
+            if (building == null) return false;
+            EnsureInitialized();
+            if (_selectedBuilding == building) SelectBuilding(null);
+            if (_relocatingBuilding == building) _relocatingBuilding = null;
+
+            string bId = building.Definition != null ? building.Definition.buildingId : building.name;
+            Vector2Int cell = building.PrimaryOrigin;
+            int id = building.InstanceId;
+
+            _grid.ClearInstance(id);
+            _buildings.Remove(id);
+
+            if (Application.isPlaying) Destroy(building.gameObject);
+            else DestroyImmediate(building.gameObject);
+
+            navMeshManager.RequestIncrementalUpdate();
+            EventBus.Publish(new BuildingDemolishedEvent(null, bId, cell));
+            return true;
+        }
+
+        public bool TryPaintRoad(Vector2Int primaryCell, string styleId, out PlacementFailReason failReason)
+        {
+            EnsureInitialized();
+            var style = catalog != null ? catalog.FindRoadStyle(styleId) : null;
+            if (style == null)
+            {
+                failReason = PlacementFailReason.MissingCatalog;
+                return false;
+            }
+
+            if (!_grid.CanPlaceRoad(primaryCell, out failReason))
+            {
+                return false;
+            }
+
+            if (_roads.TryGetValue(primaryCell, out var existing))
+            {
+                if (existing.Style == style)
+                {
+                    failReason = PlacementFailReason.NoChange;
+                    return false;
+                }
+                existing.Initialize(existing.InstanceId, primaryCell, existing.transform.position, style);
+            }
+            else
+            {
+                int id = _nextInstanceId++;
+                Vector3 center = _grid.GetPrimaryFootprintWorldCenter(primaryCell, Vector2Int.one);
+                var go = new GameObject($"Road_{primaryCell.x}_{primaryCell.y}");
+                go.transform.SetParent(roadsContainer, false);
+                var road = go.AddComponent<PlacedRoadInstance>();
+                road.Initialize(id, primaryCell, center, style);
+                _roads[primaryCell] = road;
+                _grid.OccupyPrimary(primaryCell, Vector2Int.one, GridOccupantKind.Road, id);
+            }
+
+            RefreshRoadAndNeighbors(primaryCell);
+            navMeshManager.RequestIncrementalUpdate();
+            EventBus.Publish(new RoadNetworkChangedEvent(primaryCell, style.styleId, true));
+            failReason = PlacementFailReason.None;
+            return true;
+        }
+
+        public bool TryEraseRoad(Vector2Int primaryCell)
+        {
+            EnsureInitialized();
+            if (!_roads.TryGetValue(primaryCell, out var existing)) return false;
+
+            string styleId = existing.Style != null ? existing.Style.styleId : "";
+            _grid.ClearInstance(existing.InstanceId);
+            _roads.Remove(primaryCell);
+
+            if (Application.isPlaying) Destroy(existing.gameObject);
+            else DestroyImmediate(existing.gameObject);
+
+            RefreshRoadNeighborsOnly(primaryCell);
+            navMeshManager.RequestIncrementalUpdate();
+            EventBus.Publish(new RoadNetworkChangedEvent(primaryCell, styleId, false));
+            return true;
+        }
+
+        public bool TryPlaceDecor(
+            string decorId,
+            Vector2Int subOrigin,
+            int rotationSteps,
+            out PlacedDecorInstance placed,
+            out PlacementFailReason failReason)
+        {
+            EnsureInitialized();
+            placed = null;
+            var def = catalog != null ? catalog.FindDecoration(decorId) : null;
+            if (def == null)
+            {
+                failReason = PlacementFailReason.MissingCatalog;
+                return false;
+            }
+
+            int normRot = GridMath.NormalizeRotationSteps(rotationSteps);
+            Vector2Int rotSubSize = GridMath.GetRotatedSize(def.subFootprint, normRot);
+            if (!_grid.CanPlaceDecor(subOrigin, rotSubSize, def.allowOverRoad, 0, out failReason))
+            {
+                return false;
+            }
+
+            int id = _nextInstanceId++;
+            Vector3 worldCenter = _grid.GetSubFootprintWorldCenter(subOrigin, rotSubSize);
+            var go = new GameObject($"Decor_{def.decorId}_{id}");
+            go.transform.SetParent(decorationsContainer, false);
+
+            placed = go.AddComponent<PlacedDecorInstance>();
+            placed.Initialize(id, def, subOrigin, normRot, worldCenter);
+
+            _decorations[id] = placed;
+            _grid.OccupySubRect(subOrigin, rotSubSize, GridOccupantKind.Decor, id, asRoadOverlay: def.allowOverRoad);
+
+            if (def.blocksNavigation)
+            {
+                navMeshManager.RequestIncrementalUpdate();
+            }
+
+            EventBus.Publish(new DecorChangedEvent(go, def.decorId, subOrigin, true));
+            return true;
+        }
+
+        public bool TryRemoveDecor(PlacedDecorInstance decor)
+        {
+            if (decor == null) return false;
+            EnsureInitialized();
+            string dId = decor.Definition != null ? decor.Definition.decorId : decor.name;
+            Vector2Int cell = decor.SubOrigin;
+            bool blockedNav = decor.Definition != null && decor.Definition.blocksNavigation;
+
+            _grid.ClearInstance(decor.InstanceId);
+            _decorations.Remove(decor.InstanceId);
+
+            if (Application.isPlaying) Destroy(decor.gameObject);
+            else DestroyImmediate(decor.gameObject);
+
+            if (blockedNav) navMeshManager.RequestIncrementalUpdate();
+            EventBus.Publish(new DecorChangedEvent(null, dId, cell, false));
+            return true;
+        }
+
+        public void ClearAll(bool rebuildNavMesh = true)
+        {
+            EnsureInitialized();
+            CancelActiveRelocation();
+            SelectBuilding(null);
+
+            foreach (var kv in _buildings)
+            {
+                if (kv.Value != null)
+                {
+                    if (Application.isPlaying) Destroy(kv.Value.gameObject);
+                    else DestroyImmediate(kv.Value.gameObject);
+                }
+            }
+            foreach (var kv in _roads)
+            {
+                if (kv.Value != null)
+                {
+                    if (Application.isPlaying) Destroy(kv.Value.gameObject);
+                    else DestroyImmediate(kv.Value.gameObject);
+                }
+            }
+            foreach (var kv in _decorations)
+            {
+                if (kv.Value != null)
+                {
+                    if (Application.isPlaying) Destroy(kv.Value.gameObject);
+                    else DestroyImmediate(kv.Value.gameObject);
+                }
+            }
+
+            _buildings.Clear();
+            _roads.Clear();
+            _decorations.Clear();
+            _grid.ClearAll();
+
+            if (rebuildNavMesh) navMeshManager.RequestIncrementalUpdate();
+        }
+
+        public bool TryPaintGroundBrush(Vector2Int centerPrimaryCell, string groundId, int brushSize = 1)
+        {
+            EnsureInitialized();
+            if (groundPaintController == null || catalog == null) return false;
+            var entry = catalog.FindGroundMaterial(groundId);
+            if (entry == null) return false;
+
+            int changed = groundPaintController.PaintBrush(centerPrimaryCell, brushSize, (byte)Mathf.Clamp(entry.shaderIndex, 0, 255));
+            if (changed > 0)
+            {
+                EventBus.Publish(new GroundMaterialChangedEvent(centerPrimaryCell, entry.groundId, Mathf.Clamp(brushSize, 1, 3), filledAll: false));
+                return true;
+            }
+            return false;
+        }
+
+        public bool TryFillGroundRect(Vector2Int origin, Vector2Int size, string groundId)
+        {
+            EnsureInitialized();
+            if (groundPaintController == null || catalog == null) return false;
+            var entry = catalog.FindGroundMaterial(groundId);
+            if (entry == null) return false;
+
+            groundPaintController.FillRect(origin, size, (byte)Mathf.Clamp(entry.shaderIndex, 0, 255));
+            return true;
+        }
+
+        public bool TryFillAllGround(string groundId)
+        {
+            EnsureInitialized();
+            if (groundPaintController == null || catalog == null) return false;
+            var entry = catalog.FindGroundMaterial(groundId);
+            if (entry == null) return false;
+
+            groundPaintController.FillAll((byte)Mathf.Clamp(entry.shaderIndex, 0, 255));
+            EventBus.Publish(new GroundMaterialChangedEvent(Vector2Int.zero, entry.groundId, _grid.PrimaryWidth, filledAll: true));
+            return true;
+        }
+
+        public void ResetGroundToDefault()
+        {
+            EnsureInitialized();
+            if (groundPaintController == null) return;
+            groundPaintController.ResetToDefault();
+            EventBus.Publish(new GroundMaterialChangedEvent(Vector2Int.zero, "PastelMeadow", _grid.PrimaryWidth, filledAll: true));
+        }
+
+        public void SetBuildGridVisible(bool visible)
+        {
+            EnsureInitialized();
+            if (groundPaintController != null) groundPaintController.SetGridVisible(visible);
+        }
+
+        public PlacedRoadInstance GetRoadAt(Vector2Int primaryCell)
+        {
+            _roads.TryGetValue(primaryCell, out var road);
+            return road;
+        }
+
+        public IEnumerable<PlacedBuildingInstance> GetAllBuildings() => _buildings.Values;
+        public IEnumerable<PlacedRoadInstance> GetAllRoads() => _roads.Values;
+        public IEnumerable<PlacedDecorInstance> GetAllDecorations() => _decorations.Values;
+
+        private void RefreshRoadAndNeighbors(Vector2Int cell)
+        {
+            UpdateRoadTileVisual(cell);
+            RefreshRoadNeighborsOnly(cell);
+        }
+
+        private void RefreshRoadNeighborsOnly(Vector2Int cell)
+        {
+            for (int i = 0; i < CardinalOffsets.Length; i++)
+            {
+                UpdateRoadTileVisual(cell + CardinalOffsets[i]);
+            }
+        }
+
+        private void UpdateRoadTileVisual(Vector2Int cell)
+        {
+            if (!_roads.TryGetValue(cell, out var road) || road == null) return;
+            RoadNeighborMask mask = ComputeNeighborMask(cell);
+            var match = RoadAutoTiler.Resolve(mask, catalog != null ? catalog.config : null);
+            road.ApplyTile(road.Style, match.Shape, match.YawDegrees);
+        }
+
+        public RoadNeighborMask ComputeNeighborMask(Vector2Int cell)
+        {
+            RoadNeighborMask mask = RoadNeighborMask.None;
+            for (int i = 0; i < CardinalOffsets.Length; i++)
+            {
+                if (_roads.ContainsKey(cell + CardinalOffsets[i]))
+                {
+                    mask |= CardinalBits[i];
+                }
+            }
+            return mask;
+        }
+
+        private void OnBuildingConstructionFinished(PlacedBuildingInstance b)
+        {
+            navMeshManager.RequestIncrementalUpdate();
+        }
+
+        // -------------------------------------------------------------------
+        // Interactive Update Loop
+        // -------------------------------------------------------------------
+        private void Update()
+        {
+            if (!Application.isPlaying || !InputEnabled) return;
+            EnsureInitialized();
+
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (_mode != BuildToolMode.None) ExitBuildMode();
+                else SelectBuilding(null);
+                return;
+            }
+
+            if (Input.GetKeyDown(KeyCode.R))
+            {
+                RotatePreview90();
+            }
+
+            HandleShortRightClickCancel();
+
+            bool overUi = IsPointerOverUi();
+            if (overUi)
+            {
+                if (previewController != null) previewController.Hide();
+                if (Input.GetMouseButtonUp(0))
+                {
+                    _isPaintingRoads = false;
+                    _isPaintingGround = false;
+                }
+                return;
+            }
+
+            if (!TryGetMouseGroundPoint(out Vector3 groundPoint))
+            {
+                if (previewController != null) previewController.Hide();
+                return;
+            }
+
+            switch (_mode)
+            {
+                case BuildToolMode.PlaceBuilding:
+                    UpdatePlaceBuildingPreviewAndClick(groundPoint);
+                    break;
+                case BuildToolMode.Relocate:
+                    UpdateRelocatePreviewAndClick(groundPoint);
+                    break;
+                case BuildToolMode.PlaceRoad:
+                    UpdatePlaceRoadPreviewAndDrag(groundPoint);
+                    break;
+                case BuildToolMode.EraseRoad:
+                    UpdateEraseRoadClick(groundPoint);
+                    break;
+                case BuildToolMode.PlaceDecor:
+                    UpdatePlaceDecorPreviewAndClick(groundPoint);
+                    break;
+                case BuildToolMode.Demolish:
+                    UpdateDemolishClick();
+                    break;
+                case BuildToolMode.PaintGround:
+                    UpdatePaintGroundPreviewAndDrag(groundPoint);
+                    break;
+                case BuildToolMode.None:
+                default:
+                    if (previewController != null) previewController.Hide();
+                    UpdateIdleSelectionClick();
+                    break;
+            }
+        }
+
+        private void UpdatePlaceBuildingPreviewAndClick(Vector3 groundPoint)
+        {
+            if (_activeBuildingDef == null) { previewController.Hide(); return; }
+            Vector2Int rotSize = GridMath.GetRotatedSize(_activeBuildingDef.primaryFootprint, _previewRotationSteps);
+            Vector2Int origin = _grid.WorldToPrimaryOriginForCenter(groundPoint, rotSize);
+            Vector3 center = _grid.GetPrimaryFootprintWorldCenter(origin, rotSize);
+            bool valid = _grid.CanPlaceBuilding(origin, rotSize, 0, out _);
+
+            var previewPrefab = _activeBuildingDef.GetPrefab(_activePlaceLevel, _activePlaceVariant);
+            previewController.Show(
+                previewPrefab,
+                _activeBuildingDef.meshYawOffset,
+                center,
+                _previewRotationSteps,
+                new Vector2(_activeBuildingDef.primaryFootprint.x * GridConstants.PrimaryCellSize, _activeBuildingDef.primaryFootprint.y * GridConstants.PrimaryCellSize),
+                valid,
+                showFrontArrow: true);
+
+            if (Input.GetMouseButtonDown(0) && valid)
+            {
+                if (TryPlaceBuilding(_activeBuildingDef.buildingId, _activePlaceLevel, _activePlaceVariant, origin, _previewRotationSteps, startUnderConstruction: true, out var placed, out _))
+                {
+                    SelectBuilding(placed);
+                }
+            }
+        }
+
+        private void UpdateRelocatePreviewAndClick(Vector3 groundPoint)
+        {
+            if (_relocatingBuilding == null || _relocatingBuilding.Definition == null)
+            {
+                ExitBuildMode();
+                return;
+            }
+
+            var def = _relocatingBuilding.Definition;
+            Vector2Int rotSize = GridMath.GetRotatedSize(def.primaryFootprint, _previewRotationSteps);
+            Vector2Int origin = _grid.WorldToPrimaryOriginForCenter(groundPoint, rotSize);
+            Vector3 center = _grid.GetPrimaryFootprintWorldCenter(origin, rotSize);
+            bool valid = _grid.CanPlaceBuilding(origin, rotSize, _relocatingBuilding.InstanceId, out _);
+
+            var previewPrefab = def.GetPrefab(_relocatingBuilding.CurrentLevel, _relocatingBuilding.CurrentVariant);
+            previewController.Show(
+                previewPrefab,
+                def.meshYawOffset,
+                center,
+                _previewRotationSteps,
+                new Vector2(def.primaryFootprint.x * GridConstants.PrimaryCellSize, def.primaryFootprint.y * GridConstants.PrimaryCellSize),
+                valid,
+                showFrontArrow: true);
+
+            if (Input.GetMouseButtonDown(0) && valid)
+            {
+                var moved = _relocatingBuilding;
+                _relocatingBuilding = null;
+                TryRelocateBuilding(moved, origin, _previewRotationSteps, out _);
+                _mode = BuildToolMode.None;
+                previewController.Hide();
+                SelectBuilding(moved);
+                PublishModeChanged();
+            }
+        }
+
+        private void UpdatePlaceRoadPreviewAndDrag(Vector3 groundPoint)
+        {
+            if (_activeRoadStyle == null) { previewController.Hide(); return; }
+            Vector2Int cell = _grid.WorldToPrimaryCell(groundPoint);
+            Vector3 center = _grid.GetPrimaryFootprintWorldCenter(cell, Vector2Int.one);
+            bool valid = _grid.CanPlaceRoad(cell, out _);
+
+            var match = RoadAutoTiler.Resolve(ComputeNeighborMask(cell), catalog != null ? catalog.config : null);
+            var previewPrefab = _activeRoadStyle.GetPrefab(match.Shape);
+            previewController.Show(
+                previewPrefab,
+                match.YawDegrees,
+                center,
+                rotationSteps: 0,
+                new Vector2(GridConstants.PrimaryCellSize, GridConstants.PrimaryCellSize),
+                valid,
+                showFrontArrow: false);
+
+            if (Input.GetMouseButtonDown(0))
+            {
+                _isPaintingRoads = true;
+                _lastPaintedRoadCell = new Vector2Int(int.MinValue, int.MinValue);
+            }
+            if (Input.GetMouseButtonUp(0))
+            {
+                _isPaintingRoads = false;
+            }
+
+            if (_isPaintingRoads && Input.GetMouseButton(0) && cell != _lastPaintedRoadCell)
+            {
+                _lastPaintedRoadCell = cell;
+                TryPaintRoad(cell, _activeRoadStyle.styleId, out _);
+            }
+        }
+
+        private void UpdateEraseRoadClick(Vector3 groundPoint)
+        {
+            Vector2Int cell = _grid.WorldToPrimaryCell(groundPoint);
+            Vector3 center = _grid.GetPrimaryFootprintWorldCenter(cell, Vector2Int.one);
+            bool hasRoad = _roads.ContainsKey(cell);
+            previewController.Show(
+                catalog != null ? catalog.grassTile2mPrefab : null,
+                0f,
+                center,
+                0,
+                new Vector2(GridConstants.PrimaryCellSize, GridConstants.PrimaryCellSize),
+                isValid: !hasRoad,
+                showFrontArrow: false);
+
+            if (Input.GetMouseButton(0) && hasRoad)
+            {
+                TryEraseRoad(cell);
+            }
+        }
+
+        private void UpdatePlaceDecorPreviewAndClick(Vector3 groundPoint)
+        {
+            if (_activeDecorDef == null) { previewController.Hide(); return; }
+            Vector2Int rotSubSize = GridMath.GetRotatedSize(_activeDecorDef.subFootprint, _previewRotationSteps);
+            Vector2Int subOrigin;
+            if (_activeDecorDef.snapToPrimaryGrid)
+            {
+                Vector2Int priSize = new Vector2Int(
+                    Mathf.Max(1, Mathf.CeilToInt(rotSubSize.x / 2f)),
+                    Mathf.Max(1, Mathf.CeilToInt(rotSubSize.y / 2f)));
+                subOrigin = _grid.WorldToPrimaryOriginForCenter(groundPoint, priSize) * GridConstants.SubCellsPerPrimary;
+            }
+            else
+            {
+                subOrigin = _grid.WorldToSubOriginForCenter(groundPoint, rotSubSize);
+            }
+
+            Vector3 center = _grid.GetSubFootprintWorldCenter(subOrigin, rotSubSize);
+            bool valid = _grid.CanPlaceDecor(subOrigin, rotSubSize, _activeDecorDef.allowOverRoad, 0, out _);
+
+            previewController.Show(
+                _activeDecorDef.prefab,
+                _activeDecorDef.meshYawOffset,
+                center,
+                _previewRotationSteps,
+                new Vector2(_activeDecorDef.subFootprint.x * GridConstants.SubCellSize, _activeDecorDef.subFootprint.y * GridConstants.SubCellSize),
+                valid,
+                showFrontArrow: false);
+
+            if (Input.GetMouseButtonDown(0) && valid)
+            {
+                TryPlaceDecor(_activeDecorDef.decorId, subOrigin, _previewRotationSteps, out _, out _);
+            }
+        }
+
+        private void UpdatePaintGroundPreviewAndDrag(Vector3 groundPoint)
+        {
+            if (_activeGroundMaterial == null || groundPaintController == null)
+            {
+                previewController.Hide();
+                return;
+            }
+
+            Vector2Int cell = _grid.WorldToPrimaryCell(groundPoint);
+            int size = Mathf.Clamp(_groundBrushSize, 1, 3);
+            int half = size / 2;
+            Vector2Int origin = new Vector2Int(cell.x - half, cell.y - half);
+            Vector3 center = _grid.GetPrimaryFootprintWorldCenter(origin, new Vector2Int(size, size));
+            bool inBounds = groundPaintController.IsInBounds(cell);
+
+            previewController.Show(
+                null,
+                0f,
+                center,
+                0,
+                new Vector2(size * GridConstants.PrimaryCellSize, size * GridConstants.PrimaryCellSize),
+                inBounds,
+                showFrontArrow: false);
+
+            if (Input.GetMouseButtonDown(0))
+            {
+                _isPaintingGround = true;
+                _lastPaintedGroundCell = new Vector2Int(int.MinValue, int.MinValue);
+            }
+            if (Input.GetMouseButtonUp(0))
+            {
+                _isPaintingGround = false;
+            }
+
+            if (_isPaintingGround && Input.GetMouseButton(0) && inBounds && cell != _lastPaintedGroundCell)
+            {
+                _lastPaintedGroundCell = cell;
+                TryPaintGroundBrush(cell, _activeGroundMaterial.groundId, size);
+            }
+        }
+
+        private void UpdateDemolishClick()
+        {
+            previewController.Hide();
+            if (!Input.GetMouseButtonDown(0) || raycastCamera == null) return;
+
+            Ray ray = raycastCamera.ScreenPointToRay(Input.mousePosition);
+            if (Physics.Raycast(ray, out RaycastHit hit, 250f))
+            {
+                var b = hit.collider.GetComponentInParent<PlacedBuildingInstance>();
+                if (b != null)
+                {
+                    TryDemolishBuilding(b);
+                    return;
+                }
+                var d = hit.collider.GetComponentInParent<PlacedDecorInstance>();
+                if (d != null)
+                {
+                    TryRemoveDecor(d);
+                    return;
+                }
+            }
+
+            if (TryGetMouseGroundPoint(out Vector3 gp))
+            {
+                Vector2Int cell = _grid.WorldToPrimaryCell(gp);
+                TryEraseRoad(cell);
+            }
+        }
+
+        private void UpdateIdleSelectionClick()
+        {
+            if (!Input.GetMouseButtonDown(0) || raycastCamera == null) return;
+            Ray ray = raycastCamera.ScreenPointToRay(Input.mousePosition);
+            if (Physics.Raycast(ray, out RaycastHit hit, 250f))
+            {
+                var b = hit.collider.GetComponentInParent<PlacedBuildingInstance>();
+                if (b != null)
+                {
+                    SelectBuilding(b);
+                    return;
+                }
+            }
+            SelectBuilding(null);
+        }
+
+        private void HandleShortRightClickCancel()
+        {
+            if (Input.GetMouseButtonDown(1))
+            {
+                _rightMouseTracking = true;
+                _rightDownPos = Input.mousePosition;
+            }
+            else if (Input.GetMouseButtonUp(1) && _rightMouseTracking)
+            {
+                _rightMouseTracking = false;
+                if (_mode != BuildToolMode.None && Vector3.Distance(_rightDownPos, Input.mousePosition) < 6f)
+                {
+                    ExitBuildMode();
+                }
+            }
+        }
+
+        private bool IsPointerOverUi()
+        {
+            if (PointerOverUIChecker != null && PointerOverUIChecker(Input.mousePosition))
+            {
+                return true;
+            }
+            return false;
+        }
+
+        private bool TryGetMouseGroundPoint(out Vector3 worldPos)
+        {
+            worldPos = Vector3.zero;
+            if (raycastCamera == null) return false;
+            float groundY = catalog != null && catalog.config != null ? catalog.config.gridOrigin.y : 0f;
+            Plane plane = new Plane(Vector3.up, new Vector3(0f, groundY, 0f));
+            Ray ray = raycastCamera.ScreenPointToRay(Input.mousePosition);
+            if (plane.Raycast(ray, out float enter) && enter > 0f)
+            {
+                worldPos = ray.GetPoint(enter);
+                return true;
+            }
+            return false;
+        }
+
+        // -------------------------------------------------------------------
+        // ISaveable (S7 JSON Save/Load Readiness)
+        // -------------------------------------------------------------------
+        [Serializable]
+        private class GridSavePayload
+        {
+            public List<BuildingSaveItem> buildings = new List<BuildingSaveItem>();
+            public List<RoadSaveItem> roads = new List<RoadSaveItem>();
+            public List<DecorSaveItem> decorations = new List<DecorSaveItem>();
+            public string groundCellsBase64;
+        }
+
+        [Serializable]
+        private class BuildingSaveItem
+        {
+            public string id;
+            public int px;
+            public int pz;
+            public int rot;
+            public int lv;
+            public int variant;
+        }
+
+        [Serializable]
+        private class RoadSaveItem
+        {
+            public string styleId;
+            public int px;
+            public int pz;
+        }
+
+        [Serializable]
+        private class DecorSaveItem
+        {
+            public string id;
+            public int sx;
+            public int sz;
+            public int rot;
+        }
+
+        public string CaptureStateJson()
+        {
+            var payload = new GridSavePayload();
+            foreach (var b in _buildings.Values)
+            {
+                if (b == null || b.Definition == null) continue;
+                payload.buildings.Add(new BuildingSaveItem
+                {
+                    id = b.Definition.buildingId,
+                    px = b.PrimaryOrigin.x,
+                    pz = b.PrimaryOrigin.y,
+                    rot = b.RotationSteps,
+                    lv = b.CurrentLevel,
+                    variant = b.CurrentVariant
+                });
+            }
+            foreach (var r in _roads.Values)
+            {
+                if (r == null || r.Style == null) continue;
+                payload.roads.Add(new RoadSaveItem
+                {
+                    styleId = r.Style.styleId,
+                    px = r.PrimaryCell.x,
+                    pz = r.PrimaryCell.y
+                });
+            }
+            foreach (var d in _decorations.Values)
+            {
+                if (d == null || d.Definition == null) continue;
+                payload.decorations.Add(new DecorSaveItem
+                {
+                    id = d.Definition.decorId,
+                    sx = d.SubOrigin.x,
+                    sz = d.SubOrigin.y,
+                    rot = d.RotationSteps
+                });
+            }
+            if (groundPaintController != null)
+            {
+                payload.groundCellsBase64 = Convert.ToBase64String(groundPaintController.ExportCells());
+            }
+            return JsonUtility.ToJson(payload);
+        }
+
+        public void RestoreStateJson(string json)
+        {
+            if (string.IsNullOrEmpty(json)) return;
+            var payload = JsonUtility.FromJson<GridSavePayload>(json);
+            if (payload == null) return;
+
+            ClearAll(rebuildNavMesh: false);
+            if (groundPaintController != null)
+            {
+                if (!string.IsNullOrEmpty(payload.groundCellsBase64))
+                {
+                    groundPaintController.ImportCells(Convert.FromBase64String(payload.groundCellsBase64));
+                }
+                else
+                {
+                    groundPaintController.ResetToDefault();
+                }
+            }
+            for (int i = 0; i < payload.roads.Count; i++)
+            {
+                var r = payload.roads[i];
+                TryPaintRoad(new Vector2Int(r.px, r.pz), r.styleId, out _);
+            }
+            for (int i = 0; i < payload.buildings.Count; i++)
+            {
+                var b = payload.buildings[i];
+                TryPlaceBuilding(b.id, b.lv, b.variant, new Vector2Int(b.px, b.pz), b.rot, startUnderConstruction: false, out _, out _);
+            }
+            for (int i = 0; i < payload.decorations.Count; i++)
+            {
+                var d = payload.decorations[i];
+                TryPlaceDecor(d.id, new Vector2Int(d.sx, d.sz), d.rot, out _, out _);
+            }
+            navMeshManager.ForceRebuildImmediate();
+        }
+    }
+}

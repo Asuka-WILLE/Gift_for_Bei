@@ -11,6 +11,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Project/Scenes/Tests/Test_S2_GrabPhysics.unity
     guid: ebae4204a92264a40b0eb0a96e219b30
+  - enabled: 1
+    path: Assets/_Project/Scenes/Tests/Test_S4_GridBuilding.unity
+    guid: 080daf05e3f814d48bb0be032a1c25bf
   m_BuildProfiles: []
   m_configObjects: {}
   m_SlimFeaturesWeixinMiniGame:

@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e623b3bc46663604ab92338563e6e2bf, type: 3}
+  m_Name: DecorDef_E_Lamp_SakuraBranch
+  m_EditorClassIdentifier: 
+  decorId: E_Lamp_SakuraBranch
+  displayName: "\u6A31\u82B1\u679D\u706F\u67F1"
+  category: 0
+  subFootprint: {x: 1, y: 1}
+  snapToPrimaryGrid: 0
+  allowOverRoad: 0
+  blocksNavigation: 1
+  navBlockSize: {x: 0.6, y: 2.8, z: 0.6}
+  meshYawOffset: 180
+  critterMotion: 0
+  prefab: {fileID: 4083933990904687004, guid: 34b0828f1acb8c2489d2ca8ec425b5a4, type: 3}

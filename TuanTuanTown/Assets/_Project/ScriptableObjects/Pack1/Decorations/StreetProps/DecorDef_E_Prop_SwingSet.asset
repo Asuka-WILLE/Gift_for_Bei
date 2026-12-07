@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e623b3bc46663604ab92338563e6e2bf, type: 3}
+  m_Name: DecorDef_E_Prop_SwingSet
+  m_EditorClassIdentifier: 
+  decorId: E_Prop_SwingSet
+  displayName: "\u53CC\u4EBA\u79CB\u5343\u67B6"
+  category: 3
+  subFootprint: {x: 3, y: 2}
+  snapToPrimaryGrid: 0
+  allowOverRoad: 0
+  blocksNavigation: 1
+  navBlockSize: {x: 2.85, y: 2.5, z: 1.5}
+  meshYawOffset: 180
+  critterMotion: 0
+  prefab: {fileID: 9045209942450454225, guid: 7298532336c004545a92c7acaf241ac3, type: 3}

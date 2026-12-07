@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e623b3bc46663604ab92338563e6e2bf, type: 3}
+  m_Name: DecorDef_N_Pet_CalicoCat
+  m_EditorClassIdentifier: 
+  decorId: N_Pet_CalicoCat
+  displayName: "\u4E09\u82B1\u5C0F\u5976\u732B"
+  category: 5
+  subFootprint: {x: 1, y: 1}
+  snapToPrimaryGrid: 0
+  allowOverRoad: 0
+  blocksNavigation: 0
+  navBlockSize: {x: 0, y: 0, z: 0}
+  meshYawOffset: 180
+  critterMotion: 2
+  prefab: {fileID: 1308259060186331070, guid: b37fc327e93820945afbe31a5a9e2d5e, type: 3}

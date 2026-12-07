@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8d0e3d983db09145ac5cafd76709d9f, type: 3}
+  m_Name: RoadStyle_Cobble
+  m_EditorClassIdentifier: 
+  styleId: Cobble
+  displayName: "\u5706\u6DA6\u9E45\u5375\u77F3"
+  speedBonusRatio: 0.25
+  straightPrefab: {fileID: 4272596699145029469, guid: 039faeb816efafb408edc8f412415361, type: 3}
+  cornerPrefab: {fileID: 1958042943585601701, guid: 6270ba6d7b819c945ad790cf368dfc34, type: 3}
+  tPrefab: {fileID: 8777684730933507167, guid: 6b351a7574fd8b8459ee9ffbc3047c67, type: 3}
+  crossPrefab: {fileID: 7364340732737874797, guid: c86095bda37be9441bb4309c099fd87e, type: 3}
+  endPrefab: {fileID: 8667464271153717963, guid: 3c95d299b993fdd46bcf4793e4d6904e, type: 3}

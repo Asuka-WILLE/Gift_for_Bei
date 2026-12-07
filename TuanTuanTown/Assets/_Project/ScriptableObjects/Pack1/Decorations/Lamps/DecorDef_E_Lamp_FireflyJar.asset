@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e623b3bc46663604ab92338563e6e2bf, type: 3}
+  m_Name: DecorDef_E_Lamp_FireflyJar
+  m_EditorClassIdentifier: 
+  decorId: E_Lamp_FireflyJar
+  displayName: "\u8424\u706B\u866B\u6811\u679D\u706F"
+  category: 0
+  subFootprint: {x: 1, y: 1}
+  snapToPrimaryGrid: 0
+  allowOverRoad: 0
+  blocksNavigation: 1
+  navBlockSize: {x: 0.6, y: 2.6, z: 0.6}
+  meshYawOffset: 180
+  critterMotion: 0
+  prefab: {fileID: 8883943719518091141, guid: 15e259860a8f1a7489d9ae619b8ca8b5, type: 3}

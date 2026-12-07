@@ -2,7 +2,8 @@
     "name": "TuanTuanTown.GridBuilding",
     "rootNamespace": "TuanTuanTown.GridBuilding",
     "references": [
-        "TuanTuanTown.Core"
+        "TuanTuanTown.Core",
+        "Unity.AI.Navigation"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

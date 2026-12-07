@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8d0e3d983db09145ac5cafd76709d9f, type: 3}
+  m_Name: RoadStyle_CandyChecker
+  m_EditorClassIdentifier: 
+  styleId: CandyChecker
+  displayName: "\u8584\u8377\u68CB\u76D8\u683C"
+  speedBonusRatio: 0.35
+  straightPrefab: {fileID: 7334998509691524311, guid: 582dfd7d51a4db1459e87c3b89e2063f, type: 3}
+  cornerPrefab: {fileID: 1621934683656150420, guid: 15f6781c20e952b4cab25914472ad66f, type: 3}
+  tPrefab: {fileID: 1794727249062685334, guid: e6db160f66de97047b842c54612bb6ee, type: 3}
+  crossPrefab: {fileID: 1431402966851045573, guid: d7a835b94a9df7b458ae3b6854a51645, type: 3}
+  endPrefab: {fileID: 2734514369661342842, guid: de2da58c59c907840b59327782d97c4d, type: 3}

@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e623b3bc46663604ab92338563e6e2bf, type: 3}
+  m_Name: DecorDef_E_Prop_CandyKiosk
+  m_EditorClassIdentifier: 
+  decorId: E_Prop_CandyKiosk
+  displayName: "\u7CD6\u679C\u60C5\u62A5\u5C0F\u644A"
+  category: 3
+  subFootprint: {x: 2, y: 2}
+  snapToPrimaryGrid: 0
+  allowOverRoad: 0
+  blocksNavigation: 1
+  navBlockSize: {x: 1.85, y: 2.5, z: 1.25}
+  meshYawOffset: 180
+  critterMotion: 0
+  prefab: {fileID: 7621117895250309910, guid: 9892d1ede21899342b35491cdcd6c264, type: 3}

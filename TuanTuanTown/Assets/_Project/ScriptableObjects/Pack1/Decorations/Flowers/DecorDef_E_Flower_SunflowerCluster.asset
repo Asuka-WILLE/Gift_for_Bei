@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e623b3bc46663604ab92338563e6e2bf, type: 3}
+  m_Name: DecorDef_E_Flower_SunflowerCluster
+  m_EditorClassIdentifier: 
+  decorId: E_Flower_SunflowerCluster
+  displayName: "\u592A\u9633\u5411\u65E5\u8475"
+  category: 2
+  subFootprint: {x: 1, y: 1}
+  snapToPrimaryGrid: 0
+  allowOverRoad: 0
+  blocksNavigation: 1
+  navBlockSize: {x: 0.85, y: 1.7, z: 0.85}
+  meshYawOffset: 180
+  critterMotion: 0
+  prefab: {fileID: 3712660873152096221, guid: d6ec9cec7aa4e9646b5025e72f9bba0f, type: 3}
