@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e623b3bc46663604ab92338563e6e2bf, type: 3}
+  m_Name: DecorDef_E_Prop_MailboxPost
+  m_EditorClassIdentifier: 
+  decorId: E_Prop_MailboxPost
+  displayName: "\u84DD\u7CBE\u7075\u4FE1\u7BB1"
+  category: 3
+  subFootprint: {x: 1, y: 1}
+  snapToPrimaryGrid: 0
+  allowOverRoad: 0
+  blocksNavigation: 1
+  navBlockSize: {x: 0.65, y: 1.6, z: 0.75}
+  meshYawOffset: 180
+  prefab: {fileID: 960626429570641146, guid: e7bb19e65298f4e409e6b92e6e80c5f0, type: 3}

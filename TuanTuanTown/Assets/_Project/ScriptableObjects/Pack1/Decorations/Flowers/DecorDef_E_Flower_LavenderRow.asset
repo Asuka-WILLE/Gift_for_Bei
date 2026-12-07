@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e623b3bc46663604ab92338563e6e2bf, type: 3}
+  m_Name: DecorDef_E_Flower_LavenderRow
+  m_EditorClassIdentifier: 
+  decorId: E_Flower_LavenderRow
+  displayName: "\u7D2B\u85B0\u8863\u8349\u575B"
+  category: 2
+  subFootprint: {x: 2, y: 1}
+  snapToPrimaryGrid: 0
+  allowOverRoad: 0
+  blocksNavigation: 1
+  navBlockSize: {x: 1.75, y: 1, z: 0.72}
+  meshYawOffset: 180
+  prefab: {fileID: 7376480144526163409, guid: 73063479ff997ca4ba6e71e02393aa22, type: 3}

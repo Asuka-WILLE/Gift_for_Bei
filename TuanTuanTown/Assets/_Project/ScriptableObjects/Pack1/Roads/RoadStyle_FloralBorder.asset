@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8d0e3d983db09145ac5cafd76709d9f, type: 3}
+  m_Name: RoadStyle_FloralBorder
+  m_EditorClassIdentifier: 
+  styleId: FloralBorder
+  displayName: "\u82B1\u8FB9\u77F3\u677F\u8DEF"
+  speedBonusRatio: 0.3
+  straightPrefab: {fileID: 3891581809319939324, guid: 58741ed576e39064db04e0ce2669c860, type: 3}
+  cornerPrefab: {fileID: 7075466517312725975, guid: 4b7d7369ed086f844b2e403ccaa19a49, type: 3}
+  tPrefab: {fileID: 4245201037248691342, guid: ae54c1f1717e09e4d86e95cd2aaaddaa, type: 3}
+  crossPrefab: {fileID: 3172986596490920745, guid: 595b6487638a8d6429c352dadc083026, type: 3}
+  endPrefab: {fileID: 2250900760955929144, guid: 6227cf8d8703321499112bd515843268, type: 3}

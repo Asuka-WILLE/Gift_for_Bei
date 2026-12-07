@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8d0e3d983db09145ac5cafd76709d9f, type: 3}
+  m_Name: RoadStyle_SteppingStone
+  m_EditorClassIdentifier: 
+  styleId: SteppingStone
+  displayName: "\u8349\u5730\u6C40\u6B65\u77F3"
+  speedBonusRatio: 0.2
+  straightPrefab: {fileID: 1332239311344862403, guid: 413b2e3717d316946b5dfefaf7d983d1, type: 3}
+  cornerPrefab: {fileID: 7484344371574015275, guid: ed1a5e4fa46f37e43b1f67c9eac3ae88, type: 3}
+  tPrefab: {fileID: 6588636654910908076, guid: aba7af4a2a8f7a7419a0e77e32e33e29, type: 3}
+  crossPrefab: {fileID: 2294404729766518206, guid: a4345e4161530b6408d0a5d3d96b7361, type: 3}
+  endPrefab: {fileID: 7607214335373993732, guid: 6ff94efc6939d4644a4f16f522794cea, type: 3}

@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e623b3bc46663604ab92338563e6e2bf, type: 3}
+  m_Name: DecorDef_E_Prop_Signpost
+  m_EditorClassIdentifier: 
+  decorId: E_Prop_Signpost
+  displayName: "\u6728\u8D28\u6307\u8DEF\u724C"
+  category: 3
+  subFootprint: {x: 1, y: 1}
+  snapToPrimaryGrid: 0
+  allowOverRoad: 0
+  blocksNavigation: 1
+  navBlockSize: {x: 0.65, y: 2.4, z: 0.65}
+  meshYawOffset: 180
+  prefab: {fileID: 5984273279256877300, guid: 960fbc3fffcd5904d90ff52148a6b152, type: 3}

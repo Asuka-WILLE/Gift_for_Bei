@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8d0e3d983db09145ac5cafd76709d9f, type: 3}
+  m_Name: RoadStyle_CreamPlaza
+  m_EditorClassIdentifier: 
+  styleId: CreamPlaza
+  displayName: "\u5976\u6CB9\u5E7F\u573A\u7816"
+  speedBonusRatio: 0.4
+  straightPrefab: {fileID: 4300787342202408008, guid: 02aa99ebe03814b4f81c82feda87e1fc, type: 3}
+  cornerPrefab: {fileID: 1556859348943584048, guid: 662e62cbc5ac4c641832feb90a4c6e8f, type: 3}
+  tPrefab: {fileID: 7209740058694437677, guid: 400a3b09b67332b498a59d7b3fd12741, type: 3}
+  crossPrefab: {fileID: 9116334104244100819, guid: b1faabd98993cab4fa365142a367b844, type: 3}
+  endPrefab: {fileID: 4568793433518229107, guid: 18ce0cc7180e58b47aba4af5944ad422, type: 3}

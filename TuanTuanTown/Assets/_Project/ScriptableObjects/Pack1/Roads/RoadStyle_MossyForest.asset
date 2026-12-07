@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8d0e3d983db09145ac5cafd76709d9f, type: 3}
+  m_Name: RoadStyle_MossyForest
+  m_EditorClassIdentifier: 
+  styleId: MossyForest
+  displayName: "\u82D4\u85D3\u6797\u95F4\u8DEF"
+  speedBonusRatio: 0.2
+  straightPrefab: {fileID: 7500812945755126769, guid: d7eff4a1ddbcd704682a04a84b812a99, type: 3}
+  cornerPrefab: {fileID: 9073099853763874273, guid: 00c802bb887e9b44aac1df110dac5ef0, type: 3}
+  tPrefab: {fileID: 7889779752027021301, guid: 3117b35514a35934a8de80c1e05ae984, type: 3}
+  crossPrefab: {fileID: 3078132069087361231, guid: 82fe3cba0548a5649813c334ac47a8ad, type: 3}
+  endPrefab: {fileID: 3640632747052435681, guid: 4af02b9a5ea49bf4aa27dcaa3e8624e8, type: 3}

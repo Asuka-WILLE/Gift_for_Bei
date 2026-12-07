@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e623b3bc46663604ab92338563e6e2bf, type: 3}
+  m_Name: DecorDef_E_Lamp_TuanziSprout
+  m_EditorClassIdentifier: 
+  decorId: E_Lamp_TuanziSprout
+  displayName: "\u56E2\u5B50\u82BD\u7403\u706F"
+  category: 0
+  subFootprint: {x: 1, y: 1}
+  snapToPrimaryGrid: 0
+  allowOverRoad: 0
+  blocksNavigation: 1
+  navBlockSize: {x: 0.6, y: 2.9, z: 0.6}
+  meshYawOffset: 180
+  prefab: {fileID: 4212197328072188666, guid: 07d8f0cf80c6e084f9c13183e35305d3, type: 3}

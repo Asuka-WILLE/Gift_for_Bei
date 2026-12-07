@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8d0e3d983db09145ac5cafd76709d9f, type: 3}
+  m_Name: RoadStyle_Boardwalk
+  m_EditorClassIdentifier: 
+  styleId: Boardwalk
+  displayName: "\u871C\u7CD6\u6728\u6808\u9053"
+  speedBonusRatio: 0.25
+  straightPrefab: {fileID: 2139926779616170849, guid: c06d8def1eccb484da19f8997a21034a, type: 3}
+  cornerPrefab: {fileID: 443710374402324865, guid: cb1aad71bbe0d444885406b2f54446eb, type: 3}
+  tPrefab: {fileID: 5935859934165573273, guid: e74f7977e443ddf44a3c659dbba75456, type: 3}
+  crossPrefab: {fileID: 3055789628714664058, guid: 91ba58ccfb91b334eb4bdc6511e07bcb, type: 3}
+  endPrefab: {fileID: 2879918911389909277, guid: c8f777819d5b7fe4e9fa1759cfee2241, type: 3}

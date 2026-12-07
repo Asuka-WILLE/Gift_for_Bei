@@ -1,0 +1,20 @@
+{
+    "name": "TuanTuanTown.Sandbox.S4",
+    "rootNamespace": "TuanTuanTown.Sandbox.S4",
+    "references": [
+        "TuanTuanTown.Core",
+        "TuanTuanTown.Camera",
+        "TuanTuanTown.TuanziVisual",
+        "TuanTuanTown.GridBuilding",
+        "Unity.AI.Navigation"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

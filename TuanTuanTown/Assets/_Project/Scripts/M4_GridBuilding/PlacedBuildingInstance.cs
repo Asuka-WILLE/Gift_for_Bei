@@ -1,0 +1,479 @@
+using System.Collections.Generic;
+using Unity.AI.Navigation;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace TuanTuanTown.GridBuilding
+{
+    /// <summary>
+    /// Runtime instance of a placed Pack1 building on the 2.0m primary grid.
+    /// Supports fixed-footprint Lv1->Lv4 upgrades, A/B/C/D style switching, 90 deg rotation,
+    /// construction fence phase, Q-elastic bounce pop-in, and NavMesh carving.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public class PlacedBuildingInstance : MonoBehaviour
+    {
+        [SerializeField, HideInInspector] private int instanceId;
+        [SerializeField, HideInInspector] private BuildingDefinitionSO definition;
+        [SerializeField, HideInInspector] private Vector2Int primaryOrigin;
+        [SerializeField, HideInInspector] private int rotationSteps;
+        [SerializeField, HideInInspector] private int currentLevel = 1;
+        [SerializeField, HideInInspector] private int currentVariant;
+        [SerializeField, HideInInspector] private BuildingBuildState buildState = BuildingBuildState.Completed;
+        [SerializeField, HideInInspector] private Transform _visualRoot;
+        [SerializeField, HideInInspector] private Transform _fenceRoot;
+        [SerializeField, HideInInspector] private GameObject _activeModelGo;
+        [SerializeField, HideInInspector] private GameObject _selectionRing;
+        [SerializeField, HideInInspector] private BoxCollider _pickCollider;
+        [SerializeField, HideInInspector] private NavMeshModifierVolume _navObstacle;
+
+        public int InstanceId { get => instanceId; private set => instanceId = value; }
+        public BuildingDefinitionSO Definition { get => definition; private set => definition = value; }
+        public Vector2Int PrimaryOrigin { get => primaryOrigin; private set => primaryOrigin = value; }
+        public int RotationSteps { get => rotationSteps; private set => rotationSteps = value; }
+        public int CurrentLevel { get => currentLevel; private set => currentLevel = value; }
+        public int CurrentVariant { get => currentVariant; private set => currentVariant = value; }
+        public BuildingBuildState BuildState { get => buildState; private set => buildState = value; }
+        public float ConstructionProgress { get; private set; } = 1f;
+
+        private float _constructionDuration;
+        private float _constructionElapsed;
+        private float _bounceElapsed = 99f;
+        private float _bounceDuration = 0.44f;
+        private float _bounceOvershoot = 1.15f;
+        private bool _isSelected;
+        private bool _hiddenForRelocation;
+        private System.Action<PlacedBuildingInstance> _onConstructionCompleted;
+
+        public Vector2Int RotatedPrimarySize =>
+            Definition != null
+                ? GridMath.GetRotatedSize(Definition.primaryFootprint, RotationSteps)
+                : new Vector2Int(3, 3);
+
+        public Vector3 WorldFootprintSize =>
+            new Vector3(
+                RotatedPrimarySize.x * GridConstants.PrimaryCellSize,
+                Definition != null ? Definition.visualHeightEstimate : 4.5f,
+                RotatedPrimarySize.y * GridConstants.PrimaryCellSize);
+
+        public void Initialize(
+            int instanceId,
+            BuildingDefinitionSO definition,
+            Vector2Int primaryOrigin,
+            int rotationSteps,
+            int level,
+            int variantIndex,
+            Vector3 worldCenter,
+            bool startUnderConstruction,
+            GridBuildingConfigSO config,
+            System.Action<PlacedBuildingInstance> onCompleted = null)
+        {
+            InstanceId = instanceId;
+            Definition = definition;
+            PrimaryOrigin = primaryOrigin;
+            RotationSteps = GridMath.NormalizeRotationSteps(rotationSteps);
+            CurrentLevel = Mathf.Clamp(level, 1, 4);
+            CurrentVariant = Mathf.Clamp(variantIndex, 0, 3);
+            _onConstructionCompleted = onCompleted;
+
+            if (config != null)
+            {
+                _bounceDuration = Mathf.Max(0.15f, config.buildBounceDuration);
+                _bounceOvershoot = Mathf.Max(1.02f, config.buildBounceOvershoot);
+            }
+
+            EnsureStructure(config);
+            ApplyTransform(worldCenter, RotationSteps);
+            UpdatePhysicsAndNavBounds();
+
+            if (startUnderConstruction)
+            {
+                var lvEntry = definition.GetLevelEntry(CurrentLevel);
+                float baseDur = lvEntry != null ? lvEntry.buildDurationSeconds : 1.4f;
+                float scale = config != null ? config.constructionDurationScale : 1.0f;
+                BeginConstruction(Mathf.Max(0.25f, baseDur * scale));
+            }
+            else
+            {
+                CompleteImmediately(playBounce: true);
+            }
+        }
+
+        private void EnsureStructure(GridBuildingConfigSO config)
+        {
+            if (_visualRoot == null)
+            {
+                var vr = new GameObject("VisualRoot");
+                vr.transform.SetParent(transform, false);
+                _visualRoot = vr.transform;
+
+                var mod = vr.AddComponent<NavMeshModifier>();
+                mod.ignoreFromBuild = true;
+                mod.applyToChildren = true;
+            }
+
+            if (_fenceRoot == null)
+            {
+                _fenceRoot = BuildConstructionFenceVisual(config);
+                _fenceRoot.SetParent(transform, false);
+                _fenceRoot.gameObject.SetActive(false);
+
+                var mod = _fenceRoot.gameObject.AddComponent<NavMeshModifier>();
+                mod.ignoreFromBuild = true;
+                mod.applyToChildren = true;
+            }
+
+            if (_pickCollider == null)
+            {
+                _pickCollider = gameObject.GetComponent<BoxCollider>();
+                if (_pickCollider == null) _pickCollider = gameObject.AddComponent<BoxCollider>();
+            }
+
+            var rootNavMod = gameObject.GetComponent<NavMeshModifier>();
+            if (rootNavMod == null)
+            {
+                rootNavMod = gameObject.AddComponent<NavMeshModifier>();
+                rootNavMod.ignoreFromBuild = true;
+                rootNavMod.applyToChildren = false;
+            }
+
+            if (_navObstacle == null)
+            {
+                _navObstacle = gameObject.GetComponent<NavMeshModifierVolume>();
+                if (_navObstacle == null) _navObstacle = gameObject.AddComponent<NavMeshModifierVolume>();
+                _navObstacle.area = GridConstants.NotWalkableAreaIndex;
+            }
+
+            if (_selectionRing == null)
+            {
+                _selectionRing = BuildSelectionFrameVisual(config);
+                _selectionRing.transform.SetParent(transform, false);
+                _selectionRing.SetActive(false);
+            }
+        }
+
+        public void ApplyTransform(Vector3 worldCenter, int rotationSteps)
+        {
+            RotationSteps = GridMath.NormalizeRotationSteps(rotationSteps);
+            transform.position = worldCenter;
+            transform.rotation = Quaternion.Euler(0f, GridMath.StepsToYawDegrees(RotationSteps), 0f);
+        }
+
+        public void UpdatePlacement(Vector2Int newPrimaryOrigin, int newRotationSteps, Vector3 worldCenter)
+        {
+            PrimaryOrigin = newPrimaryOrigin;
+            ApplyTransform(worldCenter, newRotationSteps);
+            UpdatePhysicsAndNavBounds();
+            PlayBouncePop();
+        }
+
+        public bool SetLevelAndVariant(int newLevel, int newVariant, bool withConstructionFence, GridBuildingConfigSO config)
+        {
+            int clampedLv = Mathf.Clamp(newLevel, 1, 4);
+            int clampedVar = Mathf.Clamp(newVariant, 0, 3);
+            if (clampedLv == CurrentLevel && clampedVar == CurrentVariant && BuildState == BuildingBuildState.Completed)
+            {
+                return false;
+            }
+
+            CurrentLevel = clampedLv;
+            CurrentVariant = clampedVar;
+
+            if (withConstructionFence)
+            {
+                var lvEntry = Definition != null ? Definition.GetLevelEntry(CurrentLevel) : null;
+                float dur = (lvEntry != null ? lvEntry.buildDurationSeconds * 0.75f : 1.0f) *
+                            (config != null ? config.constructionDurationScale : 1.0f);
+                BeginConstruction(Mathf.Max(0.25f, dur));
+            }
+            else
+            {
+                CompleteImmediately(playBounce: true);
+            }
+            return true;
+        }
+
+        public void CompleteImmediately(bool playBounce)
+        {
+            BuildState = BuildingBuildState.Completed;
+            ConstructionProgress = 1f;
+            if (_fenceRoot != null) _fenceRoot.gameObject.SetActive(false);
+            RebuildModelVisual();
+            if (playBounce) PlayBouncePop();
+            else _visualRoot.localScale = Vector3.one;
+        }
+
+        public void BeginConstruction(float durationSeconds)
+        {
+            BuildState = BuildingBuildState.UnderConstruction;
+            _constructionDuration = Mathf.Max(0.15f, durationSeconds);
+            _constructionElapsed = 0f;
+            ConstructionProgress = 0f;
+
+            if (_activeModelGo != null)
+            {
+                Destroy(_activeModelGo);
+                _activeModelGo = null;
+            }
+
+            if (_fenceRoot != null)
+            {
+                _fenceRoot.gameObject.SetActive(true);
+                _fenceRoot.localScale = new Vector3(1f, 0.25f, 1f);
+            }
+        }
+
+        public void SetSelected(bool selected)
+        {
+            _isSelected = selected;
+            if (_selectionRing != null) _selectionRing.SetActive(selected && !_hiddenForRelocation);
+        }
+
+        public void SetHiddenForRelocation(bool hidden)
+        {
+            _hiddenForRelocation = hidden;
+            if (_visualRoot != null) _visualRoot.gameObject.SetActive(!hidden);
+            if (_fenceRoot != null) _fenceRoot.gameObject.SetActive(!hidden && BuildState == BuildingBuildState.UnderConstruction);
+            if (_pickCollider != null) _pickCollider.enabled = !hidden;
+            if (_navObstacle != null) _navObstacle.enabled = !hidden;
+            if (_selectionRing != null) _selectionRing.SetActive(_isSelected && !hidden);
+        }
+
+        public void RehydrateRuntime(int assignedId, GridBuildingConfigSO config, System.Action<PlacedBuildingInstance> onCompleted)
+        {
+            InstanceId = assignedId;
+            _onConstructionCompleted = onCompleted;
+            if (config != null)
+            {
+                _bounceDuration = Mathf.Max(0.15f, config.buildBounceDuration);
+                _bounceOvershoot = Mathf.Max(1.02f, config.buildBounceOvershoot);
+            }
+            EnsureStructure(config);
+            UpdatePhysicsAndNavBounds();
+            if (BuildState == BuildingBuildState.Completed)
+            {
+                ConstructionProgress = 1f;
+                if (_fenceRoot != null) _fenceRoot.gameObject.SetActive(false);
+                if (_visualRoot != null) _visualRoot.localScale = Vector3.one;
+            }
+        }
+
+        public void PlayBouncePop()
+        {
+            _bounceElapsed = 0f;
+        }
+
+        private void Update()
+        {
+            if (BuildState == BuildingBuildState.UnderConstruction)
+            {
+                _constructionElapsed += Time.deltaTime;
+                ConstructionProgress = Mathf.Clamp01(_constructionElapsed / Mathf.Max(0.05f, _constructionDuration));
+
+                if (_fenceRoot != null)
+                {
+                    float sY = Mathf.Lerp(0.45f, 1.0f, Mathf.Sin(ConstructionProgress * Mathf.PI * 0.5f));
+                    _fenceRoot.localScale = new Vector3(1f, sY, 1f);
+                }
+
+                if (ConstructionProgress >= 1f)
+                {
+                    CompleteImmediately(playBounce: true);
+                    _onConstructionCompleted?.Invoke(this);
+                }
+            }
+
+            if (_bounceElapsed < _bounceDuration && _visualRoot != null)
+            {
+                _bounceElapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(_bounceElapsed / _bounceDuration);
+                Vector3 squashStretch = EvaluateQBounceScale(t, _bounceOvershoot);
+                _visualRoot.localScale = squashStretch;
+                if (t >= 1f)
+                {
+                    _visualRoot.localScale = Vector3.one;
+                }
+            }
+        }
+
+        public static Vector3 EvaluateQBounceScale(float t, float overshoot = 1.15f)
+        {
+            if (t >= 1f) return Vector3.one;
+            // Smooth Q-elastic pop: rises quickly from squash to peak overshoot at t=0.22, then damped cosine settle
+            float y;
+            if (t < 0.22f)
+            {
+                float u = Mathf.Sin((t / 0.22f) * Mathf.PI * 0.5f);
+                y = Mathf.Lerp(0.20f, overshoot, u);
+            }
+            else
+            {
+                float s = (t - 0.22f) / 0.78f;
+                float env = Mathf.Exp(-4.6f * s) * (1f - s);
+                y = 1f + (overshoot - 1f) * env * Mathf.Cos(s * Mathf.PI * 2.5f);
+            }
+            float xz = 1f / Mathf.Sqrt(Mathf.Max(0.45f, y));
+            xz = Mathf.Lerp(xz, 1f, t * 0.45f);
+            return new Vector3(xz, y, xz);
+        }
+
+        private void RebuildModelVisual()
+        {
+            if (_activeModelGo != null)
+            {
+                if (Application.isPlaying) Destroy(_activeModelGo);
+                else DestroyImmediate(_activeModelGo);
+                _activeModelGo = null;
+            }
+
+            if (Definition == null) return;
+            var prefab = Definition.GetPrefab(CurrentLevel, CurrentVariant);
+            if (prefab == null) return;
+
+            _activeModelGo = Instantiate(prefab, _visualRoot, false);
+            _activeModelGo.name = $"{Definition.buildingId}_Lv{CurrentLevel}_{(BuildingVariant)CurrentVariant}";
+            _activeModelGo.transform.localPosition = Vector3.zero;
+            _activeModelGo.transform.localRotation = Quaternion.Euler(0f, Definition.meshYawOffset, 0f);
+            _activeModelGo.transform.localScale = Vector3.one;
+
+            // Ensure visual model child has no stray colliders interfering with root pick collider
+            var childColliders = _activeModelGo.GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < childColliders.Length; i++)
+            {
+                childColliders[i].enabled = false;
+            }
+        }
+
+        private void UpdatePhysicsAndNavBounds()
+        {
+            if (Definition == null) return;
+            // Use unrotated local footprint since transform itself is rotated by RotationSteps * 90 deg
+            float w = Definition.primaryFootprint.x * GridConstants.PrimaryCellSize;
+            float d = Definition.primaryFootprint.y * GridConstants.PrimaryCellSize;
+            float h = Mathf.Max(2.5f, Definition.visualHeightEstimate);
+
+            if (_pickCollider != null)
+            {
+                _pickCollider.center = new Vector3(0f, h * 0.5f, 0f);
+                _pickCollider.size = new Vector3(w - 0.12f, h, d - 0.12f);
+            }
+
+            if (_navObstacle != null)
+            {
+                float margin = Mathf.Max(0.10f, Definition.navObstacleMargin);
+                _navObstacle.center = new Vector3(0f, 1.5f, 0f);
+                _navObstacle.size = new Vector3(Mathf.Max(1.0f, w - margin), 3.2f, Mathf.Max(1.0f, d - margin));
+            }
+        }
+
+        private Transform BuildConstructionFenceVisual(GridBuildingConfigSO config)
+        {
+            var root = new GameObject("ConstructionFence").transform;
+            float w = Definition != null ? Definition.primaryFootprint.x * GridConstants.PrimaryCellSize : 6f;
+            float d = Definition != null ? Definition.primaryFootprint.y * GridConstants.PrimaryCellSize : 6f;
+            float hw = w * 0.5f - 0.25f;
+            float hd = d * 0.5f - 0.25f;
+
+            Material fenceMat = config != null && config.constructionFenceMaterial != null
+                ? config.constructionFenceMaterial
+                : CreateFallbackColorMaterial(new Color(0.88f, 0.66f, 0.34f, 1f));
+            Material coneMat = CreateFallbackColorMaterial(new Color(0.98f, 0.52f, 0.24f, 1f));
+
+            // 4 corner posts
+            Vector3[] corners =
+            {
+                new Vector3(-hw, 0f, -hd),
+                new Vector3( hw, 0f, -hd),
+                new Vector3( hw, 0f,  hd),
+                new Vector3(-hw, 0f,  hd),
+            };
+
+            for (int i = 0; i < 4; i++)
+            {
+                var post = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                post.name = $"FencePost_{i}";
+                post.transform.SetParent(root, false);
+                post.transform.localPosition = corners[i] + new Vector3(0f, 0.52f, 0f);
+                post.transform.localScale = new Vector3(0.22f, 0.52f, 0.22f);
+                DestroySafeCollider(post);
+                post.GetComponent<Renderer>().sharedMaterial = coneMat;
+
+                Vector3 a = corners[i];
+                Vector3 b = corners[(i + 1) % 4];
+                Vector3 mid = (a + b) * 0.5f;
+                float len = Vector3.Distance(a, b);
+                Quaternion rot = Quaternion.LookRotation((b - a).normalized, Vector3.up);
+
+                for (int r = 0; r < 2; r++)
+                {
+                    var rail = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    rail.name = $"FenceRail_{i}_{r}";
+                    rail.transform.SetParent(root, false);
+                    rail.transform.localPosition = mid + new Vector3(0f, r == 0 ? 0.36f : 0.76f, 0f);
+                    rail.transform.localRotation = rot;
+                    rail.transform.localScale = new Vector3(0.11f, 0.14f, len);
+                    DestroySafeCollider(rail);
+                    rail.GetComponent<Renderer>().sharedMaterial = fenceMat;
+                }
+            }
+
+            // Central cute wooden workbench crate during construction
+            var crate = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            crate.name = "BuildScaffoldCrate";
+            crate.transform.SetParent(root, false);
+            crate.transform.localPosition = new Vector3(0f, 0.55f, 0f);
+            crate.transform.localScale = new Vector3(1.55f, 1.1f, 1.55f);
+            DestroySafeCollider(crate);
+            crate.GetComponent<Renderer>().sharedMaterial = fenceMat;
+
+            return root;
+        }
+
+        private GameObject BuildSelectionFrameVisual(GridBuildingConfigSO config)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = "SelectionFootprint";
+            DestroySafeCollider(go);
+
+            float w = Definition != null ? Definition.primaryFootprint.x * GridConstants.PrimaryCellSize : 6f;
+            float d = Definition != null ? Definition.primaryFootprint.y * GridConstants.PrimaryCellSize : 6f;
+            go.transform.localPosition = new Vector3(0f, 0.055f, 0f);
+            go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            go.transform.localScale = new Vector3(w + 0.16f, d + 0.16f, 1f);
+
+            var rend = go.GetComponent<Renderer>();
+            rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            rend.receiveShadows = false;
+            if (config != null && config.footprintQuadMaterial != null)
+            {
+                rend.sharedMaterial = config.footprintQuadMaterial;
+            }
+            else
+            {
+                rend.sharedMaterial = CreateFallbackColorMaterial(new Color(1f, 0.86f, 0.25f, 0.40f));
+            }
+            var mpb = new MaterialPropertyBlock();
+            mpb.SetColor("_BaseColor", new Color(1f, 0.88f, 0.28f, 0.36f));
+            mpb.SetColor("_RimColor", new Color(1f, 0.96f, 0.55f, 0.95f));
+            rend.SetPropertyBlock(mpb);
+            return go;
+        }
+
+        private static void DestroySafeCollider(GameObject go)
+        {
+            var c = go.GetComponent<Collider>();
+            if (c == null) return;
+            if (Application.isPlaying) Destroy(c);
+            else DestroyImmediate(c);
+        }
+
+        private static Material CreateFallbackColorMaterial(Color col)
+        {
+            var sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var m = new Material(sh);
+            m.SetColor("_BaseColor", col);
+            m.enableInstancing = true;
+            return m;
+        }
+    }
+}

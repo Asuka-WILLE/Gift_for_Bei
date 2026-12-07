@@ -64,6 +64,7 @@ namespace TuanTuanTown.Camera
         public float CurrentPitch => _currentPitch;
         public float CurrentFov => _currentFov;
         public bool InputEnabled { get; set; } = true;
+        public bool AllowResetHotkey { get; set; } = true;
 
         private float MinDistance => config != null ? config.minDistance : 4.5f;
         private float MaxDistance => config != null ? config.maxDistance : 26f;
@@ -242,8 +243,8 @@ namespace TuanTuanTown.Camera
                 StopFollow();
             }
 
-            // R resets camera to default oblique angle
-            if (Input.GetKeyDown(KeyCode.R))
+            // R resets camera to default oblique angle (unless disabled e.g. during build rotation)
+            if (AllowResetHotkey && Input.GetKeyDown(KeyCode.R))
             {
                 ResetToHomeView();
             }
