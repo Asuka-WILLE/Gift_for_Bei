@@ -22,6 +22,8 @@
 .vs/
 .idea/
 .vscode/
+**/.codely-cli/
+**/.codelyignore
 *.csproj
 *.unityproj
 *.sln
