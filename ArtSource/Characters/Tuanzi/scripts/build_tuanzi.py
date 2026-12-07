@@ -23,7 +23,7 @@ import bpy
 import bmesh
 from mathutils import Vector, Euler, Matrix
 
-VERSION = os.environ.get("TUANZI_VERSION", "v1.3")
+VERSION = os.environ.get("TUANZI_VERSION", "v1.4")
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", "..", "..", ".."))
@@ -170,20 +170,9 @@ def build_tuanzi_body():
     torso.data.update()
     parts.append(torso)
 
-    # 2. Cute short rounded mochi stub arms (attached high under chin overhang, plump soft nubs!)
-    for sx, tag in ((+1.0, "L"), (-1.0, "R")):
-        arm = make_smooth_capsule_mesh(
-            f"_Part_Arm_{tag}",
-            p0=(sx * 0.135, 0.000, 0.322),
-            p1=(sx * 0.232, -0.004, 0.238),
-            r0=0.049,
-            r1=0.046,
-            rings=10,
-            segs=24,
-        )
-        parts.append(arm)
-
-    # 3. Compact cute stubby straight pill legs (smoothly seated into hips for silky Side View!)
+    # 2. Compact cute stubby straight pill legs (smoothly seated into hips for silky Side View!)
+    # Note (v1.4): Arms are built as clean blind-box ball-socketed capsules AFTER torso remesh
+    # so there is ZERO voxel-welded armpit webbing when arms raise in Grabbed_Struggle / GetUp!
     for sx, tag in ((+1.0, "L"), (-1.0, "R")):
         leg = make_smooth_capsule_mesh(
             f"_Part_Leg_{tag}",
@@ -207,7 +196,7 @@ def build_tuanzi_body():
     lower_body.data.remesh_voxel_size = 0.0052
     bpy.ops.object.voxel_remesh()
 
-    # Smooth hip & shoulder blend gently while keeping plush crisp contours
+    # Smooth hip blend gently while keeping plush crisp contours
     mod_sm = lower_body.modifiers.new("Smooth", 'SMOOTH')
     mod_sm.factor = 0.48
     mod_sm.iterations = 4
@@ -221,7 +210,7 @@ def build_tuanzi_body():
             v.co.z = 0.009 * (t ** 1.4) * 0.55
     lower_body.data.update()
 
-    bpy.ops.object.quadriflow_remesh(use_mesh_symmetry=True, target_faces=540)
+    bpy.ops.object.quadriflow_remesh(use_mesh_symmetry=True, target_faces=440)
 
     min_z2 = min(v.co.z for v in lower_body.data.vertices)
     for v in lower_body.data.vertices:
@@ -229,15 +218,43 @@ def build_tuanzi_body():
     lower_body.data.update()
     set_smooth_shading(lower_body)
 
+    # 3. Clean Blind-Box Ball-Socketed Mochi Stub Arms (ZERO armpit webbing at any arm-raise angle!)
+    arm_l = make_smooth_capsule_mesh(
+        "_Part_Arm_L",
+        p0=(+0.132, 0.000, 0.318),
+        p1=(+0.232, -0.004, 0.240),
+        r0=0.052,
+        r1=0.045,
+        rings=8,
+        segs=20,
+    )
+    set_smooth_shading(arm_l)
+
+    arm_r = make_smooth_capsule_mesh(
+        "_Part_Arm_R",
+        p0=(-0.132, 0.000, 0.318),
+        p1=(-0.232, -0.004, 0.240),
+        r0=0.052,
+        r1=0.045,
+        rings=8,
+        segs=20,
+    )
+    set_smooth_shading(arm_r)
+
     # Pristine Oblate Mochi QuadSphere Head
     head = make_quadsphere_head()
-    head_vert_count = len(head.data.vertices)
+    head_end = len(head.data.vertices)
+    arm_l_end = head_end + len(arm_l.data.vertices)
+    arm_r_end = arm_l_end + len(arm_r.data.vertices)
 
-    bpy.ops.object.select_all(action='DESELECT')
-    head.select_set(True)
-    lower_body.select_set(True)
-    bpy.context.view_layer.objects.active = head
-    bpy.ops.object.join()
+    # Join deterministically in order: head -> arm_l -> arm_r -> lower_body
+    # (Join one by one so vertex index ranges are 100% guaranteed exact!)
+    for part in (arm_l, arm_r, lower_body):
+        bpy.ops.object.select_all(action='DESELECT')
+        head.select_set(True)
+        part.select_set(True)
+        bpy.context.view_layer.objects.active = head
+        bpy.ops.object.join()
 
     body = bpy.context.active_object
     body.name = "Tuanzi_Body"
@@ -249,7 +266,7 @@ def build_tuanzi_body():
     tris = sum(len(p.vertices) - 2 for p in body.data.polygons)
     max_z = max(v.co.z for v in body.data.vertices)
     print(f"[Body] Built {body.name}: {len(body.data.polygons)} polys, {tris} tris, height={max_z:.3f}m")
-    return body, head_vert_count
+    return body, (head_end, arm_l_end, arm_r_end)
 
 
 def create_body_uvs(body):
@@ -540,11 +557,11 @@ def build_armature():
     make_bone("Leaf_R", (0.005, -0.002, 1.046), (0.155, -0.035, 1.135), "Sprout_Tip", False)
     make_bone("Leaf_L", (0.005, -0.002, 1.046), (-0.125, 0.025, 1.142), "Sprout_Tip", False)
 
-    make_bone("Arm_Upper.L", (0.135, 0.000, 0.322), (0.188, -0.002, 0.278), "Spine", False)
-    make_bone("Arm_Lower.L", (0.188, -0.002, 0.278), (0.246, -0.004, 0.228), "Arm_Upper.L", True)
+    make_bone("Arm_Upper.L", (0.135, 0.000, 0.318), (0.188, -0.002, 0.278), "Spine", False)
+    make_bone("Arm_Lower.L", (0.188, -0.002, 0.278), (0.246, -0.004, 0.232), "Arm_Upper.L", True)
 
-    make_bone("Arm_Upper.R", (-0.135, 0.000, 0.322), (-0.188, -0.002, 0.278), "Spine", False)
-    make_bone("Arm_Lower.R", (-0.188, -0.002, 0.278), (-0.246, -0.004, 0.228), "Arm_Upper.R", True)
+    make_bone("Arm_Upper.R", (-0.135, 0.000, 0.318), (-0.188, -0.002, 0.278), "Spine", False)
+    make_bone("Arm_Lower.R", (-0.188, -0.002, 0.278), (-0.246, -0.004, 0.232), "Arm_Upper.R", True)
 
     make_bone("Leg_Upper.L", (0.086, 0.000, 0.155), (0.088, 0.000, 0.084), "Pelvis", False)
     make_bone("Leg_Lower.L", (0.088, 0.000, 0.084), (0.089, 0.000, 0.018), "Leg_Upper.L", True)
@@ -578,7 +595,8 @@ def dist_point_to_segment(p: Vector, a: Vector, b: Vector) -> float:
     return (p - (a + ab * t)).length
 
 
-def bind_and_weight_meshes(arm_obj, body, head_vert_count, decal, sprout):
+def bind_and_weight_meshes(arm_obj, body, part_ranges, decal, sprout):
+    head_end, arm_l_end, arm_r_end = part_ranges
     bone_segs = {b.name: (b.head_local.copy(), b.tail_local.copy()) for b in arm_obj.data.bones}
 
     def attach(obj):
@@ -606,36 +624,32 @@ def bind_and_weight_meshes(arm_obj, body, head_vert_count, decal, sprout):
                 obj.vertex_groups[bname].add([v_idx], w / s, 'REPLACE')
 
     for v in body.data.vertices:
-        if v.index < head_vert_count:
+        # 1. Head vertices: 100% pure Head weight
+        if v.index < head_end:
             body.vertex_groups["Head"].add([v.index], 1.0, 'REPLACE')
             continue
 
         p = v.co
-        w = {}
-        side = "L" if p.x >= 0.0 else "R"
-
-        # Exact capsule-based Arm membership (ZERO Z-clip bug! 100% of arm & mitt vertices move solidly!)
-        arm_p0 = bone_segs[f"Arm_Upper.{side}"][0]
-        arm_p1 = bone_segs[f"Arm_Lower.{side}"][1]
-        d_arm_seg = dist_point_to_segment(p, arm_p0, arm_p1)
-        # Smooth ramp from shoulder torso wall (|x|=0.140) to pure arm (|x|>=0.175) when within arm capsule radius
-        in_arm_tube = 1.0 if d_arm_seg < 0.068 else max(0.0, 1.0 - (d_arm_seg - 0.068) / 0.030)
-        arm_x_t = np.clip((abs(p.x) - 0.140) / 0.036, 0.0, 1.0)
-        arm_m = in_arm_tube * (arm_x_t * arm_x_t * (3.0 - 2.0 * arm_x_t))
-
-        # Exact Leg membership (strictly separated by X and smooth blend across hip Z in [0.115..0.165])
-        leg_t = np.clip((0.162 - p.z) / 0.048, 0.0, 1.0)
-        leg_m = (leg_t * leg_t * (3.0 - 2.0 * leg_t)) * (1.0 - arm_m)
-
-        if arm_m > 0.001:
-            # Compute smooth parameter along arm bone chain (0 at shoulder -> 1 at mitt tip)
+        # 2. Separate ball-socketed Arm_L / Arm_R vertices: 100% pure Arm weights (ZERO armpit webbing!)
+        if v.index < arm_r_end:
+            side = "L" if v.index < arm_l_end else "R"
+            arm_p0 = bone_segs[f"Arm_Upper.{side}"][0]
+            arm_p1 = bone_segs[f"Arm_Lower.{side}"][1]
             ab = arm_p1 - arm_p0
             t_along = float(np.clip((p - arm_p0).dot(ab) / (ab.dot(ab) + 1e-8), 0.0, 1.0))
-            # Upper arm owns shoulder..mid, Lower arm owns mid..tip smoothly
-            lo_frac = float(np.clip((t_along - 0.38) / 0.34, 0.0, 1.0))
+            lo_frac = float(np.clip((t_along - 0.42) / 0.34, 0.0, 1.0))
             lo_frac = lo_frac * lo_frac * (3.0 - 2.0 * lo_frac)
-            w[f"Arm_Upper.{side}"] = arm_m * (1.0 - lo_frac)
-            w[f"Arm_Lower.{side}"] = arm_m * lo_frac
+            add_w(body, v.index, {
+                f"Arm_Upper.{side}": 1.0 - lo_frac,
+                f"Arm_Lower.{side}": lo_frac,
+            })
+            continue
+
+        # 3. Clean Torso + Legs vertices: ZERO arm weights -> torso flank stays 100% smooth!
+        w = {}
+        side = "L" if p.x >= 0.0 else "R"
+        leg_t = np.clip((0.162 - p.z) / 0.048, 0.0, 1.0)
+        leg_m = leg_t * leg_t * (3.0 - 2.0 * leg_t)
 
         if leg_m > 0.001:
             x_iso = float(np.clip(abs(p.x) / 0.035, 0.0, 1.0))
@@ -647,7 +661,6 @@ def bind_and_weight_meshes(arm_obj, body, head_vert_count, decal, sprout):
             w[f"Leg_Upper.{side}"] = leg_m * x_iso * (wu / s_leg)
             w[f"Leg_Lower.{side}"] = leg_m * x_iso * (wl / s_leg)
 
-        # Torso gets ONLY the remaining complementary weight (1 - arm_m - leg_m*x_iso), so arm_m=1.0 -> 0.0 torso drag!
         used = sum(w.values())
         torso_m = max(0.0, 1.0 - used)
         if torso_m > 0.001 or not w:
@@ -1162,12 +1175,12 @@ def save_and_export(arm_obj, body, decal, sprout):
 def main():
     print(f"=== Building Tuanzi {VERSION} ===")
     clear_scene()
-    body, head_vert_count = build_tuanzi_body()
+    body, part_ranges = build_tuanzi_body()
     decal = build_face_decal(body)
     sprout = build_sprout()
     add_blendshapes(body, decal)
     arm_obj = build_armature()
-    bind_and_weight_meshes(arm_obj, body, head_vert_count, decal, sprout)
+    bind_and_weight_meshes(arm_obj, body, part_ranges, decal, sprout)
     _, mat_face, _ = setup_materials(body, decal, sprout)
     acts = build_animations(arm_obj)
 
