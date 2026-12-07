@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dabac5d1d8f86bf48aba679b0e5daf36, type: 3}
+  m_Name: TownCameraConfig_S1
+  m_EditorClassIdentifier: 
+  dioramaFov: 35
+  followFov: 33
+  minDistance: 4.5
+  maxDistance: 26
+  defaultDistance: 10.5
+  zoomInPitch: 30
+  zoomOutPitch: 48
+  minManualPitch: 18
+  maxManualPitch: 65
+  defaultYaw: 0
+  scrollZoomSensitivity: 4.5
+  keyboardPanSpeed: 12
+  boundsMin: {x: -14, y: -14}
+  boundsMax: {x: 14, y: 14}
+  keyboardRotateSpeed: 95
+  mouseOrbitSensitivity: 0.28
+  mousePitchSensitivity: 0.22
+  followDistance: 3.1
+  followPitch: 16
+  doubleClickMaxInterval: 0.32
+  doubleClickMaxPixelDrift: 18
+  followRaycastMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  positionDamping: 10
+  zoomDamping: 11
+  rotationDamping: 12
+  fovDamping: 9

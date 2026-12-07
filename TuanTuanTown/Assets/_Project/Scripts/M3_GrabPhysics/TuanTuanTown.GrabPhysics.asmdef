@@ -1,0 +1,17 @@
+{
+    "name": "TuanTuanTown.GrabPhysics",
+    "rootNamespace": "TuanTuanTown.GrabPhysics",
+    "references": [
+        "TuanTuanTown.Core",
+        "TuanTuanTown.TuanziVisual"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

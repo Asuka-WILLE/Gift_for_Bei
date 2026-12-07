@@ -1,0 +1,17 @@
+{
+    "name": "TuanTuanTown.UIAudioPolish",
+    "rootNamespace": "TuanTuanTown.UIAudioPolish",
+    "references": [
+        "TuanTuanTown.Core",
+        "TuanTuanTown.WorldLoop"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

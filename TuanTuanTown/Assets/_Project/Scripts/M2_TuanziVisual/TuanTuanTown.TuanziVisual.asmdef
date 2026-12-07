@@ -1,0 +1,16 @@
+{
+    "name": "TuanTuanTown.TuanziVisual",
+    "rootNamespace": "TuanTuanTown.TuanziVisual",
+    "references": [
+        "TuanTuanTown.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
