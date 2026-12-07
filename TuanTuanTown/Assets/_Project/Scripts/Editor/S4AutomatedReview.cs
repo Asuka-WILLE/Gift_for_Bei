@@ -130,7 +130,10 @@ namespace TuanTuanTown.Editor
                 // 6. 12 Cozy Non-Road Ground Materials Painting & ISaveable Persistence
                 VerifyGroundMaterialsAndPainting(gb, camCtrl, outDir, Record);
 
-                // 7. Incremental NavMesh & 1.0m Tuanzi detour + night glow shot
+                // 7. 20 Town Animals (6 Birds + 6 Pets + 8 Farm/Biome) & 4 Habitat Props Showcase
+                VerifyAnimalsAndHabitatsShowcase(gb, sandbox, camCtrl, outDir, Record);
+
+                // 8. Incremental NavMesh & 1.0m Tuanzi detour + night glow shot
                 VerifyIncrementalNavMeshAndPathing(gb, sandbox, camCtrl, outDir, Record);
 
                 // Restore untouched pristine S4 scene
@@ -242,6 +245,7 @@ namespace TuanTuanTown.Editor
             int buildingCount = 0;
             int roadCount = catalog.grassTile2mPrefab != null ? 1 : 0;
             int decorCount = 0;
+            int animalCount = 0;
             int accCount = 0;
             int unsharedMatPrefabs = 0;
 
@@ -287,17 +291,22 @@ namespace TuanTuanTown.Editor
 
             foreach (var d in catalog.decorations)
             {
-                if (d != null && d.prefab != null) { decorCount++; CheckPrefab(d.prefab); }
+                if (d != null && d.prefab != null)
+                {
+                    if (d.category == DecorCategory.Animals) animalCount++;
+                    else decorCount++;
+                    CheckPrefab(d.prefab);
+                }
             }
             foreach (var a in catalog.accessories)
             {
                 if (a != null && a.prefab != null) { accCount++; CheckPrefab(a.prefab); }
             }
 
-            int total = buildingCount + roadCount + decorCount + accCount;
-            bool catOk = buildingCount == 80 && roadCount == 51 && decorCount == 50 && accCount == 23 && total == 204 && unsharedMatPrefabs == 0;
-            record("204/204 Pack1 Prefabs & Zero Unshared Materials", catOk,
-                $"Buildings={buildingCount}/80, Roads+Grass={roadCount}/51, Decor={decorCount}/50, Acc={accCount}/23, Total={total}/204, UnsharedMatCount={unsharedMatPrefabs}");
+            int total = buildingCount + roadCount + decorCount + animalCount + accCount;
+            bool catOk = buildingCount == 80 && roadCount == 51 && decorCount == 54 && animalCount == 20 && accCount == 23 && total == 228 && unsharedMatPrefabs == 0;
+            record("228/228 Pack1 Prefabs & Zero Unshared Materials", catOk,
+                $"Buildings={buildingCount}/80, Roads+Grass={roadCount}/51, Decor={decorCount}/54, Animals={animalCount}/20, Acc={accCount}/23, Total={total}/228, UnsharedMatCount={unsharedMatPrefabs}");
         }
 
         private static void VerifyGridAndBuildingLifecycle(
@@ -570,6 +579,91 @@ namespace TuanTuanTown.Editor
             bool ok = countOk && brush1Ok && brush3Ok && fillAllOk && saveRestoreOk;
             record("12 Non-Road Ground Materials, Multi-Brush Painting & Save/Load", ok,
                 $"GroundStyles={gms?.Count ?? 0}/12, Brush1x1={brush1Ok}, Brush3x3={brush3Ok}, FillAll={fillAllOk}, SaveRestore={saveRestoreOk}");
+        }
+
+        private static void VerifyAnimalsAndHabitatsShowcase(
+            GridBuildingController gb,
+            S4SandboxController sandbox,
+            TownCameraController camCtrl,
+            string outDir,
+            Action<string, bool, string> record)
+        {
+            gb.ClearAll(rebuildNavMesh: false);
+            gb.ResetGroundToDefault();
+            // Cozy showcase ground backdrop: CloverWildflower + SakuraGrass
+            gb.TryFillGroundRect(new Vector2Int(8, 12), new Vector2Int(12, 5), "CloverWildflower");
+            gb.TryFillGroundRect(new Vector2Int(8, 17), new Vector2Int(12, 3), "SakuraGrass");
+
+            // Frame 2 Tuanzis neatly on left & right flanks so all 20 animals are 100% unobstructed
+            var savedPos = new List<Vector3>();
+            if (sandbox != null)
+            {
+                for (int i = 0; i < sandbox.Walkers.Count; i++)
+                {
+                    var w = sandbox.Walkers[i];
+                    savedPos.Add(w != null ? w.transform.position : Vector3.zero);
+                    if (w == null) continue;
+                    if (i == 0) w.transform.position = new Vector3(-8.5f, 0f, -1.0f);
+                    else if (i == 1) w.transform.position = new Vector3(8.5f, 0f, -1.0f);
+                    else w.transform.position = new Vector3(-20f - i * 2f, 0f, -20f);
+                }
+            }
+
+            string[] birds = { "N_Bird_Sparrow", "N_Bird_Robin", "N_Bird_Bluebird", "N_Bird_WhiteDove", "N_Bird_Parrot", "N_Bird_Owl" };
+            string[] pets = { "N_Pet_Corgi", "N_Pet_Shiba", "N_Pet_CalicoCat", "N_Pet_OrangeCat", "N_Pet_LopBunny", "N_Pet_Hamster" };
+            string[] farmWild = { "N_Farm_Hen", "N_Farm_Chick", "N_Farm_Duck", "N_Farm_DairyCow", "N_Farm_FluffySheep", "N_Farm_PinkPiglet", "N_Wild_Squirrel", "N_Wild_BabyDeer" };
+            string[] habitats = { "E_Prop_ChickenCoop", "E_Prop_PetHouse", "E_Prop_BirdhousePost", "E_Prop_WaterTrough" };
+
+            int placedBirds = 0, placedPets = 0, placedFarm = 0, placedHabitats = 0;
+
+            // Back Row: 4 Animal Habitats
+            int[] hx = { 21, 25, 29, 32 };
+            for (int i = 0; i < habitats.Length; i++)
+            {
+                if (gb.TryPlaceDecor(habitats[i], new Vector2Int(hx[i], 34), 0, out _, out _)) placedHabitats++;
+            }
+
+            // Middle-Back Row: 8 Farm & Biome Animals
+            for (int i = 0; i < farmWild.Length; i++)
+            {
+                if (gb.TryPlaceDecor(farmWild[i], new Vector2Int(20 + i * 2, 30), 0, out _, out _)) placedFarm++;
+            }
+
+            // Middle-Front Row: 6 Common Pets
+            for (int i = 0; i < pets.Length; i++)
+            {
+                if (gb.TryPlaceDecor(pets[i], new Vector2Int(22 + i * 2, 27), 0, out _, out _)) placedPets++;
+            }
+
+            // Front Row: 6 Birds
+            for (int i = 0; i < birds.Length; i++)
+            {
+                if (gb.TryPlaceDecor(birds[i], new Vector2Int(22 + i * 2, 24), 0, out _, out _)) placedBirds++;
+            }
+
+            if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+            {
+                gb.SetBuildGridVisible(false);
+                var cam = camCtrl.ControlledCamera;
+                cam.transform.position = new Vector3(0.0f, 9.8f, -13.5f);
+                cam.transform.LookAt(new Vector3(0.0f, 0.45f, 1.5f));
+                cam.fieldOfView = 35f;
+                CaptureCameraPng(cam, 1280, 720, Path.Combine(outDir, "Review_S4_07_AnimalsBirdsAndHabitatsShowcase.png"));
+                gb.SetBuildGridVisible(true);
+            }
+
+            if (sandbox != null)
+            {
+                for (int i = 0; i < sandbox.Walkers.Count && i < savedPos.Count; i++)
+                {
+                    if (sandbox.Walkers[i] != null) sandbox.Walkers[i].transform.position = savedPos[i];
+                }
+            }
+
+            gb.ResetGroundToDefault();
+            bool ok = placedBirds == 6 && placedPets == 6 && placedFarm == 8 && placedHabitats == 4;
+            record("20 Town Animals (6 Birds + 6 Pets + 8 Farm/Wild) & 4 Habitat Props", ok,
+                $"Birds={placedBirds}/6, Pets={placedPets}/6, FarmWild={placedFarm}/8, Habitats={placedHabitats}/4");
         }
 
         private static void VerifyIncrementalNavMeshAndPathing(

@@ -40,7 +40,16 @@ namespace TuanTuanTown.GridBuilding
         Greenery = 1,
         Flowers = 2,
         StreetProps = 3,
-        Terrain = 4
+        Terrain = 4,
+        Animals = 5
+    }
+
+    public enum CritterMotionStyle
+    {
+        None = 0,
+        BirdHop = 1,
+        PetBreatheAndWiggle = 2,
+        FarmGentleGraze = 3
     }
 
     public enum RoadShape

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace TuanTuanTown.GridBuilding
 {
-    /// <summary>Data-driven definition for 1 of the 50 Pack1 environment decorations (1.0m sub-grid capable).</summary>
+    /// <summary>Data-driven definition for Pack1 environment decorations & cute town animals (1.0m sub-grid capable).</summary>
     [CreateAssetMenu(fileName = "DecorDef_", menuName = "TuanTuanTown/GridBuilding/Decor Definition")]
     public class DecorDefinitionSO : ScriptableObject
     {
@@ -17,6 +17,7 @@ namespace TuanTuanTown.GridBuilding
         public bool blocksNavigation = true;
         public Vector3 navBlockSize = new Vector3(0.85f, 2.5f, 0.85f);
         public float meshYawOffset = 0f;
+        public CritterMotionStyle critterMotion = CritterMotionStyle.None;
         public GameObject prefab;
     }
 }

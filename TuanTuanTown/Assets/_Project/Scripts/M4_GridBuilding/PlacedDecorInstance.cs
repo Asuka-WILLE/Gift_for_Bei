@@ -87,12 +87,60 @@ namespace TuanTuanTown.GridBuilding
 
         private void Update()
         {
-            if (_bounceElapsed < BounceDuration && _visualGo != null)
+            if (_visualGo == null) return;
+
+            if (_bounceElapsed < BounceDuration)
             {
                 _bounceElapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(_bounceElapsed / BounceDuration);
                 _visualGo.transform.localScale = PlacedBuildingInstance.EvaluateQBounceScale(t, 1.12f);
                 if (t >= 1f) _visualGo.transform.localScale = Vector3.one;
+                return;
+            }
+
+            if (!Application.isPlaying || definition == null || definition.critterMotion == CritterMotionStyle.None)
+            {
+                return;
+            }
+
+            float phase = (instanceId * 1.73f) + Time.time;
+            float baseYaw = definition.meshYawOffset;
+
+            switch (definition.critterMotion)
+            {
+                case CritterMotionStyle.BirdHop:
+                {
+                    float cycle = Mathf.Repeat(phase * 0.42f, 1f);
+                    float hop = cycle < 0.22f ? Mathf.Sin((cycle / 0.22f) * Mathf.PI) : 0f;
+                    float y = hop * 0.14f;
+                    float stretch = 1f + hop * 0.08f;
+                    float squash = 1f / Mathf.Sqrt(stretch);
+                    float peck = Mathf.Sin(phase * 3.1f) * 4.5f;
+                    _visualGo.transform.localPosition = new Vector3(0f, y, 0f);
+                    _visualGo.transform.localRotation = Quaternion.Euler(peck, baseYaw + Mathf.Sin(phase * 0.9f) * 7f, 0f);
+                    _visualGo.transform.localScale = new Vector3(squash, stretch, squash);
+                    break;
+                }
+                case CritterMotionStyle.PetBreatheAndWiggle:
+                {
+                    float breathe = Mathf.Sin(phase * 2.4f) * 0.032f;
+                    float cycle = Mathf.Repeat(phase * 0.28f, 1f);
+                    float hop = cycle < 0.16f ? Mathf.Sin((cycle / 0.16f) * Mathf.PI) : 0f;
+                    float wag = Mathf.Sin(phase * 5.2f) * (hop > 0.01f ? 6.5f : 2.2f);
+                    _visualGo.transform.localPosition = new Vector3(0f, hop * 0.09f, 0f);
+                    _visualGo.transform.localRotation = Quaternion.Euler(0f, baseYaw + wag, Mathf.Sin(phase * 2.4f) * 1.8f);
+                    _visualGo.transform.localScale = new Vector3(1f - breathe * 0.5f, 1f + breathe + hop * 0.06f, 1f - breathe * 0.5f);
+                    break;
+                }
+                case CritterMotionStyle.FarmGentleGraze:
+                {
+                    float breathe = Mathf.Sin(phase * 1.7f) * 0.024f;
+                    float graze = Mathf.Max(0f, Mathf.Sin(phase * 0.65f)) * 7.5f;
+                    _visualGo.transform.localPosition = Vector3.zero;
+                    _visualGo.transform.localRotation = Quaternion.Euler(graze, baseYaw + Mathf.Sin(phase * 0.45f) * 3.5f, 0f);
+                    _visualGo.transform.localScale = new Vector3(1f - breathe * 0.5f, 1f + breathe, 1f - breathe * 0.5f);
+                    break;
+                }
             }
         }
     }

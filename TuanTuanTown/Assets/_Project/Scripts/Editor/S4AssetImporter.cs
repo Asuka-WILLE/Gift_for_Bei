@@ -108,6 +108,9 @@ namespace TuanTuanTown.Editor
             // 4. Copy 23 Accessories -> Assets/_Project/Art/Characters/Tuanzi/Accessories/
             updated += CopyFolderFbx(Path.Combine(exportRoot, "Accessories"), $"{ArtRoot}/Characters/Tuanzi/Accessories");
 
+            // 5. Copy 20 Animals (6 Birds + 6 Pets + 8 Farm & Biome Animals) -> Assets/_Project/Art/Animals/
+            updated += CopyFolderFbx(Path.Combine(exportRoot, "Animals"), $"{ArtRoot}/Animals");
+
             return updated;
         }
 
@@ -262,6 +265,7 @@ namespace TuanTuanTown.Editor
                 $"{ArtRoot}/Environment/Flowers",
                 $"{ArtRoot}/Environment/StreetProps",
                 $"{ArtRoot}/Environment/Terrain",
+                $"{ArtRoot}/Animals",
                 $"{ArtRoot}/Characters/Tuanzi/Accessories"
             };
 
@@ -564,14 +568,18 @@ namespace TuanTuanTown.Editor
                 catalog.roadStyles.Add(def);
             }
 
-            // 3. 50 Environment Decorations (Lamps / Greenery / Flowers / StreetProps / Terrain)
+            // 3. 54 Environment Decorations + 20 Town Animals (Lamps / Greenery / Flowers / StreetProps / Terrain / Animals)
             catalog.decorations.Clear();
             var decorSpecs = BuildDecorSpecs(buildingYawOffset);
             foreach (var ds in decorSpecs)
             {
                 string folder = ds.cat.ToString();
-                string fbxPath = $"{ArtRoot}/Environment/{folder}/{ds.id}.fbx";
-                string prefabPath = $"{PrefabRoot}/Environment/{folder}/{ds.id}.prefab";
+                string fbxPath = ds.cat == DecorCategory.Animals
+                    ? $"{ArtRoot}/Animals/{ds.id}.fbx"
+                    : $"{ArtRoot}/Environment/{folder}/{ds.id}.fbx";
+                string prefabPath = ds.cat == DecorCategory.Animals
+                    ? $"{PrefabRoot}/Animals/{ds.id}.prefab"
+                    : $"{PrefabRoot}/Environment/{folder}/{ds.id}.prefab";
                 GameObject prefab = CreateOrUpdateModelPrefab(fbxPath, prefabPath, paletteMat, windowGlowMat, fairyGlowMat);
 
                 string soPath = $"{SoRoot}/Decorations/{folder}/DecorDef_{ds.id}.asset";
@@ -592,6 +600,7 @@ namespace TuanTuanTown.Editor
                 def.blocksNavigation = ds.blocksNav;
                 def.navBlockSize = ds.navSize;
                 def.meshYawOffset = ds.yawOffset;
+                def.critterMotion = ds.motion;
                 def.prefab = prefab;
 
                 EditorUtility.SetDirty(def);
@@ -690,19 +699,20 @@ namespace TuanTuanTown.Editor
             public bool snapPrimary, overRoad, blocksNav;
             public Vector3 navSize;
             public float yawOffset;
+            public CritterMotionStyle motion;
         }
 
         private static List<DecorSpec> BuildDecorSpecs(float frontYaw)
         {
             var list = new List<DecorSpec>();
-            void Add(string id, string cn, DecorCategory cat, int sw, int sh, bool overRoad, bool blocksNav, Vector3 navSize, bool snapPri = false)
+            void Add(string id, string cn, DecorCategory cat, int sw, int sh, bool overRoad, bool blocksNav, Vector3 navSize, bool snapPri = false, CritterMotionStyle motion = CritterMotionStyle.None)
             {
                 list.Add(new DecorSpec
                 {
                     id = id, cn = cn, cat = cat,
                     subSize = new Vector2Int(sw, sh),
                     snapPrimary = snapPri, overRoad = overRoad, blocksNav = blocksNav,
-                    navSize = navSize, yawOffset = frontYaw
+                    navSize = navSize, yawOffset = frontYaw, motion = motion
                 });
             }
 
@@ -753,6 +763,10 @@ namespace TuanTuanTown.Editor
             Add("E_Prop_GardenGazebo",  "八角茶歇凉亭", DecorCategory.StreetProps, 3, 3, false, true,  new Vector3(2.85f, 3.4f, 2.85f));
             Add("E_Prop_MarketCart",    "面包水果推车", DecorCategory.StreetProps, 2, 2, false, true,  new Vector3(1.75f, 1.5f, 1.25f));
             Add("E_Prop_CandyKiosk",    "糖果情报小摊", DecorCategory.StreetProps, 2, 2, false, true,  new Vector3(1.85f, 2.5f, 1.25f));
+            Add("E_Prop_ChickenCoop",   "木质小鸡舍",   DecorCategory.StreetProps, 2, 2, false, true,  new Vector3(1.65f, 1.6f, 1.65f));
+            Add("E_Prop_PetHouse",      "暖心宠物小屋", DecorCategory.StreetProps, 2, 2, false, true,  new Vector3(1.45f, 1.3f, 1.35f));
+            Add("E_Prop_BirdhousePost", "花园小鸟屋",   DecorCategory.StreetProps, 1, 1, false, true,  new Vector3(0.62f, 2.3f, 0.62f));
+            Add("E_Prop_WaterTrough",   "牧场木水槽",   DecorCategory.StreetProps, 2, 1, false, true,  new Vector3(1.70f, 0.9f, 0.78f));
 
             // 10 Terrain Features
             Add("E_Terrain_BoulderCluster", "圆石堆簇",     DecorCategory.Terrain, 2, 2, false, true,  new Vector3(1.80f, 1.9f, 1.80f));
@@ -765,6 +779,32 @@ namespace TuanTuanTown.Editor
             Add("E_Terrain_BrookBridge",    "小溪木拱桥",   DecorCategory.Terrain, 3, 2, false, false, Vector3.zero);
             Add("E_Terrain_ReedGrass",      "水边芦苇香蒲", DecorCategory.Terrain, 2, 2, false, false, Vector3.zero);
             Add("E_Terrain_StoneCairn",     "叠叠河卵石塔", DecorCategory.Terrain, 2, 2, false, true,  new Vector3(1.25f, 1.8f, 1.25f));
+
+            // 6 Birds (1m sub-grid, lively bird hop motion)
+            Add("N_Bird_Sparrow",   "胖墩麻雀",     DecorCategory.Animals, 1, 1, false, false, Vector3.zero, false, CritterMotionStyle.BirdHop);
+            Add("N_Bird_Robin",     "红胸知更鸟",   DecorCategory.Animals, 1, 1, false, false, Vector3.zero, false, CritterMotionStyle.BirdHop);
+            Add("N_Bird_Bluebird",  "青空蓝知更",   DecorCategory.Animals, 1, 1, false, false, Vector3.zero, false, CritterMotionStyle.BirdHop);
+            Add("N_Bird_WhiteDove", "奶油白鸽",     DecorCategory.Animals, 1, 1, false, false, Vector3.zero, false, CritterMotionStyle.BirdHop);
+            Add("N_Bird_Parrot",    "彩虹小鹦鹉",   DecorCategory.Animals, 1, 1, false, false, Vector3.zero, false, CritterMotionStyle.BirdHop);
+            Add("N_Bird_Owl",       "圆眼猫头鹰",   DecorCategory.Animals, 1, 1, false, false, Vector3.zero, false, CritterMotionStyle.BirdHop);
+
+            // 6 Common Pets (1m sub-grid, cozy breathing + playful wiggle)
+            Add("N_Pet_Corgi",      "短腿小柯基",   DecorCategory.Animals, 1, 1, false, false, Vector3.zero, false, CritterMotionStyle.PetBreatheAndWiggle);
+            Add("N_Pet_Shiba",      "柴犬豆豆",     DecorCategory.Animals, 1, 1, false, false, Vector3.zero, false, CritterMotionStyle.PetBreatheAndWiggle);
+            Add("N_Pet_CalicoCat",  "三花小奶猫",   DecorCategory.Animals, 1, 1, false, false, Vector3.zero, false, CritterMotionStyle.PetBreatheAndWiggle);
+            Add("N_Pet_OrangeCat",  "大橘胖猫咪",   DecorCategory.Animals, 1, 1, false, false, Vector3.zero, false, CritterMotionStyle.PetBreatheAndWiggle);
+            Add("N_Pet_LopBunny",   "垂耳小萌兔",   DecorCategory.Animals, 1, 1, false, false, Vector3.zero, false, CritterMotionStyle.PetBreatheAndWiggle);
+            Add("N_Pet_Hamster",    "圆滚滚仓鼠",   DecorCategory.Animals, 1, 1, false, false, Vector3.zero, false, CritterMotionStyle.PetBreatheAndWiggle);
+
+            // 8 Profession / Farm / Biome Animals
+            Add("N_Farm_Hen",         "咕咕大母鸡",   DecorCategory.Animals, 1, 1, false, false, Vector3.zero, false, CritterMotionStyle.FarmGentleGraze);
+            Add("N_Farm_Chick",       "毛绒小黄鸡",   DecorCategory.Animals, 1, 1, false, false, Vector3.zero, false, CritterMotionStyle.BirdHop);
+            Add("N_Farm_Duck",        "嘎嘎小白鸭",   DecorCategory.Animals, 1, 1, false, false, Vector3.zero, false, CritterMotionStyle.BirdHop);
+            Add("N_Farm_DairyCow",    "黑白花奶牛",   DecorCategory.Animals, 1, 2, false, true,  new Vector3(0.75f, 1.1f, 1.30f), false, CritterMotionStyle.FarmGentleGraze);
+            Add("N_Farm_FluffySheep", "云朵小绵羊",   DecorCategory.Animals, 1, 1, false, true,  new Vector3(0.70f, 0.9f, 0.85f), false, CritterMotionStyle.FarmGentleGraze);
+            Add("N_Farm_PinkPiglet",  "粉嘟嘟小猪",   DecorCategory.Animals, 1, 1, false, false, Vector3.zero, false, CritterMotionStyle.PetBreatheAndWiggle);
+            Add("N_Wild_Squirrel",    "抱松果小松鼠", DecorCategory.Animals, 1, 1, false, false, Vector3.zero, false, CritterMotionStyle.PetBreatheAndWiggle);
+            Add("N_Wild_BabyDeer",    "梅花小鹿",     DecorCategory.Animals, 1, 1, false, true,  new Vector3(0.55f, 1.1f, 0.90f), false, CritterMotionStyle.FarmGentleGraze);
 
             return list;
         }

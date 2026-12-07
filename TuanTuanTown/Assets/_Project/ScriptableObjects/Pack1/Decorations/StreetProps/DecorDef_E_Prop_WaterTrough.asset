@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e623b3bc46663604ab92338563e6e2bf, type: 3}
+  m_Name: DecorDef_E_Prop_WaterTrough
+  m_EditorClassIdentifier: 
+  decorId: E_Prop_WaterTrough
+  displayName: "\u7267\u573A\u6728\u6C34\u69FD"
+  category: 3
+  subFootprint: {x: 2, y: 1}
+  snapToPrimaryGrid: 0
+  allowOverRoad: 0
+  blocksNavigation: 1
+  navBlockSize: {x: 1.7, y: 0.9, z: 0.78}
+  meshYawOffset: 180
+  critterMotion: 0
+  prefab: {fileID: 570230202632954797, guid: a3fea40afacfd3f42a37ed5c5d8c7a20, type: 3}

@@ -21,4 +21,5 @@ MonoBehaviour:
   blocksNavigation: 1
   navBlockSize: {x: 0.65, y: 2.8, z: 0.65}
   meshYawOffset: 180
+  critterMotion: 0
   prefab: {fileID: 9197069343697611897, guid: 1faabe5982067b54fbcb9e347330d31f, type: 3}

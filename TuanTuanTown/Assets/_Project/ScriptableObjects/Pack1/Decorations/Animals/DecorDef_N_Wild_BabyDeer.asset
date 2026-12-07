@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e623b3bc46663604ab92338563e6e2bf, type: 3}
+  m_Name: DecorDef_N_Wild_BabyDeer
+  m_EditorClassIdentifier: 
+  decorId: N_Wild_BabyDeer
+  displayName: "\u6885\u82B1\u5C0F\u9E7F"
+  category: 5
+  subFootprint: {x: 1, y: 1}
+  snapToPrimaryGrid: 0
+  allowOverRoad: 0
+  blocksNavigation: 1
+  navBlockSize: {x: 0.55, y: 1.1, z: 0.9}
+  meshYawOffset: 180
+  critterMotion: 3
+  prefab: {fileID: 6726978177949494812, guid: bd2e0f91fd2ec3d43ab3ed92cb496184, type: 3}

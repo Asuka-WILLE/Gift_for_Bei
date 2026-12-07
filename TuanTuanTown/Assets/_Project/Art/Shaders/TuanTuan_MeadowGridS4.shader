@@ -167,12 +167,12 @@ Shader "TuanTuanTown/MeadowGridS4"
                 // 2: SakuraGrass - Spring mint-pastel lawn sprinkled with fallen sakura petals
                 if (id == 2)
                 {
-                    half3 col = lerp(half3(0.68, 0.88, 0.64), half3(0.62, 0.84, 0.60), checker * 0.35h + (half)nSlow * 0.35h);
+                    half3 col = lerp(half3(0.68, 0.87, 0.65), half3(0.76, 0.86, 0.74), checker * 0.25h + (half)nSlow * 0.45h);
                     float p1, s1, p2, s2;
-                    ScatterDot(wp, 2.3, 0.55, 0.15, p1, s1);
-                    ScatterDot(wp + 0.37, 3.1, 0.42, 0.13, p2, s2);
-                    col = lerp(col, half3(1.00, 0.79, 0.88), (half)p1 * 0.88h);
-                    col = lerp(col, half3(1.00, 0.91, 0.95), (half)p2 * 0.85h);
+                    ScatterDot(wp, 1.95, 0.64, 0.21, p1, s1);
+                    ScatterDot(wp + 0.37, 2.75, 0.50, 0.17, p2, s2);
+                    col = lerp(col, half3(1.00, 0.68, 0.82), (half)p1 * 0.90h);
+                    col = lerp(col, half3(1.00, 0.84, 0.92), (half)p2 * 0.86h);
                     return col;
                 }
                 // 3: AutumnGolden - Warm golden autumn meadow with maple leaf flecks
@@ -264,16 +264,17 @@ Shader "TuanTuanTown/MeadowGridS4"
                     col = lerp(col, half3(1.00, 1.00, 1.00), (half)spk * 0.70h);
                     return col;
                 }
-                // 11: ShallowLagoon - Animated pastel turquoise lagoon water with soft caustics
+                // 11: ShallowLagoon - Animated pastel turquoise lagoon water with soft rippling bands
                 {
                     float t = _Time.y * 0.75;
-                    float w1 = sin(wp.x * 2.1 + wp.y * 1.4 + t) * 0.5 + 0.5;
-                    float w2 = cos(wp.x * 1.6 - wp.y * 2.4 - t * 0.85) * 0.5 + 0.5;
-                    float caustic = smoothstep(0.68, 0.93, (w1 + w2) * 0.5 + nSlow * 0.25);
-                    half3 deepPastel = half3(0.36, 0.76, 0.89);
-                    half3 brightAqua = half3(0.50, 0.87, 0.95);
-                    half3 col = lerp(deepPastel, brightAqua, (half)(w1 * 0.5 + nSlow * 0.5));
-                    col = lerp(col, half3(0.88, 0.98, 1.00), (half)caustic * 0.65h);
+                    float w1 = sin(wp.x * 1.4 + wp.y * 2.8 + nSlow * 3.2 + t) * 0.5 + 0.5;
+                    float w2 = sin(wp.x * 2.6 - wp.y * 1.3 + nMed * 2.4 - t * 0.8) * 0.5 + 0.5;
+                    float band = smoothstep(0.62, 0.92, w1 * 0.62 + w2 * 0.38);
+                    float glint = smoothstep(0.84, 0.98, w1 * w2 + nMed * 0.25);
+                    half3 deepPastel = half3(0.35, 0.77, 0.90);
+                    half3 brightAqua = half3(0.54, 0.89, 0.96);
+                    half3 col = lerp(deepPastel, brightAqua, (half)(band * 0.65 + nSlow * 0.35));
+                    col = lerp(col, half3(0.90, 0.99, 1.00), (half)glint * 0.65h);
                     return col;
                 }
             }

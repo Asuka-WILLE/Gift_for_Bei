@@ -20,11 +20,20 @@ namespace TuanTuanTown.Sandbox.S4
             Buildings = 0,
             Roads = 1,
             Ground = 2,
-            Lamps = 3,
-            Greenery = 4,
-            Flowers = 5,
-            StreetProps = 6,
-            Terrain = 7
+            Animals = 3,
+            Lamps = 4,
+            Greenery = 5,
+            Flowers = 6,
+            StreetProps = 7,
+            Terrain = 8
+        }
+
+        private enum AnimalSubFilter
+        {
+            All = 0,
+            Birds = 1,
+            Pets = 2,
+            FarmAndWild = 3
         }
 
         [Header("Scene References")]
@@ -37,6 +46,7 @@ namespace TuanTuanTown.Sandbox.S4
         [SerializeField] private List<S4TuanziNavWalker> walkers = new List<S4TuanziNavWalker>();
 
         private ToolbarTab _activeTab = ToolbarTab.Buildings;
+        private AnimalSubFilter _animalFilter = AnimalSubFilter.All;
         private bool _showHud = true;
         private bool _isNightPreview;
         private bool _instantConstruction = false;
@@ -46,7 +56,8 @@ namespace TuanTuanTown.Sandbox.S4
         private readonly List<Rect> _uiBlockRects = new List<Rect>(4);
         private Vector2 _paletteScroll;
 
-        // Cached filtered decoration lists
+        // Cached filtered decoration & animal lists
+        private readonly List<DecorDefinitionSO> _animals = new List<DecorDefinitionSO>();
         private readonly List<DecorDefinitionSO> _lamps = new List<DecorDefinitionSO>();
         private readonly List<DecorDefinitionSO> _greenery = new List<DecorDefinitionSO>();
         private readonly List<DecorDefinitionSO> _flowers = new List<DecorDefinitionSO>();
@@ -118,13 +129,14 @@ namespace TuanTuanTown.Sandbox.S4
             if (Input.GetKeyDown(KeyCode.H) && cameraController != null)
             {
                 cameraController.ResetToHomeView();
-                cameraController.SetTargetPivot(new Vector3(0f, 0f, 1.5f));
-                cameraController.SetZoomNormalized(0.38f);
+                cameraController.SetTargetPivot(new Vector3(-0.2f, 0f, -2.0f));
+                cameraController.SetZoomNormalized(0.84f);
             }
         }
 
         private void CacheDecorCategories()
         {
+            _animals.Clear();
             _lamps.Clear();
             _greenery.Clear();
             _flowers.Clear();
@@ -139,6 +151,7 @@ namespace TuanTuanTown.Sandbox.S4
                 if (d == null) continue;
                 switch (d.category)
                 {
+                    case DecorCategory.Animals: _animals.Add(d); break;
                     case DecorCategory.Lamps: _lamps.Add(d); break;
                     case DecorCategory.Greenery: _greenery.Add(d); break;
                     case DecorCategory.Flowers: _flowers.Add(d); break;
@@ -258,12 +271,36 @@ namespace TuanTuanTown.Sandbox.S4
             gridBuilding.TryPlaceDecor("E_Prop_StoneFountain", new Vector2Int(22, 21), 0, out _, out _);
             gridBuilding.TryPlaceDecor("E_Terrain_LilyPond", new Vector2Int(32, 21), 0, out _, out _);
 
+            // 4. Animal Habitats & Lively Birds / Pets / Farm & Biome Animals!
+            // Farm zone (around WheatFarm at sub 12..19, 14..21)
+            gridBuilding.TryPlaceDecor("E_Prop_ChickenCoop", new Vector2Int(19, 22), 0, out _, out _);
+            gridBuilding.TryPlaceDecor("E_Prop_WaterTrough", new Vector2Int(13, 22), 0, out _, out _);
+            gridBuilding.TryPlaceDecor("N_Farm_Hen", new Vector2Int(18, 24), 0, out _, out _);
+            gridBuilding.TryPlaceDecor("N_Farm_Chick", new Vector2Int(19, 24), 0, out _, out _);
+            gridBuilding.TryPlaceDecor("N_Farm_DairyCow", new Vector2Int(12, 23), 0, out _, out _);
+            gridBuilding.TryPlaceDecor("N_Farm_FluffySheep", new Vector2Int(15, 24), 0, out _, out _);
+            gridBuilding.TryPlaceDecor("N_Farm_PinkPiglet", new Vector2Int(16, 22), 0, out _, out _);
+            // Pond ducks & garden birds
+            gridBuilding.TryPlaceDecor("N_Farm_Duck", new Vector2Int(31, 22), 1, out _, out _);
+            gridBuilding.TryPlaceDecor("E_Prop_BirdhousePost", new Vector2Int(25, 22), 0, out _, out _);
+            gridBuilding.TryPlaceDecor("N_Bird_WhiteDove", new Vector2Int(26, 23), 0, out _, out _);
+            gridBuilding.TryPlaceDecor("N_Bird_Robin", new Vector2Int(24, 24), 0, out _, out _);
+            gridBuilding.TryPlaceDecor("N_Bird_Bluebird", new Vector2Int(31, 24), 3, out _, out _);
+            // Cozy pets around Bakery & MushroomCottage
+            gridBuilding.TryPlaceDecor("E_Prop_PetHouse", new Vector2Int(14, 30), 0, out _, out _);
+            gridBuilding.TryPlaceDecor("N_Pet_Corgi", new Vector2Int(16, 29), 0, out _, out _);
+            gridBuilding.TryPlaceDecor("N_Pet_CalicoCat", new Vector2Int(21, 29), 0, out _, out _);
+            gridBuilding.TryPlaceDecor("N_Pet_LopBunny", new Vector2Int(38, 28), 0, out _, out _);
+            // Forest wildlife near LumberCamp & Pine tree
+            gridBuilding.TryPlaceDecor("N_Wild_Squirrel", new Vector2Int(40, 29), 0, out _, out _);
+            gridBuilding.TryPlaceDecor("N_Wild_BabyDeer", new Vector2Int(42, 24), 3, out _, out _);
+
             if (forceRebuildNavImmediate && gridBuilding.NavMeshManager != null)
             {
                 gridBuilding.NavMeshManager.ForceRebuildImmediate();
             }
 
-            PushLog("已重置 S4 初始示例小镇 (5 座建筑 + 1m/2m 街道)");
+            PushLog("已重置 S4 示例小镇 (5 建筑 + 12 地面 + 20 动物/栖息小品)");
         }
 
         public void SpawnExtraWalker()
@@ -409,8 +446,8 @@ namespace TuanTuanTown.Sandbox.S4
             if (GUILayout.Button("复位视角 (H)", GUILayout.Height(22f)) && cameraController != null)
             {
                 cameraController.ResetToHomeView();
-                cameraController.SetTargetPivot(new Vector3(0f, 0f, 1.5f));
-                cameraController.SetZoomNormalized(0.38f);
+                cameraController.SetTargetPivot(new Vector3(-0.2f, 0f, -2.0f));
+                cameraController.SetZoomNormalized(0.84f);
             }
             if (GUILayout.Button("重置小镇", GUILayout.Height(22f))) PopulateStarterTown(true);
             GUILayout.EndHorizontal();
@@ -498,7 +535,7 @@ namespace TuanTuanTown.Sandbox.S4
 
         private void DrawBottomBuildToolbar()
         {
-            float barW = Mathf.Min(1160f, Screen.width - 24f);
+            float barW = Mathf.Min(1220f, Screen.width - 20f);
             float barH = 148f;
             var rect = new Rect((Screen.width - barW) * 0.5f, Screen.height - barH - 10f, barW, barH);
             _uiBlockRects.Add(rect);
@@ -507,7 +544,7 @@ namespace TuanTuanTown.Sandbox.S4
 
             // Row 1: Category Tabs + Core Tools
             GUILayout.BeginHorizontal();
-            string[] tabLabels = { "建筑 (5)", "道路 (10)", "地面 (12)", "路灯 (10)", "绿化 (10)", "花卉 (10)", "小品 (10)", "地貌 (10)" };
+            string[] tabLabels = { "建筑(5)", "道路(10)", "地面(12)", "动物(20)", "路灯(10)", "绿化(10)", "花卉(10)", "小品(14)", "地貌(10)" };
             for (int i = 0; i < tabLabels.Length; i++)
             {
                 GUI.backgroundColor = (int)_activeTab == i ? new Color(0.65f, 0.92f, 1.0f) : Color.white;
@@ -633,6 +670,42 @@ namespace TuanTuanTown.Sandbox.S4
                 GUILayout.EndHorizontal();
                 GUILayout.EndScrollView();
             }
+            else if (_activeTab == ToolbarTab.Animals)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("动物分类:", GUILayout.Width(60f));
+                string[] fLabels = { "全部 (20)", "鸟类 (6)", "宠物 (6)", "农场与生态 (8)" };
+                for (int f = 0; f < fLabels.Length; f++)
+                {
+                    GUI.backgroundColor = (int)_animalFilter == f ? new Color(1f, 0.88f, 0.45f) : Color.white;
+                    if (GUILayout.Button(fLabels[f], GUILayout.Width(f == 3 ? 104f : 76f), GUILayout.Height(22f)))
+                    {
+                        _animalFilter = (AnimalSubFilter)f;
+                    }
+                }
+                GUI.backgroundColor = Color.white;
+                GUILayout.Label("<size=11>  1m 精细放置，内置动态小跳/呼吸待机动画（R 键转向）</size>");
+                GUILayout.FlexibleSpace();
+                GUILayout.EndHorizontal();
+
+                var filtered = GetFilteredAnimals();
+                _paletteScroll = GUILayout.BeginScrollView(_paletteScroll, GUILayout.Height(62f));
+                GUILayout.BeginHorizontal();
+                for (int i = 0; i < filtered.Count; i++)
+                {
+                    var d = filtered[i];
+                    bool active = gridBuilding.CurrentMode == BuildToolMode.PlaceDecor && gridBuilding.ActiveDecorDef == d;
+                    GUI.backgroundColor = active ? new Color(0.55f, 1f, 0.72f) : Color.white;
+                    string tag = d.decorId.StartsWith("N_Bird_") ? "鸟类" : (d.decorId.StartsWith("N_Pet_") ? "宠物" : "生态/农场");
+                    if (GUILayout.Button($"{d.displayName}\n({tag})", GUILayout.Width(104f), GUILayout.Height(42f)))
+                    {
+                        gridBuilding.EnterPlaceDecorMode(d.decorId);
+                    }
+                }
+                GUI.backgroundColor = Color.white;
+                GUILayout.EndHorizontal();
+                GUILayout.EndScrollView();
+            }
             else
             {
                 List<DecorDefinitionSO> list = GetActiveDecorList();
@@ -656,6 +729,26 @@ namespace TuanTuanTown.Sandbox.S4
             }
 
             GUILayout.EndArea();
+        }
+
+        private List<DecorDefinitionSO> GetFilteredAnimals()
+        {
+            if (_animalFilter == AnimalSubFilter.All) return _animals;
+            var res = new List<DecorDefinitionSO>();
+            for (int i = 0; i < _animals.Count; i++)
+            {
+                var d = _animals[i];
+                if (d == null) continue;
+                bool match = _animalFilter switch
+                {
+                    AnimalSubFilter.Birds => d.decorId.StartsWith("N_Bird_"),
+                    AnimalSubFilter.Pets => d.decorId.StartsWith("N_Pet_"),
+                    AnimalSubFilter.FarmAndWild => d.decorId.StartsWith("N_Farm_") || d.decorId.StartsWith("N_Wild_"),
+                    _ => true
+                };
+                if (match) res.Add(d);
+            }
+            return res;
         }
 
         private List<DecorDefinitionSO> GetActiveDecorList()
