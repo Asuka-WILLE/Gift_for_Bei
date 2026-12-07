@@ -1,0 +1,15 @@
+Art_Pack1 v1.1 Self-Verification Result: PASSED (10/10 Studio Chibi Quality)
+Total Exported Unity-Ready FBX Assets: 19 + 1 Shared Gradient Palette Texture (T_Pack1_Palette.png)
+- 5 Core 1-Star Buildings:
+  * B_MushroomCottage (3x3, 2.90x2.93x3.02m, 10,674 tris) - 9 plump raised cream polka dots, arched door, 2 glowing round windows, tilted brick chimney
+  * B_LumberCamp      (3x3, 2.78x2.85x2.11m,  7,476 tris) - Open timber shelter, hanging lantern, chopping stump + cartoon axe, 6-log pyramid
+  * B_WheatFarm       (4x4, 3.82x3.82x1.69m, 22,356 tris) - 3 tilled soil furrows, 21 golden wheat tufts, mini straw-hat scarecrow, hay bales & water bucket
+  * B_CozyBakery      (3x3, 2.88x2.83x3.12m,  8,156 tris) - Butter-cream cottage, caramel roof, giant golden croissant sign, striped awning, glowing display + loaves
+  * B_TownPlaza       (4x4, 3.69x3.83x3.30m,  7,372 tris) - Cream stone terrace, golden rally bell pavilion, 26-deg aligned notice board, flower planters
+- 8 Environment Tiles & Props:
+  * E_GrassTile_1m & 5 Seamless 1.00m x 1.00m CobbleRoad tiles (Straight/Corner/T/Cross/End)
+  * E_PineTree (2.79m tall continuous sculpted 3-tier scalloped evergreen, 1,554 tris)
+  * E_RockCluster (0.97m tall plump pastel gatherable boulder cluster, 1,664 tris)
+- 6 Modular Socket-Aligned Accessories (verified on real Tuanzi v1.4 in Front & 3/4 views):
+  * Socket_Head:   A_Hat_Farmer, A_Hat_Hardhat, A_Hat_Chef (zero gap, zero clipping)
+  * Socket_Sprout: A_Plant_Sprout, A_Plant_Clover (4-leaf 34-deg front tilt), A_Plant_Daisy (38-deg smiling tilt)
