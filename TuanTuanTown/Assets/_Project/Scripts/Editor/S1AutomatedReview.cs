@@ -193,17 +193,34 @@ namespace TuanTuanTown.Editor
             cam.ResetToHomeView();
             cam.SnapImmediate();
             bool fovOk = cam.CurrentFov >= 32f && cam.CurrentFov <= 38f;
-            bool pitchOk = cam.CurrentPitch >= 38f && cam.CurrentPitch <= 55f;
-            record("Camera Oblique 45 deg & Telephoto FOV", fovOk && pitchOk, $"FOV={cam.CurrentFov:F1} deg, Pitch={cam.CurrentPitch:F1} deg");
+            bool defaultPitchOk = cam.CurrentPitch >= 33f && cam.CurrentPitch <= 37f;
+            record("Camera Default ~35 deg Pitch & Telephoto FOV", fovOk && defaultPitchOk, $"FOV={cam.CurrentFov:F1} deg, DefaultPitch={cam.CurrentPitch:F1} deg");
 
-            // Test zoom-in and zoom-out pitch range
+            // Test zoom-in and zoom-out pitch range (30..48 deg)
             cam.SetZoomNormalized(0f);
             cam.SnapImmediate();
             float pIn = cam.CurrentPitch;
             cam.SetZoomNormalized(1f);
             cam.SnapImmediate();
             float pOut = cam.CurrentPitch;
-            record("Camera Zoom Pitch Curve (38..55 deg)", Mathf.Abs(pIn - 38f) < 0.5f && Mathf.Abs(pOut - 55f) < 0.5f, $"ZoomIn={pIn:F1} deg, ZoomOut={pOut:F1} deg");
+            record("Camera Zoom Pitch Curve (30..48 deg)", Mathf.Abs(pIn - 30f) < 0.5f && Mathf.Abs(pOut - 48f) < 0.5f, $"ZoomIn={pIn:F1} deg, ZoomOut={pOut:F1} deg");
+
+            // Test Middle-Mouse manual angle adjustment (Yaw + Pitch clamping 18..65 deg + Reset)
+            cam.ResetToHomeView();
+            cam.AdjustAngle(35f, -50f); // Should clamp pitch down to 18 deg
+            cam.SnapImmediate();
+            float pMinClamp = cam.CurrentPitch;
+            float yawShifted = cam.CurrentYaw;
+            cam.AdjustAngle(0f, 100f);  // Should clamp pitch up to 65 deg
+            cam.SnapImmediate();
+            float pMaxClamp = cam.CurrentPitch;
+            cam.ResetToHomeView();
+            cam.SnapImmediate();
+            bool middleMouseOk = Mathf.Abs(pMinClamp - 18f) < 0.5f &&
+                                 Mathf.Abs(pMaxClamp - 65f) < 0.5f &&
+                                 Mathf.Abs(yawShifted - 35f) < 0.5f &&
+                                 Mathf.Abs(cam.CurrentPitch - 35f) < 1.0f;
+            record("Camera Middle-Mouse Angle & Clamp (18..65 deg)", middleMouseOk, $"MinClamp={pMinClamp:F1} deg, MaxClamp={pMaxClamp:F1} deg, Yaw={yawShifted:F1} deg, Reset={cam.CurrentPitch:F1} deg");
 
             // Test boundary clamping
             cam.SetTargetPivot(new Vector3(999f, 0f, -999f));
@@ -219,7 +236,7 @@ namespace TuanTuanTown.Editor
                 bool entered = cam.IsFollowing && cam.CurrentDistance < 4f && cam.CurrentPitch < 25f;
                 cam.StopFollow();
                 cam.SnapImmediate();
-                bool exited = !cam.IsFollowing && cam.CurrentPitch >= 38f;
+                bool exited = !cam.IsFollowing && cam.CurrentPitch >= 28f;
                 record("Camera Double-Click Follow Mode", entered && exited, $"Entered={entered}, Exited={exited}");
             }
 
@@ -237,10 +254,9 @@ namespace TuanTuanTown.Editor
             const int W = 1280;
             const int H = 720;
 
-            // Shot 1: Default Oblique 45 deg view of 5 showcase Tuanzis
+            // Shot 1: Default ~35 deg flatter diorama view of 5 showcase Tuanzis
             camCtrl.ResetToHomeView();
-            camCtrl.SetZoomNormalized(0.18f);
-            camCtrl.SetYawDegrees(-14f);
+            camCtrl.SetYawDegrees(-12f);
             camCtrl.SnapImmediate();
             CaptureCameraPng(cam, W, H, Path.Combine(outDir, "Review_S1_01_Diorama5Tuanzis.png"));
 

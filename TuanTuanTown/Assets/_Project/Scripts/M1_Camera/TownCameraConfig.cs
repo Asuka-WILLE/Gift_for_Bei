@@ -12,12 +12,14 @@ namespace TuanTuanTown.Camera
         [Range(28f, 45f)] public float dioramaFov = 35f;
         [Range(26f, 42f)] public float followFov = 33f;
 
-        [Header("Oblique 45 deg Pitch & Zoom")]
+        [Header("Oblique Pitch & Zoom (Default ~35 deg)")]
         public float minDistance = 4.5f;
         public float maxDistance = 26f;
         public float defaultDistance = 10.5f;
-        [Range(30f, 50f)] public float zoomInPitch = 38f;
-        [Range(45f, 65f)] public float zoomOutPitch = 55f;
+        [Range(20f, 45f)] public float zoomInPitch = 30f;
+        [Range(35f, 65f)] public float zoomOutPitch = 48f;
+        [Range(10f, 30f)] public float minManualPitch = 18f;
+        [Range(50f, 75f)] public float maxManualPitch = 65f;
         public float defaultYaw = 0f;
         public float scrollZoomSensitivity = 4.5f;
 
@@ -26,9 +28,10 @@ namespace TuanTuanTown.Camera
         public Vector2 boundsMin = new Vector2(-14f, -14f);
         public Vector2 boundsMax = new Vector2(14f, 14f);
 
-        [Header("Rotation")]
+        [Header("Rotation & Middle-Mouse Angle Control")]
         public float keyboardRotateSpeed = 95f;
         public float mouseOrbitSensitivity = 0.28f;
+        public float mousePitchSensitivity = 0.22f;
 
         [Header("Close-Up Double-Click Follow Mode")]
         public float followDistance = 3.2f;

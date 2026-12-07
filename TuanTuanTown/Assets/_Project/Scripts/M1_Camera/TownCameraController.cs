@@ -26,6 +26,8 @@ namespace TuanTuanTown.Camera
         private float _targetDistance;
         private float _targetYaw;
         private float _targetPitch;
+        private float _manualPitchOffset;
+        private float _followPitchOverride;
         private float _targetFov;
 
         // Smoothed live state
@@ -65,8 +67,10 @@ namespace TuanTuanTown.Camera
 
         private float MinDistance => config != null ? config.minDistance : 4.5f;
         private float MaxDistance => config != null ? config.maxDistance : 26f;
-        private float ZoomInPitch => config != null ? config.zoomInPitch : 38f;
-        private float ZoomOutPitch => config != null ? config.zoomOutPitch : 55f;
+        private float ZoomInPitch => config != null ? config.zoomInPitch : 30f;
+        private float ZoomOutPitch => config != null ? config.zoomOutPitch : 48f;
+        private float MinManualPitch => config != null ? config.minManualPitch : 18f;
+        private float MaxManualPitch => config != null ? config.maxManualPitch : 65f;
         private float DioramaFov => config != null ? config.dioramaFov : 35f;
         private float FollowFov => config != null ? config.followFov : 33f;
         private Vector2 BoundsMin => config != null ? config.boundsMin : fallbackBoundsMin;
@@ -75,6 +79,7 @@ namespace TuanTuanTown.Camera
         private float KeyboardRotateSpeed => config != null ? config.keyboardRotateSpeed : 95f;
         private float ScrollZoomSensitivity => config != null ? config.scrollZoomSensitivity : 4.5f;
         private float MouseOrbitSensitivity => config != null ? config.mouseOrbitSensitivity : 0.28f;
+        private float MousePitchSensitivity => config != null ? config.mousePitchSensitivity : 0.22f;
         private float FollowDistance => config != null ? config.followDistance : 3.2f;
         private float FollowPitch => config != null ? config.followPitch : 17f;
         private float DoubleClickMaxInterval => config != null ? config.doubleClickMaxInterval : 0.32f;
@@ -137,6 +142,8 @@ namespace TuanTuanTown.Camera
                 MinDistance,
                 MaxDistance);
             _targetYaw = config != null ? config.defaultYaw : fallbackDefaultYaw;
+            _manualPitchOffset = 0f;
+            _followPitchOverride = FollowPitch;
             _targetPitch = ComputeDioramaPitch(_targetDistance);
             _targetFov = DioramaFov;
 
@@ -266,9 +273,9 @@ namespace TuanTuanTown.Camera
             bool middleHeld = Input.GetMouseButton(2);
             bool middleUp = Input.GetMouseButtonUp(2);
 
-            // Orbit mode: Alt + Right Drag (or Right Drag while in Follow Mode)
-            bool wantOrbitStart = (rightDown && (altHeld || IsFollowing));
-            bool wantPanStart = (rightDown && !altHeld && !IsFollowing) || middleDown;
+            // Angle Orbit mode: Middle-Mouse Drag (always) OR Alt + Right Drag OR Right Drag in Follow Mode
+            bool wantOrbitStart = middleDown || (rightDown && (altHeld || IsFollowing));
+            bool wantPanStart = rightDown && !altHeld && !IsFollowing;
 
             if (wantOrbitStart)
             {
@@ -296,13 +303,13 @@ namespace TuanTuanTown.Camera
                 }
             }
 
-            if (_isOrbitDragging && rightHeld)
+            if (_isOrbitDragging && (middleHeld || rightHeld))
             {
                 Vector3 delta = Input.mousePosition - _lastMousePos;
                 _lastMousePos = Input.mousePosition;
-                _targetYaw += delta.x * MouseOrbitSensitivity;
+                AdjustAngle(delta.x * MouseOrbitSensitivity, -delta.y * MousePitchSensitivity);
             }
-            else if (_isGroundDragging && (rightHeld || middleHeld))
+            else if (_isGroundDragging && rightHeld)
             {
                 if (TryRaycastGround(Input.mousePosition, out Vector3 currentWorld))
                 {
@@ -318,7 +325,7 @@ namespace TuanTuanTown.Camera
             if (IsFollowing)
             {
                 _targetPivot = _followTarget.FollowTransform.position + _followTarget.FollowOffset;
-                _targetPitch = FollowPitch;
+                _targetPitch = _followPitchOverride;
                 _targetFov = FollowFov;
             }
             else
@@ -368,7 +375,8 @@ namespace TuanTuanTown.Camera
         private float ComputeDioramaPitch(float distance)
         {
             float t = Mathf.InverseLerp(MinDistance, MaxDistance, distance);
-            return Mathf.Lerp(ZoomInPitch, ZoomOutPitch, t);
+            float basePitch = Mathf.Lerp(ZoomInPitch, ZoomOutPitch, t);
+            return Mathf.Clamp(basePitch + _manualPitchOffset, MinManualPitch, MaxManualPitch);
         }
 
         private Vector3 ClampPivot(Vector3 p)
@@ -421,7 +429,8 @@ namespace TuanTuanTown.Camera
 
             _followTarget = target;
             _targetDistance = FollowDistance;
-            _targetPitch = FollowPitch;
+            _followPitchOverride = FollowPitch;
+            _targetPitch = _followPitchOverride;
             _targetFov = FollowFov;
             _targetPivot = target.FollowTransform.position + target.FollowOffset;
 
@@ -459,8 +468,31 @@ namespace TuanTuanTown.Camera
                 MinDistance,
                 MaxDistance);
             _targetYaw = config != null ? config.defaultYaw : fallbackDefaultYaw;
+            _manualPitchOffset = 0f;
+            _followPitchOverride = FollowPitch;
             _targetPitch = ComputeDioramaPitch(_targetDistance);
             _targetFov = DioramaFov;
+        }
+
+        /// <summary>Adjusts camera Yaw and Pitch smoothly (used by Middle-Mouse drag & tests).</summary>
+        public void AdjustAngle(float deltaYawDegrees, float deltaPitchDegrees)
+        {
+            EnsureInitialized();
+            _targetYaw += deltaYawDegrees;
+
+            if (IsFollowing)
+            {
+                _followPitchOverride = Mathf.Clamp(_followPitchOverride + deltaPitchDegrees, 8f, 48f);
+                _targetPitch = _followPitchOverride;
+            }
+            else
+            {
+                float t = Mathf.InverseLerp(MinDistance, MaxDistance, _targetDistance);
+                float basePitch = Mathf.Lerp(ZoomInPitch, ZoomOutPitch, t);
+                float desiredPitch = Mathf.Clamp(basePitch + _manualPitchOffset + deltaPitchDegrees, MinManualPitch, MaxManualPitch);
+                _manualPitchOffset = desiredPitch - basePitch;
+                _targetPitch = desiredPitch;
+            }
         }
 
         public void SetTargetPivot(Vector3 worldPos)

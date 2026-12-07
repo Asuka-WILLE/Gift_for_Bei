@@ -240,7 +240,7 @@ namespace TuanTuanTown.Sandbox.S1
             {
                 string mode = cameraController.IsFollowing
                     ? $"特写跟拍 ({cameraController.CurrentFollowTarget?.DisplayName})"
-                    : "斜45°沙盘视角";
+                    : "斜35°沙盘视角";
                 GUILayout.Label($"镜头模式: <b>{mode}</b>");
                 GUILayout.Label($"Dist: {cameraController.CurrentDistance:F1}m | Pitch: {cameraController.CurrentPitch:F1}° | FOV: {cameraController.CurrentFov:F1}°");
             }
@@ -259,7 +259,7 @@ namespace TuanTuanTown.Sandbox.S1
                 var hero = GetHeroTuanzi();
                 if (hero != null) EventBus.Publish(new CameraFollowRequestedEvent(hero));
             }
-            if (GUILayout.Button("复位斜45°视角 (R)"))
+            if (GUILayout.Button("复位默认35°视角 (R)"))
             {
                 if (cameraController != null) cameraController.ResetToHomeView();
             }
@@ -313,7 +313,7 @@ namespace TuanTuanTown.Sandbox.S1
             }
 
             GUILayout.Space(6f);
-            GUILayout.Label("<size=11>操作: WASD/右键平移 | 滚轮缩放 | Q/E或Alt+右键旋转 | 双击任意团子跟拍 | Esc退出跟拍 | F1隐藏HUD</size>");
+            GUILayout.Label("<size=11>操作: WASD/右键平移 | 滚轮缩放 | 中键拖拽调俯仰与旋转 | Q/E旋转 | 双击团子跟拍 | Esc退出 | R复位 | F1隐藏HUD</size>");
             GUILayout.EndArea();
         }
 

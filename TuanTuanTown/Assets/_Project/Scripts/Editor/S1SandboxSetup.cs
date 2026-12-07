@@ -417,8 +417,10 @@ namespace TuanTuanTown.Editor
             cfg.minDistance = 4.5f;
             cfg.maxDistance = 26f;
             cfg.defaultDistance = 10.5f;
-            cfg.zoomInPitch = 38f;
-            cfg.zoomOutPitch = 55f;
+            cfg.zoomInPitch = 30f;
+            cfg.zoomOutPitch = 48f;
+            cfg.minManualPitch = 18f;
+            cfg.maxManualPitch = 65f;
             cfg.defaultYaw = 0f;
             cfg.scrollZoomSensitivity = 4.5f;
             cfg.keyboardPanSpeed = 12f;
@@ -426,6 +428,7 @@ namespace TuanTuanTown.Editor
             cfg.boundsMax = new Vector2(14f, 14f);
             cfg.keyboardRotateSpeed = 95f;
             cfg.mouseOrbitSensitivity = 0.28f;
+            cfg.mousePitchSensitivity = 0.22f;
             cfg.followDistance = 3.1f;
             cfg.followPitch = 16f;
             cfg.positionDamping = 10f;

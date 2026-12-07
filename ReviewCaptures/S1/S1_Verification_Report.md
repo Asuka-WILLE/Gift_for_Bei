@@ -1,5 +1,5 @@
 ﻿# S1 Automated Verification Report
-- Timestamp: 2026-12-07 09:56:22
+- Timestamp: 2026-12-07 11:34:12
 - Engine: 2022.3.61t15 | Graphics: NVIDIA GeForce RTX 5070 Ti Laptop GPU (Direct3D11)
 
 - [PASS] **9 Module .asmdef Skeletons**: Found 9/9 module assemblies
@@ -13,10 +13,11 @@
 - [PASS] **6 Modular Sockets Bound**: Socket_Head/Sprout/Grab/Back/Hand_L/Hand_R
 - [PASS] **6 Core Animation Clips Wired**: Found 6 clips on AnimatorController
 - [PASS] **S1 Scene Components**: Camera=True, Sandbox=True
-- [PASS] **Camera Oblique 45 deg & Telephoto FOV**: FOV=35.0 deg, Pitch=42.7 deg
-- [PASS] **Camera Zoom Pitch Curve (38..55 deg)**: ZoomIn=38.0 deg, ZoomOut=55.0 deg
+- [PASS] **Camera Default ~35 deg Pitch & Telephoto FOV**: FOV=35.0 deg, DefaultPitch=35.0 deg
+- [PASS] **Camera Zoom Pitch Curve (30..48 deg)**: ZoomIn=30.0 deg, ZoomOut=48.0 deg
+- [PASS] **Camera Middle-Mouse Angle & Clamp (18..65 deg)**: MinClamp=18.0 deg, MaxClamp=65.0 deg, Yaw=35.0 deg, Reset=35.0 deg
 - [PASS] **Camera Boundary Clamping**: ClampedPivot=(14.00, 0.00, -14.00)
 - [PASS] **Camera Double-Click Follow Mode**: Entered=True, Exited=True
-- [PASS] **100-Tuanzi URP Render Benchmark (>= 60 FPS)**: 100 Tuanzis @ 1280x720 MSAA4x = 695.3 FPS (1.44 ms/frame)
+- [PASS] **100-Tuanzi URP Render Benchmark (>= 60 FPS)**: 100 Tuanzis @ 1280x720 MSAA4x = 696.3 FPS (1.44 ms/frame)
 
 ## Overall Result: ALL CHECKS PASSED

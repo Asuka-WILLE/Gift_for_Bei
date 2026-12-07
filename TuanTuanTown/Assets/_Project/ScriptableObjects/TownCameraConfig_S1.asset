@@ -17,8 +17,10 @@ MonoBehaviour:
   minDistance: 4.5
   maxDistance: 26
   defaultDistance: 10.5
-  zoomInPitch: 38
-  zoomOutPitch: 55
+  zoomInPitch: 30
+  zoomOutPitch: 48
+  minManualPitch: 18
+  maxManualPitch: 65
   defaultYaw: 0
   scrollZoomSensitivity: 4.5
   keyboardPanSpeed: 12
@@ -26,6 +28,7 @@ MonoBehaviour:
   boundsMax: {x: 14, y: 14}
   keyboardRotateSpeed: 95
   mouseOrbitSensitivity: 0.28
+  mousePitchSensitivity: 0.22
   followDistance: 3.1
   followPitch: 16
   doubleClickMaxInterval: 0.32
