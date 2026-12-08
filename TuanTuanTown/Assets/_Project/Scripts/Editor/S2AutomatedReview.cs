@@ -178,7 +178,7 @@ namespace TuanTuanTown.Editor
             bool exprPanic = hero.VisualFacade.ExpressionController.CurrentExpression == TuanziExpressionController.TuanziExpression.GrabbedPanic;
             bool stretched = hero.CurrentStretch >= 25f;
             bool lifted = hero.transform.position.y >= 0.45f;
-            bool zoneHighlighted = grabber.HoveredZone == targetZone;
+            bool zoneHighlighted = ReferenceEquals(grabber.HoveredZone, targetZone);
             bool finite = !float.IsNaN(hero.transform.position.x) && !float.IsNaN(hero.transform.position.y);
 
             // Capture Shot 2: Mid-air Grabbed Tuanzi + Panic Face + Stretch + Parabolic Arc + Highlighted Drop Ring!
@@ -372,7 +372,7 @@ namespace TuanTuanTown.Editor
 
             grabber.BeginGrabProgrammatic(t, projectedAnchor);
             grabber.UpdateGrabProgrammatic(projectedAnchor, 0.1f);
-            bool hoveredMatch = grabber.HoveredZone == bakeryZone;
+            bool hoveredMatch = ReferenceEquals(grabber.HoveredZone, bakeryZone);
 
             // Gentle release while cursor is in ring must land inside bakeryZone!
             grabber.ReleaseGrabProgrammatic();

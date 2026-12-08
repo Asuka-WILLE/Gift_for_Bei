@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 445329c6948ded348aaf8dca015b75a9, type: 3}
+  m_Name: GrabPhysicsConfig_S5
+  m_EditorClassIdentifier: 
+  pickHoldThreshold: 0.12
+  pickDragPixelThreshold: 10
+  grabbableLayerMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  hoverHeight: 1.45
+  springStiffness: 220
+  springDamping: 17
+  pendulumTiltFactor: 3.1
+  maxPendulumTiltDeg: 38
+  velocitySampleWindow: 0.11
+  throwVelocityMultiplier: 1.15
+  flickSpeedThreshold: 2
+  throwUpwardPopRatio: 0.34
+  minThrowUpwardSpeed: 2.6
+  maxHorizontalThrowSpeed: 14.5
+  maxVerticalThrowSpeed: 9.2
+  gravity: 25
+  bounceRestitution: 0.44
+  groundFriction: 0.62
+  minBounceSpeed: 1.8
+  maxBounces: 2
+  meadowBoundsMin: {x: -27.4, y: -27.4}
+  meadowBoundsMax: {x: 27.4, y: 27.4}
+  wallBounceRestitution: 0.55
+  grabStretchBase: 32
+  grabStretchSpeedBonus: 4.2
+  impactSquashPerSpeed: 10.5
+  blendShapeReturnSpeed: 11
+  dizzyDuration: 1.5
+  getUpDuration: 0.82
+  zoneSnapSpeed: 8.5

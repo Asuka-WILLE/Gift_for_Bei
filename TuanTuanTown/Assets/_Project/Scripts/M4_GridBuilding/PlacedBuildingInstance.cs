@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TuanTuanTown.Core;
 using Unity.AI.Navigation;
 using UnityEngine;
 using UnityEngine.AI;
@@ -11,7 +12,7 @@ namespace TuanTuanTown.GridBuilding
     /// construction fence phase, Q-elastic bounce pop-in, and NavMesh carving.
     /// </summary>
     [DisallowMultipleComponent]
-    public class PlacedBuildingInstance : MonoBehaviour
+    public class PlacedBuildingInstance : MonoBehaviour, ITownBuilding
     {
         [SerializeField, HideInInspector] private int instanceId;
         [SerializeField, HideInInspector] private BuildingDefinitionSO definition;
@@ -35,6 +36,48 @@ namespace TuanTuanTown.GridBuilding
         public int CurrentVariant { get => currentVariant; private set => currentVariant = value; }
         public BuildingBuildState BuildState { get => buildState; private set => buildState = value; }
         public float ConstructionProgress { get; private set; } = 1f;
+
+        // ITownBuilding implementation (M0_Core decoupled contract)
+        public string BuildingId => definition != null ? definition.buildingId : string.Empty;
+        public string DisplayName => definition != null ? definition.displayName : gameObject.name;
+        public TownBuildingRole BuildingRole => definition != null ? (TownBuildingRole)(int)definition.category : TownBuildingRole.Residence;
+        public int Level => currentLevel;
+        public bool IsConstructed => buildState == BuildingBuildState.Completed;
+        public bool IsHiddenForRelocation => _hiddenForRelocation;
+        public Vector2Int PrimaryCell => primaryOrigin;
+        public Vector3 WorldCenter => transform.position;
+        public Vector3 EntranceWorldPosition
+        {
+            get
+            {
+                Vector3 pos = definition != null
+                    ? transform.TransformPoint(definition.dropZoneLocalOffset)
+                    : transform.position + transform.forward * -3.5f;
+                pos.y = 0f;
+                return pos;
+            }
+        }
+        public float DropZoneRadius => definition != null ? Mathf.Max(0.8f, definition.dropZoneRadius) : 1.25f;
+        public Vector3 FootprintWorldSize => WorldFootprintSize;
+        public GameObject GameObject => gameObject;
+
+        private void OnEnable()
+        {
+            if (definition != null && instanceId > 0)
+            {
+                TownBuildingRegistry.Register(this);
+            }
+        }
+
+        private void OnDisable()
+        {
+            TownBuildingRegistry.Unregister(this);
+        }
+
+        private void OnDestroy()
+        {
+            TownBuildingRegistry.Unregister(this);
+        }
 
         private float _constructionDuration;
         private float _constructionElapsed;
@@ -96,6 +139,11 @@ namespace TuanTuanTown.GridBuilding
             else
             {
                 CompleteImmediately(playBounce: true);
+            }
+
+            if (isActiveAndEnabled && definition != null && instanceId > 0)
+            {
+                TownBuildingRegistry.Register(this);
             }
         }
 
@@ -255,6 +303,10 @@ namespace TuanTuanTown.GridBuilding
                 ConstructionProgress = 1f;
                 if (_fenceRoot != null) _fenceRoot.gameObject.SetActive(false);
                 if (_visualRoot != null) _visualRoot.localScale = Vector3.one;
+            }
+            if (isActiveAndEnabled && definition != null && instanceId > 0)
+            {
+                TownBuildingRegistry.Register(this);
             }
         }
 
