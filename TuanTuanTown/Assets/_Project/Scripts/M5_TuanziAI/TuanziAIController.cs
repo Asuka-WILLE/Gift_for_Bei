@@ -15,7 +15,7 @@ namespace TuanTuanTown.TuanziAI
     [RequireComponent(typeof(TuanziVisualFacade))]
     [RequireComponent(typeof(TuanziWardrobe))]
     [RequireComponent(typeof(NavMeshAgent))]
-    public class TuanziAIController : MonoBehaviour, ISaveable
+    public class TuanziAIController : MonoBehaviour, ISaveable, ITownWorkerInfo
     {
         [Serializable]
         private class TuanziSavePayload
@@ -112,6 +112,23 @@ namespace TuanTuanTown.TuanziAI
         public NavMeshAgent Agent => _agent;
         public float SimulationSpeedMultiplier { get; set; } = 1f;
         public string SaveKey => $"M5_Tuanzi_{gameObject.GetInstanceID()}";
+
+        // ITownWorkerInfo (M0_Core decoupled worker view for M6_EconomyProd / UI)
+        public int WorkerId => GetInstanceID();
+        public string DisplayName => _facade != null && !string.IsNullOrEmpty(_facade.DisplayName) ? _facade.DisplayName : gameObject.name;
+        public GameObject GameObject => gameObject;
+        public string ProfessionId => CurrentProfession.ToString();
+        public string AIStateName => _state.ToString();
+        public bool IsActivelyWorking => _state == TuanziAIState.Working;
+        public float WorkEfficiencyMultiplier => needs != null ? needs.GetWorkEfficiencyMultiplier(needsConfig) : 1f;
+        public float Satiety => needs != null ? needs.satiety : 0f;
+        public float Stamina => needs != null ? needs.stamina : 0f;
+        public float Mood => needs != null ? needs.mood : 0f;
+
+        // S6 meal tracking (real bread consumption / dry-ration fallback)
+        private bool _mealEvaluatedForVisit;
+        private bool _mealUsedFallback;
+        private float _mealMoodGainRemaining;
 
         // Null-safe config shortcuts
         private float BaseMoveSpeed => needsConfig != null ? needsConfig.baseMoveSpeed : 2.35f;
@@ -328,7 +345,7 @@ namespace TuanTuanTown.TuanziAI
         }
 
         /// <summary>Assigns profession/workplace, equips accessories, and announces the role switch if enabled.</summary>
-        public void SetProfession(TuanziProfessionId professionId, ITownBuilding workplace = null, bool showBubble = true)
+        public void SetProfession(TuanziProfessionId professionId, ITownBuilding workplace = null, bool showBubble = true, string assignmentSource = null)
         {
             EnsureInitialized();
 
@@ -340,6 +357,12 @@ namespace TuanTuanTown.TuanziAI
                 ReleaseReservedWorkSlot();
                 _assignedBuilding = workplace;
                 serializedAssignedBuilding = workplace as UnityEngine.Object;
+
+                EventBus.Publish(new WorkforceAssignmentChangedEvent(
+                    gameObject,
+                    TownBuildingRegistry.IsAlive(oldWorkplace) ? oldWorkplace.GameObject : null,
+                    TownBuildingRegistry.IsAlive(workplace) ? workplace.GameObject : null,
+                    string.IsNullOrEmpty(assignmentSource) ? "Direct" : assignmentSource));
             }
 
             initialProfession = professionId;
@@ -965,6 +988,9 @@ namespace TuanTuanTown.TuanziAI
             {
                 _targetNeedBuilding = FindNearestBuildingSafe("B_CozyBakery", null, requireConstructed: true);
                 _needActionArrived = false;
+                _mealEvaluatedForVisit = false;
+                _mealUsedFallback = false;
+                _mealMoodGainRemaining = 0f;
                 if (!IsBuildingOperational(_targetNeedBuilding))
                 {
                     EnterState(IsBuildingOperational(_assignedBuilding) ? TuanziAIState.GoToWork : TuanziAIState.Idle, "NoBakeryAvailable");
@@ -989,11 +1015,60 @@ namespace TuanTuanTown.TuanziAI
             SyncStationaryNavPosition();
             FacePositionXZ(_targetNeedBuilding.WorldCenter, dt);
 
-            needs.satiety += EatRecoveryPerSec * simDt;
+            var econ = TownEconomyServiceRegistry.Current;
+            bool hasEconomy = TownEconomyServiceRegistry.IsAlive(econ);
+
+            if (hasEconomy && !_mealEvaluatedForVisit && _targetNeedBuilding.BuildingId == "B_CozyBakery")
+            {
+                _mealEvaluatedForVisit = true;
+                if (econ.TryConsumeFoodForTuanzi(gameObject, _targetNeedBuilding, out _, out float moodBonus, out string feedback))
+                {
+                    _mealUsedFallback = false;
+                    _mealMoodGainRemaining = moodBonus;
+                    ShowQuipInternal("热乎乎的软绵面包真香! (^▽^)", BubbleIcon.Bread, BubbleTone.Happy);
+                    EventBus.Publish(new TuanziConsumedFoodEvent(gameObject, _targetNeedBuilding.GameObject, TownResourceType.Bread, 1, false));
+                }
+                else
+                {
+                    _mealUsedFallback = true;
+                    _mealMoodGainRemaining = 0f;
+                    ShowQuipInternal("面包卖光啦... 先啃点干粮垫垫!", BubbleIcon.Bread, BubbleTone.Hungry);
+                    EventBus.Publish(new EconomyActionFeedbackEvent(
+                        string.IsNullOrEmpty(feedback) ? "面包库存不足！团子只能吃干粮，请安排面包师烤面包" : feedback,
+                        true,
+                        _targetNeedBuilding.WorldCenter + Vector3.up * 2.2f,
+                        true));
+                    EventBus.Publish(new TuanziConsumedFoodEvent(gameObject, _targetNeedBuilding.GameObject, TownResourceType.Bread, 0, true));
+                }
+            }
+
+            float eatTarget = EatTargetSatiety;
+            if (hasEconomy && _mealUsedFallback)
+            {
+                needs.satiety += EatRecoveryPerSec * 0.48f * simDt;
+                eatTarget = Mathf.Min(EatTargetSatiety, 55f);
+            }
+            else
+            {
+                needs.satiety += EatRecoveryPerSec * simDt;
+                if (_mealMoodGainRemaining > 0f)
+                {
+                    float give = Mathf.Min(_mealMoodGainRemaining, 8f * simDt);
+                    needs.mood += give;
+                    _mealMoodGainRemaining -= give;
+                }
+            }
             needs.ClampAll();
 
-            if (needs.satiety >= EatTargetSatiety)
+            if (needs.satiety >= eatTarget)
             {
+                if (_mealMoodGainRemaining > 0f)
+                {
+                    needs.mood += _mealMoodGainRemaining;
+                    _mealMoodGainRemaining = 0f;
+                    needs.ClampAll();
+                }
+
                 _targetNeedBuilding = null;
                 _needActionArrived = false;
                 ShowQuipInternal("吃饱饱! 又有力气啦!", BubbleIcon.Sparkle, BubbleTone.Happy);
@@ -1063,7 +1138,8 @@ namespace TuanTuanTown.TuanziAI
             }
             else
             {
-                needs.stamina += CottageRestStaminaPerSec * simDt;
+                float cottageLevelBonus = 1f + 0.15f * Mathf.Max(0, _targetNeedBuilding.Level - 1);
+                needs.stamina += CottageRestStaminaPerSec * cottageLevelBonus * simDt;
                 needs.mood += CottageRestMoodPerSec * simDt;
                 needs.ClampAll();
 
@@ -1333,6 +1409,13 @@ namespace TuanTuanTown.TuanziAI
             _pendingAnimResync = false;
             _prevFramePos = transform.position;
 
+            if (oldState == TuanziAIState.SeekFood || newState == TuanziAIState.SeekFood)
+            {
+                _mealEvaluatedForVisit = false;
+                _mealUsedFallback = false;
+                _mealMoodGainRemaining = 0f;
+            }
+
             if (oldState != newState && !IsWorkState(newState))
             {
                 ReleaseReservedWorkSlot();
@@ -1426,7 +1509,14 @@ namespace TuanTuanTown.TuanziAI
                 TuanziProfessionId newProf = TuanziProfessionCatalogSO.ResolveProfessionForBuilding(
                     bdz.Building.BuildingId,
                     bdz.Building.IsConstructed);
-                SetProfession(newProf, bdz.Building, showBubble: !WasInterruptedFromSlack);
+                if (coordinator != null)
+                {
+                    coordinator.AssignWorkerToBuilding(this, bdz.Building, !WasInterruptedFromSlack, "DropZone");
+                }
+                else
+                {
+                    SetProfession(newProf, bdz.Building, showBubble: !WasInterruptedFromSlack, assignmentSource: "DropZone");
+                }
             }
         }
 

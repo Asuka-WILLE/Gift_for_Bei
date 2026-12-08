@@ -8,10 +8,13 @@
         "TuanTuanTown.GrabPhysics",
         "TuanTuanTown.GridBuilding",
         "TuanTuanTown.TuanziAI",
+        "TuanTuanTown.EconomyProd",
         "TuanTuanTown.Sandbox.S1",
         "TuanTuanTown.Sandbox.S2",
         "TuanTuanTown.Sandbox.S4",
         "TuanTuanTown.Sandbox.S5",
+        "TuanTuanTown.Sandbox.S6",
+        "UnityEngine.UI",
         "Unity.AI.Navigation",
         "Unity.RenderPipelines.Universal.Runtime",
         "Unity.RenderPipelines.Core.Runtime"

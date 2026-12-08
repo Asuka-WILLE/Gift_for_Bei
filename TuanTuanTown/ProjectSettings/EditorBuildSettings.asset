@@ -17,6 +17,12 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Project/Scenes/Tests/Test_S5_TuanziAI.unity
     guid: 17c0e6d50cbca234382b42acc1e929b1
+  - enabled: 1
+    path: Assets/_Project/Scenes/Tests/Test_S6_EconomyProd.unity
+    guid: 6e359bc5ed458cc4f8de25ca6952aff1
+  - enabled: 1
+    path: Assets/_Project/Scenes/Town_MVP.unity
+    guid: cfec6f279e1d7ae4d86efd80162bb3e4
   m_BuildProfiles: []
   m_configObjects: {}
   m_SlimFeaturesWeixinMiniGame:
