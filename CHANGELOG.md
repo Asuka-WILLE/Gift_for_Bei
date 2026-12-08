@@ -1,0 +1,127 @@
+# 变更日志（CHANGELOG）
+
+本文档遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/) 规范，按时间倒序记录《唐唐笨笨团团镇》自 S0 立项以来的全部里程碑、代码模块、美术资产及自动化验收记录。
+
+---
+
+## [v0.6-s6-economy-mvp] — S6 `M6_EconomyProd` & `Town_MVP`（2026-12-08）
+
+> **Git 状态**：由 `feat/m6-economy-mvp`（`462c836` + 文档提交）通过 Review Gate 合并至 `main` 并打标签 `v0.6-s6-economy-mvp`，同步推送至 GitHub `origin/main`。
+
+### Added
+- **`M0_Core` 经济与劳动力契约扩展**：
+  - [`TownResourceTypes.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/TownResourceTypes.cs)：定义 `TownResourceType`（`Wood` / `Wheat` / `Bread` / `Gold`）与 `ResourceAmount`。
+  - [`IEconomyService.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/IEconomyService.cs) & [`IWorkforceService.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/IWorkforceService.cs)：提供服务定位器 `TownEconomyServiceRegistry` / `TownWorkforceServiceRegistry` 与 `ITownWorkerInfo` 契约。
+  - [`CoreEconomyEvents.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/CoreEconomyEvents.cs)：新增 `BuildingSelectedEvent`、`ResourceChangedEvent`、`ProductionCompletedEvent`、`PopulationChangedEvent`、`EconomyActionFeedbackEvent`、`TuanziConsumedFoodEvent`、`WorkforceAssignmentChangedEvent`、`MilestoneGoalUpdatedEvent`。
+- **`M6_EconomyProd` 模块实现**（仅依赖 `TuanTuanTown.Core`）：
+  - [`EconomyConfigSO.cs`](TuanTuanTown/Assets/_Project/Scripts/M6_EconomyProd/EconomyConfigSO.cs) & [`EconomyConfig_S6.asset`](TuanTuanTown/Assets/_Project/ScriptableObjects/EconomyConfig_S6.asset)：数据驱动配置 1★ 初始资源/仓库上限、配方周期、建造与升级成本、50% 拆除返还、招募成本与 1★ 阶段目标。
+  - [`ResourceInventory.cs`](TuanTuanTown/Assets/_Project/Scripts/M6_EconomyProd/ResourceInventory.cs)：实现仓库上限夹紧、原子批量扣费与产销累计统计。
+  - [`BuildingProductionState.cs`](TuanTuanTown/Assets/_Project/Scripts/M6_EconomyProd/BuildingProductionState.cs) & [`TownEconomyManager.cs`](TuanTuanTown/Assets/_Project/Scripts/M6_EconomyProd/TownEconomyManager.cs)：叠加团子三围效率（元气 `1.2×` / 饥饿 `0.5×`）与建筑等级倍率；驱动伐木营地（原木）、麦田农场（小麦）、面包房（小麦→软绵面包）、蘑菇小木屋（`+3` 人口/座及升级扩容）、镇长广场（金币产出、招募、1★ 目标与全镇鼓舞），实现 `ISaveable` JSON 序列化/反序列化。
+- **隔离沙盒与首个完整可玩 MVP 场景**：
+  - [`Test_S6_EconomyProd.unity`](TuanTuanTown/Assets/_Project/Scenes/Tests/Test_S6_EconomyProd.unity)（[`S6EconomySandboxController.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S6/S6EconomySandboxController.cs)、[`S6MockTownBuilding.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S6/S6MockTownBuilding.cs)）：不依赖 M4/M5 独立验证数值、效率倍率、缺麦暂停恢复、成本拦截与 `ISaveable`。
+  - [`Town_MVP.unity`](TuanTuanTown/Assets/_Project/Scenes/Town_MVP.unity)（[`TownMvpController.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S6/TownMvpController.cs)、[`TownMvpHud.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S6/TownMvpHud.cs)）：串联 M1~M6，提供顶栏资源/人口/1★ 目标 HUD、倍速与免费建造开关、底部建造/铺路/拆除栏、建筑面板一键 `+`/`-` 排班、招募、全镇鼓舞与产出飘字。
+- **项目文档与会话整理**：新增 [`README.md`](README.md)、[`HANDOFF.md`](HANDOFF.md)、[`CHANGELOG.md`](CHANGELOG.md)、[`REVIEW_AND_AUDIT_GUIDE.md`](REVIEW_AND_AUDIT_GUIDE.md)，并统一规范全部 7 个项目 Session 标题与标签。
+
+### Changed
+- [`GridBuildingController.cs`](TuanTuanTown/Assets/_Project/Scripts/M4_GridBuilding/GridBuildingController.cs) & [`GridDefinitions.cs`](TuanTuanTown/Assets/_Project/Scripts/M4_GridBuilding/GridDefinitions.cs)：新增默认关闭的 `EnforceEconomyCosts` 开关（保证 S4/S5 零回归），接入建造/升级成本拦截、红/绿预览联动、拆除 50% 返还与建筑选中广播。
+- [`TuanziAIController.cs`](TuanTuanTown/Assets/_Project/Scripts/M5_TuanziAI/TuanziAIController.cs) & [`TownWorkforceCoordinator.cs`](TuanTuanTown/Assets/_Project/Scripts/M5_TuanziAI/TownWorkforceCoordinator.cs)：实现 `ITownWorkerInfo` 与 `IWorkforceService`，接通真实面包库存消耗与零库存干粮降级兜底、小木屋等级回体力加成以及面板与 `BuildingDropZone` 双轨同步。
+
+### Verified
+- **S6 自动化验收（12/12 PASS）**：[`S6_Verification_Report.md`](ReviewCaptures/S6/S6_Verification_Report.md) — 100 团子 + 经济 + MVP HUD 实机 URP 渲染 `303.4 FPS`，6 张 1280×720 实机截图校验有效。
+- **全量只读回归（PASS）**：`S1` 17/17（`511.4 FPS`）、`S2` 7/7、`S4` 12/12、`S5` 12/12（`520.5 FPS`）。
+
+---
+
+## [v0.5-s5-tuanzi-ai] — S5 `M5_TuanziAI` 自主 AI 与摸鱼系统（2026-12-08）
+
+> **Git 提交**：`139ba10`（合并 `feat/m5-tuanzi-ai` @ `c9237b5`）
+
+### Added
+- **`M5_TuanziAI` 自主行为与三围系统**（仅引用 `Core` + `TuanziVisual`）：
+  - [`TuanziAIController.cs`](TuanTuanTown/Assets/_Project/Scripts/M5_TuanziAI/TuanziAIController.cs) & [`TuanziNeedsConfigSO.cs`](TuanTuanTown/Assets/_Project/Scripts/M5_TuanziAI/TuanziNeedsConfigSO.cs)：9 态自主状态机与饱食/体力/心情三围数值、GDD 效率倍率（元气 `1.2×`、饥饿 `0.5×`）、`Slack_Sleep` 摸鱼流口水、`15s` 鼓腮小罢工与屋顶抛落安全弹射。
+  - [`TuanziWardrobe.cs`](TuanTuanTown/Assets/_Project/Scripts/M5_TuanziAI/TuanziWardrobe.cs) & [`TuanziProfessionCatalogSO.cs`](TuanTuanTown/Assets/_Project/Scripts/M5_TuanziAI/TuanziProfessionCatalogSO.cs)：支持 10 大职业与 23 款挂点配饰动态换装及头顶植物切换（最大角度误差 `2.50°`）。
+  - [`TuanziMoodBubble3D.cs`](TuanTuanTown/Assets/_Project/Scripts/M5_TuanziAI/TuanziMoodBubble3D.cs)：零碰撞体、带 `SortingGroup` 与帽顶净空避让的 3D 中文情绪/吐槽气泡（配套 Shader：`TuanTuanTown/SpeechBubble`、`MoodIcon`、`DynamicText`）。
+  - [`TownWorkforceCoordinator.cs`](TuanTuanTown/Assets/_Project/Scripts/M5_TuanziAI/TownWorkforceCoordinator.cs) & [`BuildingDropZone.cs`](TuanTuanTown/Assets/_Project/Scripts/M5_TuanziAI/BuildingDropZone.cs)：打通 M3 抓扔中断/落圈上岗与 M4 建筑生命周期（在建/完工/搬迁/拆除）解耦桥接，支持道路 Area 3 优先寻路（路速 `3.55m/s` vs 草地 `2.63m/s`）与多工位间距站位。
+- **测试沙盒**：[`Test_S5_TuanziAI.unity`](TuanTuanTown/Assets/_Project/Scenes/Tests/Test_S5_TuanziAI.unity)（[`S5SandboxController.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S5/S5SandboxController.cs)）。
+
+### Verified
+- **S5 自动化验收（12/12 PASS）**：[`S5_Verification_Report.md`](ReviewCaptures/S5/S5_Verification_Report.md) — 100 只穿戴职业装 AI 团子 URP 渲染 `440.9 FPS`，附 6 张 1280×720 实机截图。
+
+---
+
+## [v0.4-s4-grid-building] — S4 `M4_GridBuilding` 网格自由建造与 Pack1 v2.1（2026-12-08）
+
+> **Git 提交**：`ac374e4`（合并 `feat/m4-grid-building`：`954b70f`、`5b5772d`、`b74e737`）
+
+### Added
+- **`M4_GridBuilding` 核心系统**（仅引用 `Core` + `Unity.AI.Navigation`）：
+  - [`TownGridData.cs`](TuanTuanTown/Assets/_Project/Scripts/M4_GridBuilding/TownGridData.cs)、[`GridBuildingController.cs`](TuanTuanTown/Assets/_Project/Scripts/M4_GridBuilding/GridBuildingController.cs)、[`PlacementPreviewController.cs`](TuanTuanTown/Assets/_Project/Scripts/M4_GridBuilding/PlacementPreviewController.cs)：实现 `2.0m` 主格与 `1.0m` 子格双精度网格、红/绿合法性高亮预览、R 键 90° 旋转、越界/重叠拦截、拱门跨路叠加、Lv1~Lv4 原地升级与 A/B/C/D 变体切换、施工围栏与建成 Q 弹动效、免费搬迁与拆除。
+  - [`RoadAutoTiler.cs`](TuanTuanTown/Assets/_Project/Scripts/M4_GridBuilding/RoadAutoTiler.cs)：10 种风格道路 4 邻接 16 掩码自动拼接（含多路口与擦除自动刷新）。
+  - [`TownGroundPaintController.cs`](TuanTuanTown/Assets/_Project/Scripts/M4_GridBuilding/TownGroundPaintController.cs)：新增 12 种非道路地面程序化材质（`TuanTuanTown/MeadowGridS4`），支持 1×1 / 3×3 / 全图刷涂、网格线开关与 `ISaveable` 地表存档还原。
+  - [`TownNavMeshManager.cs`](TuanTuanTown/Assets/_Project/Scripts/M4_GridBuilding/TownNavMeshManager.cs)：建筑放置/搬迁/拆除后增量烘焙 NavMesh（平均约 `4.5ms`）。
+- **Pack1 v2.1 资产导入与扩充**：[`S4AssetImporter.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S4AssetImporter.cs) 导入并构建 **228/228** 共享 3 材质（`Palette`、`WindowGlow`、`FairyGlow`，`UnsharedMatCount = 0`）Prefab；在 Pack1 v2.0 基础上新增 **20 种城镇动物**（6 鸟类 + 6 宠物 + 8 农场/野生动物）与 **4 款栖息小品**，并实现生态小动物运动。
+- **自定义 Shaders**：新增 `TuanTuanTown/SoftToonGlow`、`TuanTuanTown/GridPreviewOverlay`、`TuanTuanTown/MeadowGridS4`。
+- **测试沙盒**：[`Test_S4_GridBuilding.unity`](TuanTuanTown/Assets/_Project/Scenes/Tests/Test_S4_GridBuilding.unity)（[`S4SandboxController.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S4/S4SandboxController.cs)）。
+
+### Verified
+- **S4 自动化验收（12/12 PASS）**：[`S4_Verification_Report.md`](ReviewCaptures/S4/S4_Verification_Report.md)，附 7 张 1280×720 实机截图。
+
+---
+
+## [v0.3-s3-pack1-v2] — S3 `Art_Pack1 v2.0` 3D 资产包重构与扩量（2026-12-07）
+
+> **Git 提交**：`99ccdc5`（合并 `art/s3-pack1-core-assets`：`1f718cc` v1.1 → `cd08779` v2.0）
+
+### Added
+- **204 个 Unity-ready FBX 资产**（[`UnityExport/Pack1/`](UnityExport/Pack1/) & [`ArtSource/Pack1/`](ArtSource/Pack1/)）：
+  - **80 座建筑**：5 座核心建筑（`TownPlaza`、`MushroomCottage`、`LumberCamp`、`WheatFarm`、`CozyBakery`）× `Lv1~Lv4` 升级形态 × `A/B/C/D` 4 种变体。
+  - **51 个道路与草块**：10 种风格道路 × 5 类拓扑件（直/弯/T/十字/端头）+ 1 个草地块（匹配 `2.0m` 道路宽与 `1.66m` 有效路面）。
+  - **50 个环境造景**：10 类地面块、10 类绿化、10 类花卉、10 类昼夜发光路灯、10 类街道小品（后在 S4 v2.1 扩充为 54 个）。
+  - **23 款团子配饰**：10 大职业帽/道具与多款头顶替换植物，精准贴合 `1.0m` 团子 `Socket_Head / Sprout / Hand_R / Back`。
+- **共享 64 色糖果色板**（1024×1024）与 Blender 四视图 / 16 宫格 / 昼夜街景自检预览图（[`ArtSource/Pack1/Previews/`](ArtSource/Pack1/Previews/)）。
+
+### Changed
+- 按 4 倍以上比例重构尺度标准并更新 [`Docs/GDD_TuanTuanTown.md`](Docs/GDD_TuanTuanTown.md) 至 v2.0 网格规范（主格 `2.0m × 2.0m`、子格 `1.0m × 1.0m`）。
+
+---
+
+## [v0.2-s2-grab-physics] — S2 `M3_GrabPhysics` “无情大手”物理抓扔（2026-12-07）
+
+> **Git 提交**：`bde53e2`（合并 `feat/s2-grab-physics` @ `b4ff273`）
+
+### Added
+- **`M3_GrabPhysics` 核心交互系统**（仅引用 `Core` + `TuanziVisual`）：
+  - [`GodHandGrabber.cs`](TuanTuanTown/Assets/_Project/Scripts/M3_GrabPhysics/GodHandGrabber.cs)、[`TuanziGrabbable.cs`](TuanTuanTown/Assets/_Project/Scripts/M3_GrabPhysics/TuanziGrabbable.cs)、[`GrabDropZoneTrigger.cs`](TuanTuanTown/Assets/_Project/Scripts/M3_GrabPhysics/GrabDropZoneTrigger.cs)、[`GrabPhysicsConfig.cs`](TuanTuanTown/Assets/_Project/Scripts/M3_GrabPhysics/GrabPhysicsConfig.cs)：实现射线拎起、弹簧阻尼悬空、无视差抛物线甩飞、墙壁反弹零穿地、落点光圈提示与目标区吸附回调（`TuanTuanTown/DropRing` Shader）。
+- **测试沙盒**：[`Test_S2_GrabPhysics.unity`](TuanTuanTown/Assets/_Project/Scenes/Tests/Test_S2_GrabPhysics.unity)（[`S2SandboxController.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S2/S2SandboxController.cs)）。
+
+### Changed
+- **主角团子 `v1.4` 升级**：优化干净腋下挂点与动画 `CrossFade` 平滑过渡，拎起联动 `(⊙口⊙)` + `Grabbed_Struggle` + `Stretch` 拉伸，落地触发 `Squash` + `(@_@)` 晕眩 + `GetUp` 起身。
+
+### Verified
+- **S2 自动化验收（7/7 PASS）**：[`S2_Verification_Report.md`](ReviewCaptures/S2/S2_Verification_Report.md)，附 4 张 1280×720 实机截图。
+
+---
+
+## [v0.1-s1-camera-visual] — S1 工程骨架、`M0/M1/M2` 与 URP 基建（2026-12-07）
+
+> **Git 提交**：`832582f`（合并 `feat/s1-core-camera-visual`：`19e3b6d`、`4f3494c`、`2d9c978`）
+
+### Added
+- **团结引擎 URP 工程骨架**：在 [`TuanTuanTown/`](TuanTuanTown/) 初始化 `2022.3.61t15`（Tuanjie `1.6.14`）URP `14.1.0` 工程及 `M0 ~ M8` 共 **9 个独立 `.asmdef` 模块骨架**。
+- **`M0_Core` 底座**：[`EventBus.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/EventBus.cs)、[`CoreEvents.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/CoreEvents.cs)、[`ISaveable.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/ISaveable.cs)、[`ICameraFollowTarget.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/ICameraFollowTarget.cs)、[`IGrabDropZone.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/IGrabDropZone.cs)、[`ITownBuilding.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/ITownBuilding.cs)。
+- **`M1_Camera` 镜头系统**：[`TownCameraController.cs`](TuanTuanTown/Assets/_Project/Scripts/M1_Camera/TownCameraController.cs) & [`TownCameraConfig.cs`](TuanTuanTown/Assets/_Project/Scripts/M1_Camera/TownCameraConfig.cs) — 中长焦 `FOV 35°`、默认 `35°` 俯角、缩放联动俯角（`30°~48°`）、中键拖拽旋转与俯仰（`18°~65°` 钳位）、边界限位与双击跟拍。
+- **`M2_TuanziVisual` 团子表现与自定义 Shaders**：导入 `PF_Tuanzi_Base.prefab`，实现 `TuanTuanTown/SoftToonLit`、`FaceDecal`、`StylizedGround` Shader，绑定 6 个模块化挂点、3 个同步 BlendShape、8 种 FaceAtlas 表情与 6 个核心动画剪辑。
+- **测试沙盒**：[`Test_S1_VisualAndCamera.unity`](TuanTuanTown/Assets/_Project/Scenes/Tests/Test_S1_VisualAndCamera.unity)（[`S1SandboxController.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S1/S1SandboxController.cs)）。
+
+### Verified
+- **S1 自动化验收（17/17 PASS）**：[`S1_Verification_Report.md`](ReviewCaptures/S1/S1_Verification_Report.md) — 100 团子同屏 1280×720 MSAA 4x 实机 URP 帧率 `696.3 FPS`（`1.44 ms/frame`），附 4 张实机截图。
+
+---
+
+## [0.0.1-s0] — S0 项目立项、团子素体 `v1.3` 与策划案（2026-12-07）
+
+> **Git 提交**：`682042c`、`f8f5d7d`
+
+### Added
+- **主角长草颜团子 3D 资产（`v1.0 → v1.3`）**：完成 Blender 程序化建模与迭代记录（[`ArtSource/Characters/Tuanzi/`](ArtSource/Characters/Tuanzi/)），导出 `Tuanzi_Base.fbx`、身体/嫩芽贴图、8 格 `T_Tuanzi_FaceAtlas.png` 与 [`TuanziExpressionController.cs`](UnityExport/Characters/Tuanzi/Scripts/TuanziExpressionController.cs) 至 [`UnityExport/Characters/Tuanzi/`](UnityExport/Characters/Tuanzi/)。
+- **核心策划与路线图文档**：定稿 [`Docs/GDD_TuanTuanTown.md`](Docs/GDD_TuanTuanTown.md)（GDD v1.0）与 [`Docs/Development_Roadmap_And_Review_Plan.md`](Docs/Development_Roadmap_And_Review_Plan.md)（S0 ~ S10 模块化进度与 Review Gate 规范），建立 Git 仓库并推送至 `Asuka-WILLE/Gift_for_Bei`。
