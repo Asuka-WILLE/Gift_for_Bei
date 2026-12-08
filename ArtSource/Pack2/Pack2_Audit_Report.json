@@ -4,156 +4,156 @@
       "grid": "3x3",
       "variants": 16,
       "max_size_m": [
-        5.83,
-        5.83,
-        8.08
+        5.84,
+        5.93,
+        5.66
       ],
       "tris_range": [
-        4460,
-        11920
+        12256,
+        27054
       ]
     },
     "B_ResearchInstitute": {
       "grid": "4x3",
       "variants": 16,
       "max_size_m": [
-        7.83,
-        5.83,
-        8.45
+        7.9,
+        5.9,
+        8.47
       ],
       "tris_range": [
-        5756,
-        18796
+        17108,
+        40900
       ]
     },
     "B_StoneQuarry": {
       "grid": "3x3",
       "variants": 16,
       "max_size_m": [
-        5.83,
-        5.83,
-        6.61
+        5.94,
+        5.91,
+        6.14
       ],
       "tris_range": [
-        3592,
-        10660
+        8604,
+        15868
       ]
     },
     "B_StrawberryOrchard": {
       "grid": "4x4",
       "variants": 16,
       "max_size_m": [
-        7.83,
-        7.83,
-        8.13
+        7.92,
+        7.88,
+        3.34
       ],
       "tris_range": [
-        11896,
-        21792
+        18288,
+        39044
       ]
     },
     "B_DairyRanch": {
       "grid": "4x4",
       "variants": 16,
       "max_size_m": [
-        7.83,
-        7.83,
-        7.87
+        7.94,
+        7.9,
+        6.8
       ],
       "tris_range": [
-        8072,
-        15152
+        12668,
+        28992
       ]
     },
     "B_MaterialWorkshop": {
       "grid": "4x3",
       "variants": 16,
       "max_size_m": [
-        7.83,
-        5.83,
-        7.49
+        7.84,
+        5.86,
+        6.95
       ],
       "tris_range": [
-        5572,
-        12464
+        12440,
+        22452
       ]
     },
     "B_MilkTeaShop": {
       "grid": "4x3",
       "variants": 16,
       "max_size_m": [
-        7.83,
-        5.83,
-        8.76
+        7.86,
+        5.89,
+        6.19
       ],
       "tris_range": [
-        8372,
-        21896
+        22070,
+        44930
       ]
     },
     "B_CraftWorkshop": {
       "grid": "4x3",
       "variants": 16,
       "max_size_m": [
-        7.83,
-        5.83,
-        7.83
+        7.84,
+        5.84,
+        6.53
       ],
       "tris_range": [
-        5800,
-        17576
+        14828,
+        25994
       ]
     },
     "B_ConvenienceStore": {
       "grid": "3x3",
       "variants": 16,
       "max_size_m": [
-        5.83,
-        5.83,
-        7.56
+        5.86,
+        5.86,
+        4.95
       ],
       "tris_range": [
-        6076,
-        15704
+        12736,
+        21396
       ]
     },
     "B_CornerCafe": {
       "grid": "3x3",
       "variants": 16,
       "max_size_m": [
-        5.83,
-        5.83,
-        8.02
+        5.86,
+        5.86,
+        6.76
       ],
       "tris_range": [
-        6788,
-        18348
+        11836,
+        38664
       ]
     },
     "B_CreamApartment": {
       "grid": "4x3",
       "variants": 16,
       "max_size_m": [
-        7.83,
-        5.83,
-        8.79
+        7.91,
+        5.9,
+        7.72
       ],
       "tris_range": [
-        18816,
-        39884
+        14480,
+        35116
       ]
     },
     "B_WarmCanteen": {
       "grid": "4x4",
       "variants": 16,
       "max_size_m": [
-        7.83,
-        7.83,
-        9.23
+        7.88,
+        7.86,
+        6.88
       ],
       "tris_range": [
-        12732,
-        31068
+        19136,
+        34508
       ]
     }
   },

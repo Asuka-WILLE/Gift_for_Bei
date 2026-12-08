@@ -2,22 +2,31 @@
 Art_Pack2 Batch 1 Building 4 — B_DairyRanch Complete 16-Variant Pack (Lv1-Lv4 x A-D)
 for 《唐唐笨笨团团镇》.
 
-Specs:
-  - Footprint: Fixed 8.0m x 8.0m (4x4 primary 2m grid cells; geometry strictly centered <= 7.96m x 7.96m)
-  - Scale: Calibrated for 1.0m Tuanzi Cowboy Ranchers (doorway ~1.64 - 1.76m)
-  - Signature silhouette: Adorable pastel dairy barn crowned with a GIANT MILK BOTTLE / MILK CHURN sign,
-    round dairy feed silo, ranch windmill, white paddock rail fencing, golden hay bales,
-    wooden water trough, gleaming silver milk cans & cute chibi cow-spot accents!
+REBUILD (Classic Gambrel Barn, Tall Silo & Paddock):
+  - No more house + giant rooftop milk bottle. The silhouette is now the globally readable
+    "GAMBREL RED BARN + TALL CYLINDRICAL SILO + OPEN PADDOCK" trio.
+  - Signature volumes:
+      * Classic American GAMBREL (four-slope) barn: steep lower + shallow upper roof slabs,
+        vertical board-and-batten red walls with white corner/batten trim, big white X double
+        doors and a half-open hayloft door spilling golden hay.
+      * TALL GRAIN SILO hugging the barn: metal hoops, round dome, wall ladder, unload pipe.
+      * OPEN MILKING LEAN-TO on the other side: sloped roof on posts, feed trough, gleaming
+        milk cans and chibi black-and-white cows.
+      * Wide fenced pasture: white 3-rail ranch fence, dirt cow path, hay rolls, water trough,
+        windmill pump tower and grazing cows.
+  - Footprint: Fixed 8.0m x 8.0m (4x4 grid; geometry strictly centered <= 7.96m x 7.96m)
   - Progression:
-      Lv1: Cozy milking shelter + fenced hay paddock + water trough + milk cans (~3.8 - 4.4m)
-      Lv2: Classic dairy barn + giant milk bottle rooftop sign + side hayloft + paddock (~4.8 - 5.5m)
-      Lv3: Expanded creamery ranch + round dairy feed silo / ranch windmill + glowing parlour windows (~5.9 - 6.7m)
-      Lv4: Grand Fairytale Dairy Estate + 2-story barn mansion + twin silo/windmill + glowing lanterns (~7.0 - 7.9m)
+      Lv1: Small gambrel barn + white paddock fence + hay rolls + milk cans + 1 cow
+      Lv2: + tall silo + open milking lean-to + 2 cows
+      Lv3: Wide tall gambrel barn with hay hoist & glowing parlour windows + taller silo
+           + elevated windmill water tower + trough
+      Lv4: Model ranch estate: grand gambrel barn with ridge cupola + tallest double-hoop silo
+           + wide dairy lean-to + windmill + 3 cows + warm pasture lamp posts
   - Variants A / B / C / D:
-      A: Classic Red & White Dairy Barn (mushroom_red barn + white X-doors + giant milk bottle + red silo)
-      B: Cow-Spot Sky Creamery (white_clean barn + sky_pastel roof + giant milk churn + cow-spot patches!)
-      C: Mint Meadow Windmill Ranch (mint wall + sage roof + tall wooden farm windmill + watering trough)
-      D: Peach Butter & Cheese Homestead (peach wall + warm caramel roof + cheese wheel stand + double loft)
+      A: Classic American red & white barn
+      B: Warm caramel honey-timber barn
+      C: Swiss mint-green & white alpine ranch
+      D: Creamy blue-grey Nordic barn
 
 Run via:
   D:/Blender/blender.exe --background --python-exit-code 1 --python build_b_dairy_ranch.py
@@ -26,6 +35,8 @@ import os
 import sys
 import math
 import bpy
+import bmesh
+from mathutils import Vector
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
@@ -43,333 +54,501 @@ from pack2_common import (  # noqa: E402
 )
 
 THEMES = {
-    "A": {"wall": "mushroom_red", "roof": "roof_caramel", "trim": "white_clean", "accent": "sky_pastel",  "cap": "awning_red"},
-    "B": {"wall": "white_clean",  "roof": "sky_pastel",   "trim": "roof_slate",  "accent": "sky_pastel",  "cap": "postman_blue"},
-    "C": {"wall": "wall_mint",    "roof": "roof_sage",    "trim": "white_clean", "accent": "candy_mint",  "cap": "roof_sage"},
-    "D": {"wall": "wall_peach",   "roof": "roof_peach",   "trim": "wood_mid",    "accent": "wheat_gold",  "cap": "maple_orange"},
+    "A": {"wall": "awning_red",  "roof": "roof_slate",   "trim": "white_clean", "door": "wood_dark",
+          "silo": "plaza_cream", "dome": "awning_red",   "accent": "sky_pastel", "soil": "soil_warm"},
+    "B": {"wall": "wood_light",  "roof": "roof_caramel", "trim": "butter_wall", "door": "wood_mid",
+          "silo": "butter_wall", "dome": "roof_caramel", "accent": "wheat_gold", "soil": "soil_warm"},
+    "C": {"wall": "wall_mint",   "roof": "roof_sage",    "trim": "white_clean", "door": "wood_dark",
+          "silo": "white_clean", "dome": "roof_sage",    "accent": "candy_mint", "soil": "sandstone"},
+    "D": {"wall": "cream_wall",  "roof": "roof_slate",   "trim": "sky_pastel",  "door": "postman_blue",
+          "silo": "plaza_cream", "dome": "roof_slate",   "accent": "sky_pastel", "soil": "sandstone"},
+}
+
+LV = {
+    1: {"bw": 3.30, "bd": 2.90, "wall": 1.85, "h1": 0.84, "h2": 0.54, "silo": None, "lean": None,
+        "cows": 1, "wind": 0.0, "cupola": False, "hoist": False, "windows": False, "lamp": False},
+    2: {"bw": 3.50, "bd": 3.00, "wall": 1.95, "h1": 0.88, "h2": 0.56, "silo": (0.80, 3.50), "lean": (1.40, 2.30),
+        "cows": 2, "wind": 0.0, "cupola": False, "hoist": False, "windows": False, "lamp": False},
+    3: {"bw": 3.80, "bd": 3.10, "wall": 2.25, "h1": 0.95, "h2": 0.60, "silo": (0.88, 4.40), "lean": (1.55, 2.55),
+        "cows": 2, "wind": 3.55, "cupola": False, "hoist": True, "windows": True, "lamp": False},
+    4: {"bw": 4.00, "bd": 3.20, "wall": 2.50, "h1": 1.05, "h2": 0.66, "silo": (0.95, 5.20), "lean": (1.70, 2.80),
+        "cows": 3, "wind": 4.35, "cupola": True, "hoist": True, "windows": True, "lamp": True},
 }
 
 
-def add_giant_milk_bottle(b, loc, scale=1.0, cap_sw="sky_pastel", band_sw="postman_blue"):
-    """Iconic giant chibi glass milk bottle crowning the Dairy Ranch roof!"""
+# ---------------------------------------------------------------------------
+# GENERIC GEOMETRY HELPERS
+# ---------------------------------------------------------------------------
+def _beam_rot(p0, p1):
+    d = Vector(p1) - Vector(p0)
+    length = d.length
+    pitch = math.degrees(math.asin(max(-1.0, min(1.0, d.z / length))))
+    yaw = math.degrees(math.atan2(-d.x, d.y))
+    return length, pitch, yaw
+
+
+def add_beam(b, p0, p1, w=0.14, h=0.14, swatch="wood_mid", bevel=0.03, segments=1, mat_index=0):
+    """Rounded beam / plank / roof slab whose long axis runs exactly from p0 to p1."""
+    length, pitch, yaw = _beam_rot(p0, p1)
+    mid = (Vector(p0) + Vector(p1)) * 0.5
+    b.add_rounded_box((w, length, h), loc=tuple(mid), rot_deg=(pitch, 0, yaw),
+                      bevel=bevel, segments=segments, swatch=swatch, mat_index=mat_index)
+
+
+def add_profile_prism(b, profile_xz, y0, y1, bevel=0.10, segments=2, swatch="cream_wall", mat_index=0):
+    """Extrude a convex (x, z) profile along Y into a softly beveled solid (gambrel barn body!)."""
+    bm = b.bm
+    front = [bm.verts.new((x, y0, z)) for x, z in profile_xz]
+    back = [bm.verts.new((x, y1, z)) for x, z in profile_xz]
+    n = len(profile_xz)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((front[i], front[j], back[j], back[i]))
+    bm.faces.new(list(reversed(front)))
+    bm.faces.new(back)
+    verts = front + back
+    if bevel > 1e-4:
+        edges = list({e for v in verts for e in v.link_edges})
+        res = bmesh.ops.bevel(bm, geom=edges, offset=bevel, offset_type='OFFSET', segments=segments,
+                              profile=0.55, affect='EDGES', clamp_overlap=True)
+        verts = [v for v in (set(verts) | set(res['verts'])) if v.is_valid]
+    faces = list({f for v in verts for f in v.link_faces})
+    bmesh.ops.recalc_face_normals(bm, faces=faces)
+    b._finish_faces(faces, swatch, mat_index=mat_index)
+    return verts
+
+
+# ---------------------------------------------------------------------------
+# RANCH COMPONENTS
+# ---------------------------------------------------------------------------
+def add_ranch_fence(b, p0, p1, height=0.78, post_step=1.15, swatch="white_clean"):
+    """White three-rail ranch paddock fence between p0 and p1."""
+    p0, p1 = Vector(p0), Vector(p1)
+    dist = (p1 - p0).length
+    if dist < 0.4:
+        return
+    n = max(1, int(round(dist / post_step)))
+    for i in range(n + 1):
+        c = p0.lerp(p1, i / n)
+        b.add_capsule((c.x, c.y, c.z), (c.x, c.y, c.z + height), 0.062, 0.055, segs=8, hemi=2, swatch=swatch)
+    for rz in (0.22, 0.45, 0.68):
+        b.add_capsule((p0.x, p0.y, p0.z + rz), (p1.x, p1.y, p1.z + rz), 0.034, 0.034, segs=6, hemi=2, swatch=swatch)
+
+
+def add_barn_double_door(b, loc, width=1.60, height=1.62, door_sw="wood_dark", trim_sw="white_clean"):
+    """Iconic white X-cross double barn doors."""
     x, y, z = loc
-    s = scale
-    prof = [
-        (0.0,       0.0),
-        (0.42 * s,  0.0),
-        (0.45 * s,  0.10 * s),
-        (0.44 * s,  0.76 * s),
-        (0.32 * s,  1.02 * s),
-        (0.24 * s,  1.24 * s),
-        (0.28 * s,  1.32 * s),
-        (0.0,       1.34 * s),
-    ]
-    b.add_lathe(prof, segs=22, loc=(x, y, z), swatch="white_clean")
-    # Colorful label stripe & bottle cap
-    b.add_cylinder(0.455 * s, 0.455 * s, 0.28 * s, segs=22, loc=(x, y, z + 0.46 * s), bevel_caps=0.02, swatch=band_sw)
-    b.add_cylinder(0.27 * s, 0.27 * s, 0.14 * s, segs=18, loc=(x, y, z + 1.38 * s), bevel_caps=0.03, swatch=cap_sw)
-    # Cute cow-spot decal spheres on white bottle belly
-    b.add_sphere((0.12 * s, 0.06 * s, 0.10 * s), loc=(x - 0.14 * s, y - 0.42 * s, z + 0.82 * s), u_segs=8, v_segs=6, swatch="iron_dark")
-    b.add_sphere((0.09 * s, 0.06 * s, 0.08 * s), loc=(x + 0.18 * s, y - 0.40 * s, z + 0.24 * s), u_segs=8, v_segs=6, swatch="iron_dark")
+    b.add_rounded_box((width + 0.20, 0.20, height + 0.12), loc=(x, y - 0.02, z + height * 0.5 + 0.03),
+                      bevel=0.04, segments=1, swatch=trim_sw)
+    lw = width * 0.5 - 0.03
+    for sgn in (-1.0, 1.0):
+        lx = x + sgn * (lw * 0.5 + 0.015)
+        b.add_rounded_box((lw, 0.12, height), loc=(lx, y - 0.09, z + height * 0.5),
+                          bevel=0.03, segments=1, swatch=door_sw)
+        for (ax, az, bx, bz) in ((-0.40, 0.10, 0.40, 0.90), (0.40, 0.10, -0.40, 0.90)):
+            b.add_capsule((lx + ax * lw, y - 0.15, z + az * height), (lx + bx * lw, y - 0.15, z + bz * height),
+                          0.042, 0.042, segs=6, hemi=2, swatch=trim_sw)
+        b.add_rounded_box((lw * 0.94, 0.06, 0.07), loc=(lx, y - 0.15, z + height * 0.5),
+                          bevel=0.02, segments=1, swatch=trim_sw)
+    b.add_rounded_box((0.06, 0.07, height), loc=(x, y - 0.15, z + height * 0.5), bevel=0.02, segments=1, swatch=trim_sw)
 
 
-def add_milk_churn_crown(b, loc, scale=1.0, trim_sw="sky_pastel"):
-    """Iconic gleaming silver dairy milk churn sculpture for Var B!"""
+def add_hayloft_door(b, loc, w=0.76, h=0.68, trim_sw="white_clean"):
+    """Half-open hayloft door with golden hay spilling out."""
     x, y, z = loc
-    s = scale
-    prof = [
-        (0.0, 0.0), (0.48 * s, 0.0), (0.50 * s, 0.72 * s),
-        (0.32 * s, 1.02 * s), (0.36 * s, 1.18 * s), (0.0, 1.24 * s),
-    ]
-    b.add_lathe(prof, segs=22, loc=(x, y, z), swatch="metal_soft")
-    b.add_torus(0.49 * s, 0.045 * s, major_segs=20, minor_segs=6, loc=(x, y, z + 0.46 * s), swatch=trim_sw)
-    b.add_cylinder(0.32 * s, 0.22 * s, 0.18 * s, segs=18, loc=(x, y, z + 1.30 * s), bevel_caps=0.03, swatch=trim_sw)
-    for side in (-1.0, 1.0):
-        b.add_torus(0.14 * s, 0.04 * s, major_segs=14, minor_segs=6, loc=(x + side * 0.44 * s, y, z + 0.86 * s),
-                    rot_deg=(90, 0, 0), swatch="white_clean")
+    b.add_rounded_box((w, 0.16, h), loc=(x, y - 0.02, z + h * 0.5), bevel=0.03, segments=1, swatch="wood_dark")
+    for sgn in (-1.0, 1.0):
+        b.add_rounded_box((0.09, 0.18, h + 0.16), loc=(x + sgn * (w * 0.5 + 0.04), y - 0.04, z + h * 0.5),
+                          bevel=0.03, segments=1, swatch=trim_sw)
+    b.add_rounded_box((w + 0.26, 0.18, 0.10), loc=(x, y - 0.04, z + h + 0.06), bevel=0.03, segments=1, swatch=trim_sw)
+    b.add_rounded_box((w + 0.26, 0.22, 0.10), loc=(x, y - 0.06, z - 0.02), bevel=0.03, segments=1, swatch=trim_sw)
+    b.add_sphere((0.30, 0.18, 0.22), loc=(x + 0.04, y - 0.10, z + 0.20), u_segs=10, v_segs=8, swatch="wheat_gold")
+    b.add_sphere((0.20, 0.14, 0.16), loc=(x - 0.16, y - 0.12, z + 0.16), u_segs=8, v_segs=6, swatch="straw_hat")
+    # Half-open leaf swung outward
+    b.add_rounded_box((w * 0.50, 0.06, h * 0.96), loc=(x - w * 0.5 - 0.16, y - 0.20, z + h * 0.5),
+                      rot_deg=(0, 0, 52), bevel=0.02, segments=1, swatch=trim_sw)
 
 
-def add_ranch_windmill(b, loc, height=4.40, rot_z_deg=15.0, accent_sw="awning_red"):
-    """Charming pastel farm water-pump windmill tower with multi-blade wheel!"""
+def add_hay_bale_stack(b, loc, rot_z=0.0):
+    """Stack of rectangular golden hay bales."""
+    def wpos(off):
+        return b._local_to_world(loc, rot_z, off)
+
+    for (ox, oy, oz, rz) in ((0.0, 0.0, 0.19, 0.0), (0.86, 0.04, 0.19, 6.0), (0.42, 0.02, 0.57, -8.0)):
+        b.add_rounded_box((0.80, 0.52, 0.38), loc=wpos((ox, oy, oz)), rot_deg=(0, 0, rot_z + rz),
+                          bevel=0.06, segments=1, swatch="wheat_gold")
+        b.add_rounded_box((0.10, 0.54, 0.40), loc=wpos((ox - 0.20, oy, oz)), rot_deg=(0, 0, rot_z + rz),
+                          bevel=0.02, segments=1, swatch="straw_hat")
+        b.add_rounded_box((0.10, 0.54, 0.40), loc=wpos((ox + 0.20, oy, oz)), rot_deg=(0, 0, rot_z + rz),
+                          bevel=0.02, segments=1, swatch="straw_hat")
+
+
+def add_gate_arch(b, cx, y, z0, half_w=0.90, swatch="white_clean", sign_sw="wood_light"):
+    """Ranch entrance gate arch with a hanging wooden name board."""
+    for sgn in (-1.0, 1.0):
+        b.add_capsule((cx + sgn * half_w, y, z0), (cx + sgn * half_w, y, z0 + 1.72), 0.085, 0.072,
+                      segs=8, hemi=2, swatch=swatch)
+    add_beam(b, (cx - half_w - 0.16, y, z0 + 1.60), (cx + half_w + 0.16, y, z0 + 1.60), w=0.13, h=0.15, swatch=swatch)
+    b.add_rounded_box((1.10, 0.08, 0.34), loc=(cx, y, z0 + 1.30), bevel=0.03, segments=1, swatch=sign_sw)
+    for sgn in (-1.0, 1.0):
+        b.add_capsule((cx + sgn * 0.42, y, z0 + 1.47), (cx + sgn * 0.42, y, z0 + 1.54), 0.02, 0.02,
+                      segs=6, hemi=2, swatch="iron_dark")
+
+
+def add_barn_window(b, loc, w=0.62, h=0.62, rot_z_deg=0.0, trim_sw="white_clean"):
+    """Square glowing barn window with white cross mullions."""
     def wpos(off):
         return b._local_to_world(loc, rot_z_deg, off)
 
-    for sx in (-0.52, 0.52):
-        for sy in (-0.52, 0.52):
-            b.add_capsule(wpos((sx, sy, 0.0)), wpos((sx * 0.28, sy * 0.28, height)), 0.075, 0.055, segs=8, swatch="wood_mid")
-    for hz in (height * 0.34, height * 0.68):
+    b.add_rounded_box((w + 0.16, 0.14, h + 0.16), loc=wpos((0, 0, 0)), rot_deg=(0, 0, rot_z_deg),
+                      bevel=0.035, segments=1, swatch=trim_sw)
+    b.add_rounded_box((w, 0.09, h), loc=wpos((0, -0.04, 0)), rot_deg=(0, 0, rot_z_deg),
+                      bevel=0.02, segments=1, swatch="window_glow", mat_index=1)
+    b.add_rounded_box((0.05, 0.05, h), loc=wpos((0, -0.09, 0)), rot_deg=(0, 0, rot_z_deg),
+                      bevel=0.012, segments=1, swatch=trim_sw)
+    b.add_rounded_box((w, 0.05, 0.05), loc=wpos((0, -0.09, 0)), rot_deg=(0, 0, rot_z_deg),
+                      bevel=0.012, segments=1, swatch=trim_sw)
+
+
+def add_gambrel_barn(b, cx, cy, z0, w, d, wall_h, h1, h2, th, cupola=False, hoist=False, windows=False):
+    """Classic American gambrel (four-slope) barn with batten siding, X doors and hayloft door."""
+    hw = w * 0.5
+    bx = hw * 0.62
+    ridge_z = z0 + wall_h + h1 + h2
+    prof = [(-hw, 0.0), (hw, 0.0), (hw, wall_h), (bx, wall_h + h1), (0.0, wall_h + h1 + h2),
+            (-bx, wall_h + h1), (-hw, wall_h)]
+    add_profile_prism(b, [(cx + x, z0 + z) for x, z in prof], cy - d * 0.5, cy + d * 0.5,
+                      bevel=0.10, swatch=th["wall"])
+    b.add_rounded_box((w + 0.18, d + 0.18, 0.24), loc=(cx, cy, z0 + 0.12), bevel=0.06, segments=1, swatch="stone_light")
+
+    # Four-slope gambrel roof slabs + white barge boards on both gable ends
+    ov = 0.20
+    for sgn in (-1.0, 1.0):
+        eave = (cx + sgn * (hw + ov), cy, z0 + wall_h - ov * 0.40)
+        brk = (cx + sgn * bx, cy, z0 + wall_h + h1)
+        add_beam(b, eave, brk, w=d + 0.40, h=0.22, swatch=th["roof"], bevel=0.07, segments=2)
+        add_beam(b, brk, (cx, cy, ridge_z + 0.05), w=d + 0.40, h=0.22, swatch=th["roof"], bevel=0.07, segments=2)
+        for yy in (cy - d * 0.5 - 0.20, cy + d * 0.5 + 0.20):
+            add_beam(b, (eave[0], yy, eave[2] - 0.04), (brk[0], yy, brk[2] - 0.04), w=0.10, h=0.14, swatch=th["trim"])
+            add_beam(b, (brk[0], yy, brk[2] - 0.04), (cx, yy, ridge_z - 0.02), w=0.10, h=0.14, swatch=th["trim"])
+    b.add_capsule((cx, cy - d * 0.5 - 0.22, ridge_z + 0.14), (cx, cy + d * 0.5 + 0.22, ridge_z + 0.14),
+                  0.11, 0.11, segs=10, hemi=2, swatch=th["trim"])
+
+    # White corner trim posts + sparse vertical battens
+    for sx in (-hw, hw):
+        for sy in (-d * 0.5, d * 0.5):
+            b.add_rounded_box((0.17, 0.17, wall_h), loc=(cx + sx, cy + sy, z0 + wall_h * 0.5),
+                              bevel=0.035, segments=1, swatch=th["trim"])
+    yf = cy - d * 0.5
+    for fx in (-0.44, -0.34, 0.34, 0.44):
+        b.add_rounded_box((0.08, 0.08, wall_h * 0.96), loc=(cx + fx * w, yf - 0.02, z0 + wall_h * 0.5),
+                          bevel=0.02, segments=1, swatch=th["trim"])
+    for sgn in (-1.0, 1.0):
+        for fy in (-0.30, 0.0, 0.30):
+            b.add_rounded_box((0.08, 0.08, wall_h * 0.96), loc=(cx + sgn * (hw + 0.02), cy + fy * d, z0 + wall_h * 0.5),
+                              bevel=0.02, segments=1, swatch=th["trim"])
+
+    # Front: giant white X double doors + hayloft door
+    door_w = min(w * 0.48, 1.86)
+    door_h = min(wall_h - 0.22, 1.72)
+    add_barn_double_door(b, (cx, yf, z0), width=door_w, height=door_h, door_sw=th["door"], trim_sw=th["trim"])
+    add_hayloft_door(b, (cx, yf, z0 + wall_h + 0.06), w=0.76, h=0.68, trim_sw=th["trim"])
+    # Warm porch lantern over the big doors (night glow)
+    add_beam(b, (cx + door_w * 0.5 + 0.22, yf, z0 + door_h + 0.22), (cx + door_w * 0.5 + 0.22, yf - 0.30, z0 + door_h + 0.22),
+             w=0.08, h=0.08, swatch="iron_dark")
+    b.add_hanging_lantern((cx + door_w * 0.5 + 0.22, yf - 0.26, z0 + door_h + 0.18), chain_len=0.12, scale=0.90, glow_idx=1)
+    # Back gable window so the rear elevation is not blank
+    add_barn_window(b, (cx, cy + d * 0.5 + 0.01, z0 + wall_h * 0.62), 0.62, 0.62, rot_z_deg=180.0, trim_sw=th["trim"])
+
+    if windows:
+        for sgn in (-1.0, 1.0):
+            add_barn_window(b, (cx + sgn * (hw + 0.01), cy - d * 0.16, z0 + wall_h * 0.58), 0.58, 0.62,
+                            rot_z_deg=sgn * 90.0, trim_sw=th["trim"])
+            add_barn_window(b, (cx + sgn * (hw + 0.01), cy + d * 0.16, z0 + wall_h * 0.58), 0.58, 0.62,
+                            rot_z_deg=sgn * 90.0, trim_sw=th["trim"])
+        for fx in (-0.36, 0.36):
+            if abs(fx * w) > door_w * 0.5 + 0.42:
+                add_barn_window(b, (cx + fx * w, yf - 0.01, z0 + wall_h * 0.62), 0.46, 0.56, trim_sw=th["trim"])
+
+    if hoist:
+        add_beam(b, (cx, yf + 0.10, ridge_z - 0.30), (cx, yf - 0.82, ridge_z - 0.30), w=0.13, h=0.13, swatch="wood_dark")
+        b.add_torus(0.13, 0.035, major_segs=12, minor_segs=6, loc=(cx, yf - 0.70, ridge_z - 0.44),
+                    rot_deg=(0, 90, 0), swatch="iron_dark")
+        b.add_capsule((cx, yf - 0.70, ridge_z - 0.50), (cx, yf - 0.70, ridge_z - 1.05), 0.022, 0.022,
+                      segs=6, hemi=2, swatch="straw_hat")
+        b.add_sphere((0.26, 0.20, 0.18), loc=(cx, yf - 0.70, ridge_z - 1.16), u_segs=10, v_segs=8, swatch="wheat_gold")
+
+    if cupola:
+        b.add_rounded_box((0.70, 0.70, 0.48), loc=(cx, cy, ridge_z + 0.26), bevel=0.06, segments=1, swatch=th["wall"])
+        for sgn in (-1.0, 1.0):
+            b.add_rounded_box((0.44, 0.08, 0.26), loc=(cx, cy + sgn * 0.34, ridge_z + 0.30),
+                              bevel=0.02, segments=1, swatch="window_glow", mat_index=1)
+        b.add_rounded_box((0.98, 0.98, 0.36), loc=(cx, cy, ridge_z + 0.64), bevel=0.08, segments=1,
+                          swatch=th["roof"], taper_top=0.20)
+        b.add_capsule((cx, cy, ridge_z + 0.80), (cx, cy, ridge_z + 1.22), 0.03, 0.025, segs=6, hemi=2, swatch="iron_dark")
+        b.add_sphere((0.09, 0.09, 0.09), loc=(cx, cy, ridge_z + 1.26), u_segs=8, v_segs=6, swatch="gold_bell")
+        b.add_rounded_box((0.46, 0.05, 0.07), loc=(cx, cy, ridge_z + 1.10), bevel=0.02, segments=1, swatch="gold_bell")
+    return ridge_z
+
+
+def add_grain_silo(b, cx, cy, z0, r, h, body_sw, dome_sw, hoop_sw="metal_soft", double_hoops=False):
+    """Tall cylindrical grain silo: metal hoops, round dome cap, wall ladder, unload pipe."""
+    b.add_cylinder(r * 1.06, r * 1.03, 0.30, segs=20, loc=(cx, cy, z0 + 0.15), bevel_caps=0.05, swatch="stone_light")
+    b.add_cylinder(r, r * 0.97, h, segs=20, loc=(cx, cy, z0 + 0.26 + h * 0.5), bevel_caps=0.04, swatch=body_sw)
+    n_hoops = 5 if double_hoops else 3
+    for i in range(n_hoops):
+        fz = 0.16 + 0.68 * (i / (n_hoops - 1))
+        b.add_torus(r * 0.995, 0.046, major_segs=20, minor_segs=6, loc=(cx, cy, z0 + 0.26 + h * fz), swatch=hoop_sw)
+    top = z0 + 0.26 + h
+    prof = [(0.0, top), (r * 1.08, top), (r * 1.06, top + 0.26), (r * 0.74, top + 0.72),
+            (r * 0.34, top + 0.96), (0.0, top + 1.03)]
+    b.add_lathe(prof, segs=20, loc=(cx, cy, 0), swatch=dome_sw)
+    b.add_sphere(0.13, loc=(cx, cy, top + 1.09), u_segs=10, v_segs=8, swatch="gold_bell")
+    # Wall ladder
+    lx, ly = cx + r * 0.30, cy - r * 1.02
+    for sgn in (-1.0, 1.0):
+        b.add_capsule((lx + sgn * 0.17, ly, z0 + 0.34), (lx + sgn * 0.17, ly, top + 0.10), 0.028, 0.028,
+                      segs=6, hemi=2, swatch="iron_dark")
+    n_rungs = int(h / 0.46)
+    for i in range(n_rungs):
+        rz = z0 + 0.50 + i * 0.46
+        b.add_capsule((lx - 0.17, ly, rz), (lx + 0.17, ly, rz), 0.022, 0.022, segs=6, hemi=2, swatch="iron_dark")
+    # Unload pipe arcing over to the barn roof
+    b.add_curved_tube([(cx - r * 0.86, cy, z0 + h * 0.62), (cx - r * 1.05, cy, z0 + h * 0.86),
+                       (cx - r * 1.30, cy, z0 + h * 0.90), (cx - r * 1.62, cy, z0 + h * 0.72)],
+                      [0.085, 0.085, 0.085, 0.085], segs=8, swatch=hoop_sw)
+    return top + 1.03
+
+
+def add_milking_leanto(b, x_wall, cy, z0, depth_x, d_y, h_hi, h_lo, roof_sw, post_sw="wood_dark", trim_sw="white_clean"):
+    """Open sloped-roof milking lean-to attached to the barn side (posts only, no walls)."""
+    xo = x_wall - depth_x
+    add_beam(b, (x_wall + 0.06, cy, z0 + h_hi), (xo, cy, z0 + h_lo), w=d_y + 0.24, h=0.16,
+             swatch=roof_sw, bevel=0.05, segments=2)
+    add_beam(b, (xo + 0.14, cy - d_y * 0.5, z0 + h_lo - 0.09), (xo + 0.14, cy + d_y * 0.5, z0 + h_lo - 0.09),
+             w=0.15, h=0.15, swatch=post_sw)
+    for sy in (-d_y * 0.5 + 0.12, 0.0, d_y * 0.5 - 0.12):
+        b.add_rounded_box((0.16, 0.16, h_lo - 0.06), loc=(xo + 0.14, cy + sy, z0 + (h_lo - 0.06) * 0.5),
+                          bevel=0.035, segments=1, swatch=post_sw)
+        b.add_rounded_box((0.20, 0.20, 0.10), loc=(xo + 0.14, cy + sy, z0 + 0.05), bevel=0.03, segments=1, swatch="stone_light")
+    for sy in (-d_y * 0.5 - 0.12, d_y * 0.5 + 0.12):
+        add_beam(b, (x_wall + 0.04, cy + sy, z0 + h_hi - 0.05), (xo, cy + sy, z0 + h_lo - 0.05),
+                 w=0.09, h=0.12, swatch=trim_sw)
+    return xo
+
+
+def add_feed_trough(b, loc, length=1.30, rot_z=0.0):
+    def wpos(off):
+        return b._local_to_world(loc, rot_z, off)
+
+    b.add_rounded_box((0.46, length, 0.30), loc=wpos((0, 0, 0.22)), rot_deg=(0, 0, rot_z),
+                      bevel=0.04, segments=1, swatch="wood_mid")
+    b.add_rounded_box((0.34, length - 0.12, 0.10), loc=wpos((0, 0, 0.36)), rot_deg=(0, 0, rot_z),
+                      bevel=0.03, segments=1, swatch="wheat_gold")
+    for sy in (-length * 0.40, length * 0.40):
+        b.add_rounded_box((0.52, 0.10, 0.34), loc=wpos((0, sy, 0.17)), rot_deg=(0, 0, rot_z),
+                          bevel=0.03, segments=1, swatch="wood_dark")
+
+
+def add_milk_cans(b, loc, n=3, accent_sw="sky_pastel"):
+    x, y, z = loc
+    spots = ((0.0, 0.0, 1.0), (0.42, -0.12, 0.88), (-0.40, -0.14, 0.84), (0.20, 0.40, 0.80), (-0.22, 0.38, 0.78))
+    for ox, oy, s in spots[:n]:
+        b.add_cylinder(0.17 * s, 0.16 * s, 0.46 * s, segs=14, loc=(x + ox, y + oy, z + 0.23 * s),
+                       bevel_caps=0.025, swatch="metal_soft")
+        b.add_cylinder(0.115 * s, 0.135 * s, 0.17 * s, segs=12, loc=(x + ox, y + oy, z + 0.50 * s),
+                       bevel_caps=0.02, swatch=accent_sw)
+        b.add_torus(0.17 * s, 0.022 * s, major_segs=12, minor_segs=6, loc=(x + ox, y + oy, z + 0.32 * s), swatch="white_clean")
+
+
+def add_hay_roll(b, loc, r=0.42, w=0.86, rot_z=0.0, sw="wheat_gold"):
+    x, y, z = loc
+    b.add_cylinder(r, r, w, segs=14, loc=(x, y, z + r), rot_deg=(0, 90, rot_z), bevel_caps=0.07, swatch=sw)
+    ca, sa = math.cos(math.radians(rot_z)), math.sin(math.radians(rot_z))
+    for sgn in (-1.0, 1.0):
+        b.add_cylinder(r * 0.55, r * 0.55, 0.03, segs=12, loc=(x + ca * sgn * (w * 0.5 + 0.005), y + sa * sgn * (w * 0.5 + 0.005), z + r),
+                       rot_deg=(0, 90, rot_z), bevel_caps=0.0, swatch="straw_hat")
+
+
+def add_water_trough(b, loc, rot_z=0.0, length=1.28):
+    def wpos(off):
+        return b._local_to_world(loc, rot_z, off)
+
+    b.add_rounded_box((0.62, length, 0.44), loc=wpos((0, 0, 0.22)), rot_deg=(0, 0, rot_z),
+                      bevel=0.05, segments=1, swatch="wood_mid")
+    b.add_rounded_box((0.46, length - 0.16, 0.10), loc=wpos((0, 0, 0.42)), rot_deg=(0, 0, rot_z),
+                      bevel=0.03, segments=1, swatch="water_clear")
+    for sy in (-length * 0.42, length * 0.42):
+        b.add_rounded_box((0.68, 0.10, 0.48), loc=wpos((0, sy, 0.24)), rot_deg=(0, 0, rot_z),
+                          bevel=0.03, segments=1, swatch="wood_dark")
+
+
+def add_chibi_cow(b, loc, rot_z=0.0, s=1.0):
+    """Round chubby black-and-white dairy cow (faces -Y before rot_z)."""
+    def wpos(off):
+        return b._local_to_world(loc, rot_z, (off[0] * s, off[1] * s, off[2] * s))
+
+    b.add_sphere((0.34 * s, 0.50 * s, 0.30 * s), loc=wpos((0, 0, 0.44)), u_segs=12, v_segs=10, swatch="white_clean")
+    for sx in (-0.17, 0.17):
+        for sy in (-0.28, 0.26):
+            b.add_capsule(wpos((sx, sy, 0.03)), wpos((sx, sy, 0.30)), 0.072 * s, 0.078 * s, segs=8, hemi=2, swatch="white_clean")
+    b.add_sphere((0.25 * s, 0.23 * s, 0.23 * s), loc=wpos((0, -0.48, 0.62)), u_segs=12, v_segs=10, swatch="white_clean")
+    b.add_sphere((0.17 * s, 0.11 * s, 0.12 * s), loc=wpos((0, -0.66, 0.55)), u_segs=10, v_segs=8, swatch="sakura_pink")
+    for sgn in (-1.0, 1.0):
+        b.add_sphere(0.042 * s, loc=wpos((sgn * 0.11, -0.70, 0.70)), u_segs=8, v_segs=6, swatch="iron_dark")
+        b.add_sphere((0.11 * s, 0.04 * s, 0.07 * s), loc=wpos((sgn * 0.27, -0.44, 0.70)), u_segs=8, v_segs=6, swatch="white_clean")
+        b.add_cylinder(0.036 * s, 0.018 * s, 0.13 * s, segs=6, loc=wpos((sgn * 0.11, -0.44, 0.88)),
+                       bevel_caps=0.0, swatch="straw_hat")
+    for (ox, oy, oz, r) in ((0.19, -0.08, 0.60, 0.15), (-0.22, 0.14, 0.54, 0.16), (0.04, 0.28, 0.66, 0.12), (-0.10, -0.30, 0.66, 0.10)):
+        b.add_sphere((r * s, r * s, r * 0.48 * s), loc=wpos((ox, oy, oz)), u_segs=8, v_segs=6, swatch="iron_dark")
+    b.add_capsule(wpos((0, 0.50, 0.54)), wpos((0, 0.64, 0.30)), 0.032 * s, 0.026 * s, segs=6, hemi=2, swatch="white_clean")
+
+
+def add_windmill(b, loc, height=3.6, rot_z=0.0, accent_sw="awning_red", tank=True):
+    """Farm windmill pump tower with multi-blade wheel and an elevated wooden water tank."""
+    def wpos(off):
+        return b._local_to_world(loc, rot_z, off)
+
+    for sx in (-0.46, 0.46):
+        for sy in (-0.46, 0.46):
+            b.add_capsule(wpos((sx, sy, 0.0)), wpos((sx * 0.30, sy * 0.30, height)), 0.072, 0.055,
+                          segs=8, hemi=2, swatch="wood_mid")
+    for hz in (height * 0.28, height * 0.64):
         s = 1.0 - (hz / height) * 0.66
-        b.add_rounded_box((1.05 * s, 1.05 * s, 0.09), loc=wpos((0, 0, hz)), rot_deg=(0, 0, rot_z_deg), bevel=0.02, swatch="wood_dark")
-    # Hub + 8 pastel windmill blades facing -Y
-    b.add_cylinder(0.20, 0.20, 0.48, segs=12, loc=wpos((0, -0.05, height)), rot_deg=(90, 0, rot_z_deg), swatch="iron_dark")
+        b.add_rounded_box((0.98 * s, 0.98 * s, 0.09), loc=wpos((0, 0, hz)), rot_deg=(0, 0, rot_z),
+                          bevel=0.02, segments=1, swatch="wood_dark")
+    if tank:
+        tz = height * 0.40
+        b.add_rounded_box((0.86, 0.86, 0.10), loc=wpos((0, 0, tz)), rot_deg=(0, 0, rot_z),
+                          bevel=0.03, segments=1, swatch="wood_light")
+        b.add_cylinder(0.35, 0.35, 0.54, segs=14, loc=wpos((0, 0, tz + 0.32)), bevel_caps=0.04, swatch="wood_mid")
+        for dz in (0.18, 0.44):
+            b.add_torus(0.355, 0.03, major_segs=14, minor_segs=6, loc=wpos((0, 0, tz + dz)), swatch="metal_soft")
+    b.add_cylinder(0.18, 0.18, 0.44, segs=12, loc=wpos((0, -0.06, height)), rot_deg=(90, 0, rot_z),
+                   bevel_caps=0.03, swatch="iron_dark")
     for i in range(8):
         a = i * 45.0
         rad = math.radians(a)
-        bx, bz = math.cos(rad) * 0.68, math.sin(rad) * 0.68
-        b.add_rounded_box((0.24, 0.06, 0.88), loc=wpos((bx, -0.32, height + bz)),
-                          rot_deg=(0, a + 90, rot_z_deg), bevel=0.02,
+        b.add_rounded_box((0.23, 0.06, 0.80), loc=wpos((math.cos(rad) * 0.62, -0.30, height + math.sin(rad) * 0.62)),
+                          rot_deg=(0, 90.0 - a, rot_z), bevel=0.02, segments=1,
                           swatch="white_clean" if i % 2 == 0 else accent_sw)
 
 
-def add_dairy_silo(b, loc, radius=0.98, height=3.85, dome_sw="mushroom_red"):
-    """Classic round cream dairy feed silo with red/pastel dome cap."""
+def add_beehive(b, loc):
+    """Straw skep beehive (Var B honey ranch)."""
     x, y, z = loc
-    b.add_cylinder(radius * 1.05, radius * 1.02, 0.32, segs=20, loc=(x, y, z + 0.16), bevel_caps=0.05, swatch="stone_light")
-    b.add_cylinder(radius, radius * 0.98, height, segs=20, loc=(x, y, z + 0.28 + height * 0.5), bevel_caps=0.04, swatch="cream_wall")
-    for frac in (0.28, 0.58, 0.86):
-        b.add_torus(radius * 1.00, 0.042, major_segs=20, minor_segs=6, loc=(x, y, z + 0.28 + height * frac), swatch="metal_soft")
-    top_z = z + 0.28 + height
-    prof = [(0, top_z), (radius * 1.06, top_z), (radius * 1.04, top_z + 0.28),
-            (radius * 0.72, top_z + 0.78), (0, top_z + 1.02)]
-    b.add_lathe(prof, segs=20, loc=(x, y, 0), swatch=dome_sw)
-    b.add_sphere(0.14, loc=(x, y, top_z + 1.08), u_segs=10, v_segs=8, swatch="gold_bell")
+    b.add_cylinder(0.20, 0.22, 0.10, segs=12, loc=(x, y, z + 0.05), bevel_caps=0.02, swatch="wood_mid")
+    b.add_lathe([(0.0, z + 0.10), (0.25, z + 0.10), (0.25, z + 0.22), (0.18, z + 0.38), (0.0, z + 0.47)],
+                segs=12, loc=(x, y, 0), swatch="straw_hat")
+    b.add_cylinder(0.05, 0.05, 0.03, segs=8, loc=(x, y - 0.23, z + 0.18), rot_deg=(90, 0, 0),
+                   bevel_caps=0.0, swatch="iron_dark")
 
 
-def add_milk_cans_and_trough(b, loc, has_trough=True, accent_sw="sky_pastel"):
-    """Gleaming silver milk churn cans + wooden ranch watering trough."""
-    x, y, z = loc
-    for ox, oy, s in ((0.0, 0.0, 1.0), (0.46, -0.14, 0.86), (-0.42, -0.16, 0.82)):
-        b.add_cylinder(0.16 * s, 0.15 * s, 0.44 * s, segs=14, loc=(x + ox, y + oy, z + 0.22 * s),
-                       bevel_caps=0.025, swatch="metal_soft")
-        b.add_cylinder(0.11 * s, 0.13 * s, 0.16 * s, segs=12, loc=(x + ox, y + oy, z + 0.48 * s),
-                       bevel_caps=0.02, swatch=accent_sw)
-    if has_trough:
-        tx, ty = x + 1.45, y + 0.10
-        b.add_rounded_box((1.28, 0.62, 0.46), loc=(tx, ty, z + 0.23), bevel=0.05, swatch="wood_mid")
-        b.add_rounded_box((1.08, 0.44, 0.10), loc=(tx, ty, z + 0.44), bevel=0.02, swatch="water_clear")
+def add_woodpile(b, loc, rot_z=0.0):
+    """Stacked firewood pile (Var D Nordic ranch)."""
+    def wpos(off):
+        return b._local_to_world(loc, rot_z, off)
+
+    for (ox, oz) in ((-0.24, 0.13), (0.0, 0.13), (0.24, 0.13), (-0.12, 0.35), (0.12, 0.35)):
+        b.add_cylinder(0.13, 0.13, 0.72, segs=10, loc=wpos((ox, 0, oz)), rot_deg=(90, 0, rot_z),
+                       bevel_caps=0.03, swatch="bark_brown")
+        for sgn in (-1.0, 1.0):
+            b.add_cylinder(0.10, 0.10, 0.03, segs=10, loc=wpos((ox, sgn * 0.37, oz)),
+                           rot_deg=(90, 0, rot_z), bevel_caps=0.0, swatch="log_cut")
 
 
-def add_hay_bales_and_paddock(b, x0, y0, width, depth, z0=0.12, fence_sw="white_clean"):
-    """Open fenced meadow paddock with plump golden hay rolls & grassy pasture!"""
-    hw, hd = width * 0.5, depth * 0.5
-    # 3 sides + front side wings leaving wide open gate in center
-    b.add_picket_fence((x0 - hw, y0 + hd, z0), (x0 + hw, y0 + hd, z0), height=0.72, spacing=0.55, swatch=fence_sw, rail_sw=fence_sw)
-    b.add_picket_fence((x0 - hw, y0 - hd, z0), (x0 - hw, y0 + hd, z0), height=0.72, spacing=0.55, swatch=fence_sw, rail_sw=fence_sw)
-    b.add_picket_fence((x0 + hw, y0 - hd, z0), (x0 + hw, y0 + hd, z0), height=0.72, spacing=0.55, swatch=fence_sw, rail_sw=fence_sw)
-    b.add_picket_fence((x0 - hw, y0 - hd, z0), (x0 - 0.85, y0 - hd, z0), height=0.72, spacing=0.50, swatch=fence_sw, rail_sw=fence_sw)
-    b.add_picket_fence((x0 + 0.85, y0 - hd, z0), (x0 + hw, y0 - hd, z0), height=0.72, spacing=0.50, swatch=fence_sw, rail_sw=fence_sw)
-
-    # Golden hay rolls inside paddock
-    b.add_cylinder(0.42, 0.42, 0.88, segs=14, loc=(x0 - hw * 0.48, y0 + hd * 0.15, z0 + 0.42),
-                   rot_deg=(0, 90, 18), bevel_caps=0.06, swatch="wheat_gold")
-    b.add_cylinder(0.38, 0.38, 0.82, segs=14, loc=(x0 - hw * 0.25, y0 - hd * 0.20, z0 + 0.38),
-                   rot_deg=(0, 90, -24), bevel_caps=0.06, swatch="straw_hat")
-
-
-def add_barn_x_door(b, loc, width=1.64, height=1.70, trim_sw="white_clean"):
-    """Iconic double barn door with crisp white X-cross frame."""
-    x, y, z = loc
-    b.add_rounded_box((width + 0.16, 0.22, height + 0.10), loc=(x, y, z + height * 0.5 + 0.02), bevel=0.04, swatch=trim_sw)
-    b.add_rounded_box((width, 0.14, height), loc=(x, y - 0.06, z + height * 0.5), bevel=0.03, swatch="wood_dark")
-    b.add_capsule((x - width * 0.42, y - 0.14, z + 0.16), (x + width * 0.42, y - 0.14, z + height - 0.16), 0.048, 0.048, segs=6, swatch=trim_sw)
-    b.add_capsule((x + width * 0.42, y - 0.14, z + 0.16), (x - width * 0.42, y - 0.14, z + height - 0.16), 0.048, 0.048, segs=6, swatch=trim_sw)
+def add_pasture_lamp(b, x, y, z0, h=2.15):
+    b.add_capsule((x, y, z0), (x, y, z0 + h), 0.075, 0.062, segs=8, hemi=2, swatch="wood_dark")
+    add_beam(b, (x, y, z0 + h - 0.08), (x, y - 0.34, z0 + h - 0.08), w=0.09, h=0.09, swatch="wood_dark")
+    b.add_hanging_lantern((x, y - 0.30, z0 + h - 0.12), chain_len=0.14, scale=0.95, glow_idx=1)
 
 
 # ---------------------------------------------------------------------------
-# LEVEL 1..4 BUILDERS FOR DAIRY RANCH (8x8m, 16 Distinct Models)
+# LEVEL 1..4 BUILDER FOR DAIRY RANCH (8x8m, 16 Distinct Models)
 # ---------------------------------------------------------------------------
-def build_ranch_lv1(var):
-    b = Pack2Builder(f"B_DairyRanch_Lv1_{var}")
+def build_ranch(lv, var):
+    b = Pack2Builder(f"B_DairyRanch_Lv{lv}_{var}")
     th = THEMES[var]
-    z0 = b.add_plot_base(4, 4, 1, terrace_sw="stone_warm", has_steps=False)
+    c = LV[lv]
+    z0 = 0.12
+    bw, bd, wall_h = c["bw"], c["bd"], c["wall"]
+    lx = c["lean"][0] if c["lean"] else 0.0
+    sr = c["silo"][0] if c["silo"] else 0.0
+    total = lx + bw + (0.20 + 2.0 * sr if sr else 0.0)
+    x_left = -total * 0.5 + (-0.35 if lv == 1 else 0.0)
+    barn_x0 = x_left + lx
+    cx = barn_x0 + bw * 0.5
+    silo_x = barn_x0 + bw + 0.20 + sr
+    cy = 3.62 - bd * 0.5
+    yf = cy - bd * 0.5
 
+    # 1) Lush pasture pad + trampled dirt cow path (custom, no add_plot_base) ----
+    b.add_rounded_box((7.90, 7.90, 0.12), loc=(0, 0, 0.06), bevel=0.05, segments=1, swatch="grass_bright")
+    b.add_rounded_box((bw * 0.86, 1.10, 0.05), loc=(cx, yf - 0.50, z0 + 0.015), bevel=0.03, segments=1, swatch=th["soil"])
+    b.add_rounded_box((1.20, abs(yf - 0.35 + 3.70), 0.05), loc=(cx, (yf - 0.35 - 3.70) * 0.5, z0 + 0.02),
+                      bevel=0.03, segments=1, swatch=th["soil"])
+    for (gx, gy, gr) in ((-3.30, -3.35, 0.42), (3.35, -3.30, 0.46), (-3.25, -0.60, 0.36), (3.30, -1.00, 0.40),
+                         (1.20, -3.40, 0.34), (-1.60, -3.42, 0.32)):
+        b.add_sphere((gr, gr * 0.8, 0.06), loc=(gx, gy, z0 + 0.02), u_segs=10, v_segs=6, swatch="clover_green")
+
+    # 2) Gambrel barn + silo + lean-to -------------------------------------------
+    ridge_z = add_gambrel_barn(b, cx, cy, z0, bw, bd, wall_h, c["h1"], c["h2"], th,
+                               cupola=c["cupola"], hoist=c["hoist"], windows=c["windows"])
+    if c["silo"]:
+        silo_h = c["silo"][1]
+        add_grain_silo(b, silo_x, 3.62 - sr - 0.12, z0, sr, silo_h, th["silo"], th["dome"], double_hoops=(lv == 4))
+    if c["lean"]:
+        lean_d, lean_w = c["lean"]
+        xo = add_milking_leanto(b, barn_x0, cy - 0.05, z0, lean_d, lean_w, min(wall_h - 0.12, 2.05), 1.32,
+                                th["roof"], trim_sw=th["trim"])
+        add_feed_trough(b, (barn_x0 - 0.34, cy + 0.25, z0), length=lean_w * 0.62)
+        add_milk_cans(b, (xo + 0.50, cy - lean_w * 0.30, z0), n=3 if lv < 4 else 5, accent_sw=th["accent"])
+        add_chibi_cow(b, (xo + 0.72, cy + lean_w * 0.10, z0), rot_z=70.0 if var in ("A", "C") else -70.0, s=0.86)
+
+    # 3) White three-rail paddock fence with a gate gap on the cow path ----------
+    fx, fy0, fy1 = 3.74, -3.74, yf - 0.18
+    add_ranch_fence(b, (-fx, fy0, z0), (cx - 0.90, fy0, z0))
+    add_ranch_fence(b, (cx + 0.90, fy0, z0), (fx, fy0, z0))
+    add_ranch_fence(b, (-fx, fy0, z0), (-fx, fy1, z0))
+    add_ranch_fence(b, (fx, fy0, z0), (fx, fy1, z0))
+    add_gate_arch(b, cx, fy0, z0, half_w=0.90, swatch=th["trim"])
+
+    # 4) Pasture life: hay rolls, trough, cows, windmill, lamps -----------------
+    add_hay_roll(b, (2.55, -1.05, z0), r=0.44, w=0.92, rot_z=22.0)
+    add_hay_roll(b, (2.10, -2.20, z0), r=0.38, w=0.80, rot_z=-28.0, sw="straw_hat")
+    add_hay_bale_stack(b, (-2.90, -2.95, z0), rot_z=6.0)
+    for (tx, ty, fsw) in ((-3.20, -0.25, "tulip_yellow"), (3.25, -2.85, "white_clean"), (3.30, -0.35, "sakura_pink"),
+                          (-3.30, -2.05, "white_clean")):
+        b.add_flower_tuft((tx, ty, z0), scale=1.10, flower_sw=fsw, leaf_sw="sprout_green", num_blooms=4)
+    if lv >= 2:
+        add_water_trough(b, (-2.55, -1.10, z0), rot_z=8.0)
+        add_milk_cans(b, (cx + bw * 0.5 + 0.50, yf - 0.36, z0), n=2, accent_sw=th["accent"])
+    else:
+        add_milk_cans(b, (cx + bw * 0.5 + 0.48, yf - 0.36, z0), n=3, accent_sw=th["accent"])
+    if c["wind"] > 0.0:
+        add_windmill(b, (2.82, 0.42, z0), height=c["wind"], rot_z=-12.0, accent_sw=th["accent"])
+    if c["lamp"]:
+        add_pasture_lamp(b, cx - 1.15, fy0 + 0.22, z0, h=2.20)
+        add_pasture_lamp(b, cx + 1.15, fy0 + 0.22, z0, h=2.20)
+
+    cow_spots = [(1.05, -2.15, 24.0), (-1.75, -2.55, -32.0), (0.15, -1.30, 150.0)]
+    for i in range(c["cows"]):
+        px, py, pr = cow_spots[i]
+        if c["lean"] and i == 0:
+            px, py = (1.35, -1.95)
+        add_chibi_cow(b, (px, py, z0), rot_z=pr, s=0.92 if i == 0 else 0.84)
+
+    # 5) Variant-specific pasture details ------------------------------------------
     if var == "A":
-        top = b.add_chibi_wing((0.0, 1.65, z0), (4.15, 2.55, 2.25), th["wall"], th["roof"], "gable", th["trim"])
-        add_barn_x_door(b, (-0.55, 1.65 - 1.28, z0), width=1.56, height=1.64, trim_sw=th["trim"])
-        b.add_round_window((1.22, 1.65 - 1.28, z0 + 1.32), radius=0.32, frame_sw=th["trim"])
-        add_giant_milk_bottle(b, (0.0, 1.65, top - 0.10), scale=0.88, cap_sw=th["cap"], band_sw=th["accent"])
-        add_hay_bales_and_paddock(b, 0.0, -1.45, 6.25, 2.75, z0=z0)
-        add_milk_cans_and_trough(b, (0.55, -1.55, z0), has_trough=True, accent_sw=th["accent"])
-
+        add_hay_bale_stack(b, (2.05, -3.08, z0), rot_z=-8.0)
     elif var == "B":
-        top = b.add_chibi_wing((0.0, 1.65, z0), (4.05, 2.55, 2.25), th["wall"], th["roof"], "mansard", th["trim"])
-        add_milk_churn_crown(b, (0.0, 1.65, top - 0.08), scale=0.92, trim_sw=th["cap"])
-        add_barn_x_door(b, (-0.65, 1.65 - 1.28, z0), width=1.52, height=1.64, trim_sw=th["trim"])
-        b.add_tall_shop_window((1.15, 1.65 - 1.28, z0 + 1.18), width=1.18, height=0.98, frame_sw=th["trim"])
-        add_hay_bales_and_paddock(b, 0.0, -1.45, 6.25, 2.75, z0=z0)
-        add_milk_cans_and_trough(b, (0.55, -1.55, z0), has_trough=True, accent_sw=th["cap"])
-
+        add_beehive(b, (-3.32, -1.72, z0))
+        add_beehive(b, (-3.32, -2.28, z0))
     elif var == "C":
-        top = b.add_chibi_wing((-0.65, 1.65, z0), (3.85, 2.55, 2.22), th["wall"], th["roof"], "gable", th["trim"])
-        add_ranch_windmill(b, (2.35, 1.65, z0), height=3.65, accent_sw=th["accent"])
-        add_barn_x_door(b, (-0.65, 1.65 - 1.28, z0), width=1.54, height=1.64, trim_sw=th["trim"])
-        add_hay_bales_and_paddock(b, 0.0, -1.45, 6.25, 2.75, z0=z0)
-        add_milk_cans_and_trough(b, (0.55, -1.55, z0), has_trough=True, accent_sw=th["accent"])
-
-    else:  # var == "D"
-        top = b.add_chibi_wing((0.0, 1.65, z0), (4.15, 2.55, 2.25), th["wall"], th["roof"], "hip", th["trim"])
-        add_giant_milk_bottle(b, (0.0, 1.65, top - 0.12), scale=0.86, cap_sw=th["cap"], band_sw=th["accent"])
-        add_barn_x_door(b, (0.65, 1.65 - 1.28, z0), width=1.52, height=1.64, trim_sw="white_clean")
-        b.add_tall_shop_window((-1.15, 1.65 - 1.28, z0 + 1.16), width=1.22, height=0.96, frame_sw=th["trim"])
-        b.add_striped_canopy((-1.15, 1.65 - 1.34, z0 + 1.96), width=1.50, depth=0.76, sw_a=th["cap"])
-        add_hay_bales_and_paddock(b, 0.0, -1.45, 6.25, 2.75, z0=z0, fence_sw="wood_light")
-        add_milk_cans_and_trough(b, (0.55, -1.55, z0), has_trough=True, accent_sw=th["accent"])
-
-    return b.build_object(ground_to_zero=True)
-
-
-def build_ranch_lv2(var):
-    b = Pack2Builder(f"B_DairyRanch_Lv2_{var}")
-    th = THEMES[var]
-    z0 = b.add_plot_base(4, 4, 2, terrace_sw="stone_warm")
-
-    if var == "A":
-        top = b.add_chibi_wing((-0.65, 1.65, z0), (4.25, 2.68, 2.40), th["wall"], th["roof"], "gable", th["trim"])
-        add_dairy_silo(b, (2.35, 1.68, z0), radius=0.92, height=3.45, dome_sw=th["wall"])
-        add_giant_milk_bottle(b, (-0.65, 1.65, top - 0.08), scale=1.02, cap_sw=th["cap"], band_sw=th["accent"])
-        add_barn_x_door(b, (-1.15, 1.65 - 1.34, z0), width=1.62, height=1.68, trim_sw=th["trim"])
-        b.add_arched_window((0.68, 1.65 - 1.34, z0 + 1.25), width=0.82, height=0.94, frame_sw=th["trim"])
-        add_hay_bales_and_paddock(b, 0.0, -1.48, 6.45, 2.85, z0=z0)
-        add_milk_cans_and_trough(b, (0.55, -1.58, z0), has_trough=True, accent_sw=th["accent"])
-
-    elif var == "B":
-        top = b.add_chibi_wing((-0.62, 1.65, z0), (4.25, 2.68, 2.40), th["wall"], th["roof"], "mansard", th["trim"])
-        add_dairy_silo(b, (2.35, 1.68, z0), radius=0.92, height=3.45, dome_sw=th["roof"])
-        add_milk_churn_crown(b, (-0.62, 1.65, top - 0.08), scale=1.06, trim_sw=th["cap"])
-        add_barn_x_door(b, (-1.15, 1.65 - 1.34, z0), width=1.60, height=1.68, trim_sw=th["trim"])
-        b.add_tall_shop_window((0.68, 1.65 - 1.34, z0 + 1.18), width=1.35, height=1.02, frame_sw=th["trim"])
-        add_hay_bales_and_paddock(b, 0.0, -1.48, 6.45, 2.85, z0=z0)
-        add_milk_cans_and_trough(b, (0.55, -1.58, z0), has_trough=True, accent_sw=th["cap"])
-
-    elif var == "C":
-        top = b.add_chibi_wing((-0.65, 1.65, z0), (4.25, 2.68, 2.40), th["wall"], th["roof"], "gable", th["trim"])
-        add_ranch_windmill(b, (2.38, 1.65, z0), height=4.25, accent_sw=th["accent"])
-        add_giant_milk_bottle(b, (-0.65, 1.65, top - 0.10), scale=0.98, cap_sw=th["cap"], band_sw=th["accent"])
-        add_barn_x_door(b, (-1.15, 1.65 - 1.34, z0), width=1.60, height=1.68, trim_sw=th["trim"])
-        b.add_arched_window((0.68, 1.65 - 1.34, z0 + 1.25), width=0.82, height=0.94, frame_sw=th["trim"])
-        add_hay_bales_and_paddock(b, 0.0, -1.48, 6.45, 2.85, z0=z0)
-        add_milk_cans_and_trough(b, (0.55, -1.58, z0), has_trough=True, accent_sw=th["accent"])
-
-    else:  # var == "D"
-        top = b.add_chibi_wing((0.65, 1.65, z0), (4.25, 2.68, 2.40), th["wall"], th["roof"], "hip", th["trim"])
-        add_dairy_silo(b, (-2.35, 1.68, z0), radius=0.92, height=3.45, dome_sw=th["roof"])
-        add_giant_milk_bottle(b, (0.65, 1.65, top - 0.10), scale=1.0, cap_sw=th["cap"], band_sw=th["accent"])
-        add_barn_x_door(b, (1.15, 1.65 - 1.34, z0), width=1.60, height=1.68, trim_sw="white_clean")
-        b.add_tall_shop_window((-0.68, 1.65 - 1.34, z0 + 1.18), width=1.35, height=1.02, frame_sw=th["trim"])
-        b.add_striped_canopy((-0.68, 1.65 - 1.40, z0 + 2.02), width=1.62, depth=0.80, sw_a=th["cap"])
-        add_hay_bales_and_paddock(b, 0.0, -1.48, 6.45, 2.85, z0=z0, fence_sw="wood_light")
-        add_milk_cans_and_trough(b, (0.55, -1.58, z0), has_trough=True, accent_sw=th["accent"])
-
-    return b.build_object(ground_to_zero=True)
-
-
-def build_ranch_lv3(var):
-    b = Pack2Builder(f"B_DairyRanch_Lv3_{var}")
-    th = THEMES[var]
-    z0 = b.add_plot_base(4, 4, 3, terrace_sw="stone_warm")
-
-    if var == "A":
-        b.add_chibi_wing((-0.68, 1.68, z0), (4.45, 2.75, 2.28), th["wall"], th["roof"], "mansard", th["trim"])
-        top = b.add_chibi_wing((-0.68, 1.68, z0 + 2.24), (3.55, 2.32, 1.72), th["wall"], th["roof"], "gable", th["trim"])
-        add_dairy_silo(b, (2.42, 1.68, z0), radius=0.98, height=4.45, dome_sw=th["wall"])
-        add_giant_milk_bottle(b, (-0.68, 1.68, top - 0.08), scale=1.20, cap_sw=th["cap"], band_sw=th["accent"])
-        add_barn_x_door(b, (-1.22, 1.68 - 1.38, z0), width=1.66, height=1.70, trim_sw=th["trim"])
-        b.add_tall_shop_window((0.72, 1.68 - 1.38, z0 + 1.20), width=1.42, height=1.04, frame_sw=th["trim"])
-        for sx in (-1.52, 0.16):
-            b.add_arched_window((sx, 1.68 - 1.16, z0 + 3.10), width=0.72, height=0.88, frame_sw=th["trim"])
-        add_hay_bales_and_paddock(b, 0.0, -1.52, 6.55, 2.85, z0=z0)
-        add_milk_cans_and_trough(b, (0.55, -1.62, z0), has_trough=True, accent_sw=th["accent"])
-
-    elif var == "B":
-        b.add_chibi_wing((-0.68, 1.68, z0), (4.45, 2.75, 2.28), th["wall"], th["roof"], "mansard", th["trim"])
-        top = b.add_chibi_wing((-0.68, 1.68, z0 + 2.24), (3.45, 2.30, 1.72), th["wall"], th["roof"], "mansard", th["trim"])
-        add_dairy_silo(b, (2.42, 1.68, z0), radius=0.98, height=4.45, dome_sw=th["roof"])
-        add_milk_churn_crown(b, (-0.68, 1.68, top - 0.06), scale=1.24, trim_sw=th["cap"])
-        add_barn_x_door(b, (-1.22, 1.68 - 1.38, z0), width=1.66, height=1.70, trim_sw=th["trim"])
-        b.add_tall_shop_window((0.72, 1.68 - 1.38, z0 + 1.20), width=1.45, height=1.04, frame_sw=th["trim"])
-        for sx in (-1.52, 0.16):
-            b.add_round_window((sx, 1.68 - 1.15, z0 + 3.12), radius=0.34, frame_sw=th["trim"])
-        add_hay_bales_and_paddock(b, 0.0, -1.52, 6.55, 2.85, z0=z0)
-        add_milk_cans_and_trough(b, (0.55, -1.62, z0), has_trough=True, accent_sw=th["cap"])
-
-    elif var == "C":
-        b.add_chibi_wing((-0.68, 1.68, z0), (4.45, 2.75, 2.28), th["wall"], th["roof"], "mansard", th["trim"])
-        top = b.add_chibi_wing((-0.68, 1.68, z0 + 2.24), (3.55, 2.32, 1.72), "cream_wall", th["roof"], "gable", th["trim"])
-        add_ranch_windmill(b, (2.42, 1.68, z0), height=5.10, accent_sw=th["accent"])
-        add_giant_milk_bottle(b, (-0.68, 1.68, top - 0.08), scale=1.18, cap_sw=th["cap"], band_sw=th["accent"])
-        add_barn_x_door(b, (-1.22, 1.68 - 1.38, z0), width=1.66, height=1.70, trim_sw=th["trim"])
-        b.add_tall_shop_window((0.72, 1.68 - 1.38, z0 + 1.20), width=1.42, height=1.04, frame_sw=th["trim"])
-        for sx in (-1.52, 0.16):
-            b.add_arched_window((sx, 1.68 - 1.16, z0 + 3.10), width=0.72, height=0.88, has_flowerbox=True, flower_sw="tulip_yellow")
-        add_hay_bales_and_paddock(b, 0.0, -1.52, 6.55, 2.85, z0=z0)
-        add_milk_cans_and_trough(b, (0.55, -1.62, z0), has_trough=True, accent_sw=th["accent"])
-
-    else:  # var == "D"
-        b.add_chibi_wing((0.68, 1.68, z0), (4.45, 2.75, 2.28), th["wall"], th["roof"], "mansard", th["trim"])
-        top = b.add_chibi_wing((0.68, 1.68, z0 + 2.24), (3.55, 2.32, 1.72), "butter_wall", th["roof"], "hip", th["trim"])
-        add_dairy_silo(b, (-2.42, 1.68, z0), radius=0.98, height=4.45, dome_sw=th["roof"])
-        add_giant_milk_bottle(b, (0.68, 1.68, top - 0.10), scale=1.18, cap_sw=th["cap"], band_sw=th["accent"])
-        add_barn_x_door(b, (1.22, 1.68 - 1.38, z0), width=1.66, height=1.70, trim_sw="white_clean")
-        b.add_tall_shop_window((-0.72, 1.68 - 1.38, z0 + 1.20), width=1.42, height=1.04, frame_sw=th["trim"])
-        b.add_striped_canopy((-0.72, 1.68 - 1.44, z0 + 2.04), width=1.72, depth=0.82, sw_a=th["cap"])
-        for sx in (-0.16, 1.52):
-            b.add_arched_window((sx, 1.68 - 1.16, z0 + 3.10), width=0.72, height=0.88, has_shutters=True, shutter_sw="roof_sage")
-        add_hay_bales_and_paddock(b, 0.0, -1.52, 6.55, 2.85, z0=z0, fence_sw="wood_light")
-        add_milk_cans_and_trough(b, (0.55, -1.62, z0), has_trough=True, accent_sw=th["accent"])
-
-    return b.build_object(ground_to_zero=True)
-
-
-def build_ranch_lv4(var):
-    b = Pack2Builder(f"B_DairyRanch_Lv4_{var}")
-    th = THEMES[var]
-    z0 = b.add_plot_base(4, 4, 4, terrace_sw="stone_warm")
-
-    if var == "A":
-        # GRAND RED DAIRY ESTATE — 2-Story Barn + Silo + Ranch Windmill + Giant Milk Bottle!
-        b.add_chibi_wing((0.0, 1.68, z0), (4.05, 2.82, 2.38), th["wall"], th["roof"], "mansard", th["trim"])
-        top = b.add_chibi_wing((0.0, 1.68, z0 + 2.34), (3.25, 2.36, 1.88), th["wall"], th["roof"], "gable", th["trim"])
-        add_giant_milk_bottle(b, (0.0, 1.68, top - 0.08), scale=1.36, cap_sw=th["cap"], band_sw=th["accent"])
-        add_dairy_silo(b, (2.68, 1.68, z0), radius=0.92, height=4.85, dome_sw=th["wall"])
-        add_ranch_windmill(b, (-2.68, 1.68, z0), height=5.35, rot_z_deg=-15, accent_sw=th["cap"])
-        add_barn_x_door(b, (0.0, 1.68 - 1.40, z0), width=1.74, height=1.74, trim_sw=th["trim"])
-        for sx in (-1.35, 1.35):
-            b.add_round_window((sx, 1.68 - 1.40, z0 + 1.35), radius=0.30, frame_sw=th["trim"])
-        for sx in (-0.88, 0.88):
-            b.add_arched_window((sx, 1.68 - 1.18, z0 + 3.30), width=0.72, height=0.90, frame_sw=th["trim"])
-        add_hay_bales_and_paddock(b, 0.0, -1.55, 6.65, 2.82, z0=z0)
-        add_milk_cans_and_trough(b, (0.55, -1.65, z0), has_trough=True, accent_sw=th["accent"])
-
-    elif var == "B":
-        # GRAND COW-SPOT CREAMERY — Twin Sky-Domed Silos + Giant Milk Churn + Glowing Tasting Room!
-        b.add_chibi_wing((0.0, 1.68, z0), (4.05, 2.82, 2.38), th["wall"], th["roof"], "mansard", th["trim"])
-        top = b.add_chibi_wing((0.0, 1.68, z0 + 2.34), (3.25, 2.36, 1.88), th["wall"], th["roof"], "mansard", th["trim"])
-        add_milk_churn_crown(b, (0.0, 1.68, top - 0.06), scale=1.38, trim_sw=th["cap"])
-        for side in (-1.0, 1.0):
-            add_dairy_silo(b, (side * 2.68, 1.68, z0), radius=0.90, height=4.75, dome_sw=th["roof"])
-            b.add_round_window((side * 0.88, 1.68 - 1.18, z0 + 3.30), radius=0.34, frame_sw=th["trim"])
-        add_barn_x_door(b, (-0.75, 1.68 - 1.40, z0), width=1.64, height=1.74, trim_sw=th["trim"])
-        b.add_tall_shop_window((1.05, 1.68 - 1.40, z0 + 1.22), width=1.32, height=1.08, frame_sw=th["trim"])
-        add_hay_bales_and_paddock(b, 0.0, -1.55, 6.65, 2.82, z0=z0)
-        add_milk_cans_and_trough(b, (0.55, -1.65, z0), has_trough=True, accent_sw=th["cap"])
-
-    elif var == "C":
-        # GRAND MINT WINDMILL RANCH — Twin Windmills + 2-Story Mint Dairy Hall!
-        b.add_chibi_wing((0.0, 1.68, z0), (4.05, 2.82, 2.38), th["wall"], th["roof"], "mansard", th["trim"])
-        top = b.add_chibi_wing((0.0, 1.68, z0 + 2.34), (3.25, 2.36, 1.88), "cream_wall", th["roof"], "gable", th["trim"])
-        add_giant_milk_bottle(b, (0.0, 1.68, top - 0.08), scale=1.32, cap_sw=th["cap"], band_sw=th["accent"])
-        add_ranch_windmill(b, (2.68, 1.68, z0), height=5.55, rot_z_deg=14, accent_sw=th["accent"])
-        add_ranch_windmill(b, (-2.68, 1.68, z0), height=4.75, rot_z_deg=-18, accent_sw="wheat_gold")
-        add_barn_x_door(b, (0.0, 1.68 - 1.40, z0), width=1.74, height=1.74, trim_sw=th["trim"])
-        for sx in (-0.88, 0.88):
-            b.add_arched_window((sx, 1.68 - 1.18, z0 + 3.30), width=0.72, height=0.90, has_flowerbox=True, flower_sw="tulip_yellow")
-        add_hay_bales_and_paddock(b, 0.0, -1.55, 6.65, 2.82, z0=z0)
-        add_milk_cans_and_trough(b, (0.55, -1.65, z0), has_trough=True, accent_sw=th["accent"])
-
-    else:  # var == "D"
-        # GRAND PEACH CREAMERY HOMESTEAD — 2-Story Homestead + Silo + Twin Awnings + Chimney!
-        b.add_chibi_wing((0.68, 1.68, z0), (4.65, 2.82, 2.38), th["wall"], th["roof"], "mansard", th["trim"])
-        top = b.add_chibi_wing((0.68, 1.68, z0 + 2.34), (3.75, 2.36, 1.88), "butter_wall", th["roof"], "hip", th["trim"])
-        add_dairy_silo(b, (-2.52, 1.68, z0), radius=0.98, height=4.85, dome_sw=th["roof"])
-        add_giant_milk_bottle(b, (0.68, 1.68, top - 0.10), scale=1.34, cap_sw=th["cap"], band_sw=th["accent"])
-        add_barn_x_door(b, (1.25, 1.68 - 1.40, z0), width=1.72, height=1.74, trim_sw="white_clean")
-        b.add_tall_shop_window((-0.78, 1.68 - 1.40, z0 + 1.22), width=1.48, height=1.08, frame_sw=th["trim"])
-        b.add_striped_canopy((-0.78, 1.68 - 1.46, z0 + 2.10), width=1.78, depth=0.84, sw_a=th["cap"])
-        for sx in (-0.18, 1.56):
-            b.add_arched_window((sx, 1.68 - 1.18, z0 + 3.30), width=0.74, height=0.90, has_shutters=True, shutter_sw="roof_sage")
-        b.add_chimney((2.42, 2.35, top - 0.12), width=0.54, height=1.42, has_smoke_puff=True)
-        add_hay_bales_and_paddock(b, 0.0, -1.55, 6.65, 2.82, z0=z0, fence_sw="wood_light")
-        add_milk_cans_and_trough(b, (0.55, -1.65, z0), has_trough=True, accent_sw=th["accent"])
+        for tx in (-3.00, -2.00, 1.60, 2.60):
+            b.add_flower_tuft((tx, -3.40, z0), scale=1.15, flower_sw="tulip_yellow", leaf_sw="sprout_green", num_blooms=5)
+    else:
+        add_woodpile(b, (3.15, -2.92, z0), rot_z=0.0)
 
     return b.build_object(ground_to_zero=True)
 
@@ -379,14 +558,13 @@ def main():
     clear_scene()
     sync_pack2_palette_texture()
 
-    builders = {1: build_ranch_lv1, 2: build_ranch_lv2, 3: build_ranch_lv3, 4: build_ranch_lv4}
     grid_objs = {}
     all_objs = []
     max_dx, max_dy = 0.0, 0.0
 
     for lv in (1, 2, 3, 4):
         for var in ("A", "B", "C", "D"):
-            obj = builders[lv](var)
+            obj = build_ranch(lv, var)
             info = audit_mesh_object(obj, max_width=7.96, max_depth=7.96)
             max_dx = max(max_dx, info["dx"])
             max_dy = max(max_dy, info["dy"])
@@ -401,7 +579,7 @@ def main():
         grid_objs,
         all_objs,
         "Preview_B_DairyRanch_16Matrix.png",
-        tuanzi_y_fn=lambda lv: -3.28 if lv <= 2 else -3.55,
+        tuanzi_y_fn=lambda lv: -3.10,
         dist_fn=lambda lv: 16.5 + (lv - 1) * 1.15,
         tz_fn=lambda lv: 2.0 + (lv - 1) * 0.52,
     )

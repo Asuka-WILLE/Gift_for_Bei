@@ -2,22 +2,31 @@
 Art_Pack2 Batch 2 Building 2 — B_CraftWorkshop Complete 16-Variant Pack (Lv1-Lv4 x A-D)
 for 《唐唐笨笨团团镇》.
 
+REFACTORED ARCHITECTURE — Artisan Atelier & Craft Studio (north-light art atelier).
+Zero regular cream-white boxes, zero rooftop giant props.
+
 Specs:
   - Footprint: Fixed 8.0m x 6.0m (4x3 primary 2m grid cells; geometry strictly centered <= 7.96m x 5.96m)
-  - Scale: Calibrated for 1.0m Tuanzi Artisans (doorway ~1.64 - 1.76m)
-  - Signature silhouette: Giant playful rooftop craft landmarks (rainbow artist palette + paintbrush,
-    giant yarn ball + knitting needles, glowing candle-lantern crown, ribbon-wrapped blind-box gift!),
-    cozy artisan showcase windows, colorful outdoor craft display tables & scalloped awnings!
+  - Scale: Calibrated for 1.0m Tuanzi Artisans (doorway ~1.66m)
+  - Signature silhouette (fully readable with every roof prop removed):
+      * Patchwork fairytale cobblestone courtyard + wooden artisan display deck
+      * ASYMMETRIC 45-DEGREE GLASS SKYLIGHT ATELIER ROOF: one entire roof slope is a huge
+        wood-gridded glowing glass studio skylight (the unmistakable art-studio language)
+      * Rounded pottery / weaving bay wing with a curved multi-facet glowing glass showcase
+      * Outdoor craft yard: dye-cloth drying rack with 4 wavy colored cloth banners, easel with a
+        colorful canvas, stepped pottery / yarn / carving display stand, paint buckets, fairy lights
   - Progression:
-      Lv1: Charming artisan cottage + outdoor craft shelf + signature rooftop craft emblem (~3.9 - 4.4m)
-      Lv2: Expanded boutique workshop + scalloped awning + colorful display cart & flower boxes (~4.7 - 5.3m)
-      Lv3: Two-story storybook craft studio + corner bay/balcony + glowing windows & giant roof emblem (~5.7 - 6.4m)
-      Lv4: Grand Fairytale Artisan Atelier + twin craft display terraces + giant crown + warm lanterns (~6.6 - 7.5m)
+      Lv1: Single-story asymmetric skylight atelier + dye-cloth rack + easel + pottery display
+      Lv2: + round pottery/weaving glass bay wing + open display shed + hanging craft light strings
+      Lv3: Split-level two-story studio (open ground-floor display gallery + upper 45-deg skylight
+           studio + outdoor art terrace)
+      Lv4: Twin-slope glazed master studio + two-story round glass showroom tower + large dye-cloth
+           canopy + full courtyard of pots / paint buckets / easels / warm lanterns
   - Variants A / B / C / D:
-      A: Lavender Painter & Palette Studio (cream wall + lavender roof + giant colorful palette & brush!)
-      B: Sakura Yarn & Plushie House (blush wall + sakura dome + giant yarn ball & knitting needles!)
-      C: Mint Candle & Ceramic Atelier (mint wall + candy_mint roof + giant glowing candle-jar crown!)
-      D: Honey Blind-Box Gift Workshop (butter wall + caramel roof + giant ribbon-tied gift box crown!)
+      A: Lavender gallery + warm wood
+      B: Sakura-pink pottery & textile studio
+      C: Mint woodcarving & dyeing workshop
+      D: Sky-blue glass craft workshop
 
 Run via:
   D:/Blender/blender.exe --background --python-exit-code 1 --python build_b_craft_workshop.py
@@ -43,202 +52,504 @@ from pack2_common import (  # noqa: E402
 )
 
 THEMES = {
-    "A": {"wall": "cream_wall",  "roof": "lavender_purple", "awning": "lavender_purple", "shutter": "sky_pastel",  "flower": "tulip_yellow"},
-    "B": {"wall": "wall_peach",  "roof": "sakura_deep",     "awning": "sakura_pink",     "shutter": "candy_mint",  "flower": "rose_red"},
-    "C": {"wall": "wall_mint",   "roof": "mushroom_teal",   "awning": "candy_mint",      "shutter": "roof_slate",  "flower": "tulip_coral"},
-    "D": {"wall": "butter_wall", "roof": "roof_caramel",    "awning": "awning_red",      "shutter": "roof_sage",   "flower": "tulip_yellow"},
+    "A": {"wall": "wood_light",  "roof": "lavender_purple", "trim": "wood_dark", "base": "stone_warm",
+          "frame": "wood_mid",   "deck": "wood_light",      "accent": "lavender_purple",
+          "cloths": ("lavender_purple", "sakura_pink", "sky_pastel", "tulip_yellow")},
+    "B": {"wall": "wall_peach",  "roof": "sakura_deep",     "trim": "wood_mid",  "base": "stone_warm",
+          "frame": "wood_dark",  "deck": "wood_light",      "accent": "sakura_deep",
+          "cloths": ("sakura_pink", "rose_red", "tulip_coral", "white_clean")},
+    "C": {"wall": "wall_mint",   "roof": "mushroom_teal",   "trim": "wood_mid",  "base": "stone_light",
+          "frame": "wood_dark",  "deck": "wood_light",      "accent": "mushroom_teal",
+          "cloths": ("candy_mint", "sprout_green", "tulip_yellow", "sky_pastel")},
+    "D": {"wall": "sandstone",   "roof": "postman_blue",    "trim": "wood_dark", "base": "stone_warm",
+          "frame": "wood_mid",   "deck": "wood_light",      "accent": "postman_blue",
+          "cloths": ("sky_pastel", "tulip_yellow", "sakura_pink", "lavender_purple")},
 }
 
-
-def add_palette_crown(b, loc, scale=1.0):
-    """Giant wooden painter's palette with rainbow paint dabs & chunky paintbrush crowning Var A!"""
-    x, y, z = loc
-    s = scale
-    b.add_sphere((0.86 * s, 0.14 * s, 0.70 * s), loc=(x, y, z + 0.62 * s),
-                 rot_deg=(-10, 0, 0), u_segs=22, v_segs=12, swatch="wood_light")
-    # 5 rainbow paint dabs on front face (-Y)
-    dabs = [(-0.42, 0.22, "rose_red"), (-0.16, 0.42, "tulip_yellow"), (0.18, 0.40, "sky_pastel"),
-            (0.44, 0.18, "sprout_green"), (0.36, -0.18, "lavender_purple")]
-    for ox, oz, sw in dabs:
-        b.add_sphere(0.13 * s, loc=(x + ox * s, y - 0.10 * s, z + (0.62 + oz) * s), u_segs=8, v_segs=6, swatch=sw)
-    # Chunky slanted paintbrush tucked across palette
-    b.add_capsule((x - 0.72 * s, y - 0.16 * s, z + 0.15 * s),
-                  (x + 0.62 * s, y - 0.14 * s, z + 1.25 * s), 0.055 * s, 0.075 * s, segs=8, swatch="wood_dark")
-    b.add_sphere((0.14 * s, 0.14 * s, 0.22 * s), loc=(x + 0.72 * s, y - 0.14 * s, z + 1.34 * s),
-                 rot_deg=(0, -45, 0), u_segs=10, v_segs=8, swatch="sky_pastel")
-
-
-def add_yarn_ball_crown(b, loc, scale=1.0, yarn_sw="sakura_pink"):
-    """Giant fluffy yarn ball pierced by twin criss-cross wooden knitting needles for Var B!"""
-    x, y, z = loc
-    s = scale
-    b.add_sphere(0.62 * s, loc=(x, y, z + 0.56 * s), u_segs=18, v_segs=12, swatch=yarn_sw)
-    for rot in ((25, 18, 0), (-30, 40, 20), (55, -20, 45)):
-        b.add_torus(0.60 * s, 0.075 * s, major_segs=18, minor_segs=6, loc=(x, y, z + 0.56 * s), rot_deg=rot, swatch="sakura_deep")
-    # Twin knitting needles with gold pearl knobs!
-    for sgn in (-1.0, 1.0):
-        b.add_capsule((x - sgn * 0.72 * s, y, z + 0.18 * s),
-                      (x + sgn * 0.78 * s, y, z + 1.12 * s), 0.042 * s, 0.042 * s, segs=8, swatch="wood_light")
-        b.add_sphere(0.11 * s, loc=(x + sgn * 0.80 * s, y, z + 1.14 * s), u_segs=10, v_segs=8, swatch="gold_bell")
-
-
-def add_candle_crown(b, loc, scale=1.0):
-    """Giant cozy scented jar candle with warm glowing flame crowning Var C!"""
-    x, y, z = loc
-    s = scale
-    b.add_cylinder(0.56 * s, 0.52 * s, 0.78 * s, segs=18, loc=(x, y, z + 0.39 * s), bevel_caps=0.06, swatch="candy_mint")
-    b.add_torus(0.54 * s, 0.055 * s, major_segs=18, minor_segs=6, loc=(x, y, z + 0.42 * s), swatch="white_clean")
-    b.add_cylinder(0.46 * s, 0.46 * s, 0.14 * s, segs=16, loc=(x, y, z + 0.78 * s), swatch="cream_wall")
-    # Glowing teardrop candle flame!
-    b.add_sphere((0.18 * s, 0.18 * s, 0.34 * s), loc=(x, y, z + 1.14 * s), u_segs=12, v_segs=8, swatch="window_glow", mat_index=1)
-
-
-def add_gift_box_crown(b, loc, scale=1.0):
-    """Giant ribbon-wrapped blind-box gift sculpture crowning Var D!"""
-    x, y, z = loc
-    s = scale
-    b.add_rounded_box((1.05 * s, 1.05 * s, 0.92 * s), loc=(x, y, z + 0.46 * s), bevel=0.08 * s, swatch="wall_peach")
-    b.add_rounded_box((1.16 * s, 1.16 * s, 0.24 * s), loc=(x, y, z + 0.92 * s), bevel=0.06 * s, swatch="awning_red")
-    # Ribbon bands & fluffy bow on top
-    b.add_rounded_box((1.12 * s, 0.20 * s, 0.98 * s), loc=(x, y, z + 0.50 * s), bevel=0.03 * s, swatch="gold_bell")
-    b.add_rounded_box((0.20 * s, 1.12 * s, 0.98 * s), loc=(x, y, z + 0.50 * s), bevel=0.03 * s, swatch="gold_bell")
-    for sgn in (-1.0, 1.0):
-        b.add_sphere((0.28 * s, 0.18 * s, 0.20 * s), loc=(x + sgn * 0.24 * s, y, z + 1.14 * s),
-                     rot_deg=(0, sgn * 22, 0), u_segs=10, v_segs=8, swatch="gold_bell")
-
-
-def add_craft_display_shelf(b, loc, rot_z_deg=0.0):
-    """Outdoor wooden craft showcase table displaying colorful yarn, candles & mini blind boxes!"""
-    def wpos(off):
-        return b._local_to_world(loc, rot_z_deg, off)
-
-    b.add_rounded_box((1.24, 0.58, 0.56), loc=wpos((0, 0, 0.28)), rot_deg=(0, 0, rot_z_deg), bevel=0.05, swatch="wood_light")
-    b.add_rounded_box((1.34, 0.68, 0.10), loc=wpos((0, 0, 0.58)), rot_deg=(0, 0, rot_z_deg), bevel=0.03, swatch="cream_wall")
-    # Colorful craft items atop table
-    b.add_sphere(0.14, loc=wpos((-0.38, 0, 0.74)), u_segs=10, v_segs=8, swatch="sakura_pink")
-    b.add_rounded_box((0.24, 0.24, 0.24), loc=wpos((0.0, 0, 0.74)), rot_deg=(0, 0, rot_z_deg + 14), bevel=0.03, swatch="sky_pastel")
-    b.add_cylinder(0.10, 0.10, 0.22, segs=10, loc=wpos((0.38, 0, 0.72)), bevel_caps=0.02, swatch="window_glow", mat_index=1)
-
-
-def add_craft_crown(b, var, loc, scale=1.0):
-    if var == "A":
-        add_palette_crown(b, loc, scale)
-    elif var == "B":
-        add_yarn_ball_crown(b, loc, scale)
-    elif var == "C":
-        add_candle_crown(b, loc, scale)
-    else:
-        add_gift_box_crown(b, loc, scale)
+ZG = 0.25
+COBBLE_SW = ("plaza_cream", "sandstone", "stone_light", "stone_warm")
 
 
 # ---------------------------------------------------------------------------
-# LEVEL 1..4 BUILDERS FOR CRAFT WORKSHOP (8x6m, 16 Distinct Models)
+# LOW-LEVEL SHAPE HELPERS
+# ---------------------------------------------------------------------------
+def add_wedge(b, size, loc, swatch, bevel=0.03, rot_z_deg=0.0, mat_index=0):
+    """Right-triangle prism: near-zero height at local -Y, full height at local +Y."""
+    sx, sy, sz = size
+    verts = b.add_rounded_box((sx, sy, sz), loc=(0.0, 0.0, 0.0), bevel=bevel,
+                              swatch=swatch, mat_index=mat_index)
+    for v in verts:
+        t = max(0.07, min(1.0, (v.co.y + sy * 0.5) / sy))
+        v.co.z = (v.co.z + sz * 0.5) * t
+    b._transform_verts(verts, loc=loc, rot_deg=(0.0, 0.0, rot_z_deg))
+    return verts
+
+
+def add_sloped_slab(b, x0, x1, ya, za, yb, zb, thick, swatch, bevel=0.05, extend=0.0):
+    """Roof slab spanning a slope in the YZ plane (used for the studio skylight slopes)."""
+    w = x1 - x0
+    cx = (x0 + x1) * 0.5
+    dy, dz = yb - ya, zb - za
+    L = math.hypot(dy, dz)
+    ang = math.degrees(math.atan2(dz, dy))
+    if extend:
+        ux, uz = dy / L, dz / L
+        ya -= ux * extend
+        za -= uz * extend
+        yb += ux * extend
+        zb += uz * extend
+        L += 2.0 * extend
+    cy, cz = (ya + yb) * 0.5, (za + zb) * 0.5
+    b.add_rounded_box((w, L, thick), loc=(cx, cy, cz), rot_deg=(ang, 0, 0), bevel=bevel, swatch=swatch)
+    return cx, cy, cz, L, ang
+
+
+def add_glass_skylight(b, x0, x1, ya, za, yb, zb, roof_sw, frame_sw, grid=(4, 3),
+                       thick=0.16, extend=0.0, inset=0.17):
+    """A roof slope that is almost entirely a wood-gridded glowing studio skylight."""
+    cx, cy, cz, L, ang = add_sloped_slab(b, x0, x1, ya, za, yb, zb, thick, roof_sw, extend=extend)
+    w = x1 - x0
+    ca, sa = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+    ny, nz = -sa, ca
+    gw, gl = w - 2.0 * inset, L - 2.0 * inset
+    off = thick * 0.5 + 0.035
+    b.add_rounded_box((gw, gl, 0.10), loc=(cx, cy + ny * off, cz + nz * off), rot_deg=(ang, 0, 0),
+                      bevel=0.03, swatch="window_glow", mat_index=1)
+    off2 = thick * 0.5 + 0.07
+    nx, nyc = grid
+    for i in range(nx + 1):
+        ox = -gw * 0.5 + gw * i / nx
+        b.add_rounded_box((0.09, gl + 0.08, 0.15), loc=(cx + ox, cy + ny * off2, cz + nz * off2),
+                          rot_deg=(ang, 0, 0), bevel=0.03, segments=1, swatch=frame_sw)
+    for j in range(nyc + 1):
+        t = -0.5 + j / nyc
+        oy, oz = t * gl * ca, t * gl * sa
+        b.add_rounded_box((gw + 0.08, 0.09, 0.15), loc=(cx, cy + ny * off2 + oy, cz + nz * off2 + oz),
+                          rot_deg=(ang, 0, 0), bevel=0.03, segments=1, swatch=frame_sw)
+
+
+# ---------------------------------------------------------------------------
+# GROUND: PATCHWORK COBBLE COURTYARD + WOODEN DISPLAY DECK
+# ---------------------------------------------------------------------------
+def add_craft_courtyard(b, th, w=7.84, d=5.84):
+    b.add_rounded_box((w, d, 0.14), loc=(0, 0, 0.07), bevel=0.05, swatch="stone_mid")
+    b.add_rounded_box((w - 0.26, d - 0.26, 0.08), loc=(0, 0, 0.16), bevel=0.04, swatch="stone_warm")
+    nx, ny = 7, 5
+    tw, td = (w - 0.40) / nx, (d - 0.40) / ny
+    for i in range(nx):
+        for j in range(ny):
+            sw = COBBLE_SW[(i * 2 + j * 3) % 4]
+            b.add_rounded_box((tw * 0.93, td * 0.93, 0.06),
+                              loc=(-(w - 0.40) * 0.5 + (i + 0.5) * tw, -(d - 0.40) * 0.5 + (j + 0.5) * td, 0.215),
+                              bevel=0.03, segments=1, swatch=sw)
+    return ZG
+
+
+def add_wood_deck(b, x0, x1, y0, y1, z, sw="wood_light", plank_sw="wood_mid"):
+    w, d = x1 - x0, y1 - y0
+    cx, cy = (x0 + x1) * 0.5, (y0 + y1) * 0.5
+    b.add_rounded_box((w, d, 0.10), loc=(cx, cy, z + 0.05), bevel=0.03, swatch=sw)
+    n = max(2, int(round(d / 0.30)))
+    for i in range(1, n):
+        yy = y0 + d * i / n
+        b.add_rounded_box((w - 0.04, 0.05, 0.03), loc=(cx, yy, z + 0.105), bevel=0.012, segments=1,
+                          swatch=plank_sw)
+    return z + 0.10
+
+
+# ---------------------------------------------------------------------------
+# ATELIER WING (ASYMMETRIC 45-DEGREE GLASS SKYLIGHT ROOF)
+# ---------------------------------------------------------------------------
+def add_atelier_wing(b, th, x0, x1, y0, y1, z_base, h, ridge_frac=0.62, grid=(4, 3),
+                     both_glass=False, plinth=True):
+    """Asymmetric gable: front slope is a full 45-degree glowing glass studio skylight."""
+    w, d = x1 - x0, y1 - y0
+    cx, cy = (x0 + x1) * 0.5, (y0 + y1) * 0.5
+    b.add_rounded_box((w, d, h), loc=(cx, cy, z_base + h * 0.5), bevel=0.12, swatch=th["wall"])
+    if plinth:
+        b.add_rounded_box((w + 0.16, d + 0.16, 0.30), loc=(cx, cy, z_base + 0.15), bevel=0.07, swatch=th["base"])
+    for px in (x0 + 0.11, x1 - 0.11):
+        for py in (y0 + 0.11, y1 - 0.11):
+            b.add_cylinder(0.12, 0.11, h, segs=10, loc=(px, py, z_base + h * 0.5), bevel_caps=0.03,
+                           swatch=th["trim"])
+    eave = z_base + h
+    if both_glass:
+        yr = cy
+        rise = d * 0.5
+    else:
+        yr = y0 + d * ridge_frac
+        rise = yr - y0
+    # Gable end walls built from two back-to-back wedges
+    for gx in (x0 + 0.14, x1 - 0.14):
+        add_wedge(b, (0.28, yr - y0, rise), (gx, (y0 + yr) * 0.5, eave), th["wall"], bevel=0.03)
+        add_wedge(b, (0.28, y1 - yr, rise), (gx, (yr + y1) * 0.5, eave), th["wall"], bevel=0.03,
+                  rot_z_deg=180.0)
+    add_glass_skylight(b, x0 - 0.20, x1 + 0.20, y0, eave, yr, eave + rise, th["roof"], th["frame"],
+                       grid=grid, extend=0.16)
+    if both_glass:
+        add_glass_skylight(b, x0 - 0.20, x1 + 0.20, yr, eave + rise, y1, eave, th["roof"], th["frame"],
+                           grid=grid, extend=0.16)
+    else:
+        add_sloped_slab(b, x0 - 0.20, x1 + 0.20, yr, eave + rise, y1, eave, 0.16, th["roof"], extend=0.16)
+    # Ridge beam
+    b.add_capsule((x0 - 0.24, yr, eave + rise + 0.06), (x1 + 0.24, yr, eave + rise + 0.06),
+                  0.09, 0.09, segs=8, swatch=th["trim"])
+    return eave + rise
+
+
+def add_round_bay(b, th, loc, r=0.98, h=1.80, bands=1, roof_h=1.05, mullions=7, pots=True):
+    """Rounded pottery / weaving bay wing with curved multi-facet glowing showcase glass."""
+    x, y, z = loc
+    b.add_cylinder(r * 1.07, r * 1.04, 0.30, segs=20, loc=(x, y, z + 0.15), bevel_caps=0.05, swatch=th["base"])
+    b.add_cylinder(r, r, h, segs=20, loc=(x, y, z + 0.28 + h * 0.5), bevel_caps=0.04, swatch=th["wall"])
+    band_h = h * 0.42
+    for bi in range(bands):
+        g0 = z + 0.28 + h * (0.24 + 0.42 * bi)
+        g1 = g0 + band_h
+        b.add_cylinder(r * 1.025, r * 1.025, band_h, segs=20, loc=(x, y, (g0 + g1) * 0.5),
+                       bevel_caps=0.02, swatch="window_glow", mat_index=1)
+        b.add_torus(r * 1.05, 0.065, major_segs=20, minor_segs=6, loc=(x, y, g0 - 0.04), swatch=th["trim"])
+        b.add_torus(r * 1.05, 0.065, major_segs=20, minor_segs=6, loc=(x, y, g1 + 0.04), swatch=th["trim"])
+        for i in range(mullions):
+            a = math.radians(-90.0 - 118.0 + 236.0 * i / (mullions - 1))
+            px, py = x + math.cos(a) * r * 1.045, y + math.sin(a) * r * 1.045
+            b.add_capsule((px, py, g0 - 0.04), (px, py, g1 + 0.04), 0.05, 0.05, segs=6, swatch=th["trim"])
+    if pots:
+        ledge_z = z + 0.28 + h * 0.24 - 0.12
+        b.add_cylinder(r * 1.24, r * 1.24, 0.10, segs=20, loc=(x, y, ledge_z), bevel_caps=0.03, swatch=th["trim"])
+        for i, sw in enumerate(("tulip_coral", "sky_pastel", "tulip_yellow", "lavender_purple", "sprout_green")):
+            a = math.radians(-90.0 - 72.0 + 144.0 * i / 4.0)
+            px, py = x + math.cos(a) * r * 1.12, y + math.sin(a) * r * 1.12
+            add_pot(b, (px, py, ledge_z + 0.05), s=0.78, sw=sw)
+    prof = [(r * 1.20, 0.0), (r * 1.16, 0.11), (r * 0.72, roof_h * 0.60), (r * 0.30, roof_h * 0.92),
+            (0.0, roof_h)]
+    b.add_lathe(prof, segs=20, loc=(x, y, z + 0.28 + h - 0.02), cap_bottom=True, swatch=th["roof"])
+    b.add_sphere(0.11, loc=(x, y, z + 0.28 + h + roof_h + 0.04), u_segs=10, v_segs=8, swatch="gold_bell")
+    return z + 0.28 + h + roof_h
+
+
+# ---------------------------------------------------------------------------
+# CRAFT PROPS
+# ---------------------------------------------------------------------------
+def add_pot(b, loc, s=1.0, sw="tulip_coral"):
+    x, y, z = loc
+    prof = [(0.0, 0.0), (0.09 * s, 0.0), (0.17 * s, 0.11 * s), (0.15 * s, 0.24 * s), (0.08 * s, 0.31 * s),
+            (0.11 * s, 0.36 * s), (0.0, 0.36 * s)]
+    b.add_lathe(prof, segs=12, loc=(x, y, z), swatch=sw)
+
+
+def add_yarn_ball(b, loc, s=1.0, sw="lavender_purple"):
+    x, y, z = loc
+    b.add_sphere(0.16 * s, loc=(x, y, z + 0.15 * s), u_segs=12, v_segs=8, swatch=sw)
+    b.add_torus(0.155 * s, 0.03 * s, major_segs=14, minor_segs=6, loc=(x, y, z + 0.15 * s),
+                rot_deg=(25, 0, 0), swatch=sw)
+    b.add_torus(0.155 * s, 0.03 * s, major_segs=14, minor_segs=6, loc=(x, y, z + 0.15 * s),
+                rot_deg=(-60, 40, 0), swatch=sw)
+
+
+def add_paint_bucket(b, loc, s=1.0, sw="sky_pastel"):
+    x, y, z = loc
+    b.add_cylinder(0.17 * s, 0.20 * s, 0.30 * s, segs=12, loc=(x, y, z + 0.15 * s), bevel_caps=0.03,
+                   swatch="metal_soft")
+    b.add_cylinder(0.18 * s, 0.18 * s, 0.06 * s, segs=12, loc=(x, y, z + 0.30 * s), bevel_caps=0.02, swatch=sw)
+    b.add_torus(0.20 * s, 0.022 * s, major_segs=12, minor_segs=6, loc=(x, y, z + 0.25 * s), swatch="iron_dark")
+
+
+def add_dye_rack(b, loc, width=2.30, h=1.95, cloths=("lavender_purple", "sakura_pink", "sky_pastel", "tulip_yellow"),
+                 rot_z=0.0):
+    """Timber dye-cloth drying rack hung with wavy colored cloth banners."""
+    def wpos(off):
+        return b._local_to_world(loc, rot_z, off)
+
+    for s in (-1.0, 1.0):
+        b.add_capsule(wpos((s * width * 0.5, 0, 0)), wpos((s * width * 0.5, 0, h)), 0.085, 0.075, segs=8,
+                      swatch="wood_dark")
+        b.add_capsule(wpos((s * width * 0.5, -0.34, 0)), wpos((s * width * 0.5, 0, h * 0.55)), 0.055, 0.055,
+                      segs=6, swatch="wood_mid")
+        b.add_capsule(wpos((s * width * 0.5, 0.34, 0)), wpos((s * width * 0.5, 0, h * 0.55)), 0.055, 0.055,
+                      segs=6, swatch="wood_mid")
+    b.add_capsule(wpos((-width * 0.5 - 0.14, 0, h)), wpos((width * 0.5 + 0.14, 0, h)), 0.06, 0.06, segs=8,
+                  swatch="wood_mid")
+    n = len(cloths)
+    cw = (width - 0.24) / n
+    for i, sw in enumerate(cloths):
+        cx = -width * 0.5 + 0.12 + (i + 0.5) * cw
+        b.add_capsule(wpos((cx - cw * 0.44, 0, h - 0.03)), wpos((cx + cw * 0.44, 0, h - 0.03)), 0.035, 0.035,
+                      segs=6, swatch="wood_light")
+        segs = 6
+        for k in range(segs):
+            t = k / (segs - 1)
+            zz = h - 0.16 - t * 1.20
+            yy = 0.075 * math.sin(k * 1.7 + i * 1.3)
+            b.add_rounded_box((cw * 0.86, 0.07, 0.30), loc=wpos((cx, yy, zz)),
+                              rot_deg=(0, 0, rot_z + 9.0 * math.sin(k * 1.4 + i)), bevel=0.03, segments=1,
+                              swatch=sw)
+
+
+def add_easel(b, loc, s=1.0, rot_z=0.0):
+    """Painter's easel with a colorful canvas."""
+    def wpos(off):
+        return b._local_to_world(loc, rot_z, off)
+
+    for sx in (-0.32, 0.32):
+        b.add_capsule(wpos((sx * s, 0.10 * s, 0)), wpos((sx * 0.25 * s, -0.05 * s, 1.55 * s)), 0.04 * s,
+                      0.035 * s, segs=6, swatch="wood_mid")
+    b.add_capsule(wpos((0, 0.44 * s, 0)), wpos((0, 0.02 * s, 1.50 * s)), 0.04 * s, 0.035 * s, segs=6,
+                  swatch="wood_mid")
+    b.add_rounded_box((0.92 * s, 0.10 * s, 0.08 * s), loc=wpos((0, -0.10 * s, 0.55 * s)), rot_deg=(0, 0, rot_z),
+                      bevel=0.025, segments=1, swatch="wood_dark")
+    b.add_rounded_box((0.82 * s, 0.07 * s, 0.96 * s), loc=wpos((0, -0.12 * s, 1.06 * s)), rot_deg=(-8, 0, rot_z),
+                      bevel=0.03, swatch="white_clean")
+    for ox, oz, sw in ((-0.22, 1.26, "rose_red"), (0.05, 1.33, "tulip_yellow"), (0.25, 1.12, "sky_pastel"),
+                       (-0.10, 0.94, "sprout_green"), (0.19, 0.86, "lavender_purple")):
+        b.add_sphere((0.13 * s, 0.05 * s, 0.11 * s), loc=wpos((ox * s, -0.18 * s, oz * s)),
+                     rot_deg=(0, 0, rot_z), u_segs=8, v_segs=6, swatch=sw)
+
+
+def add_display_steps(b, loc, s=1.0, rot_z=0.0, items=("tulip_coral", "sky_pastel", "tulip_yellow", "lavender_purple")):
+    """Stepped outdoor craft display stand loaded with pots, yarn balls and carvings."""
+    def wpos(off):
+        return b._local_to_world(loc, rot_z, off)
+
+    for i in range(3):
+        hh = 0.24 * s * (i + 1)
+        b.add_rounded_box((1.55 * s, 0.38 * s, hh), loc=wpos((0, (i - 1) * 0.38 * s, hh * 0.5)),
+                          rot_deg=(0, 0, rot_z), bevel=0.04, swatch="wood_light" if i % 2 == 0 else "wood_mid")
+    for i in range(3):
+        hh = 0.24 * s * (i + 1)
+        for k, ox in enumerate((-0.52, -0.17, 0.18, 0.53)):
+            sw = items[(i * 2 + k) % len(items)]
+            if (i + k) % 3 == 2:
+                add_yarn_ball(b, wpos((ox * s, (i - 1) * 0.38 * s, hh)), s=0.85 * s, sw=sw)
+            else:
+                add_pot(b, wpos((ox * s, (i - 1) * 0.38 * s, hh)), s=0.80 * s, sw=sw)
+
+
+def add_light_string(b, p0, p1, sag=0.34, n=7, glow_idx=2):
+    """Sagging string of fairy lights between two anchor points."""
+    pts = []
+    for i in range(n + 1):
+        t = i / n
+        pts.append((p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t,
+                    p0[2] + (p1[2] - p0[2]) * t - sag * 4.0 * t * (1.0 - t)))
+    b.add_curved_tube(pts, 0.022, segs=6, swatch="iron_dark")
+    for i in range(1, n):
+        px, py, pz = pts[i]
+        b.add_sphere(0.075, loc=(px, py, pz - 0.08), u_segs=8, v_segs=6, swatch="fairy_glow", mat_index=glow_idx)
+
+
+def add_open_shed(b, th, x0, x1, y0, y1, z_base, h, tilt=11.0):
+    """Open artisan display shed: posts + rafters + a mono-pitch roof, fully see-through."""
+    w, d = x1 - x0, y1 - y0
+    cx, cy = (x0 + x1) * 0.5, (y0 + y1) * 0.5
+    t = math.tan(math.radians(tilt))
+    roof_c = z_base + h + 0.12
+
+    def rz(py):
+        return roof_c + (py - cy) * t
+
+    b.add_rounded_box((w + 0.40, d + 0.40, 0.17), loc=(cx, cy, roof_c), rot_deg=(tilt, 0, 0), bevel=0.05,
+                      swatch=th["roof"])
+    for px in (x0 + 0.12, x1 - 0.12):
+        b.add_rounded_box((0.16, d + 0.10, 0.16), loc=(px, cy, roof_c - 0.15), rot_deg=(tilt, 0, 0), bevel=0.04,
+                          swatch=th["trim"])
+        for py in (y0 + 0.12, y1 - 0.12):
+            b.add_capsule((px, py, z_base), (px, py, rz(py) - 0.18), 0.10, 0.09, segs=10, swatch=th["trim"])
+            b.add_cylinder(0.15, 0.13, 0.14, segs=10, loc=(px, py, z_base + 0.07), bevel_caps=0.03,
+                           swatch=th["base"])
+    return roof_c + 0.20
+
+
+def add_pennant(b, loc, h=0.70, sw="tulip_coral"):
+    """Tiny weathervane pennant flag on the studio ridge."""
+    x, y, z = loc
+    b.add_capsule((x, y, z), (x, y, z + h), 0.03, 0.025, segs=6, swatch="iron_dark")
+    b.add_sphere(0.055, loc=(x, y, z + h + 0.03), u_segs=8, v_segs=6, swatch="gold_bell")
+    add_wedge(b, (0.05, 0.44, 0.26), (x + 0.22, y, z + h - 0.30), sw, bevel=0.02, rot_z_deg=90.0)
+
+
+# ---------------------------------------------------------------------------
+# LEVEL 1..4 BUILDERS — B_CraftWorkshop (8x6m, 16 Distinct Models)
 # ---------------------------------------------------------------------------
 def build_craft_lv1(var):
     b = Pack2Builder(f"B_CraftWorkshop_Lv1_{var}")
     th = THEMES[var]
-    z0 = b.add_plot_base(4, 3, 1, terrace_sw="stone_warm", has_steps=False)
-    rstyle = {"A": "gable", "B": "dome", "C": "mansard", "D": "hip"}[var]
+    zg = add_craft_courtyard(b, th)
 
-    top = b.add_chibi_wing((0.0, 0.42, z0), (4.65, 2.82, 2.22), th["wall"], th["roof"], rstyle, "wood_mid")
-    add_craft_crown(b, var, (0.0, 0.42, top - 0.10), scale=0.88)
-    b.add_arched_door((-1.25, 0.42 - 1.40, z0), width=1.12, height=1.64)
-    b.add_tall_shop_window((0.72, 0.42 - 1.40, z0 + 1.15), width=1.82, height=1.08, frame_sw="wood_mid")
-    b.add_striped_canopy((0.72, 0.42 - 1.46, z0 + 1.98), width=2.14, depth=0.80, sw_a=th["awning"])
-    add_craft_display_shelf(b, (-2.68, -1.38, z0), rot_z_deg=18)
-    b.add_flower_tuft((2.75, -1.45, z0), scale=1.30, flower_sw=th["flower"], num_blooms=5)
+    X0, X1 = -3.55, 1.60
+    Y0, Y1 = 0.50, 2.75
+    HB = 1.95
+    ridge = add_atelier_wing(b, th, X0, X1, Y0, Y1, zg, HB, ridge_frac=0.62, grid=(5, 3))
+    b.add_arched_door((-1.55, Y0 - 0.02, zg), width=1.10, height=1.64, frame_sw=th["trim"], panel_sw=th["accent"])
+    b.add_tall_shop_window((0.15, Y0 - 0.02, zg + 1.10), width=1.55, height=1.10, frame_sw=th["trim"])
+    add_wood_deck(b, -2.35, 1.10, -0.35, Y0 - 0.05, zg, sw=th["deck"])
+    b.add_chimney((1.05, 2.35, ridge - 0.55), width=0.44, height=0.95, brick_sw="brick_warm", cap_sw="stone_warm")
+    add_pennant(b, (-2.95, 1.90, ridge + 0.05), h=0.62, sw=th["accent"])
+
+    add_dye_rack(b, (-2.15, -1.50, zg), width=2.30, h=1.95, cloths=th["cloths"])
+    add_easel(b, (1.35, -1.30, zg), s=0.98, rot_z=-16.0)
+    add_display_steps(b, (2.72, -1.75, zg), s=0.92, rot_z=-6.0, items=th["cloths"])
+    add_paint_bucket(b, (0.35, -2.35, zg), 1.0, "sky_pastel")
+    add_paint_bucket(b, (0.78, -2.48, zg), 0.92, "tulip_yellow")
+    add_paint_bucket(b, (-0.10, -2.45, zg), 0.90, "rose_red")
+    add_pot(b, (-0.35, -0.12, zg + 0.10), s=1.0, sw="tulip_coral")
+    add_pot(b, (0.20, -0.10, zg + 0.10), s=0.85, sw="sky_pastel")
+    add_yarn_ball(b, (-2.95, -0.30, zg + 0.10), s=1.0, sw=th["cloths"][0])
+    add_yarn_ball(b, (-2.60, -0.42, zg + 0.10), s=0.85, sw=th["cloths"][2])
+
     return b.build_object(ground_to_zero=True)
 
 
 def build_craft_lv2(var):
     b = Pack2Builder(f"B_CraftWorkshop_Lv2_{var}")
     th = THEMES[var]
-    z0 = b.add_plot_base(4, 3, 2, terrace_sw="stone_warm")
-    rstyle = {"A": "gable", "B": "dome", "C": "mansard", "D": "hip"}[var]
+    zg = add_craft_courtyard(b, th)
 
-    if var in ("A", "C"):
-        top = b.add_chibi_wing((-0.42, 0.45, z0), (4.65, 2.90, 2.40), th["wall"], th["roof"], rstyle, "wood_mid")
-        # Side cozy boutique annex on right
-        b.add_chibi_wing((2.55, 0.52, z0), (1.48, 2.05, 1.92), "cream_wall", th["awning"], "hip", "wood_mid")
-        b.add_round_window((2.55, 0.52 - 1.02, z0 + 1.08), radius=0.32, has_flowerbox=True, flower_sw=th["flower"])
-        add_craft_crown(b, var, (-0.42, 0.45, top - 0.10), scale=1.00)
-        b.add_arched_door((-1.45, 0.45 - 1.45, z0), width=1.16, height=1.68)
-        b.add_tall_shop_window((0.48, 0.45 - 1.45, z0 + 1.18), width=1.82, height=1.10, frame_sw="wood_mid")
-        b.add_striped_canopy((0.48, 0.45 - 1.51, z0 + 2.04), width=2.14, depth=0.84, sw_a=th["awning"])
-    else:
-        top = b.add_chibi_wing((0.42, 0.45, z0), (4.65, 2.90, 2.40), th["wall"], th["roof"], rstyle, "wood_mid")
-        b.add_chibi_wing((-2.55, 0.52, z0), (1.48, 2.05, 1.92), "cream_wall", th["awning"], "dome", "wood_mid")
-        b.add_round_window((-2.55, 0.52 - 1.02, z0 + 1.08), radius=0.32, has_flowerbox=True, flower_sw=th["flower"])
-        add_craft_crown(b, var, (0.42, 0.45, top - 0.12), scale=1.02)
-        b.add_arched_door((1.45, 0.45 - 1.45, z0), width=1.16, height=1.68)
-        b.add_tall_shop_window((-0.48, 0.45 - 1.45, z0 + 1.18), width=1.82, height=1.10, frame_sw="wood_mid")
-        b.add_striped_canopy((-0.48, 0.45 - 1.51, z0 + 2.04), width=2.14, depth=0.84, sw_a=th["awning"])
+    X0, X1 = -3.55, 1.35
+    Y0, Y1 = 0.40, 2.75
+    HB = 2.05
+    ridge = add_atelier_wing(b, th, X0, X1, Y0, Y1, zg, HB, ridge_frac=0.62, grid=(5, 3))
+    b.add_arched_door((-1.75, Y0 - 0.02, zg), width=1.12, height=1.66, frame_sw=th["trim"], panel_sw=th["accent"])
+    b.add_tall_shop_window((-0.15, Y0 - 0.02, zg + 1.14), width=1.55, height=1.14, frame_sw=th["trim"])
+    add_wood_deck(b, -2.55, 0.95, -0.45, Y0 - 0.05, zg, sw=th["deck"])
+    b.add_chimney((0.85, 2.35, ridge - 0.55), width=0.46, height=1.00, brick_sw="brick_warm", cap_sw="stone_warm")
+    add_pennant(b, (-3.05, 1.90, ridge + 0.05), h=0.64, sw=th["accent"])
 
-    add_craft_display_shelf(b, (-2.65, -1.55, z0), rot_z_deg=20)
-    add_craft_display_shelf(b, ( 2.65, -1.55, z0), rot_z_deg=-20)
+    # Rounded pottery / weaving glass bay wing
+    add_round_bay(b, th, (2.55, 1.42, zg), r=0.98, h=1.80, bands=1, roof_h=1.05)
+
+    # Open artisan display shed in the front-right yard
+    add_open_shed(b, th, 1.15, 3.65, -2.62, -0.72, zg, 1.80)
+    add_display_steps(b, (2.40, -1.72, zg), s=1.0, rot_z=0.0, items=th["cloths"])
+    add_easel(b, (1.55, -1.05, zg), s=0.92, rot_z=14.0)
+
+    add_dye_rack(b, (-2.10, -1.50, zg), width=2.40, h=2.00, cloths=th["cloths"])
+    add_paint_bucket(b, (0.20, -2.40, zg), 1.0, "sky_pastel")
+    add_paint_bucket(b, (0.62, -2.52, zg), 0.92, "tulip_yellow")
+    add_paint_bucket(b, (-0.28, -2.48, zg), 0.90, "rose_red")
+    add_pot(b, (-0.55, -0.20, zg + 0.10), s=1.0, sw="tulip_coral")
+    add_yarn_ball(b, (-3.05, -0.35, zg + 0.10), s=1.0, sw=th["cloths"][0])
+    add_yarn_ball(b, (-2.70, -0.48, zg + 0.10), s=0.85, sw=th["cloths"][2])
+
+    add_light_string(b, (X1 + 0.05, Y0 - 0.10, zg + HB - 0.05), (1.15, -0.72, zg + 1.85), sag=0.30, n=6)
+    add_light_string(b, (X0 + 0.20, Y0 - 0.10, zg + HB - 0.05), (-3.25, -1.50, zg + 2.00), sag=0.26, n=5)
+
     return b.build_object(ground_to_zero=True)
 
 
 def build_craft_lv3(var):
     b = Pack2Builder(f"B_CraftWorkshop_Lv3_{var}")
     th = THEMES[var]
-    z0 = b.add_plot_base(4, 3, 3, terrace_sw="stone_warm")
-    rstyle = {"A": "gable", "B": "dome", "C": "mansard", "D": "hip"}[var]
+    zg = add_craft_courtyard(b, th)
 
-    b.add_chibi_wing((0.0, 0.45, z0), (5.25, 3.00, 2.28), th["wall"], th["roof"], "mansard", "wood_mid")
-    top = b.add_chibi_wing((0.0, 0.45, z0 + 2.24), (4.05, 2.48, 1.74), "cream_wall", th["roof"], rstyle, "wood_mid")
-    add_craft_crown(b, var, (0.0, 0.45, top - 0.10), scale=1.18)
+    X0, X1 = -3.55, 1.30
+    Y0, Y1 = 0.20, 2.75
+    HB = 1.90
+    # Ground floor: enclosed back volume + open display gallery in front
+    b.add_rounded_box((X1 - X0, Y1 - 1.25, HB), loc=((X0 + X1) * 0.5, (1.25 + Y1) * 0.5, zg + HB * 0.5),
+                      bevel=0.12, swatch=th["wall"])
+    b.add_rounded_box((X1 - X0 + 0.16, Y1 - 1.25 + 0.16, 0.30), loc=((X0 + X1) * 0.5, (1.25 + Y1) * 0.5, zg + 0.15),
+                      bevel=0.07, swatch=th["base"])
+    b.add_rounded_box((X1 - X0 + 0.10, 1.15, 0.14), loc=((X0 + X1) * 0.5, 0.72, zg + 0.07), bevel=0.04,
+                      swatch=th["deck"])
+    for px in (-3.40, -2.05, -0.70, 0.65, 1.15):
+        b.add_capsule((px, Y0 + 0.12, zg + 0.10), (px, Y0 + 0.12, zg + HB - 0.02), 0.11, 0.10, segs=10,
+                      swatch=th["trim"])
+        b.add_cylinder(0.16, 0.14, 0.16, segs=10, loc=(px, Y0 + 0.12, zg + 0.18), bevel_caps=0.03,
+                       swatch=th["base"])
+    b.add_rounded_box((X1 - X0 + 0.14, 0.20, 0.20), loc=((X0 + X1) * 0.5, Y0 + 0.12, zg + HB - 0.06),
+                      bevel=0.05, swatch=th["trim"])
+    b.add_arched_door((-1.35, 1.23, zg + 0.12), width=1.10, height=1.60, frame_sw=th["trim"], panel_sw=th["accent"])
+    b.add_tall_shop_window((0.20, 1.23, zg + 1.18), width=1.35, height=1.05, frame_sw=th["trim"])
+    add_display_steps(b, (-2.55, 0.78, zg + 0.12), s=0.82, rot_z=0.0, items=th["cloths"])
+    add_easel(b, (0.45, 0.70, zg + 0.12), s=0.82, rot_z=8.0)
+    b.add_hanging_lantern((-1.35, 0.55, zg + HB - 0.12), chain_len=0.18, scale=0.9, glow_idx=1)
+    b.add_hanging_lantern((-2.75, 0.55, zg + HB - 0.12), chain_len=0.18, scale=0.9, glow_idx=1)
 
-    if var in ("A", "C"):
-        b.add_arched_door((-1.42, 0.45 - 1.50, z0), width=1.18, height=1.72)
-        b.add_tall_shop_window((0.72, 0.45 - 1.50, z0 + 1.18), width=2.12, height=1.14, frame_sw="wood_mid")
-        b.add_striped_canopy((0.72, 0.45 - 1.56, z0 + 2.06), width=2.48, depth=0.88, sw_a=th["awning"])
-    else:
-        b.add_arched_door((0.0, 0.45 - 1.50, z0), width=1.18, height=1.72)
-        for sx in (-1.62, 1.62):
-            b.add_tall_shop_window((sx, 0.45 - 1.50, z0 + 1.18), width=1.28, height=1.06, frame_sw="wood_mid")
-            b.add_striped_canopy((sx, 0.45 - 1.56, z0 + 2.04), width=1.54, depth=0.82, sw_a=th["awning"])
+    # Upper 45-degree skylight studio
+    HU = 1.25
+    ridge = add_atelier_wing(b, th, X0, X1, Y0, Y1, zg + HB + 0.10, HU, ridge_frac=0.62, grid=(5, 3),
+                             plinth=False)
+    for uwx in (-2.55, -1.15, 0.25):
+        b.add_tall_shop_window((uwx, Y0 - 0.02, zg + HB + 0.10 + 0.66), width=1.02, height=0.78, frame_sw=th["trim"])
+    b.add_rounded_box((X1 - X0 + 0.24, Y1 - Y0 + 0.24, 0.18), loc=((X0 + X1) * 0.5, (Y0 + Y1) * 0.5, zg + HB + 0.05),
+                      bevel=0.05, swatch=th["trim"])
+    b.add_chimney((0.80, 2.35, ridge - 0.55), width=0.48, height=1.05, brick_sw="brick_warm", cap_sw="stone_warm")
+    add_pennant(b, (-3.05, 1.90, ridge + 0.05), h=0.66, sw=th["accent"])
 
-    for sx in (-1.15, 1.15):
-        b.add_arched_window((sx, 0.45 - 1.24, z0 + 3.12), width=0.76, height=0.90,
-                            has_shutters=True, shutter_sw=th["shutter"], has_flowerbox=True, flower_sw=th["flower"])
-    add_craft_display_shelf(b, (-2.85, -1.62, z0), rot_z_deg=22)
-    add_craft_display_shelf(b, ( 2.85, -1.62, z0), rot_z_deg=-22)
+    # Outdoor art terrace + round bay wing
+    add_round_bay(b, th, (2.55, 1.42, zg), r=0.98, h=1.95, bands=1, roof_h=1.05)
+    add_wood_deck(b, 1.45, 3.70, -1.15, 0.30, zg, sw=th["deck"])
+    add_easel(b, (2.55, -0.45, zg + 0.10), s=0.95, rot_z=-12.0)
+    add_pot(b, (1.80, -0.85, zg + 0.10), s=0.95, sw="tulip_coral")
+    add_pot(b, (3.35, -0.80, zg + 0.10), s=0.90, sw="sky_pastel")
+
+    add_dye_rack(b, (-2.15, -1.62, zg), width=2.45, h=2.05, cloths=th["cloths"])
+    add_display_steps(b, (0.25, -2.20, zg), s=0.88, rot_z=4.0, items=th["cloths"])
+    add_paint_bucket(b, (1.70, -2.35, zg), 1.0, "sky_pastel")
+    add_paint_bucket(b, (2.15, -2.48, zg), 0.92, "tulip_yellow")
+    add_paint_bucket(b, (2.60, -2.38, zg), 0.90, "rose_red")
+
+    add_light_string(b, (X1 + 0.05, Y0 - 0.10, zg + HB + HU - 0.10), (1.45, -1.15, zg + 1.95), sag=0.32, n=6)
+    add_light_string(b, (X0 + 0.20, Y0 - 0.10, zg + HB + HU - 0.10), (-3.35, -1.62, zg + 2.05), sag=0.28, n=5)
+
     return b.build_object(ground_to_zero=True)
 
 
 def build_craft_lv4(var):
     b = Pack2Builder(f"B_CraftWorkshop_Lv4_{var}")
     th = THEMES[var]
-    z0 = b.add_plot_base(4, 3, 4, terrace_sw="stone_warm")
-    rstyle = {"A": "gable", "B": "dome", "C": "mansard", "D": "hip"}[var]
+    zg = add_craft_courtyard(b, th)
 
-    # GRAND ARTISAN ATELIER — 2-Story Main Hall + Symmetrical Twin Craft Bay Towers + Giant Crown!
-    b.add_chibi_wing((0.0, 0.42, z0), (4.55, 3.05, 2.38), th["wall"], th["roof"], "mansard", "wood_mid")
-    top = b.add_chibi_wing((0.0, 0.42, z0 + 2.34), (3.55, 2.50, 1.88), "cream_wall", th["roof"], rstyle, "wood_mid")
-    add_craft_crown(b, var, (0.0, 0.42, top - 0.10), scale=1.34)
+    X0, X1 = -3.55, 1.20
+    Y0, Y1 = 0.25, 2.75
+    HB = 2.25
+    b.add_rounded_box((X1 - X0, Y1 - Y0, HB), loc=((X0 + X1) * 0.5, (Y0 + Y1) * 0.5, zg + HB * 0.5),
+                      bevel=0.12, swatch=th["wall"])
+    b.add_rounded_box((X1 - X0 + 0.16, Y1 - Y0 + 0.16, 0.32), loc=((X0 + X1) * 0.5, (Y0 + Y1) * 0.5, zg + 0.16),
+                      bevel=0.07, swatch=th["base"])
+    for px in (X0 + 0.11, X1 - 0.11):
+        for py in (Y0 + 0.11, Y1 - 0.11):
+            b.add_cylinder(0.13, 0.12, HB, segs=10, loc=(px, py, zg + HB * 0.5), bevel_caps=0.03, swatch=th["trim"])
+    b.add_arched_door((-1.55, Y0 - 0.02, zg), width=1.14, height=1.68, frame_sw=th["trim"], panel_sw=th["accent"])
+    b.add_tall_shop_window((0.05, Y0 - 0.02, zg + 1.16), width=1.60, height=1.16, frame_sw=th["trim"])
+    add_wood_deck(b, -2.45, 1.05, -0.50, Y0 - 0.05, zg, sw=th["deck"])
+    b.add_rounded_box((X1 - X0 + 0.26, Y1 - Y0 + 0.26, 0.20), loc=((X0 + X1) * 0.5, (Y0 + Y1) * 0.5, zg + HB + 0.04),
+                      bevel=0.06, swatch=th["trim"])
 
-    for side in (-1.0, 1.0):
-        tx = side * 2.82
-        if var in ("B", "C"):
-            b.add_cylinder(0.84, 0.80, 4.25, segs=18, loc=(tx, 0.42, z0 + 2.12), swatch="cream_wall")
-            b.add_cylinder(1.04, 0.08, 1.32, segs=18, loc=(tx, 0.42, z0 + 4.85), swatch=th["roof"])
-            b.add_sphere(0.14, loc=(tx, 0.42, z0 + 5.56), swatch="gold_bell")
-            b.add_round_window((tx, 0.42 - 0.82, z0 + 3.25), radius=0.32, has_flowerbox=True, flower_sw=th["flower"])
-            b.add_round_window((tx, 0.42 - 0.84, z0 + 1.40), radius=0.32)
-        else:
-            b.add_chibi_wing((tx, 0.42, z0), (1.52, 2.20, 2.45), "cream_wall", th["awning"], "hip", "wood_mid")
-            b.add_tall_shop_window((tx, 0.42 - 1.10, z0 + 1.25), width=1.08, height=1.25, frame_sw="wood_mid")
-        b.add_hanging_lantern((side * 1.48, -1.52, z0 + 2.15), chain_len=0.18, glow_idx=1)
+    # Upper master studio with TWIN glazed slopes
+    HU = 1.85
+    ridge = add_atelier_wing(b, th, X0, X1, Y0, Y1, zg + HB + 0.10, HU, both_glass=True, grid=(5, 3),
+                             plinth=False)
+    for uwx in (-2.60, -1.20, 0.20):
+        b.add_tall_shop_window((uwx, Y0 - 0.02, zg + HB + 0.10 + 0.98), width=1.08, height=1.02, frame_sw=th["trim"])
+    b.add_chimney((0.70, 1.50, ridge - 0.30), width=0.48, height=0.95, brick_sw="brick_warm", cap_sw="stone_warm")
+    add_pennant(b, (-3.05, 1.50, ridge + 0.05), h=0.70, sw=th["accent"])
 
-    b.add_arched_door((-1.05, 0.42 - 1.52, z0), width=1.18, height=1.74)
-    b.add_tall_shop_window((0.78, 0.42 - 1.52, z0 + 1.20), width=1.82, height=1.14, frame_sw="wood_mid")
-    b.add_striped_canopy((0.78, 0.42 - 1.58, z0 + 2.10), width=2.14, depth=0.88, sw_a=th["awning"])
-    for sx in (-0.95, 0.95):
-        b.add_arched_window((sx, 0.42 - 1.25, z0 + 3.30), width=0.74, height=0.90,
-                            has_shutters=True, shutter_sw=th["shutter"], has_flowerbox=True, flower_sw=th["flower"])
-    add_craft_display_shelf(b, (-2.68, -1.68, z0), rot_z_deg=20)
-    add_craft_display_shelf(b, ( 2.68, -1.68, z0), rot_z_deg=-20)
+    # Two-story round glass showroom tower
+    add_round_bay(b, th, (2.55, 1.45, zg), r=1.00, h=3.55, bands=2, roof_h=1.10)
+
+    # Large dye-cloth canopy rack across the front-left yard
+    add_dye_rack(b, (-2.10, -1.65, zg), width=2.60, h=2.25,
+                 cloths=(th["cloths"][0], th["cloths"][1], th["cloths"][2], th["cloths"][3], th["cloths"][0]))
+    add_display_steps(b, (0.45, -2.25, zg), s=0.95, rot_z=4.0, items=th["cloths"])
+    add_easel(b, (2.30, -1.55, zg), s=1.0, rot_z=-14.0)
+    add_easel(b, (3.25, -1.25, zg), s=0.88, rot_z=18.0)
+    add_paint_bucket(b, (1.45, -2.42, zg), 1.0, "sky_pastel")
+    add_paint_bucket(b, (1.90, -2.52, zg), 0.92, "tulip_yellow")
+    add_paint_bucket(b, (-0.85, -2.48, zg), 0.92, "rose_red")
+    add_paint_bucket(b, (-1.30, -2.55, zg), 0.86, "sprout_green")
+    add_pot(b, (-0.50, -0.20, zg + 0.10), s=1.05, sw="tulip_coral")
+    add_pot(b, (0.05, -0.14, zg + 0.10), s=0.90, sw="sky_pastel")
+    add_yarn_ball(b, (-3.15, -0.42, zg + 0.10), s=1.05, sw=th["cloths"][0])
+    add_yarn_ball(b, (-2.78, -0.55, zg + 0.10), s=0.90, sw=th["cloths"][2])
+
+    add_light_string(b, (X1 + 0.05, Y0 - 0.10, zg + HB + 0.10), (1.55, -1.00, zg + 2.10), sag=0.34, n=6)
+    add_light_string(b, (X0 + 0.20, Y0 - 0.10, zg + HB + 0.10), (-3.40, -1.65, zg + 2.25), sag=0.30, n=6)
+    add_light_string(b, (2.55, 0.45, zg + 3.30), (2.30, -1.55, zg + 1.90), sag=0.30, n=5)
+    b.add_hanging_lantern((-1.55, Y0 - 0.36, zg + 1.98), chain_len=0.16, scale=0.95, glow_idx=1)
+    b.add_hanging_lantern((0.05, Y0 - 0.36, zg + 2.02), chain_len=0.16, scale=0.95, glow_idx=1)
+
     return b.build_object(ground_to_zero=True)
 
 
