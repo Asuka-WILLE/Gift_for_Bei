@@ -1,0 +1,392 @@
+{
+  "buildings": {
+    "B_TuanziWarehouse": {
+      "grid": "3x3",
+      "variants": 16,
+      "max_size_m": [
+        5.83,
+        5.83,
+        8.08
+      ],
+      "tris_range": [
+        4460,
+        11920
+      ]
+    },
+    "B_ResearchInstitute": {
+      "grid": "4x3",
+      "variants": 16,
+      "max_size_m": [
+        7.83,
+        5.83,
+        8.45
+      ],
+      "tris_range": [
+        5756,
+        18796
+      ]
+    },
+    "B_StoneQuarry": {
+      "grid": "3x3",
+      "variants": 16,
+      "max_size_m": [
+        5.83,
+        5.83,
+        6.61
+      ],
+      "tris_range": [
+        3592,
+        10660
+      ]
+    },
+    "B_StrawberryOrchard": {
+      "grid": "4x4",
+      "variants": 16,
+      "max_size_m": [
+        7.83,
+        7.83,
+        8.13
+      ],
+      "tris_range": [
+        11896,
+        21792
+      ]
+    },
+    "B_DairyRanch": {
+      "grid": "4x4",
+      "variants": 16,
+      "max_size_m": [
+        7.83,
+        7.83,
+        7.87
+      ],
+      "tris_range": [
+        8072,
+        15152
+      ]
+    },
+    "B_MaterialWorkshop": {
+      "grid": "4x3",
+      "variants": 16,
+      "max_size_m": [
+        7.83,
+        5.83,
+        7.49
+      ],
+      "tris_range": [
+        5572,
+        12464
+      ]
+    },
+    "B_MilkTeaShop": {
+      "grid": "4x3",
+      "variants": 16,
+      "max_size_m": [
+        7.83,
+        5.83,
+        8.76
+      ],
+      "tris_range": [
+        8372,
+        21896
+      ]
+    },
+    "B_CraftWorkshop": {
+      "grid": "4x3",
+      "variants": 16,
+      "max_size_m": [
+        7.83,
+        5.83,
+        7.83
+      ],
+      "tris_range": [
+        5800,
+        17576
+      ]
+    },
+    "B_ConvenienceStore": {
+      "grid": "3x3",
+      "variants": 16,
+      "max_size_m": [
+        5.83,
+        5.83,
+        7.56
+      ],
+      "tris_range": [
+        6076,
+        15704
+      ]
+    },
+    "B_CornerCafe": {
+      "grid": "3x3",
+      "variants": 16,
+      "max_size_m": [
+        5.83,
+        5.83,
+        8.02
+      ],
+      "tris_range": [
+        6788,
+        18348
+      ]
+    },
+    "B_CreamApartment": {
+      "grid": "4x3",
+      "variants": 16,
+      "max_size_m": [
+        7.83,
+        5.83,
+        8.79
+      ],
+      "tris_range": [
+        18816,
+        39884
+      ]
+    },
+    "B_WarmCanteen": {
+      "grid": "4x4",
+      "variants": 16,
+      "max_size_m": [
+        7.83,
+        7.83,
+        9.23
+      ],
+      "tris_range": [
+        12732,
+        31068
+      ]
+    }
+  },
+  "accessories": {
+    "A_Hat_Artisan": {
+      "size_m": [
+        0.806,
+        0.743,
+        0.409
+      ],
+      "tris": 1136
+    },
+    "A_Hat_Clerk": {
+      "size_m": [
+        0.7,
+        0.814,
+        0.383
+      ],
+      "tris": 1354
+    },
+    "A_Hat_Cowboy": {
+      "size_m": [
+        1.1,
+        0.96,
+        0.284
+      ],
+      "tris": 1124
+    },
+    "A_Hat_Patissier": {
+      "size_m": [
+        0.683,
+        0.619,
+        0.398
+      ],
+      "tris": 2006
+    },
+    "A_Hat_Scholar": {
+      "size_m": [
+        0.706,
+        0.706,
+        0.294
+      ],
+      "tris": 1138
+    },
+    "A_Prop_Artisan_Palette": {
+      "size_m": [
+        0.265,
+        0.24,
+        0.341
+      ],
+      "tris": 836
+    },
+    "A_Prop_Clerk_Abacus": {
+      "size_m": [
+        0.212,
+        0.124,
+        0.191
+      ],
+      "tris": 696
+    },
+    "A_Prop_Clerk_Tray": {
+      "size_m": [
+        0.324,
+        0.319,
+        0.108
+      ],
+      "tris": 824
+    },
+    "A_Prop_Cowboy_MilkBucket": {
+      "size_m": [
+        0.24,
+        0.24,
+        0.295
+      ],
+      "tris": 736
+    },
+    "A_Prop_Patissier_MilkTea": {
+      "size_m": [
+        0.192,
+        0.192,
+        0.318
+      ],
+      "tris": 876
+    },
+    "A_Prop_Scholar_Blueprint": {
+      "size_m": [
+        0.346,
+        0.176,
+        0.424
+      ],
+      "tris": 960
+    },
+    "A_Prop_Scholar_Flask": {
+      "size_m": [
+        0.177,
+        0.199,
+        0.277
+      ],
+      "tris": 760
+    }
+  },
+  "environment": {
+    "E_Lamp_BoutiquePost": {
+      "category": "Environment/Lamps",
+      "size_m": [
+        0.9,
+        0.62,
+        3.36
+      ],
+      "tris": 2568
+    },
+    "E_Lamp_CanteenLanternPost": {
+      "category": "Environment/Lamps",
+      "size_m": [
+        0.88,
+        0.62,
+        3.11
+      ],
+      "tris": 1748
+    },
+    "E_Lamp_CommercialString": {
+      "category": "Environment/Lamps",
+      "size_m": [
+        2.71,
+        0.47,
+        3.54
+      ],
+      "tris": 4764
+    },
+    "E_Prop_ApartmentBoard": {
+      "category": "Environment/StreetProps",
+      "size_m": [
+        0.88,
+        0.63,
+        2.06
+      ],
+      "tris": 1940
+    },
+    "E_Prop_BazaarStall": {
+      "category": "Environment/StreetProps",
+      "size_m": [
+        1.89,
+        1.51,
+        2.41
+      ],
+      "tris": 2844
+    },
+    "E_Prop_CafeUmbrellaSet": {
+      "category": "Environment/StreetProps",
+      "size_m": [
+        1.92,
+        1.92,
+        2.02
+      ],
+      "tris": 2008
+    },
+    "E_Prop_CanteenPicnicTable": {
+      "category": "Environment/StreetProps",
+      "size_m": [
+        1.58,
+        1.64,
+        2.01
+      ],
+      "tris": 2648
+    },
+    "E_Prop_DessertSignboard": {
+      "category": "Environment/StreetProps",
+      "size_m": [
+        0.88,
+        0.56,
+        1.74
+      ],
+      "tris": 1284
+    },
+    "E_Prop_FarmWaterwheel": {
+      "category": "Environment/StreetProps",
+      "size_m": [
+        1.23,
+        1.82,
+        1.97
+      ],
+      "tris": 3200
+    },
+    "E_Prop_MilkTeaStandee": {
+      "category": "Environment/StreetProps",
+      "size_m": [
+        0.81,
+        0.81,
+        1.79
+      ],
+      "tris": 2112
+    },
+    "E_Prop_MineCartRail": {
+      "category": "Environment/StreetProps",
+      "size_m": [
+        0.92,
+        1.88,
+        1.29
+      ],
+      "tris": 1900
+    },
+    "E_Prop_OreCrateCart": {
+      "category": "Environment/StreetProps",
+      "size_m": [
+        1.59,
+        0.84,
+        1.26
+      ],
+      "tris": 1480
+    },
+    "E_Prop_RanchFence": {
+      "category": "Environment/StreetProps",
+      "size_m": [
+        1.96,
+        0.51,
+        0.99
+      ],
+      "tris": 1260
+    }
+  },
+  "summary": {
+    "total_buildings": 12,
+    "total_building_fbxs": 192,
+    "total_accessories_fbxs": 12,
+    "total_environment_fbxs": 13,
+    "total_fbxs_on_disk": 217,
+    "unshared_material_count": 0,
+    "allowed_shared_materials": [
+      "M_Pack1_FairyGlow",
+      "M_Pack1_Palette",
+      "M_Pack1_WindowGlow"
+    ],
+    "errors_count": 0,
+    "errors": []
+  }
+}
