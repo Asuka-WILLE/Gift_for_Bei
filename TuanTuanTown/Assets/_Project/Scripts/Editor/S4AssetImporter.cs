@@ -10,8 +10,8 @@ using UnityEngine.Rendering;
 namespace TuanTuanTown.Editor
 {
     /// <summary>
-    /// Imports all 204 Pack1 FBXs + 64-swatch T_Pack1_Palette.png from ../UnityExport/Pack1,
-    /// configures shared GPU-Instanced URP SoftToon materials, builds 204 Prefabs + data-driven
+    /// Imports all Pack1 FBXs + 64-swatch T_Pack1_Palette.png from ../UnityExport/Pack1,
+    /// configures shared GPU-Instanced URP SoftToon materials, builds Prefabs + data-driven
     /// ScriptableObject catalogs, and calibrates exact road/building orientations from mesh geometry.
     /// </summary>
     public static class S4AssetImporter
@@ -32,10 +32,10 @@ namespace TuanTuanTown.Editor
         public const string MasterCatalogPath = "Assets/_Project/ScriptableObjects/Pack1/GridBuildingCatalog_Pack1.asset";
         public const string ConfigAssetPath = "Assets/_Project/ScriptableObjects/Pack1/GridBuildingConfig_S4.asset";
 
-        [MenuItem("TuanTuanTown/S4/1. Import 204 Pack1 Assets & Build Catalog", false, 50)]
+        [MenuItem("TuanTuanTown/S4/1. Import Pack1 Assets & Build Catalog", false, 50)]
         public static void ImportAllAndBuildCatalog()
         {
-            Debug.Log("[S4AssetImporter] Starting Pack1 (204 FBX + Palette) import & catalog generation...");
+            Debug.Log("[S4AssetImporter] Starting Pack1 (FBX + Palette) import & catalog generation...");
 
             int copiedCount = CopyUnityExportPack1();
             Debug.Log($"[S4AssetImporter] Synced files from UnityExport/Pack1 (updated={copiedCount})");

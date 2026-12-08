@@ -4,6 +4,24 @@
 
 ---
 
+## [v0.6.1-review-fixes] — 审阅 P0/P1 缺陷修复与回归验证（2026-12-08）
+
+> **Git 状态**：合并自 `fix/s6-review-p0-p1`，修复外部代码审阅确认的 **3 个 P0 阻塞与 3 个 P1 运行期缺陷**（详见 [`REVIEW_AND_AUDIT_GUIDE.md`](REVIEW_AND_AUDIT_GUIDE.md) 第 6.4 节）。
+
+### Fixed
+- **工程干净导入（P0-1）**：移除 [`manifest.json`](TuanTuanTown/Packages/manifest.json) 与 [`packages-lock.json`](TuanTuanTown/Packages/packages-lock.json) 中未引用的本地 `cn.tuanjie.ai.generators`（`.codely-cli` 路径）依赖，保证干净检出可直接冷启动导入。
+- **HUD 点击与镜头双击拦截（P0-2 / P1-4 / P1-7）**：为 [`TownMvpHud.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S6/TownMvpHud.cs) 的 `MVP_HUD_Canvas` 补齐 `GraphicRaycaster` 以接通 uGUI 按钮点击；[`TownCameraController.cs`](TuanTuanTown/Assets/_Project/Scripts/M1_Camera/TownCameraController.cs) 接入 `PointerOverUIChecker` 拦截 UI 上的双击跟拍；[`GodHandGrabber.cs`](TuanTuanTown/Assets/_Project/Scripts/M3_GrabPhysics/GodHandGrabber.cs) 在禁用、停用或窗口失焦时通过 `CancelGrab()` 安全松手。
+- **构建场景列表保护与批处理一致性（P0-3 / P2-1 / P2-2）**：[`S1SandboxSetup.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S1SandboxSetup.cs) 与 [`S2SandboxSetup.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S2SandboxSetup.cs) 改为 `RegisterBuildScene` 增量追加并保留现有顺序/启用状态；[`S2AutomatedReview.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S2AutomatedReview.cs) 补齐 `VerifyOnlyFromBatchMode`；[`S4AssetImporter.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S4AssetImporter.cs) 同步清理过时 `"204"` 菜单文案。
+- **快存读档与施工进度恢复（P1-1 / P1-2）**：完善 [`TownMvpController.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S6/TownMvpController.cs)、[`GridBuildingController.cs`](TuanTuanTown/Assets/_Project/Scripts/M4_GridBuilding/GridBuildingController.cs) 与 [`PlacedBuildingInstance.cs`](TuanTuanTown/Assets/_Project/Scripts/M4_GridBuilding/PlacedBuildingInstance.cs)——读档会移除存档后招募的团子、重建被销毁团子、按原 `instanceId` 恢复岗位并还原库存/生产与施工进度；`TrySetVariant` 在施工中换款保留剩余工期；拆除网格对象时先 `SetActive(false)` 避免同帧 NavMesh 重建残留旧几何。
+- **原子批量扣费与可走招募校验（P1-3 / P1-8）**：[`ResourceInventory.cs`](TuanTuanTown/Assets/_Project/Scripts/M6_EconomyProd/ResourceInventory.cs) 先按资源类型汇总（含同资源重复条目）再整笔校验/扣减，全部扣减完成后发布 `ResourceChangedEvent`；[`BuildingProductionState.cs`](TuanTuanTown/Assets/_Project/Scripts/M6_EconomyProd/BuildingProductionState.cs) 与 [`TownEconomyManager.cs`](TuanTuanTown/Assets/_Project/Scripts/M6_EconomyProd/TownEconomyManager.cs) 完善扣费失败与存档解析保护；招募团子先校验可到达 NavMesh 落点再扣费。
+
+### Verified
+- **无 `.codely-cli` 隔离工作树冷启动 + 60 项全量回归（PASS）**：
+  - 首次导入退出码 `0`（`v0.3=204`, `current=228` FBX，保护目录零意外改动）。
+  - `S1` **17/17 PASS**（100 团子 `638.4 FPS`）、`S2` **7/7 PASS**、`S4` **12/12 PASS**、`S5` **12/12 PASS**（100 团子 AI `529.8 FPS`）、`S6` **12/12 PASS**（100 团子 MVP `350.6 FPS`，含 `HudRaycaster=True` 与 `DuplicateCostBlocked=True`）。
+
+---
+
 ## [v0.6-s6-economy-mvp] — S6 `M6_EconomyProd` & `Town_MVP`（2026-12-08）
 
 > **Git 状态**：由 `feat/m6-economy-mvp`（`462c836` + 文档提交）通过 Review Gate 合并至 `main` 并打标签 `v0.6-s6-economy-mvp`，同步推送至 GitHub `origin/main`。

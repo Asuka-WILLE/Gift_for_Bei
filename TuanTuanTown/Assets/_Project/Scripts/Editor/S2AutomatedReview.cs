@@ -115,6 +115,11 @@ namespace TuanTuanTown.Editor
             }
         }
 
+        public static void VerifyOnlyFromBatchMode()
+        {
+            RunVerification();
+        }
+
         public static void BuildAndVerifyFromBatchMode()
         {
             S2SandboxSetup.BuildAll();

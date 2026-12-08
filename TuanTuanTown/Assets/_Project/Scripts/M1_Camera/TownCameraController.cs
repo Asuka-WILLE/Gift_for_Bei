@@ -1,3 +1,4 @@
+using System;
 using TuanTuanTown.Core;
 using UnityEngine;
 
@@ -64,6 +65,7 @@ namespace TuanTuanTown.Camera
         public float CurrentPitch => _currentPitch;
         public float CurrentFov => _currentFov;
         public bool InputEnabled { get; set; } = true;
+        public Func<Vector2, bool> PointerOverUIChecker { get; set; }
         public bool AllowResetHotkey { get; set; } = true;
 
         private float MinDistance => config != null ? config.minDistance : 4.5f;
@@ -183,6 +185,11 @@ namespace TuanTuanTown.Camera
 
             float now = Time.unscaledTime;
             Vector3 mousePos = Input.mousePosition;
+            if (PointerOverUIChecker != null && PointerOverUIChecker(mousePos))
+            {
+                _lastLeftClickTime = float.NegativeInfinity;
+                return;
+            }
             bool isDoubleClick = (now - _lastLeftClickTime) <= DoubleClickMaxInterval &&
                                  Vector3.Distance(mousePos, _lastLeftClickPos) <= DoubleClickMaxPixelDrift;
 

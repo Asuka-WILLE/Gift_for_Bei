@@ -13,20 +13,21 @@
 
 | 项 | 当前值 | 状态说明 |
 | --- | --- | --- |
-| **本地 `main` 分支** | `v0.6-s6-economy-mvp` | 已通过 Review Gate 合并 S0 ~ S6（含 `M6_EconomyProd`、`Town_MVP.unity` 与项目文档） |
-| **远端 `origin/main`** | 与本地 `main` 同步 | `v0.1-s1-camera-visual` ~ `v0.6-s6-economy-mvp` 全量里程碑与标签均已推送至 GitHub `Asuka-WILLE/Gift_for_Bei` |
+| **本地 `main` 分支** | `v0.6.1-review-fixes` | 已合入 S0 ~ S6 及审阅 P0/P1 修复补丁（60/60 隔离回归通过） |
+| **远端 `origin/main`** | 与本地 `main` 同步 | `v0.1-s1-camera-visual` ~ `v0.6.1-review-fixes` 全量里程碑与标签均已推送至 GitHub `Asuka-WILLE/Gift_for_Bei` |
 
 ### 1.2 全量分支与里程碑 Tag 一览
 
 | 分支 / Tag | 指向提交 / 说明 | 状态 |
 | --- | --- | --- |
-| `main` | 最新合并提交（Tag `v0.6-s6-economy-mvp`） | 稳定主干（S0 ~ S6 已过审并同步 `origin/main`） |
+| `main` | 最新合并提交（Tag `v0.6.1-review-fixes`） | 稳定主干（S0 ~ S6 + 审阅修复已过审并同步 `origin/main`） |
 | `feat/s1-core-camera-visual` | `2d9c978` | S1 开发分支（已合入 `832582f`，Tag `v0.1-s1-camera-visual`） |
 | `feat/s2-grab-physics` | `b4ff273` | S2 开发分支（已合入 `bde53e2`，Tag `v0.2-s2-grab-physics`） |
 | `art/s3-pack1-core-assets` | `cd08779` | S3 美术分支（已合入 `99ccdc5`，Tag `v0.3-s3-pack1-v2`） |
 | `feat/m4-grid-building` | `b74e737` | S4 开发分支（已合入 `ac374e4`，Tag `v0.4-s4-grid-building`） |
 | `feat/m5-tuanzi-ai` | `c9237b5` | S5 开发分支（已合入 `139ba10`，Tag `v0.5-s5-tuanzi-ai`） |
-| `feat/m6-economy-mvp` | `462c836` + 文档提交 | S6 开发分支（已通过 Review Gate 合入 `main`，Tag `v0.6-s6-economy-mvp`） |
+| `feat/m6-economy-mvp` | `462c836` + 文档提交 `613ca6e` | S6 开发分支（已通过 Review Gate 合入 `main`，Tag `v0.6-s6-economy-mvp`） |
+| `fix/s6-review-p0-p1` | 审阅 3 P0 + 3 P1 修复提交 | 审阅修复分支（已合入 `main`，Tag `v0.6.1-review-fixes`） |
 
 ---
 
@@ -98,16 +99,15 @@
 | 阶段 | 只读验证方法全类名 | 测试项数 | 报告输出 |
 | --- | --- | --- | --- |
 | **S1** | `TuanTuanTown.Editor.S1AutomatedReview.RunFromBatchMode` | 17 项 | [`ReviewCaptures/S1/S1_Verification_Report.md`](ReviewCaptures/S1/S1_Verification_Report.md) |
-| **S2** | `TuanTuanTown.Editor.S2AutomatedReview.RunVerification`（批处理重建验证为 `BuildAndVerifyFromBatchMode`） | 7 项 | [`ReviewCaptures/S2/S2_Verification_Report.md`](ReviewCaptures/S2/S2_Verification_Report.md) |
+| **S2** | `TuanTuanTown.Editor.S2AutomatedReview.VerifyOnlyFromBatchMode`（重建验证为 `BuildAndVerifyFromBatchMode`） | 7 项 | [`ReviewCaptures/S2/S2_Verification_Report.md`](ReviewCaptures/S2/S2_Verification_Report.md) |
 | **S4** | `TuanTuanTown.Editor.S4AutomatedReview.VerifyOnlyFromBatchMode` | 12 项 | [`ReviewCaptures/S4/S4_Verification_Report.md`](ReviewCaptures/S4/S4_Verification_Report.md) |
 | **S5** | `TuanTuanTown.Editor.S5AutomatedReview.VerifyOnlyFromBatchMode` | 12 项 | [`ReviewCaptures/S5/S5_Verification_Report.md`](ReviewCaptures/S5/S5_Verification_Report.md) |
 | **S6** | `TuanTuanTown.Editor.S6AutomatedReview.VerifyOnlyFromBatchMode` | 12 项 | [`ReviewCaptures/S6/S6_Verification_Report.md`](ReviewCaptures/S6/S6_Verification_Report.md) |
 
 ### 4.2 已知高危避坑清单（Pitfalls）
 
-1. **⛔ 严禁在回归测试中调用 `S1SandboxSetup.BuildAll` 或 `S1AutomatedReview.BuildAndVerifyFromBatchMode`**  
-   - 根因：[`S1SandboxSetup.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S1SandboxSetup.cs#L563-L567) 第 564 行会直接重写 `EditorBuildSettings.scenes` 为仅含 `Test_S1_VisualAndCamera.unity` 的单元素数组，清空 `S2`、`S4`、`S5`、`S6` 与 `Town_MVP` 的场景注册！
-   - 正确做法：只读回归 S1 仅调用 `S1AutomatedReview.RunFromBatchMode` 或菜单 `TuanTuanTown/S1/2. Run Automated S1 Verification & Render Previews`。
+1. **✅ 回归测试请优先使用只读入口（历史覆写坑已修复）**  
+   - 说明：[`S1SandboxSetup.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S1SandboxSetup.cs#L563-L573) 与 `S2SandboxSetup.cs` 已在 `v0.6.1-review-fixes` 修复为通过 `RegisterBuildScene` 增量追加缺失场景（保留既有顺序与启用状态）；日常回归 S1/S2 仍建议直接调用只读入口 `RunFromBatchMode` / `VerifyOnlyFromBatchMode`，避免反复重写场景文件。
 2. **🍽️ 面包零库存干粮降级兜底语义不可移除**  
    - 现状：在 `Town_MVP` 中，当库存面包为 `0` 时，[`TuanziAIController.cs`](TuanTuanTown/Assets/_Project/Scripts/M5_TuanziAI/TuanziAIController.cs) 会让饥饿团子走干粮降级兜底恢复最低限度饱食度，防止全镇饥饿低效导致的生产死锁。后续扩充多食物配方（鲜果沙拉、蛋糕等）时，请保留该非死锁兜底语义。
 3. **💾 全局 JSON 存档总管（`M0_SaveLoad`）尚未组装**  
@@ -119,8 +119,8 @@
 
 ### 5.1 外部代码审阅与当前收口状态
 
-- S6（`M6_EconomyProd` + `Town_MVP.unity`）及项目全套文档已通过 Review Gate 合入 `main`（Tag `v0.6-s6-economy-mvp`）并推送至 GitHub `origin`。
-- 外部审阅者 / 排障工程师请直接基于 `main`（`v0.6-s6-economy-mvp`）参照 [`REVIEW_AND_AUDIT_GUIDE.md`](REVIEW_AND_AUDIT_GUIDE.md) 开展代码审查、手工 QA 压测与隐患修复。
+- S6（`M6_EconomyProd` + `Town_MVP.unity`）、项目全套文档以及首轮审阅修复（3 P0 + 3 P1，`v0.6.1-review-fixes`）已合入 `main` 并推送至 GitHub `origin`。
+- 后续仍待在实机/Profiler 完成的项目：[`REVIEW_AND_AUDIT_GUIDE.md`](REVIEW_AND_AUDIT_GUIDE.md) 第五节完整手工压力测试、关闭 Domain Reload 验证及 Frame Debugger Shader 合批分析；后续功能开发可直接基于 `main`（`v0.6.1-review-fixes`）推进。
 
 ### 5.2 后续并行推进路线（对应原路线图 S6 ~ S10）
 

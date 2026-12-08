@@ -116,7 +116,12 @@ namespace TuanTuanTown.EconomyProd
             }
 
             string reason = $"{Building.DisplayName}产出";
-            inventory.TrySpendBatch(rule.inputs, reason);
+            if (!inventory.TrySpendBatch(rule.inputs, reason))
+            {
+                IsBlockedByInput = true;
+                StatusText = "缺少原料: " + inventory.FormatMissing(rule.inputs);
+                return;
+            }
 
             Vector3 popPos = Building.WorldCenter + Vector3.up * 3.2f;
             for (int i = 0; i < rule.outputs.Length; i++)

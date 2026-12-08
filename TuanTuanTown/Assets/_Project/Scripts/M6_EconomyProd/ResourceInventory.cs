@@ -61,10 +61,26 @@ namespace TuanTuanTown.EconomyProd
 
         public bool HasEnough(ResourceAmount[] costs)
         {
-            if (costs == null) return true;
-            for (int i = 0; i < costs.Length; i++)
+            if (costs == null || costs.Length == 0) return true;
+            Span<long> totals = stackalloc long[ResourceCount];
+            SumCosts(costs, totals);
+            return CanSpend(totals);
+        }
+
+        private static void SumCosts(ResourceAmount[] costs, Span<long> totals)
+        {
+            totals.Clear();
+            foreach (var cost in costs)
             {
-                if (_amounts[(int)costs[i].resource] < costs[i].amount) return false;
+                if (cost.amount > 0) totals[(int)cost.resource] += cost.amount;
+            }
+        }
+
+        private bool CanSpend(ReadOnlySpan<long> totals)
+        {
+            for (int i = 0; i < ResourceCount; i++)
+            {
+                if (totals[i] > _amounts[i]) return false;
             }
             return true;
         }
@@ -100,11 +116,27 @@ namespace TuanTuanTown.EconomyProd
         /// <summary>Atomically spends every cost entry, or nothing at all.</summary>
         public bool TrySpendBatch(ResourceAmount[] costs, string reason)
         {
-            if (!HasEnough(costs)) return false;
-            if (costs == null) return true;
-            for (int i = 0; i < costs.Length; i++)
+            if (costs == null || costs.Length == 0) return true;
+            Span<long> totals = stackalloc long[ResourceCount];
+            SumCosts(costs, totals);
+            if (!CanSpend(totals)) return false;
+
+            Span<int> oldAmounts = stackalloc int[ResourceCount];
+            Span<int> capacities = stackalloc int[ResourceCount];
+            _amounts.AsSpan().CopyTo(oldAmounts);
+            _capacities.AsSpan().CopyTo(capacities);
+            for (int i = 0; i < ResourceCount; i++)
             {
-                TrySpend(costs[i].resource, costs[i].amount, reason);
+                _amounts[i] -= (int)totals[i];
+                _consumed[i] += (int)totals[i];
+            }
+
+            // Listeners may start another transaction. Publish this transaction's committed values.
+            for (int i = 0; i < ResourceCount; i++)
+            {
+                int spent = (int)totals[i];
+                if (spent > 0)
+                    EventBus.Publish(new ResourceChangedEvent((TownResourceType)i, oldAmounts[i], oldAmounts[i] - spent, -spent, capacities[i], reason));
             }
             return true;
         }
@@ -123,14 +155,16 @@ namespace TuanTuanTown.EconomyProd
 
         public string FormatMissing(ResourceAmount[] costs)
         {
-            if (costs == null) return string.Empty;
+            if (costs == null || costs.Length == 0) return string.Empty;
+            Span<long> totals = stackalloc long[ResourceCount];
+            SumCosts(costs, totals);
             var sb = new StringBuilder();
-            for (int i = 0; i < costs.Length; i++)
+            for (int i = 0; i < ResourceCount; i++)
             {
-                int have = _amounts[(int)costs[i].resource];
-                if (have >= costs[i].amount) continue;
+                long missing = totals[i] - _amounts[i];
+                if (missing <= 0) continue;
                 if (sb.Length > 0) sb.Append("、");
-                sb.Append(ResourceAmount.GetDisplayName(costs[i].resource)).Append("还差").Append(costs[i].amount - have);
+                sb.Append(ResourceAmount.GetDisplayName((TownResourceType)i)).Append("还差").Append(missing);
             }
             return sb.ToString();
         }

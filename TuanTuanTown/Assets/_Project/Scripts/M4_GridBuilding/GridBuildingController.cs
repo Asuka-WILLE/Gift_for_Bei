@@ -381,6 +381,20 @@ namespace TuanTuanTown.GridBuilding
             out PlacedBuildingInstance placed,
             out PlacementFailReason failReason)
         {
+            return TryPlaceBuildingInternal(buildingId, level, variantIndex, primaryOrigin, rotationSteps, startUnderConstruction, out placed, out failReason);
+        }
+
+        private bool TryPlaceBuildingInternal(
+            string buildingId,
+            int level,
+            int variantIndex,
+            Vector2Int primaryOrigin,
+            int rotationSteps,
+            bool startUnderConstruction,
+            out PlacedBuildingInstance placed,
+            out PlacementFailReason failReason,
+            BuildingSaveItem saved = null)
+        {
             EnsureInitialized();
             placed = null;
             var def = catalog != null ? catalog.FindBuilding(buildingId) : null;
@@ -406,7 +420,9 @@ namespace TuanTuanTown.GridBuilding
                 return false;
             }
 
-            int id = _nextInstanceId++;
+            int id = saved != null && saved.instanceId > 0 && !_buildings.ContainsKey(saved.instanceId)
+                ? saved.instanceId
+                : _nextInstanceId++;
             Vector3 worldCenter = costCenter;
             var go = new GameObject($"Building_{def.buildingId}_{id}");
             go.transform.SetParent(buildingsContainer, false);
@@ -416,6 +432,8 @@ namespace TuanTuanTown.GridBuilding
                 id, def, primaryOrigin, normRot, level, variantIndex,
                 worldCenter, startUnderConstruction, catalog != null ? catalog.config : null,
                 OnBuildingConstructionFinished);
+            if (saved != null && startUnderConstruction)
+                placed.RestoreConstructionProgress(saved.constructionDuration, saved.constructionProgress);
 
             _buildings[id] = placed;
             _grid.OccupyPrimary(primaryOrigin, rotSize, GridOccupantKind.Building, id);
@@ -449,7 +467,7 @@ namespace TuanTuanTown.GridBuilding
             if (building == null) return false;
             int oldVar = building.CurrentVariant;
             int clampedVar = Mathf.Clamp(variantIndex, 0, 3);
-            if (!building.SetLevelAndVariant(building.CurrentLevel, clampedVar, withConstructionFence: false, catalog != null ? catalog.config : null))
+            if (!building.TrySetVariant(clampedVar))
             {
                 return false;
             }
@@ -648,24 +666,21 @@ namespace TuanTuanTown.GridBuilding
                 if (kv.Value != null)
                 {
                     TownBuildingRegistry.Unregister(kv.Value);
-                    if (Application.isPlaying) Destroy(kv.Value.gameObject);
-                    else DestroyImmediate(kv.Value.gameObject);
+                    DestroyGridObject(kv.Value.gameObject);
                 }
             }
             foreach (var kv in _roads)
             {
                 if (kv.Value != null)
                 {
-                    if (Application.isPlaying) Destroy(kv.Value.gameObject);
-                    else DestroyImmediate(kv.Value.gameObject);
+                    DestroyGridObject(kv.Value.gameObject);
                 }
             }
             foreach (var kv in _decorations)
             {
                 if (kv.Value != null)
                 {
-                    if (Application.isPlaying) Destroy(kv.Value.gameObject);
-                    else DestroyImmediate(kv.Value.gameObject);
+                    DestroyGridObject(kv.Value.gameObject);
                 }
             }
 
@@ -675,6 +690,14 @@ namespace TuanTuanTown.GridBuilding
             _grid.ClearAll();
 
             if (rebuildNavMesh) navMeshManager.RequestIncrementalUpdate();
+        }
+
+        private static void DestroyGridObject(GameObject instance)
+        {
+            // Exclude the old geometry when restoring and rebuilding the NavMesh in this frame.
+            instance.SetActive(false);
+            if (Application.isPlaying) Destroy(instance);
+            else DestroyImmediate(instance);
         }
 
         public bool TryPaintGroundBrush(Vector2Int centerPrimaryCell, string groundId, int brushSize = 1)
@@ -1176,6 +1199,9 @@ namespace TuanTuanTown.GridBuilding
             public int rot;
             public int lv;
             public int variant;
+            public int instanceId;
+            public float constructionDuration;
+            public float constructionProgress;
         }
 
         [Serializable]
@@ -1208,7 +1234,10 @@ namespace TuanTuanTown.GridBuilding
                     pz = b.PrimaryOrigin.y,
                     rot = b.RotationSteps,
                     lv = b.CurrentLevel,
-                    variant = b.CurrentVariant
+                    variant = b.CurrentVariant,
+                    instanceId = b.InstanceId,
+                    constructionDuration = b.SavedConstructionDuration,
+                    constructionProgress = b.ConstructionProgress
                 });
             }
             foreach (var r in _roads.Values)
@@ -1245,10 +1274,13 @@ namespace TuanTuanTown.GridBuilding
             var payload = JsonUtility.FromJson<GridSavePayload>(json);
             if (payload == null) return;
 
+            byte[] groundCells = string.IsNullOrEmpty(payload.groundCellsBase64)
+                ? null
+                : Convert.FromBase64String(payload.groundCellsBase64);
             _isRestoringState = true;
             try
             {
-                RestoreStateInternal(payload);
+                RestoreStateInternal(payload, groundCells);
             }
             finally
             {
@@ -1256,35 +1288,27 @@ namespace TuanTuanTown.GridBuilding
             }
         }
 
-        private void RestoreStateInternal(GridSavePayload payload)
+        private void RestoreStateInternal(GridSavePayload payload, byte[] groundCells)
         {
             ClearAll(rebuildNavMesh: false);
             if (groundPaintController != null)
             {
-                if (!string.IsNullOrEmpty(payload.groundCellsBase64))
-                {
-                    groundPaintController.ImportCells(Convert.FromBase64String(payload.groundCellsBase64));
-                }
-                else
-                {
-                    groundPaintController.ResetToDefault();
-                }
+                if (groundCells != null) groundPaintController.ImportCells(groundCells);
+                else groundPaintController.ResetToDefault();
             }
-            for (int i = 0; i < payload.roads.Count; i++)
-            {
-                var r = payload.roads[i];
+
+            var buildings = payload.buildings ?? new List<BuildingSaveItem>();
+            // Reserve saved building IDs before roads and legacy buildings allocate fresh IDs.
+            foreach (var b in buildings)
+                _nextInstanceId = Mathf.Max(_nextInstanceId, b.instanceId + 1);
+            foreach (var r in payload.roads ?? new List<RoadSaveItem>())
                 TryPaintRoad(new Vector2Int(r.px, r.pz), r.styleId, out _);
-            }
-            for (int i = 0; i < payload.buildings.Count; i++)
-            {
-                var b = payload.buildings[i];
-                TryPlaceBuilding(b.id, b.lv, b.variant, new Vector2Int(b.px, b.pz), b.rot, startUnderConstruction: false, out _, out _);
-            }
-            for (int i = 0; i < payload.decorations.Count; i++)
-            {
-                var d = payload.decorations[i];
+            foreach (var b in buildings)
+                TryPlaceBuildingInternal(b.id, b.lv, b.variant, new Vector2Int(b.px, b.pz), b.rot,
+                    b.constructionDuration > 0f, out _, out _, b);
+            foreach (var d in payload.decorations ?? new List<DecorSaveItem>())
                 TryPlaceDecor(d.id, new Vector2Int(d.sx, d.sz), d.rot, out _, out _);
-            }
+
             navMeshManager.ForceRebuildImmediate();
         }
     }

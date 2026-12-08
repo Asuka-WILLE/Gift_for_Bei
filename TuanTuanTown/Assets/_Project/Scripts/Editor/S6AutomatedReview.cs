@@ -16,6 +16,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Rendering;
+using UnityEngine.UI;
 using Debug = UnityEngine.Debug;
 
 namespace TuanTuanTown.Editor
@@ -289,6 +290,15 @@ namespace TuanTuanTown.Editor
                                 !econ.TrySpendForBuild("B_CozyBakery", 1, out _) &&
                                 !string.IsNullOrEmpty(blockMsg);
 
+            var duplicateWoodCosts = new[]
+            {
+                new ResourceAmount(TownResourceType.Wood, 4),
+                new ResourceAmount(TownResourceType.Wood, 4)
+            };
+            bool duplicateCostBlocked = !econ.Inventory.HasEnough(duplicateWoodCosts) &&
+                                        !econ.Inventory.TrySpendBatch(duplicateWoodCosts, "DuplicateCost") &&
+                                        econ.GetAmount(TownResourceType.Wood) == 5;
+
             econ.FreeBuildMode = true;
             bool freeBypass = econ.CanAffordBuild("B_CozyBakery", 1, out _) &&
                               econ.TrySpendForBuild("B_CozyBakery", 1, out _) &&
@@ -306,8 +316,8 @@ namespace TuanTuanTown.Editor
             bool refundOk = econ.GetAmount(TownResourceType.Wood) == woodPreBuild - 15 + 7 &&
                             econ.GetAmount(TownResourceType.Gold) == goldPreBuild - 12 + 6;
 
-            record("Test_S6 Cost Interception, FreeBuildMode & 50% Refund", buildBlocked && freeBypass && buildSpent && refundOk,
-                $"Blocked={buildBlocked}, FreeBypass={freeBypass}, BuildSpent={buildSpent}, Refund50Pct={refundOk}");
+            record("Test_S6 Cost Interception, FreeBuildMode & 50% Refund", buildBlocked && duplicateCostBlocked && freeBypass && buildSpent && refundOk,
+                $"Blocked={buildBlocked}, DuplicateCostBlocked={duplicateCostBlocked}, FreeBypass={freeBypass}, BuildSpent={buildSpent}, Refund50Pct={refundOk}");
 
             // Check 5: ISaveable JSON roundtrip
             econ.Inventory.Add(TownResourceType.Bread, 3, "PreSave");
@@ -380,8 +390,9 @@ namespace TuanTuanTown.Editor
             if (camCtrl != null) camCtrl.EnsureInitialized();
 
             // Check 6: Scene readiness
+            bool hudRaycaster = mvp?.Hud != null && mvp.Hud.GetComponentInChildren<GraphicRaycaster>() != null;
             bool sceneReady = camCtrl != null && gb != null && grabber != null && coordinator != null &&
-                              econ != null && mvp != null && mvp.Hud != null && mvp.Hud.IsBuilt &&
+                              econ != null && mvp != null && mvp.Hud != null && mvp.Hud.IsBuilt && hudRaycaster &&
                               gb.EnforceEconomyCosts && gb.PointerOverUIChecker != null && grabber.PointerOverUIChecker != null &&
                               gb.BuildingCount == 5 && coordinator.DropZoneCount == 5 &&
                               gb.NavMeshManager?.Surface?.navMeshData != null &&
@@ -389,7 +400,7 @@ namespace TuanTuanTown.Editor
                               econ.CurrentPopulation == 5 && econ.PopulationCapacity == 5;
 
             record("Town_MVP Scene Readiness (M1~M6, NavMesh, 5 Buildings, 5 Tuanzis, HUD)", sceneReady,
-                $"Bld={gb?.BuildingCount ?? 0}, Zones={coordinator?.DropZoneCount ?? 0}, Tuanzis={mvp?.Tuanzis.Count ?? 0}, Pop={econ?.CurrentPopulation ?? -1}/{econ?.PopulationCapacity ?? -1}, EnforceCost={gb?.EnforceEconomyCosts}, HudBuilt={mvp?.Hud?.IsBuilt}");
+                $"Bld={gb?.BuildingCount ?? 0}, Zones={coordinator?.DropZoneCount ?? 0}, Tuanzis={mvp?.Tuanzis.Count ?? 0}, Pop={econ?.CurrentPopulation ?? -1}/{econ?.PopulationCapacity ?? -1}, EnforceCost={gb?.EnforceEconomyCosts}, HudBuilt={mvp?.Hud?.IsBuilt}, HudRaycaster={hudRaycaster}");
 
             if (!sceneReady)
             {
