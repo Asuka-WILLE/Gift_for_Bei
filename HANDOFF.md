@@ -1,0 +1,145 @@
+# 《唐唐笨笨团团镇》跨会话工程交接手册（HANDOFF）
+
+> **交接基准时间**：2026-12-08  
+> **适用对象**：后续接手开发的新会话 AI 代理、美术/程序协作者  
+> **核心原则**：严守 `.asmdef` 模块隔离边界与已过审回归基线，避免任何破坏性跨层引用或覆盖工程设置。  
+> **相关文档**：项目总览见 [`README.md`](README.md)，变更历史见 [`CHANGELOG.md`](CHANGELOG.md)，代码审阅与缺陷排查指南见 [`REVIEW_AND_AUDIT_GUIDE.md`](REVIEW_AND_AUDIT_GUIDE.md)。
+
+---
+
+## 一、当前仓库与 Git 状态快照
+
+### 1.1 分支与远端同步现状
+
+| 项 | 当前值 | 状态说明 |
+| --- | --- | --- |
+| **本地 `main` 分支** | `v0.6-s6-economy-mvp` | 已通过 Review Gate 合并 S0 ~ S6（含 `M6_EconomyProd`、`Town_MVP.unity` 与项目文档） |
+| **远端 `origin/main`** | 与本地 `main` 同步 | `v0.1-s1-camera-visual` ~ `v0.6-s6-economy-mvp` 全量里程碑与标签均已推送至 GitHub `Asuka-WILLE/Gift_for_Bei` |
+
+### 1.2 全量分支与里程碑 Tag 一览
+
+| 分支 / Tag | 指向提交 / 说明 | 状态 |
+| --- | --- | --- |
+| `main` | 最新合并提交（Tag `v0.6-s6-economy-mvp`） | 稳定主干（S0 ~ S6 已过审并同步 `origin/main`） |
+| `feat/s1-core-camera-visual` | `2d9c978` | S1 开发分支（已合入 `832582f`，Tag `v0.1-s1-camera-visual`） |
+| `feat/s2-grab-physics` | `b4ff273` | S2 开发分支（已合入 `bde53e2`，Tag `v0.2-s2-grab-physics`） |
+| `art/s3-pack1-core-assets` | `cd08779` | S3 美术分支（已合入 `99ccdc5`，Tag `v0.3-s3-pack1-v2`） |
+| `feat/m4-grid-building` | `b74e737` | S4 开发分支（已合入 `ac374e4`，Tag `v0.4-s4-grid-building`） |
+| `feat/m5-tuanzi-ai` | `c9237b5` | S5 开发分支（已合入 `139ba10`，Tag `v0.5-s5-tuanzi-ai`） |
+| `feat/m6-economy-mvp` | `462c836` + 文档提交 | S6 开发分支（已通过 Review Gate 合入 `main`，Tag `v0.6-s6-economy-mvp`） |
+
+---
+
+## 二、本项目全量 Session 索引（共 7 个 Antigravity 会话）
+
+全部 7 个会话已统一采用 `S阶段 中文职责 (模块代号)` 命名规范并完成标签整理：
+
+| 阶段 | 会话标题（可点击跳转） | Conversation ID | 标签（Tags） | 活跃时间（UTC） | 核心交付与仓库落点 |
+| --- | --- | --- | --- | --- | --- |
+| **S0** | [S0 项目立项·团子素体v1.3与总策划 (Docs / Art_Protagonist)](conversation://fa91f750-7c71-4ff0-8f4a-0497670ea899) | `fa91f750-7c71-4ff0-8f4a-0497670ea899` | `S0`, `Docs`, `Art_Protagonist` | `2026-12-06 04:08` ~ `2026-12-07 12:42` | 团子素体 `v1.0 → v1.3`（`ArtSource/Characters/Tuanzi/`）、[`Docs/GDD_TuanTuanTown.md`](Docs/GDD_TuanTuanTown.md)、[`Docs/Development_Roadmap_And_Review_Plan.md`](Docs/Development_Roadmap_And_Review_Plan.md)、Git 建库（`682042c`、`f8f5d7d`） |
+| **S1-S2** | [S1-S2 工程骨架·镜头·物理抓扔与S3初版 (M0-M3)](conversation://cb095982-cb26-458b-b3cf-b32d06628473) | `cb095982-cb26-458b-b3cf-b32d06628473` | `S1`, `S2`, `M0_Core`, `M1_Camera`, `M2_TuanziVisual`, `M3_GrabPhysics` | `2026-12-06 17:08` ~ `2026-12-07 06:46` | 团结引擎 URP 工程、9 `.asmdef`、M0/M1/M2（`v0.1-s1-camera-visual`）、M3 抓扔 + 团子 `v1.4`（`v0.2-s2-grab-physics`）、S3 `Art_Pack1 v1.1` 初版（`1f718cc`） |
+| **S3** | [S3 核心3D美术资产包v2.0重构 (Art_Pack1)](conversation://a403c046-3299-4ea0-8e9f-bd377f8f484d) | `a403c046-3299-4ea0-8e9f-bd377f8f484d` | `S3`, `Art_Pack1` | `2026-12-07 07:52` ~ `2026-12-07 12:15` | `Art_Pack1 v2.0` 缩放 4× 重构与扩量：204 个 FBX（`UnityExport/Pack1/`）、64 色糖果色板、28 张预览图与 GDD v2.0 尺度规范（`v0.3-s3-pack1-v2`） |
+| **S4** | [S4 网格自由建造系统 (M4_GridBuilding)](conversation://cdaf2365-c0cc-41c7-92e4-a7af169836c6) | `cdaf2365-c0cc-41c7-92e4-a7af169836c6` | `S4`, `M4_GridBuilding` | `2026-12-07 12:13` ~ `2026-12-07 17:00` | `M4_GridBuilding`（`2m/1m` 网格、4 级/4 变体、10 式道路、12 地面刷涂、增量 NavMesh）、Pack1 v2.1 扩充至 228 Prefab（含 20 动物 + 4 栖息小品）、`Test_S4`（`v0.4-s4-grid-building`） |
+| **S5** | [S5 团子自主AI·换装与摸鱼系统 (M5_TuanziAI)](conversation://2510570c-2f67-4b04-97c0-f22ce8766546) | `2510570c-2f67-4b04-97c0-f22ce8766546` | `S5`, `M5_TuanziAI` | `2026-12-07 16:58` ~ `2026-12-08 01:55` | `M5_TuanziAI`（9 态 FSM、三围阈值与倍率、10 职业/23 配饰衣柜、3D 中文气泡、M3/M4 解耦桥接）、`Test_S5`（`v0.5-s5-tuanzi-ai`） |
+| **S6** | [S6 经济生产链·双轨排班与Town_MVP闭环 (M6_EconomyProd / Town_MVP)](conversation://577822fe-b396-409e-aab6-b34e83b46e42) | `577822fe-b396-409e-aab6-b34e83b46e42` | `S6`, `M6_EconomyProd`, `Town_MVP` | `2026-12-08 01:54` ~ `2026-12-08 04:16` | `M6_EconomyProd` 1★ 经济生产链、双轨排班、建造资源拦截与 50% 返还、`ISaveable`、`Test_S6` 与 `Town_MVP.unity`（`v0.6-s6-economy-mvp`） |
+| **Docs** | [Docs 项目会话整理与文档编写 (README / HANDOFF / CHANGELOG)](conversation://d105b455-5eb2-4fcd-b38c-de31acf78dc7) | `d105b455-5eb2-4fcd-b38c-de31acf78dc7` | `Docs`, `Handoff`, `Changelog` | `2026-12-08 04:18` ~ 进行中 | 规范 7 个会话标题与标签，编写 `README.md`、`HANDOFF.md`、`CHANGELOG.md`、`REVIEW_AND_AUDIT_GUIDE.md` 并完成 S6 Review Gate 合入推送 |
+
+> **说明**：各历史会话 Brain 目录（`C:\Users\hz_wu\.gemini\antigravity\brain\<conversation-id>\`）下的预览图与阶段性文档已归档保留；正式工程成果与验收报告均已落盘在仓库 `ArtSource/`、`UnityExport/`、`TuanTuanTown/`、`Docs/` 与 `ReviewCaptures/` 中。
+
+---
+
+## 三、架构红线与不可破坏约束（Hard Invariants）
+
+### 3.1 `.asmdef` 严格零越界依赖矩阵
+
+所有模块位于 `TuanTuanTown/Assets/_Project/Scripts/`，任何新增代码不得打破以下依赖边界：
+
+| 程序集（`.asmdef`） | 允许引用的项目内程序集 | 禁止引用 |
+| --- | --- | --- |
+| `TuanTuanTown.Core` | 无（底层契约与事件总线） | 一切上层模块 `M1~M8`、`Sandbox.*`、`TMP` |
+| `TuanTuanTown.Camera` | `TuanTuanTown.Core` | `M2~M8` |
+| `TuanTuanTown.TuanziVisual` | `TuanTuanTown.Core` | `M1`、`M3~M8` |
+| `TuanTuanTown.GrabPhysics` | `TuanTuanTown.Core`、`TuanTuanTown.TuanziVisual` | `M1`、`M4~M8` |
+| `TuanTuanTown.GridBuilding` | `TuanTuanTown.Core`（外部仅 `Unity.AI.Navigation`） | `M1~M3`、`M5~M8` |
+| `TuanTuanTown.TuanziAI` | `TuanTuanTown.Core`、`TuanTuanTown.TuanziVisual` | `M1`、`M3`、`M4`、`M6~M8`、`TMP` |
+| `TuanTuanTown.EconomyProd` | `TuanTuanTown.Core` | `M1~M5`、`M7`、`M8`、`TMP` |
+| `TuanTuanTown.Sandbox.S1~S6` | 仅对应阶段组装所需模块 | 严禁被 `M0~M8` 反向引用 |
+
+### 3.2 `M0_Core` 跨模块契约与服务注册器
+
+跨模块协作统一通过 `TuanTuanTown.Core` 中的接口、注册表与 `EventBus` 完成：
+
+- **事件总线与核心事件**：[`EventBus.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/EventBus.cs)、[`CoreEvents.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/CoreEvents.cs)、[`CoreEconomyEvents.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/CoreEconomyEvents.cs)
+- **接口与服务定位器**：
+  - [`ICameraFollowTarget.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/ICameraFollowTarget.cs)（双击跟拍目标契约）
+  - [`IGrabDropZone.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/IGrabDropZone.cs) + [`GrabDropZoneRegistry.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/GrabDropZoneRegistry.cs)
+  - [`ITownBuilding.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/ITownBuilding.cs) + [`TownBuildingRegistry.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/TownBuildingRegistry.cs)
+  - [`IEconomyService.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/IEconomyService.cs)（`TownEconomyServiceRegistry`）
+  - [`IWorkforceService.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/IWorkforceService.cs)（`TownWorkforceServiceRegistry`、`ITownWorkerInfo`）
+  - [`ISaveable.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/ISaveable.cs)（统一持久化接口，目前 `TownEconomyManager` 与 `TownGroundPaintController` 已实现）
+  - [`TownResourceTypes.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/TownResourceTypes.cs)（`TownResourceType` 与 `ResourceAmount`）
+
+### 3.3 美术、网格、寻路与交互红线
+
+1. **Pack1 共享材质合批**：228 个 Pack1 Prefab 严格共享 3 个 GPU-Instanced 材质（`Palette`、`WindowGlow`、`FairyGlow`），`UnsharedMatCount` 必须保持为 `0`。
+2. **统一尺度与网格规格**：长草颜团子高 `1.0m`（`v1.4` 干净腋下挂点，6 个挂点 `Socket_Head/Sprout/Grab/Back/Hand_L/Hand_R`，8 种 FaceAtlas 表情，3 个同步 BlendShape `Squash/Stretch/CheekPuff`，6 个动画剪辑）；主建造网格 `2.0m × 2.0m`，小物件子格 `1.0m × 1.0m`。
+3. **NavMesh 道路偏好权重**：Area 0（Walkable）代价 `2.8`，Area 3（Road）代价 `1.0`，团子沿路自动享受移速加成，同时避免穿墙或被困屋顶（抛落屋顶需维持安全弹射逻辑）。
+4. **S4/S5 零回归成本开关**：[`GridBuildingController.cs`](TuanTuanTown/Assets/_Project/Scripts/M4_GridBuilding/GridBuildingController.cs) 的 `EnforceEconomyCosts` 字段**默认必须保持 `false`**，确保 `Test_S4`、`Test_S5` 免费沙盒行为不被破坏；仅在 `Town_MVP` 或正式经济模式中显式设为 `true`。
+5. **UI 穿透屏蔽**：新增任何可交互 UI 面板/按钮时，务必保证鼠标悬停 UI 时由 `PointerOverUIChecker` 拦截，避免穿透触发 `GodHandGrabber` 抓人或 `GridBuildingController` 放置/选中。
+
+---
+
+## 四、自动化验证手册与已知避坑清单
+
+### 4.1 全阶段只读回归入口（BatchMode / 菜单）
+
+所有验收报告输出位于 [`ReviewCaptures/`](ReviewCaptures/)，支持通过团结引擎 `-executeMethod` 离线执行只读验证（不破坏现有场景与构建列表）：
+
+| 阶段 | 只读验证方法全类名 | 测试项数 | 报告输出 |
+| --- | --- | --- | --- |
+| **S1** | `TuanTuanTown.Editor.S1AutomatedReview.RunFromBatchMode` | 17 项 | [`ReviewCaptures/S1/S1_Verification_Report.md`](ReviewCaptures/S1/S1_Verification_Report.md) |
+| **S2** | `TuanTuanTown.Editor.S2AutomatedReview.RunVerification`（批处理重建验证为 `BuildAndVerifyFromBatchMode`） | 7 项 | [`ReviewCaptures/S2/S2_Verification_Report.md`](ReviewCaptures/S2/S2_Verification_Report.md) |
+| **S4** | `TuanTuanTown.Editor.S4AutomatedReview.VerifyOnlyFromBatchMode` | 12 项 | [`ReviewCaptures/S4/S4_Verification_Report.md`](ReviewCaptures/S4/S4_Verification_Report.md) |
+| **S5** | `TuanTuanTown.Editor.S5AutomatedReview.VerifyOnlyFromBatchMode` | 12 项 | [`ReviewCaptures/S5/S5_Verification_Report.md`](ReviewCaptures/S5/S5_Verification_Report.md) |
+| **S6** | `TuanTuanTown.Editor.S6AutomatedReview.VerifyOnlyFromBatchMode` | 12 项 | [`ReviewCaptures/S6/S6_Verification_Report.md`](ReviewCaptures/S6/S6_Verification_Report.md) |
+
+### 4.2 已知高危避坑清单（Pitfalls）
+
+1. **⛔ 严禁在回归测试中调用 `S1SandboxSetup.BuildAll` 或 `S1AutomatedReview.BuildAndVerifyFromBatchMode`**  
+   - 根因：[`S1SandboxSetup.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S1SandboxSetup.cs#L563-L567) 第 564 行会直接重写 `EditorBuildSettings.scenes` 为仅含 `Test_S1_VisualAndCamera.unity` 的单元素数组，清空 `S2`、`S4`、`S5`、`S6` 与 `Town_MVP` 的场景注册！
+   - 正确做法：只读回归 S1 仅调用 `S1AutomatedReview.RunFromBatchMode` 或菜单 `TuanTuanTown/S1/2. Run Automated S1 Verification & Render Previews`。
+2. **🍽️ 面包零库存干粮降级兜底语义不可移除**  
+   - 现状：在 `Town_MVP` 中，当库存面包为 `0` 时，[`TuanziAIController.cs`](TuanTuanTown/Assets/_Project/Scripts/M5_TuanziAI/TuanziAIController.cs) 会让饥饿团子走干粮降级兜底恢复最低限度饱食度，防止全镇饥饿低效导致的生产死锁。后续扩充多食物配方（鲜果沙拉、蛋糕等）时，请保留该非死锁兜底语义。
+3. **💾 全局 JSON 存档总管（`M0_SaveLoad`）尚未组装**  
+   - 现状：目前仅有 `M4` 地表刷涂（`TownGroundPaintController`）与 `M6` 经济/产线状态（`TownEconomyManager`）实现了局部 `ISaveable` 序列化与单测往返；尚未实现统筹建筑列表、道路、团子个体状态与库存的统一文件级存档读写器（规划于 S7 完成）。
+
+---
+
+## 五、下一步行动路线与新会话交接模板
+
+### 5.1 外部代码审阅与当前收口状态
+
+- S6（`M6_EconomyProd` + `Town_MVP.unity`）及项目全套文档已通过 Review Gate 合入 `main`（Tag `v0.6-s6-economy-mvp`）并推送至 GitHub `origin`。
+- 外部审阅者 / 排障工程师请直接基于 `main`（`v0.6-s6-economy-mvp`）参照 [`REVIEW_AND_AUDIT_GUIDE.md`](REVIEW_AND_AUDIT_GUIDE.md) 开展代码审查、手工 QA 压测与隐患修复。
+
+### 5.2 后续并行推进路线（对应原路线图 S6 ~ S10）
+
+- **路线 A（美术线 `Art_Pack2` — 2★~3★ 中级资产包）**：沿用 `ArtSource/Pack1/Versions/v2.x` 的 Blender 脚本化建模 + 四视图渲染自检 + 64 色色板流程，制作 2★~3★ 核心建筑（团子仓库、研究院、采石小站、草莓果园、奶牛牧场、建材加工坊、甜点奶茶店、手作杂货坊、小卖部、街角咖啡馆、奶油公寓、暖心大食堂）、配套职业帽及暖光路灯。
+- **路线 B（程序线 `S7` — 完整经济、商队订单、多片区与全量存档）**：扩展 `M6_EconomyProd` 全套配方（建材/食物/商品金币/快乐爱心）、小卖部与商队订单、1★→3★ 片区解锁边界，并落地统一本地 JSON `SaveLoadManager`（串联 `M4` 网格/道路/地面 + `M5` 团子状态 + `M6` 经济库存）。
+- **路线 C（终局线 `S8 ~ S10`）**：`M7_WorldLoop`（轻昼夜、晴/小雨/大风天气、5 个搞笑随机事件、研究院科技树、5★ 摩天轮奇观与烟花庆典）→ `M8_UI_Audio_Polish`（糖果风全套 HUD/图鉴/成就、音效 BGM、3 分钟新手引导、PC `.exe` 打包发布）。
+
+### 5.3 新会话启动 Prompt 模板（可直接复制使用）
+
+```markdown
+请接手《唐唐笨笨团团镇》下一阶段开发。先阅读仓库根目录 README.md、HANDOFF.md、CHANGELOG.md、REVIEW_AND_AUDIT_GUIDE.md 与 Docs/Development_Roadmap_And_Review_Plan.md。
+
+当前约定与约束：
+1. 基于已合入 S6（v0.6-s6-economy-mvp）的 main 分支切出新分支开发。
+2. 严格遵守 HANDOFF.md 第三节的 .asmdef 隔离红线（M1/M2/M4/M6 零直接引用，Pack1 共享 3 材质，GridBuildingController.EnforceEconomyCosts 默认 false）。
+3. 回归已有阶段时仅使用只读验证入口（严禁调用 S1SandboxSetup.BuildAll 覆盖 EditorBuildSettings）。
+
+本会话目标（请二选一或按需指定）：
+- [审阅修复] 按 REVIEW_AND_AUDIT_GUIDE.md 核查并修复 P0/P1 隐患，跑通 S1~S6 全量只读回归。
+- [程序线 S7] 扩充 M6_EconomyProd 完整配方/订单/分区解锁，并实现统一 JSON SaveLoadManager 串联 M4/M5/M6 存档读档。
+- [美术线 Art_Pack2] 基于 ArtSource/Pack1 规范制作 2★~3★ 中级建筑、职业帽与夜光路灯，输出四视图与比例合照自检。
+```

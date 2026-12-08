@@ -59,6 +59,18 @@ namespace TuanTuanTown.GridBuilding
         public Func<Vector2, bool> PointerOverUIChecker { get; set; }
         public bool InputEnabled { get; set; } = true;
 
+        /// <summary>When true (and an IEconomyService is registered and not in free-build mode), build/upgrade/demolish go through M6 economy costs.</summary>
+        public bool EnforceEconomyCosts { get; set; } = false;
+
+        private bool _isRestoringState;
+
+        private bool ShouldEnforceEconomy(out IEconomyService econ)
+        {
+            econ = TownEconomyServiceRegistry.Current;
+            return EnforceEconomyCosts && !_isRestoringState &&
+                   TownEconomyServiceRegistry.IsAlive(econ) && !econ.FreeBuildMode;
+        }
+
         public GridBuildingCatalogSO Catalog => catalog;
         public TownGridData Grid => _grid;
         public TownNavMeshManager NavMeshManager => navMeshManager;
@@ -324,6 +336,7 @@ namespace TuanTuanTown.GridBuilding
             if (_selectedBuilding != null) _selectedBuilding.SetSelected(false);
             _selectedBuilding = building;
             if (_selectedBuilding != null) _selectedBuilding.SetSelected(true);
+            EventBus.Publish(new BuildingSelectedEvent(building != null ? building.gameObject : null, building));
         }
 
         public void RotatePreview90()
@@ -384,8 +397,17 @@ namespace TuanTuanTown.GridBuilding
                 return false;
             }
 
+            Vector3 costCenter = _grid.GetPrimaryFootprintWorldCenter(primaryOrigin, rotSize);
+            if (ShouldEnforceEconomy(out var spendEcon) &&
+                !spendEcon.TrySpendForBuild(def.buildingId, Mathf.Clamp(level, 1, 4), out string spendFailMsg))
+            {
+                failReason = PlacementFailReason.InsufficientResources;
+                EventBus.Publish(new EconomyActionFeedbackEvent(spendFailMsg, true, costCenter, true));
+                return false;
+            }
+
             int id = _nextInstanceId++;
-            Vector3 worldCenter = _grid.GetPrimaryFootprintWorldCenter(primaryOrigin, rotSize);
+            Vector3 worldCenter = costCenter;
             var go = new GameObject($"Building_{def.buildingId}_{id}");
             go.transform.SetParent(buildingsContainer, false);
 
@@ -408,6 +430,12 @@ namespace TuanTuanTown.GridBuilding
             if (building == null) return false;
             int oldLv = building.CurrentLevel;
             int clampedTarget = Mathf.Clamp(targetLevel, 1, 4);
+            if (clampedTarget > oldLv && ShouldEnforceEconomy(out var upEcon) &&
+                !upEcon.TrySpendForUpgrade(building.Definition.buildingId, oldLv, clampedTarget, out string upFailMsg))
+            {
+                EventBus.Publish(new EconomyActionFeedbackEvent(upFailMsg, true, building.WorldCenter, true));
+                return false;
+            }
             if (!building.SetLevelAndVariant(clampedTarget, building.CurrentVariant, withConstructionFence, catalog != null ? catalog.config : null))
             {
                 return false;
@@ -468,6 +496,11 @@ namespace TuanTuanTown.GridBuilding
             string bId = building.Definition != null ? building.Definition.buildingId : building.name;
             Vector2Int cell = building.PrimaryOrigin;
             int id = building.InstanceId;
+
+            if (ShouldEnforceEconomy(out var refundEcon))
+            {
+                refundEcon.GrantDemolishRefund(bId, building.CurrentLevel);
+            }
 
             _grid.ClearInstance(id);
             _buildings.Remove(id);
@@ -833,6 +866,12 @@ namespace TuanTuanTown.GridBuilding
             Vector2Int origin = _grid.WorldToPrimaryOriginForCenter(groundPoint, rotSize);
             Vector3 center = _grid.GetPrimaryFootprintWorldCenter(origin, rotSize);
             bool valid = _grid.CanPlaceBuilding(origin, rotSize, 0, out _);
+            bool canAfford = true;
+            string affordMsg = null;
+            if (ShouldEnforceEconomy(out var previewEcon))
+            {
+                canAfford = previewEcon.CanAffordBuild(_activeBuildingDef.buildingId, _activePlaceLevel, out affordMsg);
+            }
 
             var previewPrefab = _activeBuildingDef.GetPrefab(_activePlaceLevel, _activePlaceVariant);
             previewController.Show(
@@ -841,10 +880,15 @@ namespace TuanTuanTown.GridBuilding
                 center,
                 _previewRotationSteps,
                 new Vector2(_activeBuildingDef.primaryFootprint.x * GridConstants.PrimaryCellSize, _activeBuildingDef.primaryFootprint.y * GridConstants.PrimaryCellSize),
-                valid,
+                valid && canAfford,
                 showFrontArrow: true);
 
-            if (Input.GetMouseButtonDown(0) && valid)
+            if (Input.GetMouseButtonDown(0) && valid && !canAfford)
+            {
+                EventBus.Publish(new EconomyActionFeedbackEvent(affordMsg ?? "资源不足", true, center, true));
+            }
+
+            if (Input.GetMouseButtonDown(0) && valid && canAfford)
             {
                 if (TryPlaceBuilding(_activeBuildingDef.buildingId, _activePlaceLevel, _activePlaceVariant, origin, _previewRotationSteps, startUnderConstruction: true, out var placed, out _))
                 {
@@ -1061,6 +1105,11 @@ namespace TuanTuanTown.GridBuilding
                     SelectBuilding(b);
                     return;
                 }
+                if (hit.collider.GetComponentInParent<ICameraFollowTarget>() != null)
+                {
+                    // Clicking / grabbing a Tuanzi must not close the open building inspector.
+                    return;
+                }
             }
             SelectBuilding(null);
         }
@@ -1196,6 +1245,19 @@ namespace TuanTuanTown.GridBuilding
             var payload = JsonUtility.FromJson<GridSavePayload>(json);
             if (payload == null) return;
 
+            _isRestoringState = true;
+            try
+            {
+                RestoreStateInternal(payload);
+            }
+            finally
+            {
+                _isRestoringState = false;
+            }
+        }
+
+        private void RestoreStateInternal(GridSavePayload payload)
+        {
             ClearAll(rebuildNavMesh: false);
             if (groundPaintController != null)
             {

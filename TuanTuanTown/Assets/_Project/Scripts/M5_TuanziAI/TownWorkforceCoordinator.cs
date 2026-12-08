@@ -11,7 +11,7 @@ namespace TuanTuanTown.TuanziAI
     /// construction completion, demolition, and NavMesh updates to assigned TuanziAIController workers.
     /// </summary>
     [DisallowMultipleComponent]
-    public class TownWorkforceCoordinator : MonoBehaviour
+    public class TownWorkforceCoordinator : MonoBehaviour, IWorkforceService
     {
         private const string DefaultDemolishReason = "咦? 工坊被拆掉啦!";
 
@@ -87,6 +87,7 @@ namespace TuanTuanTown.TuanziAI
         {
             if (_eventsBound) return;
             _eventsBound = true;
+            TownWorkforceServiceRegistry.Register(this);
 
             EventBus.Subscribe<BuildingPlacedEvent>(OnBuildingPlaced);
             EventBus.Subscribe<BuildingConstructionCompletedEvent>(OnBuildingConstructionCompleted);
@@ -104,6 +105,7 @@ namespace TuanTuanTown.TuanziAI
         {
             if (!_eventsBound) return;
             _eventsBound = false;
+            TownWorkforceServiceRegistry.Unregister(this);
 
             EventBus.Unsubscribe<BuildingPlacedEvent>(OnBuildingPlaced);
             EventBus.Unsubscribe<BuildingConstructionCompletedEvent>(OnBuildingConstructionCompleted);
@@ -223,7 +225,7 @@ namespace TuanTuanTown.TuanziAI
         }
 
         /// <summary>Assigns a worker to a building, resolving the appropriate profession (or Lumber while under construction).</summary>
-        public void AssignWorkerToBuilding(TuanziAIController worker, ITownBuilding building, bool announceBubble = true)
+        public void AssignWorkerToBuilding(TuanziAIController worker, ITownBuilding building, bool announceBubble = true, string source = "Direct")
         {
             if (worker == null) return;
 
@@ -233,7 +235,7 @@ namespace TuanTuanTown.TuanziAI
 
             if (!TownBuildingRegistry.IsAlive(building))
             {
-                UnassignWorker(worker, null);
+                UnassignWorker(worker, null, source);
                 return;
             }
 
@@ -248,11 +250,11 @@ namespace TuanTuanTown.TuanziAI
 
             EnsureAndSyncRecord(building);
             var profession = TuanziProfessionCatalogSO.ResolveProfessionForBuilding(building.BuildingId, building.IsConstructed);
-            worker.SetProfession(profession, building, announceBubble);
+            worker.SetProfession(profession, building, announceBubble, source);
         }
 
         /// <summary>Unassigns a worker from its workplace and releases its reserved work slot.</summary>
-        public void UnassignWorker(TuanziAIController worker, string reason = null)
+        public void UnassignWorker(TuanziAIController worker, string reason = null, string source = "Direct")
         {
             if (worker == null) return;
 
@@ -269,8 +271,223 @@ namespace TuanTuanTown.TuanziAI
             }
             else
             {
-                worker.SetProfession(TuanziProfessionId.Citizen, null, true);
+                worker.SetProfession(TuanziProfessionId.Citizen, null, true, source);
             }
+        }
+
+        // ---------------------------------------------------------------------
+        // IWorkforceService (M0_Core decoupled dual-track panel scheduling API)
+        // ---------------------------------------------------------------------
+
+        private float _lastWorkerRefreshTime = -100f;
+
+        private void RefreshWorkersThrottled()
+        {
+            PruneDeadWorkers();
+            float now = Time.realtimeSinceStartup;
+            if (now - _lastWorkerRefreshTime < 1.0f) return;
+            _lastWorkerRefreshTime = now;
+            RefreshActiveWorkersList();
+        }
+
+        private static bool IsAssignedToBuilding(TuanziAIController w, ITownBuilding b)
+        {
+            if (w == null || !TownBuildingRegistry.IsAlive(b)) return false;
+            var a = w.AssignedBuilding;
+            if (ReferenceEquals(a, null) || !TownBuildingRegistry.IsAlive(a)) return false;
+            return ReferenceEquals(a, b) || a.InstanceId == b.InstanceId;
+        }
+
+        public int TotalWorkerCount
+        {
+            get
+            {
+                RefreshWorkersThrottled();
+                return _workers.Count;
+            }
+        }
+
+        public void GetWorkersAtBuilding(ITownBuilding building, List<ITownWorkerInfo> results)
+        {
+            if (results == null) return;
+            results.Clear();
+            RefreshWorkersThrottled();
+            for (int i = 0; i < _workers.Count; i++)
+            {
+                var w = _workers[i];
+                if (IsAssignedToBuilding(w, building)) results.Add(w);
+            }
+        }
+
+        public int GetAssignedWorkerCount(ITownBuilding building)
+        {
+            RefreshWorkersThrottled();
+            int n = 0;
+            for (int i = 0; i < _workers.Count; i++)
+            {
+                if (IsAssignedToBuilding(_workers[i], building)) n++;
+            }
+            return n;
+        }
+
+        public int GetActiveWorkingCount(ITownBuilding building)
+        {
+            RefreshWorkersThrottled();
+            int n = 0;
+            for (int i = 0; i < _workers.Count; i++)
+            {
+                var w = _workers[i];
+                if (IsAssignedToBuilding(w, building) && w.IsActivelyWorking) n++;
+            }
+            return n;
+        }
+
+        public bool TryAssignNextAvailableWorker(
+            ITownBuilding building,
+            bool allowReassignFromOtherBuilding,
+            int maxSlots,
+            out ITownWorkerInfo assignedWorker,
+            out string failReason)
+        {
+            assignedWorker = null;
+            failReason = null;
+
+            if (!TownBuildingRegistry.IsAlive(building))
+            {
+                failReason = "建筑不可用";
+                return false;
+            }
+
+            int count = GetAssignedWorkerCount(building);
+            if (maxSlots > 0 && count >= maxSlots)
+            {
+                failReason = $"岗位已满 ({count}/{maxSlots})";
+                return false;
+            }
+
+            Vector3 entrance = building.EntranceWorldPosition;
+            TuanziAIController best = null;
+            float bestScore = float.MaxValue;
+
+            for (int i = 0; i < _workers.Count; i++)
+            {
+                var w = _workers[i];
+                if (w == null || w.CurrentState == TuanziAIState.GrabbedInterrupted) continue;
+                if (IsAssignedToBuilding(w, building)) continue;
+                if (!ReferenceEquals(w.AssignedBuilding, null) && TownBuildingRegistry.IsAlive(w.AssignedBuilding)) continue;
+
+                float dx = w.transform.position.x - entrance.x;
+                float dz = w.transform.position.z - entrance.z;
+                float score = dx * dx + dz * dz;
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = w;
+                }
+            }
+
+            if (best == null && allowReassignFromOtherBuilding)
+            {
+                for (int i = 0; i < _workers.Count; i++)
+                {
+                    var w = _workers[i];
+                    if (w == null || w.CurrentState == TuanziAIState.GrabbedInterrupted) continue;
+                    if (IsAssignedToBuilding(w, building)) continue;
+                    var a = w.AssignedBuilding;
+                    if (ReferenceEquals(a, null) || !TownBuildingRegistry.IsAlive(a)) continue;
+
+                    int otherCount = GetAssignedWorkerCount(a);
+                    float dx = w.transform.position.x - entrance.x;
+                    float dz = w.transform.position.z - entrance.z;
+                    // Prefer taking from crowded buildings (count > 1), then nearest.
+                    float score = (otherCount > 1 ? 0f : 100000f) + dx * dx + dz * dz;
+                    if (score < bestScore)
+                    {
+                        bestScore = score;
+                        best = w;
+                    }
+                }
+            }
+
+            if (best == null)
+            {
+                failReason = allowReassignFromOtherBuilding ? "没有可调派的团子" : "没有空闲团子，可点「从他岗调派」或招募新团子";
+                return false;
+            }
+
+            AssignWorkerToBuilding(best, building, true, "Panel");
+            assignedWorker = best;
+            return true;
+        }
+
+        public bool TryUnassignOneWorker(ITownBuilding building, out ITownWorkerInfo unassignedWorker, out string failReason)
+        {
+            unassignedWorker = null;
+            failReason = null;
+            RefreshWorkersThrottled();
+
+            TuanziAIController pick = null;
+            for (int i = _workers.Count - 1; i >= 0; i--)
+            {
+                var w = _workers[i];
+                if (!IsAssignedToBuilding(w, building)) continue;
+                if (w.CurrentState == TuanziAIState.GrabbedInterrupted) continue;
+                // Prefer removing a worker that is not actively working (stuck / walking / resting).
+                if (pick == null || (pick.IsActivelyWorking && !w.IsActivelyWorking)) pick = w;
+            }
+
+            if (pick == null)
+            {
+                failReason = "该建筑没有在岗团子";
+                return false;
+            }
+
+            UnassignWorker(pick, null, "Panel");
+            unassignedWorker = pick;
+            return true;
+        }
+
+        public bool TryAssignSpecificWorker(ITownWorkerInfo worker, ITownBuilding building, int maxSlots, out string failReason)
+        {
+            failReason = null;
+            var w = worker as TuanziAIController;
+            if (w == null || !TownBuildingRegistry.IsAlive(building))
+            {
+                failReason = "团子或建筑不可用";
+                return false;
+            }
+
+            if (!IsAssignedToBuilding(w, building))
+            {
+                int count = GetAssignedWorkerCount(building);
+                if (maxSlots > 0 && count >= maxSlots)
+                {
+                    failReason = $"岗位已满 ({count}/{maxSlots})";
+                    return false;
+                }
+            }
+
+            AssignWorkerToBuilding(w, building, true, "Panel");
+            return true;
+        }
+
+        public bool TryUnassignSpecificWorker(ITownWorkerInfo worker, out string failReason)
+        {
+            failReason = null;
+            var w = worker as TuanziAIController;
+            if (w == null)
+            {
+                failReason = "团子不可用";
+                return false;
+            }
+
+            UnassignWorker(w, null, "Panel");
+            return true;
+        }
+
+        public void RallyAndCheerAllWorkers(ITownBuilding plazaBuilding)
+        {
+            RestoreAllNeedsFull();
         }
 
         /// <summary>Triggers playful slack-sleep across all active Tuanzi workers.</summary>

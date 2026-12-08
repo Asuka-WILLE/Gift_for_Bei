@@ -1,0 +1,24 @@
+{
+  "name": "TuanTuanTown.Sandbox.S6",
+  "rootNamespace": "TuanTuanTown.Sandbox.S6",
+  "references": [
+    "TuanTuanTown.Core",
+    "TuanTuanTown.Camera",
+    "TuanTuanTown.TuanziVisual",
+    "TuanTuanTown.GrabPhysics",
+    "TuanTuanTown.GridBuilding",
+    "TuanTuanTown.TuanziAI",
+    "TuanTuanTown.EconomyProd",
+    "Unity.AI.Navigation",
+    "UnityEngine.UI"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
