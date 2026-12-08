@@ -560,11 +560,16 @@ namespace TuanTuanTown.Editor
 
             EditorSceneManager.SaveScene(scene, S1ScenePath);
 
-            // Register S1 scene in EditorBuildSettings
-            EditorBuildSettings.scenes = new[]
-            {
-                new EditorBuildSettingsScene(S1ScenePath, true)
-            };
+            RegisterBuildScene(S1ScenePath);
+        }
+
+        internal static void RegisterBuildScene(string scenePath)
+        {
+            var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
+            if (scenes.Exists(scene => scene.path == scenePath)) return;
+
+            scenes.Add(new EditorBuildSettingsScene(scenePath, true));
+            EditorBuildSettings.scenes = scenes.ToArray();
         }
 
         /// <summary>

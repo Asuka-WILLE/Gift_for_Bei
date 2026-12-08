@@ -451,9 +451,10 @@ namespace TuanTuanTown.EconomyProd
         {
             reason = string.Empty;
             if (freeBuildMode) return true;
-            if (!CanAffordBuild(buildingId, level, out reason)) return false;
-            _inventory.TrySpendBatch(GetBuildCost(buildingId, level), "建造");
-            return true;
+            var cost = GetBuildCost(buildingId, level);
+            if (_inventory.TrySpendBatch(cost, "建造")) return true;
+            reason = "建造资源不足: " + _inventory.FormatMissing(cost);
+            return false;
         }
 
         public bool CanAffordUpgrade(string buildingId, int fromLevel, int toLevel, out string reason)
@@ -470,9 +471,10 @@ namespace TuanTuanTown.EconomyProd
         {
             reason = string.Empty;
             if (freeBuildMode) return true;
-            if (!CanAffordUpgrade(buildingId, fromLevel, toLevel, out reason)) return false;
-            _inventory.TrySpendBatch(GetUpgradeCost(buildingId, fromLevel, toLevel), "升级");
-            return true;
+            var cost = GetUpgradeCost(buildingId, fromLevel, toLevel);
+            if (_inventory.TrySpendBatch(cost, "升级")) return true;
+            reason = "升级资源不足: " + _inventory.FormatMissing(cost);
+            return false;
         }
 
         public void GrantDemolishRefund(string buildingId, int level)
@@ -551,8 +553,9 @@ namespace TuanTuanTown.EconomyProd
         public bool TrySpendForRecruit(out string reason)
         {
             if (!CanRecruitTuanzi(out reason)) return false;
-            _inventory.TrySpendBatch(config.recruitCosts, "招募团子");
-            return true;
+            if (_inventory.TrySpendBatch(config.recruitCosts, "招募团子")) return true;
+            reason = "招募资源不足: " + _inventory.FormatMissing(config.recruitCosts);
+            return false;
         }
 
         public string FormatRecruitCost()
@@ -705,46 +708,48 @@ namespace TuanTuanTown.EconomyProd
 
         public void RestoreStateJson(string json)
         {
-            if (string.IsNullOrEmpty(json)) return;
-            EnsureInitialized();
-            var p = JsonUtility.FromJson<EconomySavePayload>(json);
-            if (p == null) return;
+            TryRestoreStateJson(json);
+        }
 
-            _inventory.RestoreSnapshot(p.inventory);
-            freeBuildMode = p.freeBuildMode;
-            TotalMealsConsumed = p.mealsConsumed;
-            TotalFallbackRations = p.fallbackRations;
-            _rallyCooldownRemaining = p.rallyCooldown;
+        public bool TryRestoreStateJson(string json)
+        {
+            if (string.IsNullOrEmpty(json)) return false;
 
-            _pendingStates.Clear();
-            if (p.buildings != null)
+            EconomySavePayload payload;
+            try
             {
-                for (int i = 0; i < p.buildings.Count; i++)
-                {
-                    var saved = p.buildings[i];
-                    BuildingProductionState match = null;
-                    if (_states.TryGetValue(saved.instanceId, out var byId) && byId.BuildingId == saved.buildingId)
-                    {
-                        match = byId;
-                    }
-                    else
-                    {
-                        foreach (var kv in _states)
-                        {
-                            var s = kv.Value;
-                            if (s.BuildingId == saved.buildingId && TownBuildingRegistry.IsAlive(s.Building) &&
-                                s.Building.PrimaryCell.x == saved.cellX && s.Building.PrimaryCell.y == saved.cellY)
-                            {
-                                match = s;
-                                break;
-                            }
-                        }
-                    }
+                payload = JsonUtility.FromJson<EconomySavePayload>(json);
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+            if (payload == null || payload.inventory == null) return false;
 
-                    if (match != null)
+            EnsureInitialized();
+            freeBuildMode = payload.freeBuildMode;
+            TotalMealsConsumed = payload.mealsConsumed;
+            TotalFallbackRations = payload.fallbackRations;
+            _rallyCooldownRemaining = payload.rallyCooldown;
+
+            _states.Clear();
+            _pendingStates.Clear();
+            if (payload.buildings != null)
+            {
+                foreach (var saved in payload.buildings)
+                {
+                    var building = TownBuildingRegistry.FindByInstanceId(saved.instanceId);
+                    if (!TownBuildingRegistry.IsAlive(building) || building.BuildingId != saved.buildingId)
                     {
-                        match.CycleProgress = saved.progress;
-                        match.CompletedCycles = saved.cycles;
+                        building = TownBuildingRegistry.FindByPrimaryCell(new Vector2Int(saved.cellX, saved.cellY));
+                    }
+                    if (TownBuildingRegistry.IsAlive(building) && building.BuildingId == saved.buildingId)
+                    {
+                        _states[building.InstanceId] = new BuildingProductionState(building)
+                        {
+                            CycleProgress = saved.progress,
+                            CompletedCycles = saved.cycles
+                        };
                     }
                     else
                     {
@@ -753,9 +758,11 @@ namespace TuanTuanTown.EconomyProd
                 }
             }
 
+            _inventory.RestoreSnapshot(payload.inventory);
             _lastPopulation = -1;
             _lastGoalsDone = -1;
             RefreshDerived();
+            return true;
         }
     }
 }

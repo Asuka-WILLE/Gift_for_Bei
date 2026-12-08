@@ -53,7 +53,18 @@ namespace TuanTuanTown.GrabPhysics
         public IGrabDropZone HoveredZone => GrabDropZoneRegistry.IsAlive(_hoveredZone) ? _hoveredZone : null;
         public Vector3 PredictedLandingPosition => _predictedLandingPos;
         public Vector3 CurrentCalculatedThrowVelocity => _currentThrowVelocity;
-        public bool InputEnabled { get; set; } = true;
+        private bool _inputEnabled = true;
+
+        public bool InputEnabled
+        {
+            get => _inputEnabled;
+            set
+            {
+                if (_inputEnabled == value) return;
+                _inputEnabled = value;
+                if (!value) CancelGrab();
+            }
+        }
         public Func<Vector2, bool> PointerOverUIChecker { get; set; }
 
         private float PickHoldThreshold => config != null ? config.pickHoldThreshold : 0.12f;
@@ -80,21 +91,29 @@ namespace TuanTuanTown.GrabPhysics
 
         private void OnDisable()
         {
-            ClearHoverZone();
-            SetAimVisualsVisible(false);
+            CancelGrab();
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused) CancelGrab();
+        }
+
+        public void CancelGrab()
+        {
+            _pendingTarget = null;
+            if (_grabbedTarget != null) ReleaseGrabProgrammatic(Vector3.zero);
+            else
+            {
+                _samples.Clear();
+                ClearHoverZone();
+                SetAimVisualsVisible(false);
+            }
         }
 
         private void Update()
         {
-            if (!InputEnabled)
-            {
-                _pendingTarget = null;
-                if (_grabbedTarget != null && Input.GetMouseButtonUp(0))
-                {
-                    ReleaseGrabProgrammatic();
-                }
-                return;
-            }
+            if (!InputEnabled) return;
             if (raycastCamera == null) raycastCamera = UnityEngine.Camera.main;
             if (raycastCamera == null) return;
 

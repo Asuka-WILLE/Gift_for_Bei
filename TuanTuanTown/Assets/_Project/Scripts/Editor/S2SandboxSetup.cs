@@ -374,12 +374,8 @@ namespace TuanTuanTown.Editor
 
             EditorSceneManager.SaveScene(scene, S2ScenePath);
 
-            // Keep both S1 and S2 test scenes in EditorBuildSettings
-            EditorBuildSettings.scenes = new[]
-            {
-                new EditorBuildSettingsScene(S1SandboxSetup.S1ScenePath, true),
-                new EditorBuildSettingsScene(S2ScenePath, true)
-            };
+            S1SandboxSetup.RegisterBuildScene(S1SandboxSetup.S1ScenePath);
+            S1SandboxSetup.RegisterBuildScene(S2ScenePath);
         }
 
         private static Material LoadOrCreateMaterial(string path, Shader shader)

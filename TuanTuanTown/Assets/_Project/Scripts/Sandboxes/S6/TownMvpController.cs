@@ -122,7 +122,11 @@ namespace TuanTuanTown.Sandbox.S6
             if (workforceCoordinator == null) workforceCoordinator = FindObjectOfType<TownWorkforceCoordinator>();
             if (economy == null) economy = FindObjectOfType<TownEconomyManager>();
 
-            if (cameraController != null) cameraController.AllowResetHotkey = false;
+            if (cameraController != null)
+            {
+                cameraController.AllowResetHotkey = false;
+                cameraController.PointerOverUIChecker = IsScreenPointOverUi;
+            }
 
             if (economy != null)
             {
@@ -235,45 +239,124 @@ namespace TuanTuanTown.Sandbox.S6
             cameraController.SetZoomNormalized(0.84f);
         }
 
-        private string _quickSave;
-        private string _quickSaveGrid;
-        private readonly List<string> _quickSaveTuanzis = new List<string>();
+        private sealed class QuickSave
+        {
+            public string EconomyJson;
+            public string GridJson;
+            public int RecruitCounter;
+            public readonly List<SavedTuanzi> Tuanzis = new List<SavedTuanzi>();
+        }
+
+        private sealed class SavedTuanzi
+        {
+            public TuanziAIController Character;
+            public string StateJson;
+            public string DisplayName;
+            public Color Tint;
+            public Vector3 Position;
+            public Quaternion Rotation;
+        }
+
+        private QuickSave _quickSave;
 
         public string QuickSaveJson()
         {
-            _quickSave = economy != null ? economy.CaptureStateJson() : null;
-            _quickSaveGrid = gridBuilding != null ? gridBuilding.CaptureStateJson() : null;
-            _quickSaveTuanzis.Clear();
+            if (economy == null) return null;
+
             CollectTuanzis();
-            for (int i = 0; i < tuanzis.Count; i++)
+            var snapshot = new QuickSave
             {
-                _quickSaveTuanzis.Add(tuanzis[i] != null ? tuanzis[i].CaptureStateJson() : null);
+                EconomyJson = economy.CaptureStateJson(),
+                GridJson = gridBuilding != null ? gridBuilding.CaptureStateJson() : null,
+                RecruitCounter = _recruitCounter
+            };
+            foreach (var tuanzi in tuanzis)
+            {
+                var appearance = tuanzi.GetComponent<TuanziVisualFacade>();
+                snapshot.Tuanzis.Add(new SavedTuanzi
+                {
+                    Character = tuanzi,
+                    StateJson = tuanzi.CaptureStateJson(),
+                    DisplayName = appearance != null ? appearance.DisplayName : tuanzi.gameObject.name,
+                    Tint = appearance?.ExpressionController != null ? appearance.ExpressionController.BodyTint : Color.white,
+                    Position = tuanzi.transform.position,
+                    Rotation = tuanzi.transform.rotation
+                });
             }
+
+            _quickSave = snapshot;
             Toast("已存档 (经济 + 建筑 + 团子)", false);
-            return _quickSave;
+            return snapshot.EconomyJson;
         }
 
         public bool QuickLoadJson(string economyJson = null)
         {
-            string json = string.IsNullOrEmpty(economyJson) ? _quickSave : economyJson;
-            if (string.IsNullOrEmpty(json) || economy == null) return false;
+            if (economy == null) return false;
 
-            if (!string.IsNullOrEmpty(_quickSaveGrid) && gridBuilding != null)
+            var snapshot = _quickSave;
+            if (!string.IsNullOrEmpty(economyJson) && economyJson != snapshot?.EconomyJson)
             {
-                gridBuilding.RestoreStateJson(_quickSaveGrid);
-                if (gridBuilding.NavMeshManager != null) gridBuilding.NavMeshManager.ForceRebuildImmediate();
+                if (!economy.TryRestoreStateJson(economyJson)) return false;
+                Toast("已读档 (经济)", false);
+                return true;
+            }
+            if (snapshot == null) return false;
+
+            var savedCharacters = new HashSet<TuanziAIController>();
+            foreach (var entry in snapshot.Tuanzis)
+            {
+                if (entry.Character != null) savedCharacters.Add(entry.Character);
+                else if (tuanziPrefab == null) return false;
+            }
+
+            if (godHand != null) godHand.CancelGrab();
+            CollectTuanzis();
+            foreach (var tuanzi in tuanzis)
+            {
+                if (savedCharacters.Contains(tuanzi)) continue;
+                tuanzi.gameObject.SetActive(false);
+                if (Application.isPlaying) Destroy(tuanzi.gameObject);
+                else DestroyImmediate(tuanzi.gameObject);
+            }
+
+            if (gridBuilding != null && !string.IsNullOrEmpty(snapshot.GridJson))
+            {
+                gridBuilding.ExitBuildMode();
+                gridBuilding.RestoreStateJson(snapshot.GridJson);
                 workforceCoordinator?.SyncAllBuildingsFromRegistry();
             }
 
-            economy.RestoreStateJson(json);
-            CollectTuanzis();
-            for (int i = 0; i < tuanzis.Count && i < _quickSaveTuanzis.Count; i++)
+            tuanzis.Clear();
+            foreach (var entry in snapshot.Tuanzis)
             {
-                if (tuanzis[i] != null && !string.IsNullOrEmpty(_quickSaveTuanzis[i]))
+                if (entry.Character == null)
                 {
-                    tuanzis[i].RestoreStateJson(_quickSaveTuanzis[i]);
+                    entry.Character = Instantiate(tuanziPrefab, entry.Position, entry.Rotation, tuanziRoot);
+                    var appearance = entry.Character.GetComponent<TuanziVisualFacade>();
+                    if (appearance != null)
+                    {
+                        appearance.ConfigureAppearance(entry.DisplayName, TuanziExpressionController.TuanziExpression.Default,
+                            TuanziExpressionController.CandyTintPreset.MilkyWhite);
+                        appearance.ExpressionController?.SetBodyTint(entry.Tint);
+                    }
                 }
+
+                var tuanzi = entry.Character;
+                if (!tuanzi.gameObject.activeSelf) tuanzi.gameObject.SetActive(true);
+                tuanzi.EnsureInitialized(workforceCoordinator?.ProfessionCatalog, workforceCoordinator?.NeedsConfig, workforceCoordinator);
+                var grabbable = tuanzi.GetComponent<TuanziGrabbable>();
+                if (grabbable != null && grabbable.State != TuanziGrabbable.GrabState.Grounded)
+                {
+                    grabbable.ResetToSpot(tuanzi.transform.position, tuanzi.transform.eulerAngles.y);
+                    EventBus.Publish(new TuanziRecoveredEvent(tuanzi.gameObject));
+                }
+                tuanzi.RestoreStateJson(entry.StateJson);
+                tuanzi.SimulationSpeedMultiplier = _simSpeed;
+                tuanzis.Add(tuanzi);
             }
+
+            _recruitCounter = snapshot.RecruitCounter;
+            if (!economy.TryRestoreStateJson(snapshot.EconomyJson)) return false;
             Toast("已读档", false);
             return true;
         }
@@ -374,6 +457,17 @@ namespace TuanTuanTown.Sandbox.S6
                 return false;
             }
 
+            int idx = _recruitCounter;
+            Vector3 desired = plaza.EntranceWorldPosition + new Vector3(-1.4f + (idx % 4) * 0.95f, 0f, -1.1f - (idx / 4) * 0.9f);
+            if (!TuanziAIController.TryFindNearestWalkablePosition(
+                    desired, new Vector2(-27.4f, -27.4f), new Vector2(27.4f, 27.4f), out Vector3 spawnPos,
+                    fallbackHint: plaza.EntranceWorldPosition))
+            {
+                feedback = "镇长广场附近没有可到达的招募落点";
+                EventBus.Publish(new EconomyActionFeedbackEvent(feedback, true, plaza.WorldCenter + Vector3.up * 3f, true));
+                return false;
+            }
+
             if (!economy.TrySpendForRecruit(out feedback))
             {
                 EventBus.Publish(new EconomyActionFeedbackEvent(feedback, true, plaza.WorldCenter + Vector3.up * 3f, true));
@@ -385,17 +479,8 @@ namespace TuanTuanTown.Sandbox.S6
                 tuanziRoot = new GameObject("MVP_Town_Tuanzis").transform;
             }
 
-            int idx = _recruitCounter++;
-            Vector3 desired = plaza.EntranceWorldPosition + new Vector3(-1.4f + (idx % 4) * 0.95f, 0f, -1.1f - (idx / 4) * 0.9f);
-            TuanziAIController.TryFindNearestWalkablePosition(
-                desired,
-                new Vector2(-27.4f, -27.4f),
-                new Vector2(27.4f, 27.4f),
-                out Vector3 spawnPos);
-
-            var inst = Instantiate(tuanziPrefab, tuanziRoot);
-            inst.transform.position = spawnPos;
-            inst.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            _recruitCounter++;
+            var inst = Instantiate(tuanziPrefab, spawnPos, Quaternion.Euler(0f, 180f, 0f), tuanziRoot);
 
             string tName = RecruitNames[(tuanzis.Count + idx) % RecruitNames.Length];
             var tint = (TuanziExpressionController.CandyTintPreset)((tuanzis.Count + idx) % 6);

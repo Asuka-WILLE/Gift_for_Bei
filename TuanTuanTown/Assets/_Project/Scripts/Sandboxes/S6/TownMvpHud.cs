@@ -137,7 +137,7 @@ namespace TuanTuanTown.Sandbox.S6
                 else DestroyImmediate(existing.gameObject);
             }
 
-            var canvasGo = new GameObject("MVP_HUD_Canvas", typeof(RectTransform), typeof(Canvas));
+            var canvasGo = new GameObject("MVP_HUD_Canvas", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
             canvasGo.transform.SetParent(transform, false);
             _canvas = canvasGo.GetComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceCamera;

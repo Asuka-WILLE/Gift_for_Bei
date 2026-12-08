@@ -241,6 +241,33 @@ namespace TuanTuanTown.GridBuilding
             return true;
         }
 
+        public bool TrySetVariant(int variant)
+        {
+            int clamped = Mathf.Clamp(variant, 0, 3);
+            if (clamped == CurrentVariant) return false;
+
+            CurrentVariant = clamped;
+            if (IsConstructed) CompleteImmediately(playBounce: true);
+            return true;
+        }
+
+        internal float SavedConstructionDuration => IsConstructed ? 0f : _constructionDuration;
+
+        internal void RestoreConstructionProgress(float duration, float progress)
+        {
+            _constructionDuration = duration;
+            ConstructionProgress = Mathf.Clamp01(progress);
+            _constructionElapsed = ConstructionProgress * duration;
+            UpdateConstructionFence();
+        }
+
+        private void UpdateConstructionFence()
+        {
+            if (_fenceRoot == null) return;
+            float scaleY = Mathf.Lerp(0.45f, 1.0f, Mathf.Sin(ConstructionProgress * Mathf.PI * 0.5f));
+            _fenceRoot.localScale = new Vector3(1f, scaleY, 1f);
+        }
+
         public void CompleteImmediately(bool playBounce)
         {
             BuildState = BuildingBuildState.Completed;
@@ -322,11 +349,7 @@ namespace TuanTuanTown.GridBuilding
                 _constructionElapsed += Time.deltaTime;
                 ConstructionProgress = Mathf.Clamp01(_constructionElapsed / Mathf.Max(0.05f, _constructionDuration));
 
-                if (_fenceRoot != null)
-                {
-                    float sY = Mathf.Lerp(0.45f, 1.0f, Mathf.Sin(ConstructionProgress * Mathf.PI * 0.5f));
-                    _fenceRoot.localScale = new Vector3(1f, sY, 1f);
-                }
+                UpdateConstructionFence();
 
                 if (ConstructionProgress >= 1f)
                 {
