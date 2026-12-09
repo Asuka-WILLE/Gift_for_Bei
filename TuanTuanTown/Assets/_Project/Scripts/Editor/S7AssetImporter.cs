@@ -122,7 +122,7 @@ namespace TuanTuanTown.Editor
             EditorUtility.SetDirty(pack2);
 
             var s7 = LoadOrCreate<GridBuildingCatalogSO>(S7GridCatalogPath);
-            s7.config = pack1.config;
+            s7.config = RequireAsset<GridBuildingConfigSO>("Assets/_Project/ScriptableObjects/GridBuildingConfig_S7.asset");
             s7.grassTile2mPrefab = pack1.grassTile2mPrefab;
             s7.buildings = pack1.buildings.Concat(pack2.buildings).ToList();
             s7.roadStyles = new List<RoadStyleDefinitionSO>(pack1.roadStyles);

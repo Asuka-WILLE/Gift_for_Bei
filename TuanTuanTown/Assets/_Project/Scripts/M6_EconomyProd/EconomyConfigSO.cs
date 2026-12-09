@@ -99,6 +99,15 @@ namespace TuanTuanTown.EconomyProd
     }
 
     [Serializable]
+    public class ZoneUnlockRule
+    {
+        public int tier;
+        public string zoneName;
+        public int requiredStar;
+        public ResourceAmount[] unlockCost = Array.Empty<ResourceAmount>();
+    }
+
+    [Serializable]
     public class Star2GoalConfig
     {
         public int targetPopulation = 8;
@@ -141,6 +150,17 @@ namespace TuanTuanTown.EconomyProd
         public Star2GoalConfig star2Goals = new Star2GoalConfig();
         public Star3GoalConfig star3Goals = new Star3GoalConfig();
         public RetailItemRule[] retailItems = new RetailItemRule[0];
+        public ZoneUnlockRule[] zoneUnlockRules = Array.Empty<ZoneUnlockRule>();
+
+        public ZoneUnlockRule FindZoneUnlockRule(int tier)
+        {
+            if (zoneUnlockRules == null) return null;
+            foreach (var rule in zoneUnlockRules)
+            {
+                if (rule != null && rule.tier == tier) return rule;
+            }
+            return null;
+        }
 
         public BuildingEconomyRule FindRule(string buildingId)
         {
@@ -167,6 +187,7 @@ namespace TuanTuanTown.EconomyProd
         public void PopulateDefaultStar1Defaults()
         {
             enableMultiStarProgression = false;
+            zoneUnlockRules = Array.Empty<ZoneUnlockRule>();
             resources = new[]
             {
                 new ResourceSpec { resource = TownResourceType.Wood,  startAmount = 18, capacity = 120 },
@@ -254,6 +275,20 @@ namespace TuanTuanTown.EconomyProd
         {
             PopulateDefaultStar1Defaults();
             enableMultiStarProgression = true;
+            zoneUnlockRules = new[]
+            {
+                new ZoneUnlockRule { tier = 1, zoneName = "1★ 中央草地核心区", requiredStar = 1 },
+                new ZoneUnlockRule
+                {
+                    tier = 2, zoneName = "2★ 河畔肥沃农区", requiredStar = 2,
+                    unlockCost = new[] { A(Wood, 24), A(Stone, 12), A(Gold, 60) }
+                },
+                new ZoneUnlockRule
+                {
+                    tier = 3, zoneName = "3★ 林间矿山工坊区", requiredStar = 3,
+                    unlockCost = new[] { A(Plank, 18), A(Brick, 14), A(Gold, 120) }
+                }
+            };
             resources[(int)Gold].capacity = ResourceInventory.CurrencyCapacity;
             Array.Resize(ref resources, ResourceInventory.ResourceCount);
             resources[(int)Stone] = Spec(Stone, 8, 120);

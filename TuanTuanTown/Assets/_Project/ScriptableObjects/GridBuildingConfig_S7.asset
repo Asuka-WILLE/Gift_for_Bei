@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 82db396787fcf044788764f98bf2d7b6, type: 3}
+  m_Name: GridBuildingConfig_S7
+  m_EditorClassIdentifier: 
+  primaryGridWidth: 56
+  primaryGridHeight: 44
+  gridOrigin: {x: -56, y: 0, z: -44}
+  enableMultiZoneUnlocks: 1
+  zoneTiers:
+  - displayName: "1\u2605 \u4E2D\u592E\u8349\u5730\u6838\u5FC3\u533A"
+    origin: {x: 14, y: 8}
+    size: {x: 28, y: 28}
+  - displayName: "2\u2605 \u6CB3\u7554\u80A5\u6C83\u519C\u533A"
+    origin: {x: 6, y: 4}
+    size: {x: 44, y: 36}
+  - displayName: "3\u2605 \u6797\u95F4\u77FF\u5C71\u5DE5\u574A\u533A"
+    origin: {x: 0, y: 0}
+    size: {x: 56, y: 44}
+  previewGhostMaterial: {fileID: 2100000, guid: fdacef5bc2a36524e95ab91970493fe0, type: 2}
+  footprintQuadMaterial: {fileID: 2100000, guid: 2e91fcbc0ebfa7b468452e031e624886, type: 2}
+  sharedPaletteMaterial: {fileID: 2100000, guid: 49c9698a15d7d2e409fbb334ce100fd9, type: 2}
+  constructionFenceMaterial: {fileID: 2100000, guid: 44c7311ae6897d9499813b1f3dbbf580, type: 2}
+  constructionDurationScale: 1
+  buildBounceDuration: 0.44
+  buildBounceOvershoot: 1.15
+  straightBaseMask: 5
+  cornerBaseMask: 9
+  tBaseMask: 11
+  endBaseMask: 1
+  navBoundsSize: {x: 124, y: 8, z: 100}
+  walkableAreaCost: 2.8
+  roadAreaCost: 1
+  navVoxelSize: 0.14
+  navTileSize: 48

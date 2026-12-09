@@ -96,7 +96,8 @@ namespace TuanTuanTown.GridBuilding
         Occupied = 2,
         MissingCatalog = 3,
         NoChange = 4,
-        InsufficientResources = 5
+        InsufficientResources = 5,
+        ZoneLocked = 6
     }
 
     [Flags]

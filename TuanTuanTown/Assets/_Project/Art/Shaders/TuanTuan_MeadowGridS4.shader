@@ -12,6 +12,8 @@ Shader "TuanTuanTown/MeadowGridS4"
         _GridVisible ("Show Build Grid", Range(0.0, 1.0)) = 1.0
         _BorderColor ("Playable Border Color", Color) = (1.0, 0.94, 0.62, 1)
         _PlayableHalfExtent ("1-Star Half Extent (28m)", Float) = 28.0
+        _PlayableBoundsMinMax ("Playable Bounds Min XZ, Max XZ", Vector) = (-28, -28, 28, 28)
+        _UseBoundsRect ("Use Playable Bounds Rectangle", Float) = 0.0
         _ShadowColor ("Cast Shadow Tint", Color) = (0.44, 0.60, 0.52, 1)
         _ShadowStrength ("Shadow Strength", Range(0.0, 1.0)) = 0.40
         _GlobalTint ("Day Night Global Tint", Color) = (1, 1, 1, 1)
@@ -62,6 +64,8 @@ Shader "TuanTuanTown/MeadowGridS4"
             half _GridVisible;
             half4 _BorderColor;
             float _PlayableHalfExtent;
+            float4 _PlayableBoundsMinMax;
+            half _UseBoundsRect;
             half4 _ShadowColor;
             half _ShadowStrength;
             half4 _GlobalTint;
@@ -344,6 +348,14 @@ Shader "TuanTuanTown/MeadowGridS4"
 
                 float edgeDist = max(abs(wp.x), abs(wp.y));
                 float insidePlayable = 1.0 - smoothstep(_PlayableHalfExtent - 0.08, _PlayableHalfExtent + 0.08, edgeDist);
+                float borderDistance = abs(edgeDist - _PlayableHalfExtent);
+                if (_UseBoundsRect > 0.5h)
+                {
+                    float2 edge = max(_PlayableBoundsMinMax.xy - wp, wp - _PlayableBoundsMinMax.zw);
+                    float signedDistance = length(max(edge, 0.0)) + min(max(edge.x, edge.y), 0.0);
+                    insidePlayable = 1.0 - smoothstep(-0.22, 0.0, signedDistance);
+                    borderDistance = abs(signedDistance);
+                }
 
                 // Crisp 1.0m sub-grid & 2.0m primary grid lines inside playable 56x56m core
                 if (_GridVisible > 0.01h)
@@ -356,8 +368,13 @@ Shader "TuanTuanTown/MeadowGridS4"
 
                 // Harmonized outer non-buildable skirt + warm border frame at +-28m
                 half3 outerCol = lerp(baseGround * 0.87h, _OuterMeadowTint.rgb, 0.18h);
+                if (_UseBoundsRect > 0.5h)
+                {
+                    half mist = (half)Fbm2(wp * 0.13);
+                    outerCol = lerp(_OuterMeadowTint.rgb * 0.57h, half3(0.47, 0.56, 0.48), mist * 0.6h);
+                }
                 baseGround = lerp(outerCol, baseGround, (half)insidePlayable);
-                float borderBand = 1.0 - smoothstep(0.06, 0.22, abs(edgeDist - _PlayableHalfExtent));
+                float borderBand = 1.0 - smoothstep(0.06, 0.22, borderDistance);
                 baseGround = lerp(baseGround, _BorderColor.rgb, (half)(borderBand * 0.65));
 
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);

@@ -14,7 +14,7 @@ namespace TuanTuanTown.GridBuilding
     ///   - Strictly decoupled via M0_Core EventBus and ISaveable
     /// </summary>
     [DisallowMultipleComponent]
-    public class GridBuildingController : MonoBehaviour, ISaveable
+    public partial class GridBuildingController : MonoBehaviour, ISaveable, ITownZoneService
     {
         [Header("Catalog & References")]
         [SerializeField] private GridBuildingCatalogSO catalog;
@@ -117,13 +117,15 @@ namespace TuanTuanTown.GridBuilding
 
         public void EnsureInitialized()
         {
-            if (_grid == null)
+            bool createdGrid = _grid == null;
+            if (createdGrid)
             {
                 var cfg = catalog != null ? catalog.config : null;
                 int pw = cfg != null ? cfg.primaryGridWidth : GridConstants.DefaultPrimaryWidth;
                 int ph = cfg != null ? cfg.primaryGridHeight : GridConstants.DefaultPrimaryHeight;
                 Vector3 org = cfg != null ? cfg.gridOrigin : new Vector3(-28f, 0f, -28f);
                 _grid = new TownGridData(pw, ph, org);
+                if (UsesZones) ApplyZoneRect(UnlockedTier);
                 RehydrateFromHierarchy();
             }
 
@@ -151,6 +153,12 @@ namespace TuanTuanTown.GridBuilding
             }
             if (catalog != null) catalog.EnsureDefaultGroundMaterials();
             groundPaintController.Initialize(null, catalog != null ? catalog.config : null);
+            if (createdGrid && UsesZones)
+            {
+                SyncZoneBoundaries();
+                navMeshManager.RequestIncrementalUpdate();
+                if (isActiveAndEnabled) PublishZoneBounds();
+            }
         }
 
         private void RehydrateFromHierarchy()
@@ -220,9 +228,17 @@ namespace TuanTuanTown.GridBuilding
 
         public void SetCatalog(GridBuildingCatalogSO newCatalog)
         {
+            bool hadZones = UsesZones;
+            TownZoneServiceRegistry.Unregister(this);
             catalog = newCatalog;
+            UnlockedZoneTier = 1;
             _grid = null;
             EnsureInitialized();
+            if (hadZones && !UsesZones)
+            {
+                SyncZoneBoundaries();
+                navMeshManager.RequestIncrementalUpdate();
+            }
         }
 
         // -------------------------------------------------------------------
@@ -408,6 +424,7 @@ namespace TuanTuanTown.GridBuilding
             Vector2Int rotSize = GridMath.GetRotatedSize(def.primaryFootprint, normRot);
             if (!_grid.CanPlaceBuilding(primaryOrigin, rotSize, 0, out failReason))
             {
+                ReportLockedZone(failReason, primaryOrigin, rotSize);
                 return false;
             }
 
@@ -488,6 +505,7 @@ namespace TuanTuanTown.GridBuilding
             Vector2Int rotSize = GridMath.GetRotatedSize(building.Definition.primaryFootprint, normRot);
             if (!_grid.CanPlaceBuilding(newPrimaryOrigin, rotSize, building.InstanceId, out failReason))
             {
+                ReportLockedZone(failReason, newPrimaryOrigin, rotSize);
                 return false;
             }
 
@@ -544,6 +562,7 @@ namespace TuanTuanTown.GridBuilding
 
             if (!_grid.CanPlaceRoad(primaryCell, out failReason))
             {
+                ReportLockedZone(failReason, primaryCell, Vector2Int.one);
                 return false;
             }
 
@@ -613,6 +632,7 @@ namespace TuanTuanTown.GridBuilding
             Vector2Int rotSubSize = GridMath.GetRotatedSize(def.subFootprint, normRot);
             if (!_grid.CanPlaceDecor(subOrigin, rotSubSize, def.allowOverRoad, 0, out failReason))
             {
+                ReportLockedZone(failReason, subOrigin, rotSubSize, subCells: true);
                 return false;
             }
 
@@ -702,18 +722,39 @@ namespace TuanTuanTown.GridBuilding
 
         public bool TryPaintGroundBrush(Vector2Int centerPrimaryCell, string groundId, int brushSize = 1)
         {
+            return TryPaintGroundBrush(centerPrimaryCell, groundId, brushSize, out _);
+        }
+
+        public bool TryPaintGroundBrush(Vector2Int centerPrimaryCell, string groundId, int brushSize, out PlacementFailReason failReason)
+        {
             EnsureInitialized();
-            if (groundPaintController == null || catalog == null) return false;
-            var entry = catalog.FindGroundMaterial(groundId);
+            var entry = catalog != null ? catalog.FindGroundMaterial(groundId) : null;
+            failReason = PlacementFailReason.MissingCatalog;
             if (entry == null) return false;
 
-            int changed = groundPaintController.PaintBrush(centerPrimaryCell, brushSize, (byte)Mathf.Clamp(entry.shaderIndex, 0, 255));
+            int size = Mathf.Clamp(brushSize, 1, 3);
+            Vector2Int origin = centerPrimaryCell - Vector2Int.one * (size / 2);
+            failReason = UsesZones ? GetGroundBrushBoundsFailure(centerPrimaryCell, origin, size) : PlacementFailReason.None;
+            if (failReason != PlacementFailReason.None)
+            {
+                ReportLockedZone(failReason, origin, new Vector2Int(size, size));
+                return false;
+            }
+
+            int changed = groundPaintController.PaintBrush(centerPrimaryCell, size, (byte)Mathf.Clamp(entry.shaderIndex, 0, 255));
             if (changed > 0)
             {
-                EventBus.Publish(new GroundMaterialChangedEvent(centerPrimaryCell, entry.groundId, Mathf.Clamp(brushSize, 1, 3), filledAll: false));
+                EventBus.Publish(new GroundMaterialChangedEvent(centerPrimaryCell, entry.groundId, size, filledAll: false));
                 return true;
             }
+            failReason = PlacementFailReason.NoChange;
             return false;
+        }
+
+        private PlacementFailReason GetGroundBrushBoundsFailure(Vector2Int cell, Vector2Int origin, int size)
+        {
+            if (UsesZones) return _grid.GetPrimaryBoundsFailure(origin, new Vector2Int(size, size));
+            return groundPaintController.IsInBounds(cell) ? PlacementFailReason.None : PlacementFailReason.OutOfBounds;
         }
 
         public bool TryFillGroundRect(Vector2Int origin, Vector2Int size, string groundId)
@@ -723,6 +764,15 @@ namespace TuanTuanTown.GridBuilding
             var entry = catalog.FindGroundMaterial(groundId);
             if (entry == null) return false;
 
+            if (UsesZones)
+            {
+                var reason = _grid.GetPrimaryBoundsFailure(origin, size);
+                if (reason != PlacementFailReason.None)
+                {
+                    ReportLockedZone(reason, origin, size);
+                    return false;
+                }
+            }
             groundPaintController.FillRect(origin, size, (byte)Mathf.Clamp(entry.shaderIndex, 0, 255));
             return true;
         }
@@ -888,7 +938,7 @@ namespace TuanTuanTown.GridBuilding
             Vector2Int rotSize = GridMath.GetRotatedSize(_activeBuildingDef.primaryFootprint, _previewRotationSteps);
             Vector2Int origin = _grid.WorldToPrimaryOriginForCenter(groundPoint, rotSize);
             Vector3 center = _grid.GetPrimaryFootprintWorldCenter(origin, rotSize);
-            bool valid = _grid.CanPlaceBuilding(origin, rotSize, 0, out _);
+            bool valid = _grid.CanPlaceBuilding(origin, rotSize, 0, out var failReason);
             bool canAfford = true;
             string affordMsg = null;
             if (ShouldEnforceEconomy(out var previewEcon))
@@ -905,6 +955,8 @@ namespace TuanTuanTown.GridBuilding
                 new Vector2(_activeBuildingDef.primaryFootprint.x * GridConstants.PrimaryCellSize, _activeBuildingDef.primaryFootprint.y * GridConstants.PrimaryCellSize),
                 valid && canAfford,
                 showFrontArrow: true);
+
+            if (Input.GetMouseButtonDown(0)) ReportLockedZone(failReason, origin, rotSize);
 
             if (Input.GetMouseButtonDown(0) && valid && !canAfford)
             {
@@ -932,7 +984,7 @@ namespace TuanTuanTown.GridBuilding
             Vector2Int rotSize = GridMath.GetRotatedSize(def.primaryFootprint, _previewRotationSteps);
             Vector2Int origin = _grid.WorldToPrimaryOriginForCenter(groundPoint, rotSize);
             Vector3 center = _grid.GetPrimaryFootprintWorldCenter(origin, rotSize);
-            bool valid = _grid.CanPlaceBuilding(origin, rotSize, _relocatingBuilding.InstanceId, out _);
+            bool valid = _grid.CanPlaceBuilding(origin, rotSize, _relocatingBuilding.InstanceId, out var failReason);
 
             var previewPrefab = def.GetPrefab(_relocatingBuilding.CurrentLevel, _relocatingBuilding.CurrentVariant);
             previewController.Show(
@@ -944,6 +996,7 @@ namespace TuanTuanTown.GridBuilding
                 valid,
                 showFrontArrow: true);
 
+            if (Input.GetMouseButtonDown(0)) ReportLockedZone(failReason, origin, rotSize);
             if (Input.GetMouseButtonDown(0) && valid)
             {
                 var moved = _relocatingBuilding;
@@ -1029,7 +1082,7 @@ namespace TuanTuanTown.GridBuilding
             }
 
             Vector3 center = _grid.GetSubFootprintWorldCenter(subOrigin, rotSubSize);
-            bool valid = _grid.CanPlaceDecor(subOrigin, rotSubSize, _activeDecorDef.allowOverRoad, 0, out _);
+            bool valid = _grid.CanPlaceDecor(subOrigin, rotSubSize, _activeDecorDef.allowOverRoad, 0, out var failReason);
 
             previewController.Show(
                 _activeDecorDef.prefab,
@@ -1040,6 +1093,7 @@ namespace TuanTuanTown.GridBuilding
                 valid,
                 showFrontArrow: false);
 
+            if (Input.GetMouseButtonDown(0)) ReportLockedZone(failReason, subOrigin, rotSubSize, subCells: true);
             if (Input.GetMouseButtonDown(0) && valid)
             {
                 TryPlaceDecor(_activeDecorDef.decorId, subOrigin, _previewRotationSteps, out _, out _);
@@ -1059,7 +1113,7 @@ namespace TuanTuanTown.GridBuilding
             int half = size / 2;
             Vector2Int origin = new Vector2Int(cell.x - half, cell.y - half);
             Vector3 center = _grid.GetPrimaryFootprintWorldCenter(origin, new Vector2Int(size, size));
-            bool inBounds = groundPaintController.IsInBounds(cell);
+            bool inBounds = GetGroundBrushBoundsFailure(cell, origin, size) == PlacementFailReason.None;
 
             previewController.Show(
                 null,
@@ -1080,7 +1134,7 @@ namespace TuanTuanTown.GridBuilding
                 _isPaintingGround = false;
             }
 
-            if (_isPaintingGround && Input.GetMouseButton(0) && inBounds && cell != _lastPaintedGroundCell)
+            if (_isPaintingGround && Input.GetMouseButton(0) && (UsesZones || inBounds) && cell != _lastPaintedGroundCell)
             {
                 _lastPaintedGroundCell = cell;
                 TryPaintGroundBrush(cell, _activeGroundMaterial.groundId, size);
@@ -1184,6 +1238,7 @@ namespace TuanTuanTown.GridBuilding
         [Serializable]
         private class GridSavePayload
         {
+            public int unlockedZoneTier;
             public List<BuildingSaveItem> buildings = new List<BuildingSaveItem>();
             public List<RoadSaveItem> roads = new List<RoadSaveItem>();
             public List<DecorSaveItem> decorations = new List<DecorSaveItem>();
@@ -1223,7 +1278,7 @@ namespace TuanTuanTown.GridBuilding
 
         public string CaptureStateJson()
         {
-            var payload = new GridSavePayload();
+            var payload = new GridSavePayload { unlockedZoneTier = UnlockedTier };
             foreach (var b in _buildings.Values)
             {
                 if (b == null || b.Definition == null) continue;
@@ -1291,11 +1346,8 @@ namespace TuanTuanTown.GridBuilding
         private void RestoreStateInternal(GridSavePayload payload, byte[] groundCells)
         {
             ClearAll(rebuildNavMesh: false);
-            if (groundPaintController != null)
-            {
-                if (groundCells != null) groundPaintController.ImportCells(groundCells);
-                else groundPaintController.ResetToDefault();
-            }
+            SetUnlockedZoneTier(payload.unlockedZoneTier, rebuildNavMesh: false);
+            groundPaintController.ImportCells(RemapLegacyZoneSave(payload, groundCells));
 
             var buildings = payload.buildings ?? new List<BuildingSaveItem>();
             // Reserve saved building IDs before roads and legacy buildings allocate fresh IDs.

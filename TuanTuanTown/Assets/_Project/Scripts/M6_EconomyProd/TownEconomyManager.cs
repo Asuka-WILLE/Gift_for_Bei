@@ -681,6 +681,41 @@ namespace TuanTuanTown.EconomyProd
             return false;
         }
 
+        public bool CanAffordZoneUnlock(int targetTier, out int requiredStar, out ResourceAmount[] cost, out string reason)
+        {
+            EnsureInitialized();
+            requiredStar = 1;
+            cost = Array.Empty<ResourceAmount>();
+            reason = string.Empty;
+            if (!config.enableMultiStarProgression) return true;
+
+            var rule = config.FindZoneUnlockRule(targetTier);
+            if (rule == null)
+            {
+                reason = $"缺少片区 {targetTier} 的解锁配置";
+                return false;
+            }
+
+            requiredStar = rule.requiredStar;
+            cost = rule.unlockCost ?? Array.Empty<ResourceAmount>();
+            if (CurrentStarLevel < requiredStar)
+            {
+                reason = $"需要小镇达到 {requiredStar}★";
+                return false;
+            }
+            if (FreeBuildMode || _inventory.HasEnough(cost)) return true;
+            reason = "片区解锁资源不足：" + _inventory.FormatMissing(cost);
+            return false;
+        }
+
+        public bool TrySpendForZoneUnlock(int targetTier, out string reason)
+        {
+            if (!CanAffordZoneUnlock(targetTier, out _, out var cost, out reason)) return false;
+            if (FreeBuildMode || _inventory.TrySpendBatch(cost, "解锁片区")) return true;
+            reason = "片区解锁资源不足：" + _inventory.FormatMissing(cost);
+            return false;
+        }
+
         public void GrantDemolishRefund(string buildingId, int level)
         {
             EnsureInitialized();

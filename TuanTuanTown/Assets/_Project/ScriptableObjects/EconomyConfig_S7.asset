@@ -740,3 +740,28 @@ MonoBehaviour:
     reserveAmount: 2
     goldPerUnit: 4
     heartPerUnit: 1
+  zoneUnlockRules:
+  - tier: 1
+    zoneName: "1\u2605 \u4E2D\u592E\u8349\u5730\u6838\u5FC3\u533A"
+    requiredStar: 1
+    unlockCost: []
+  - tier: 2
+    zoneName: "2\u2605 \u6CB3\u7554\u80A5\u6C83\u519C\u533A"
+    requiredStar: 2
+    unlockCost:
+    - resource: 0
+      amount: 24
+    - resource: 4
+      amount: 12
+    - resource: 3
+      amount: 60
+  - tier: 3
+    zoneName: "3\u2605 \u6797\u95F4\u77FF\u5C71\u5DE5\u574A\u533A"
+    requiredStar: 3
+    unlockCost:
+    - resource: 5
+      amount: 18
+    - resource: 6
+      amount: 14
+    - resource: 3
+      amount: 120

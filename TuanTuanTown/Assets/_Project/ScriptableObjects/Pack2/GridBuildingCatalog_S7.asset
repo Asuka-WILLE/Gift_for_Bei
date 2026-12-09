@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0836a16b68e2dde4fb2d102361ed8560, type: 3}
   m_Name: GridBuildingCatalog_S7
   m_EditorClassIdentifier: 
-  config: {fileID: 11400000, guid: 9ebafe26e6085a04bbdda3206d647c79, type: 2}
+  config: {fileID: 11400000, guid: 0cb9ee792698b0cc7553f0a8cbca43fa, type: 2}
   grassTile2mPrefab: {fileID: 9202925835429823423, guid: 1d6826d80148c3241a96c317eb621355, type: 3}
   buildings:
   - {fileID: 11400000, guid: b9a2a763b650be84fa49113f5b5d9df5, type: 2}

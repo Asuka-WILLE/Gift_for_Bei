@@ -15,7 +15,7 @@ using static TuanTuanTown.Core.TownResourceType;
 
 namespace TuanTuanTown.Editor
 {
-    public static class S7BatchProbes
+    public static partial class S7BatchProbes
     {
         private const string ConfigPath = "Assets/_Project/ScriptableObjects/EconomyConfig_S7.asset";
 
@@ -31,9 +31,13 @@ namespace TuanTuanTown.Editor
             try
             {
                 VerifyS7();
+                VerifyS7ZoneUnlockFromBatchMode();
             }
             finally
             {
+                if (Environment.GetCommandLineArgs().Contains("-s7WithS4Review"))
+                    S4AutomatedReview.VerifyOnlyFromBatchMode();
+
                 if (Environment.GetCommandLineArgs().Contains("-s7WithLegacyReviews"))
                 {
                     S6AutomatedReview.VerifyOnlyFromBatchMode();

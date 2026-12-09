@@ -70,8 +70,11 @@ namespace TuanTuanTown.GrabPhysics
         private float GroundFriction => config != null ? config.groundFriction : 0.62f;
         private float MinBounceSpeed => config != null ? config.minBounceSpeed : 1.8f;
         private int MaxBounces => config != null ? config.maxBounces : 2;
-        private Vector2 BoundsMin => config != null ? config.meadowBoundsMin : new Vector2(-13.4f, -13.4f);
-        private Vector2 BoundsMax => config != null ? config.meadowBoundsMax : new Vector2(13.4f, 13.4f);
+        private Vector2? _boundsMinOverride;
+        private Vector2? _boundsMaxOverride;
+
+        public Vector2 BoundsMin => _boundsMinOverride ?? (config != null ? config.meadowBoundsMin : new Vector2(-13.4f, -13.4f));
+        public Vector2 BoundsMax => _boundsMaxOverride ?? (config != null ? config.meadowBoundsMax : new Vector2(13.4f, 13.4f));
         private float WallRestitution => config != null ? config.wallBounceRestitution : 0.55f;
         private float GrabStretchBase => config != null ? config.grabStretchBase : 32f;
         private float GrabStretchSpeedBonus => config != null ? config.grabStretchSpeedBonus : 4.2f;
@@ -85,6 +88,28 @@ namespace TuanTuanTown.GrabPhysics
         {
             AutoBind();
             _baseYaw = transform.eulerAngles.y;
+        }
+
+        private void OnEnable() => BindEvents();
+        private void OnDisable() => UnbindEvents();
+        private void OnDestroy() => UnbindEvents();
+
+        public void BindEvents()
+        {
+            EventBus.Subscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
+            var zones = TownZoneServiceRegistry.Current;
+            if (zones != null) ApplyZoneBounds(zones.CurrentWorldMin, zones.CurrentWorldMax);
+        }
+
+        public void UnbindEvents() => EventBus.Unsubscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
+
+        private void OnMapBoundsChanged(MapBoundsChangedEvent evt) => ApplyZoneBounds(evt.WorldMin, evt.WorldMax);
+
+        private void ApplyZoneBounds(Vector2 min, Vector2 max)
+        {
+            Vector2 inset = Vector2.Min(Vector2.one * 0.6f, (max - min) * 0.5f);
+            _boundsMinOverride = min + inset;
+            _boundsMaxOverride = max - inset;
         }
 
         private void OnValidate()

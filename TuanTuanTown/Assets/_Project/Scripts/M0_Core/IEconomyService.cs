@@ -21,6 +21,9 @@ namespace TuanTuanTown.Core
         bool TrySpendForUpgrade(string buildingId, int fromLevel, int toLevel, out string reason);
         void GrantDemolishRefund(string buildingId, int level);
 
+        bool CanAffordZoneUnlock(int targetTier, out int requiredStar, out ResourceAmount[] cost, out string reason);
+        bool TrySpendForZoneUnlock(int targetTier, out string reason);
+
         bool TryConsumeFoodForTuanzi(
             GameObject tuanziObject,
             ITownBuilding foodBuilding,

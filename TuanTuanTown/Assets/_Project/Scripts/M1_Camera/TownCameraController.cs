@@ -55,6 +55,9 @@ namespace TuanTuanTown.Camera
 
         private bool _initialized;
         private bool _eventsBound;
+        private Vector2? _boundsMinOverride;
+        private Vector2? _boundsMaxOverride;
+        private float _maxDistanceOverride = -1f;
 
         public UnityEngine.Camera ControlledCamera => targetCamera;
         public bool IsFollowing => _followTarget != null && _followTarget.FollowTransform != null;
@@ -69,15 +72,15 @@ namespace TuanTuanTown.Camera
         public bool AllowResetHotkey { get; set; } = true;
 
         private float MinDistance => config != null ? config.minDistance : 4.5f;
-        private float MaxDistance => config != null ? config.maxDistance : 26f;
+        private float MaxDistance => _maxDistanceOverride > 0f ? Mathf.Max(MinDistance, _maxDistanceOverride) : (config != null ? config.maxDistance : 26f);
         private float ZoomInPitch => config != null ? config.zoomInPitch : 30f;
         private float ZoomOutPitch => config != null ? config.zoomOutPitch : 48f;
         private float MinManualPitch => config != null ? config.minManualPitch : 18f;
         private float MaxManualPitch => config != null ? config.maxManualPitch : 65f;
         private float DioramaFov => config != null ? config.dioramaFov : 35f;
         private float FollowFov => config != null ? config.followFov : 33f;
-        private Vector2 BoundsMin => config != null ? config.boundsMin : fallbackBoundsMin;
-        private Vector2 BoundsMax => config != null ? config.boundsMax : fallbackBoundsMax;
+        private Vector2 BoundsMin => _boundsMinOverride ?? (config != null ? config.boundsMin : fallbackBoundsMin);
+        private Vector2 BoundsMax => _boundsMaxOverride ?? (config != null ? config.boundsMax : fallbackBoundsMax);
         private float KeyboardPanSpeed => config != null ? config.keyboardPanSpeed : 12f;
         private float KeyboardRotateSpeed => config != null ? config.keyboardRotateSpeed : 95f;
         private float ScrollZoomSensitivity => config != null ? config.scrollZoomSensitivity : 4.5f;
@@ -117,14 +120,38 @@ namespace TuanTuanTown.Camera
         {
             if (_eventsBound) return;
             EventBus.Subscribe<CameraFollowRequestedEvent>(OnFollowRequested);
+            EventBus.Subscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
             _eventsBound = true;
+            var zones = TownZoneServiceRegistry.Current;
+            if (zones != null) ApplyZoneBounds(zones.CurrentWorldMin, zones.CurrentWorldMax, zones.UnlockedTier);
         }
 
         public void UnbindEvents()
         {
             if (!_eventsBound) return;
             EventBus.Unsubscribe<CameraFollowRequestedEvent>(OnFollowRequested);
+            EventBus.Unsubscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
             _eventsBound = false;
+        }
+
+        public void SetBounds(Vector2 min, Vector2 max, float maxDistance = -1f)
+        {
+            _boundsMinOverride = min;
+            _boundsMaxOverride = max;
+            if (maxDistance > 0f) _maxDistanceOverride = maxDistance;
+            if (_initialized && !IsFollowing)
+            {
+                _targetPivot = ClampPivot(_targetPivot);
+                _targetDistance = Mathf.Clamp(_targetDistance, MinDistance, MaxDistance);
+            }
+        }
+
+        private void OnMapBoundsChanged(MapBoundsChangedEvent evt) => ApplyZoneBounds(evt.WorldMin, evt.WorldMax, evt.UnlockedTier);
+
+        private void ApplyZoneBounds(Vector2 min, Vector2 max, int tier)
+        {
+            Vector2 inset = Vector2.Min(Vector2.one * 2f, (max - min) * 0.5f);
+            SetBounds(min + inset, max - inset, 42f + (tier - 1) * 12f);
         }
 
         public void EnsureInitialized()

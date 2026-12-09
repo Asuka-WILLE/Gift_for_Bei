@@ -16,6 +16,8 @@ namespace TuanTuanTown.GridBuilding
         private static readonly int GridOriginId = Shader.PropertyToID("_GridOrigin");
         private static readonly int UseGroundMapId = Shader.PropertyToID("_UseGroundMap");
         private static readonly int GridVisibleId = Shader.PropertyToID("_GridVisible");
+        private static readonly int BoundsRectId = Shader.PropertyToID("_PlayableBoundsMinMax");
+        private static readonly int UseBoundsRectId = Shader.PropertyToID("_UseBoundsRect");
 
         [SerializeField] private Renderer groundRenderer;
         [SerializeField] private int gridWidth = GridConstants.DefaultPrimaryWidth;
@@ -27,6 +29,9 @@ namespace TuanTuanTown.GridBuilding
         private Texture2D _groundMapTex;
         private Color32[] _pixelBuffer;
         private MaterialPropertyBlock _mpb;
+        private GridBuildingConfigSO _config;
+        private RectInt? _unlockedRect;
+        private Vector4 _worldBounds;
 
         public int GridWidth => gridWidth;
         public int GridHeight => gridHeight;
@@ -34,6 +39,7 @@ namespace TuanTuanTown.GridBuilding
 
         public void Initialize(Renderer targetGroundRenderer, GridBuildingConfigSO config)
         {
+            var previousRenderer = groundRenderer;
             if (targetGroundRenderer != null)
             {
                 groundRenderer = targetGroundRenderer;
@@ -44,15 +50,44 @@ namespace TuanTuanTown.GridBuilding
                 if (go != null) groundRenderer = go.GetComponent<Renderer>();
             }
 
-            if (config != null)
+            if (config != _config || _groundMapTex == null)
             {
-                gridWidth = Mathf.Max(1, config.primaryGridWidth);
-                gridHeight = Mathf.Max(1, config.primaryGridHeight);
-                gridOrigin = config.gridOrigin;
+                _config = config;
+                if (config != null)
+                {
+                    gridWidth = Mathf.Max(1, config.primaryGridWidth);
+                    gridHeight = Mathf.Max(1, config.primaryGridHeight);
+                    gridOrigin = config.gridOrigin;
+                }
+                _unlockedRect = null;
+                if (config != null && config.HasZoneTiers)
+                {
+                    RectInt core = config.zoneTiers[0].PrimaryRect;
+                    var origin = new Vector2(gridOrigin.x, gridOrigin.z);
+                    SetUnlockedWorldBounds(origin + (Vector2)core.min * GridConstants.PrimaryCellSize,
+                        origin + (Vector2)core.max * GridConstants.PrimaryCellSize);
+                }
+                UploadTextureAndApply();
             }
+            else if (groundRenderer != previousRenderer)
+            {
+                ApplyPropertyBlock();
+            }
+        }
 
-            EnsureBuffers();
-            UploadTextureAndApply();
+        public void SetUnlockedWorldBounds(Vector2 min, Vector2 max)
+        {
+            _worldBounds = new Vector4(min.x, min.y, max.x, max.y);
+            var origin = new Vector2(gridOrigin.x, gridOrigin.z);
+            Vector2Int first = Vector2Int.RoundToInt((min - origin) / GridConstants.PrimaryCellSize);
+            Vector2Int end = Vector2Int.RoundToInt((max - origin) / GridConstants.PrimaryCellSize);
+            _unlockedRect = new RectInt(first, end - first);
+            ApplyPropertyBlock();
+        }
+
+        private bool CanPaint(Vector2Int cell)
+        {
+            return IsInBounds(cell) && (!_unlockedRect.HasValue || _unlockedRect.Value.Contains(cell));
         }
 
         private void OnEnable()
@@ -128,7 +163,7 @@ namespace TuanTuanTown.GridBuilding
         public bool PaintCell(Vector2Int primaryCell, byte shaderIndex)
         {
             EnsureBuffers();
-            if (!IsInBounds(primaryCell)) return false;
+            if (!CanPaint(primaryCell)) return false;
 
             int idx = primaryCell.y * gridWidth + primaryCell.x;
             if (cellMaterials[idx] == shaderIndex) return false;
@@ -143,8 +178,11 @@ namespace TuanTuanTown.GridBuilding
             EnsureBuffers();
             int size = Mathf.Clamp(brushSize, 1, 3);
             int half = size / 2;
-            int minX = centerPrimaryCell.x - half;
-            int minZ = centerPrimaryCell.y - half;
+            Vector2Int origin = centerPrimaryCell - new Vector2Int(half, half);
+            if (_unlockedRect.HasValue && !TownGridData.ContainsRect(_unlockedRect.Value, origin, new Vector2Int(size, size)))
+                return 0;
+            int minX = origin.x;
+            int minZ = origin.y;
 
             int changed = 0;
             for (int dz = 0; dz < size; dz++)
@@ -181,7 +219,7 @@ namespace TuanTuanTown.GridBuilding
                 {
                     int cx = origin.x + dx;
                     int cz = origin.y + dz;
-                    if (cx < 0 || cx >= gridWidth || cz < 0 || cz >= gridHeight) continue;
+                    if (!CanPaint(new Vector2Int(cx, cz))) continue;
                     int idx = cz * gridWidth + cx;
                     if (cellMaterials[idx] != shaderIndex)
                     {
@@ -196,11 +234,8 @@ namespace TuanTuanTown.GridBuilding
         public void FillAll(byte shaderIndex)
         {
             EnsureBuffers();
-            for (int i = 0; i < cellMaterials.Length; i++)
-            {
-                cellMaterials[i] = shaderIndex;
-            }
-            UploadTextureAndApply();
+            RectInt rect = _unlockedRect ?? new RectInt(0, 0, gridWidth, gridHeight);
+            FillRect(rect.position, rect.size, shaderIndex);
         }
 
         public void ResetToDefault()
@@ -225,14 +260,8 @@ namespace TuanTuanTown.GridBuilding
         public void ImportCells(byte[] data)
         {
             EnsureBuffers();
-            if (data == null || data.Length == 0)
-            {
-                ResetToDefault();
-                return;
-            }
-
             Array.Clear(cellMaterials, 0, cellMaterials.Length);
-            Array.Copy(data, cellMaterials, Mathf.Min(data.Length, cellMaterials.Length));
+            if (data != null) Array.Copy(data, cellMaterials, Mathf.Min(data.Length, cellMaterials.Length));
             UploadTextureAndApply();
         }
 
@@ -258,6 +287,8 @@ namespace TuanTuanTown.GridBuilding
             _mpb.SetVector(GridOriginId, new Vector4(gridOrigin.x, gridOrigin.z, gridWidth, gridHeight));
             _mpb.SetFloat(UseGroundMapId, 1f);
             _mpb.SetFloat(GridVisibleId, showBuildGrid ? 1f : 0f);
+            _mpb.SetFloat(UseBoundsRectId, _unlockedRect.HasValue ? 1f : 0f);
+            if (_unlockedRect.HasValue) _mpb.SetVector(BoundsRectId, _worldBounds);
             groundRenderer.SetPropertyBlock(_mpb);
         }
     }

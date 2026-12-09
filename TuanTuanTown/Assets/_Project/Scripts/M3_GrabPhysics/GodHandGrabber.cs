@@ -79,8 +79,11 @@ namespace TuanTuanTown.GrabPhysics
         private float MaxHorizThrow => config != null ? config.maxHorizontalThrowSpeed : 14.5f;
         private float MaxVertThrow => config != null ? config.maxVerticalThrowSpeed : 9.2f;
         private float Gravity => config != null ? config.gravity : 25f;
-        private Vector2 BoundsMin => config != null ? config.meadowBoundsMin : new Vector2(-13.4f, -13.4f);
-        private Vector2 BoundsMax => config != null ? config.meadowBoundsMax : new Vector2(13.4f, 13.4f);
+        private Vector2? _boundsMinOverride;
+        private Vector2? _boundsMaxOverride;
+
+        public Vector2 BoundsMin => _boundsMinOverride ?? (config != null ? config.meadowBoundsMin : new Vector2(-13.4f, -13.4f));
+        public Vector2 BoundsMax => _boundsMaxOverride ?? (config != null ? config.meadowBoundsMax : new Vector2(13.4f, 13.4f));
         private float WallRestitution => config != null ? config.wallBounceRestitution : 0.55f;
 
         private void Awake()
@@ -89,9 +92,32 @@ namespace TuanTuanTown.GrabPhysics
             SetAimVisualsVisible(false);
         }
 
+        private void OnEnable() => BindEvents();
+
         private void OnDisable()
         {
+            UnbindEvents();
             CancelGrab();
+        }
+
+        private void OnDestroy() => UnbindEvents();
+
+        public void BindEvents()
+        {
+            EventBus.Subscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
+            var zones = TownZoneServiceRegistry.Current;
+            if (zones != null) ApplyZoneBounds(zones.CurrentWorldMin, zones.CurrentWorldMax);
+        }
+
+        public void UnbindEvents() => EventBus.Unsubscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
+
+        private void OnMapBoundsChanged(MapBoundsChangedEvent evt) => ApplyZoneBounds(evt.WorldMin, evt.WorldMax);
+
+        private void ApplyZoneBounds(Vector2 min, Vector2 max)
+        {
+            Vector2 inset = Vector2.Min(Vector2.one * 0.6f, (max - min) * 0.5f);
+            _boundsMinOverride = min + inset;
+            _boundsMaxOverride = max - inset;
         }
 
         private void OnApplicationFocus(bool focused)

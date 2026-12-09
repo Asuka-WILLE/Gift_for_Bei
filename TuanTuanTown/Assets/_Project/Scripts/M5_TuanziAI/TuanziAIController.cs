@@ -134,8 +134,11 @@ namespace TuanTuanTown.TuanziAI
         private float BaseMoveSpeed => needsConfig != null ? needsConfig.baseMoveSpeed : 2.35f;
         private float RoadSpeedMultiplier => needsConfig != null ? needsConfig.roadSpeedMultiplier : 1.35f;
         private float WanderRadius => needsConfig != null ? needsConfig.wanderRadius : 11.5f;
-        private Vector2 BoundsMin => needsConfig != null ? needsConfig.playableBoundsMin : new Vector2(-27.4f, -27.4f);
-        private Vector2 BoundsMax => needsConfig != null ? needsConfig.playableBoundsMax : new Vector2(27.4f, 27.4f);
+        private Vector2? _boundsMinOverride;
+        private Vector2? _boundsMaxOverride;
+
+        public Vector2 BoundsMin => _boundsMinOverride ?? (needsConfig != null ? needsConfig.playableBoundsMin : new Vector2(-27.4f, -27.4f));
+        public Vector2 BoundsMax => _boundsMaxOverride ?? (needsConfig != null ? needsConfig.playableBoundsMax : new Vector2(27.4f, 27.4f));
         private float ExhaustedThreshold => needsConfig != null ? needsConfig.exhaustedThreshold : 20f;
         private float WorkSatietyDrain => needsConfig != null ? needsConfig.workSatietyDrain : 1.10f;
         private float WorkStaminaDrain => needsConfig != null ? needsConfig.workStaminaDrain : 1.35f;
@@ -325,6 +328,9 @@ namespace TuanTuanTown.TuanziAI
             EventBus.Subscribe<BuildingConstructionCompletedEvent>(OnBuildingConstructionCompleted);
             EventBus.Subscribe<BuildingDemolishedEvent>(OnBuildingDemolishedEvent);
             EventBus.Subscribe<NavMeshUpdatedEvent>(OnNavMeshUpdatedEvent);
+            EventBus.Subscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
+            var zones = TownZoneServiceRegistry.Current;
+            if (zones != null) ApplyZoneBounds(zones.CurrentWorldMin, zones.CurrentWorldMax);
         }
 
         /// <summary>Unsubscribes from all M0_Core events.</summary>
@@ -342,6 +348,21 @@ namespace TuanTuanTown.TuanziAI
             EventBus.Unsubscribe<BuildingConstructionCompletedEvent>(OnBuildingConstructionCompleted);
             EventBus.Unsubscribe<BuildingDemolishedEvent>(OnBuildingDemolishedEvent);
             EventBus.Unsubscribe<NavMeshUpdatedEvent>(OnNavMeshUpdatedEvent);
+            EventBus.Unsubscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
+        }
+
+        public void SetPlayableBounds(Vector2 min, Vector2 max)
+        {
+            _boundsMinOverride = min;
+            _boundsMaxOverride = max;
+        }
+
+        private void OnMapBoundsChanged(MapBoundsChangedEvent evt) => ApplyZoneBounds(evt.WorldMin, evt.WorldMax);
+
+        private void ApplyZoneBounds(Vector2 min, Vector2 max)
+        {
+            Vector2 inset = Vector2.Min(Vector2.one * 0.6f, (max - min) * 0.5f);
+            SetPlayableBounds(min + inset, max - inset);
         }
 
         /// <summary>Assigns profession/workplace, equips accessories, and announces the role switch if enabled.</summary>

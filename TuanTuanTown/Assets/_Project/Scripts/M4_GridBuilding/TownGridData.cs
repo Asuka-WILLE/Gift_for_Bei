@@ -21,6 +21,7 @@ namespace TuanTuanTown.GridBuilding
         public readonly int SubWidth;
         public readonly int SubHeight;
         public readonly Vector3 Origin;
+        public RectInt UnlockedPrimaryRect { get; private set; }
 
         private readonly SubCellData[,] _cells;
 
@@ -32,6 +33,33 @@ namespace TuanTuanTown.GridBuilding
             SubHeight = PrimaryHeight * GridConstants.SubCellsPerPrimary;
             Origin = origin;
             _cells = new SubCellData[SubWidth, SubHeight];
+            UnlockedPrimaryRect = new RectInt(0, 0, PrimaryWidth, PrimaryHeight);
+        }
+
+        public void SetUnlockedPrimaryRect(RectInt rect)
+        {
+            if (!IsPrimaryInBounds(rect.position, rect.size))
+                throw new ArgumentOutOfRangeException(nameof(rect));
+            UnlockedPrimaryRect = rect;
+        }
+
+        public PlacementFailReason GetPrimaryBoundsFailure(Vector2Int origin, Vector2Int size)
+        {
+            if (!IsPrimaryInBounds(origin, size)) return PlacementFailReason.OutOfBounds;
+            return ContainsRect(UnlockedPrimaryRect, origin, size) ? PlacementFailReason.None : PlacementFailReason.ZoneLocked;
+        }
+
+        private PlacementFailReason GetSubBoundsFailure(Vector2Int origin, Vector2Int size)
+        {
+            if (!IsSubInBounds(origin, size)) return PlacementFailReason.OutOfBounds;
+            int scale = GridConstants.SubCellsPerPrimary;
+            var unlocked = new RectInt(UnlockedPrimaryRect.position * scale, UnlockedPrimaryRect.size * scale);
+            return ContainsRect(unlocked, origin, size) ? PlacementFailReason.None : PlacementFailReason.ZoneLocked;
+        }
+
+        internal static bool ContainsRect(RectInt rect, Vector2Int origin, Vector2Int size)
+        {
+            return rect.Contains(origin) && rect.Contains(origin + size - Vector2Int.one);
         }
 
         public void ClearAll()
@@ -109,11 +137,8 @@ namespace TuanTuanTown.GridBuilding
 
         public bool CanPlaceBuilding(Vector2Int primaryOrigin, Vector2Int primarySize, int ignoreInstanceId, out PlacementFailReason reason)
         {
-            if (!IsPrimaryInBounds(primaryOrigin, primarySize))
-            {
-                reason = PlacementFailReason.OutOfBounds;
-                return false;
-            }
+            reason = GetPrimaryBoundsFailure(primaryOrigin, primarySize);
+            if (reason != PlacementFailReason.None) return false;
 
             Vector2Int subOrigin = primaryOrigin * GridConstants.SubCellsPerPrimary;
             Vector2Int subSize = primarySize * GridConstants.SubCellsPerPrimary;
@@ -122,11 +147,8 @@ namespace TuanTuanTown.GridBuilding
 
         public bool CanPlaceSolidSubRect(Vector2Int subOrigin, Vector2Int subSize, int ignoreInstanceId, out PlacementFailReason reason)
         {
-            if (!IsSubInBounds(subOrigin, subSize))
-            {
-                reason = PlacementFailReason.OutOfBounds;
-                return false;
-            }
+            reason = GetSubBoundsFailure(subOrigin, subSize);
+            if (reason != PlacementFailReason.None) return false;
 
             for (int x = subOrigin.x; x < subOrigin.x + subSize.x; x++)
             {
@@ -151,11 +173,8 @@ namespace TuanTuanTown.GridBuilding
 
         public bool CanPlaceRoad(Vector2Int primaryCell, out PlacementFailReason reason)
         {
-            if (!IsPrimaryInBounds(primaryCell, Vector2Int.one))
-            {
-                reason = PlacementFailReason.OutOfBounds;
-                return false;
-            }
+            reason = GetPrimaryBoundsFailure(primaryCell, Vector2Int.one);
+            if (reason != PlacementFailReason.None) return false;
 
             Vector2Int subOrigin = primaryCell * GridConstants.SubCellsPerPrimary;
             for (int x = subOrigin.x; x < subOrigin.x + GridConstants.SubCellsPerPrimary; x++)
@@ -182,11 +201,8 @@ namespace TuanTuanTown.GridBuilding
                 return CanPlaceSolidSubRect(subOrigin, subSize, ignoreInstanceId, out reason);
             }
 
-            if (!IsSubInBounds(subOrigin, subSize))
-            {
-                reason = PlacementFailReason.OutOfBounds;
-                return false;
-            }
+            reason = GetSubBoundsFailure(subOrigin, subSize);
+            if (reason != PlacementFailReason.None) return false;
 
             for (int x = subOrigin.x; x < subOrigin.x + subSize.x; x++)
             {
