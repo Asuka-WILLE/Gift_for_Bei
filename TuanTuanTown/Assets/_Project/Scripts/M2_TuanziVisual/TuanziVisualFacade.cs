@@ -56,6 +56,12 @@ namespace TuanTuanTown.TuanziVisual
             if (animator == null) animator = GetComponentInChildren<Animator>(true);
         }
 
+        public void SetDisplayName(string newName)
+        {
+            displayName = newName;
+            gameObject.name = $"Tuanzi_{newName}";
+        }
+
         public void ConfigureAppearance(
             string newName,
             TuanziExpressionController.TuanziExpression expression,
@@ -64,8 +70,7 @@ namespace TuanTuanTown.TuanziVisual
             float animPhaseOffset = 0f)
         {
             AutoBindComponents();
-            displayName = newName;
-            gameObject.name = $"Tuanzi_{newName}";
+            SetDisplayName(newName);
 
             if (expressionController != null)
             {

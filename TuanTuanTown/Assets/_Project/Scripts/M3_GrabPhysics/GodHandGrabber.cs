@@ -105,11 +105,18 @@ namespace TuanTuanTown.GrabPhysics
         public void BindEvents()
         {
             EventBus.Subscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
+            EventBus.Subscribe<GameWillRestoreEvent>(OnGameWillRestore);
             var zones = TownZoneServiceRegistry.Current;
             if (zones != null) ApplyZoneBounds(zones.CurrentWorldMin, zones.CurrentWorldMax);
         }
 
-        public void UnbindEvents() => EventBus.Unsubscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
+        public void UnbindEvents()
+        {
+            EventBus.Unsubscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
+            EventBus.Unsubscribe<GameWillRestoreEvent>(OnGameWillRestore);
+        }
+
+        private void OnGameWillRestore(GameWillRestoreEvent evt) => CancelGrab();
 
         private void OnMapBoundsChanged(MapBoundsChangedEvent evt) => ApplyZoneBounds(evt.WorldMin, evt.WorldMax);
 

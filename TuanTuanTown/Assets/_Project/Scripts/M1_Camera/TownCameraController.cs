@@ -10,7 +10,7 @@ namespace TuanTuanTown.Camera
     /// Zero direct dependency on M2_TuanziVisual or gameplay modules (uses M0_Core contracts only).
     /// </summary>
     [DisallowMultipleComponent]
-    public class TownCameraController : MonoBehaviour
+    public class TownCameraController : MonoBehaviour, ITownCameraSaveBridge
     {
         [Header("References")]
         [SerializeField] private UnityEngine.Camera targetCamera;
@@ -121,6 +121,8 @@ namespace TuanTuanTown.Camera
             if (_eventsBound) return;
             EventBus.Subscribe<CameraFollowRequestedEvent>(OnFollowRequested);
             EventBus.Subscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
+            EventBus.Subscribe<GameWillRestoreEvent>(OnGameWillRestore);
+            TownSaveServiceRegistry.RegisterCamera(this);
             _eventsBound = true;
             var zones = TownZoneServiceRegistry.Current;
             if (zones != null) ApplyZoneBounds(zones.CurrentWorldMin, zones.CurrentWorldMax, zones.UnlockedTier);
@@ -131,6 +133,8 @@ namespace TuanTuanTown.Camera
             if (!_eventsBound) return;
             EventBus.Unsubscribe<CameraFollowRequestedEvent>(OnFollowRequested);
             EventBus.Unsubscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
+            EventBus.Unsubscribe<GameWillRestoreEvent>(OnGameWillRestore);
+            TownSaveServiceRegistry.UnregisterCamera(this);
             _eventsBound = false;
         }
 
@@ -407,12 +411,47 @@ namespace TuanTuanTown.Camera
             targetCamera.fieldOfView = _currentFov;
         }
 
-        private float ComputeDioramaPitch(float distance)
+        private void OnGameWillRestore(GameWillRestoreEvent evt)
         {
-            float t = Mathf.InverseLerp(MinDistance, MaxDistance, distance);
-            float basePitch = Mathf.Lerp(ZoomInPitch, ZoomOutPitch, t);
-            return Mathf.Clamp(basePitch + _manualPitchOffset, MinManualPitch, MaxManualPitch);
+            StopFollow();
+            _isGroundDragging = false;
+            _isOrbitDragging = false;
+            _lastLeftClickTime = float.NegativeInfinity;
         }
+
+        public TownCameraSavePose CaptureCameraPose()
+        {
+            EnsureInitialized();
+            return new TownCameraSavePose
+            {
+                hasPose = targetCamera != null,
+                pivot = _currentPivot,
+                distance = _currentDistance,
+                yaw = _currentYaw,
+                pitch = _currentPitch
+            };
+        }
+
+        public void RestoreCameraPose(TownCameraSavePose pose) => ApplySavedPose(pose);
+
+        public void ApplySavedPose(TownCameraSavePose pose)
+        {
+            if (!pose.hasPose) return;
+            StopFollow();
+            _targetPivot = ClampPivot(pose.pivot);
+            _targetDistance = Mathf.Clamp(pose.distance, MinDistance, MaxDistance);
+            _targetYaw = pose.yaw;
+            _targetPitch = Mathf.Clamp(pose.pitch, MinManualPitch, MaxManualPitch);
+            _manualPitchOffset = _targetPitch - ComputeBasePitch(_targetDistance);
+            _targetFov = DioramaFov;
+            SnapImmediate();
+        }
+
+        private float ComputeBasePitch(float distance)
+            => Mathf.Lerp(ZoomInPitch, ZoomOutPitch, Mathf.InverseLerp(MinDistance, MaxDistance, distance));
+
+        private float ComputeDioramaPitch(float distance)
+            => Mathf.Clamp(ComputeBasePitch(distance) + _manualPitchOffset, MinManualPitch, MaxManualPitch);
 
         private Vector3 ClampPivot(Vector3 p)
         {
@@ -522,8 +561,7 @@ namespace TuanTuanTown.Camera
             }
             else
             {
-                float t = Mathf.InverseLerp(MinDistance, MaxDistance, _targetDistance);
-                float basePitch = Mathf.Lerp(ZoomInPitch, ZoomOutPitch, t);
+                float basePitch = ComputeBasePitch(_targetDistance);
                 float desiredPitch = Mathf.Clamp(basePitch + _manualPitchOffset + deltaPitchDegrees, MinManualPitch, MaxManualPitch);
                 _manualPitchOffset = desiredPitch - basePitch;
                 _targetPitch = desiredPitch;

@@ -18,8 +18,13 @@ namespace TuanTuanTown.TuanziAI
     public class TuanziAIController : MonoBehaviour, ISaveable, ITownWorkerInfo
     {
         [Serializable]
-        private class TuanziSavePayload
+        internal sealed class TuanziSavePayload
         {
+            public string persistentId;
+            public int instanceId;
+            public string displayName;
+            public Color bodyTint;
+            public bool hasBodyTint;
             public Vector3 position;
             public float yaw;
             public int professionId;
@@ -30,8 +35,10 @@ namespace TuanTuanTown.TuanziAI
             public string assignedBuildingId;
             public int assignedBuildingInstanceId;
             public int workCyclesCompleted;
+            public float workCycleProgress;
         }
 
+        private static int _lastSavedInstanceId;
         private const float DefaultArrivalDistance = 0.72f;
         private const float RoadSampleRadius = 0.40f;
         private const float RoadBoostQuipCooldown = 4.5f;
@@ -85,6 +92,8 @@ namespace TuanTuanTown.TuanziAI
         private bool _initialized;
         private bool _eventsBound;
         private bool _isRestoringState;
+        private string _persistentId;
+        private int _savedInstanceId;
 
         // Navigation area caching
         private int _roadAreaIndex = DefaultRoadAreaIndex;
@@ -111,7 +120,11 @@ namespace TuanTuanTown.TuanziAI
         public TuanziMoodBubble3D MoodBubble => _moodBubble;
         public NavMeshAgent Agent => _agent;
         public float SimulationSpeedMultiplier { get; set; } = 1f;
-        public string SaveKey => $"M5_Tuanzi_{gameObject.GetInstanceID()}";
+        public string SaveKey => $"M5_Tuanzi_{PersistentId}";
+        public string PersistentId { get { EnsurePersistentIdentity(); return _persistentId; } }
+        public int SavedInstanceId { get { EnsurePersistentIdentity(); return _savedInstanceId; } }
+        public Color BodyTint => _facade?.ExpressionController != null ? _facade.ExpressionController.BodyTint : Color.white;
+        public float WorkCycleProgress => _workCycleProgress;
 
         // ITownWorkerInfo (M0_Core decoupled worker view for M6_EconomyProd / UI)
         public int WorkerId => GetInstanceID();
@@ -769,11 +782,57 @@ namespace TuanTuanTown.TuanziAI
             return false;
         }
 
-        public string CaptureStateJson()
+        public void SetPersistentIdentity(string persistentId, int instanceId, string displayName)
+        {
+            if (!string.IsNullOrEmpty(persistentId)) _persistentId = persistentId;
+            if (instanceId != 0)
+            {
+                _savedInstanceId = instanceId;
+                _lastSavedInstanceId = Mathf.Max(_lastSavedInstanceId, instanceId);
+            }
+            EnsurePersistentIdentity();
+            if (!string.IsNullOrEmpty(displayName))
+            {
+                if (_facade == null) _facade = GetComponent<TuanziVisualFacade>();
+                _facade?.SetDisplayName(displayName);
+            }
+        }
+
+        private void EnsurePersistentIdentity()
+        {
+            if (string.IsNullOrEmpty(_persistentId)) _persistentId = Guid.NewGuid().ToString("N");
+            if (_savedInstanceId == 0) _savedInstanceId = checked(++_lastSavedInstanceId);
+        }
+
+        public string CaptureStateJson() => JsonUtility.ToJson(CaptureSavePayload());
+
+        internal TownTuanziSaveRecord CapturePopulationRecord()
+        {
+            var payload = CaptureSavePayload();
+            // Record the surface position, including when a NavMesh rebuild has shifted it slightly.
+            if (TryFindNearestWalkablePosition(payload.position, BoundsMin, BoundsMax, out Vector3 position, _lastSafePosition))
+                payload.position = position;
+            return new TownTuanziSaveRecord
+            {
+                persistentId = payload.persistentId,
+                instanceId = payload.instanceId,
+                displayName = payload.displayName,
+                bodyTint = payload.bodyTint,
+                hasBodyTint = payload.hasBodyTint,
+                stateJson = JsonUtility.ToJson(payload)
+            };
+        }
+
+        private TuanziSavePayload CaptureSavePayload()
         {
             EnsureInitialized();
-            var payload = new TuanziSavePayload
+            return new TuanziSavePayload
             {
+                persistentId = PersistentId,
+                instanceId = SavedInstanceId,
+                displayName = DisplayName,
+                bodyTint = BodyTint,
+                hasBodyTint = _facade?.ExpressionController != null,
                 position = transform.position,
                 yaw = transform.eulerAngles.y,
                 professionId = (int)CurrentProfession,
@@ -781,35 +840,36 @@ namespace TuanTuanTown.TuanziAI
                 satiety = needs.satiety,
                 stamina = needs.stamina,
                 mood = needs.mood,
-                assignedBuildingId = _assignedBuilding != null ? _assignedBuilding.BuildingId : string.Empty,
-                assignedBuildingInstanceId = _assignedBuilding != null ? _assignedBuilding.InstanceId : 0,
-                workCyclesCompleted = WorkCyclesCompleted
+                assignedBuildingId = TownBuildingRegistry.IsAlive(_assignedBuilding) ? _assignedBuilding.BuildingId : string.Empty,
+                assignedBuildingInstanceId = TownBuildingRegistry.IsAlive(_assignedBuilding) ? _assignedBuilding.InstanceId : 0,
+                workCyclesCompleted = WorkCyclesCompleted,
+                workCycleProgress = _workCycleProgress
             };
-            return JsonUtility.ToJson(payload);
         }
 
         public void RestoreStateJson(string json)
         {
             if (string.IsNullOrEmpty(json)) return;
-            EnsureInitialized();
-
             var payload = JsonUtility.FromJson<TuanziSavePayload>(json);
             if (payload == null) return;
+            RestoreSavePayload(payload);
+        }
 
+        internal void RestoreSavePayload(TuanziSavePayload payload)
+        {
+            EnsureInitialized();
             _isRestoringState = true;
             try
             {
-                TryFindNearestWalkablePosition(payload.position, BoundsMin, BoundsMax, out Vector3 safePos);
+                SetPersistentIdentity(payload.persistentId, payload.instanceId, payload.displayName);
+                if (payload.hasBodyTint) _facade?.ExpressionController?.SetBodyTint(payload.bodyTint);
+                bool onMesh = TryFindNearestWalkablePosition(payload.position, BoundsMin, BoundsMax, out Vector3 safePos);
                 transform.position = safePos;
-                transform.rotation = Quaternion.Euler(0f, payload.yaw, 0f);
                 _lastSafePosition = safePos;
                 _prevFramePos = safePos;
 
-                if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
-                {
-                    _agent.Warp(safePos);
-                    _agent.ResetPath();
-                }
+                if (onMesh && _agent != null && _agent.enabled && _agent.Warp(safePos)) _agent.ResetPath();
+                transform.rotation = Quaternion.Euler(0f, payload.yaw, 0f);
 
                 needs.satiety = payload.satiety;
                 needs.stamina = payload.stamina;
@@ -817,6 +877,7 @@ namespace TuanTuanTown.TuanziAI
                 needs.ClampAll();
 
                 WorkCyclesCompleted = Mathf.Max(0, payload.workCyclesCompleted);
+                _workCycleProgress = Mathf.Max(0f, payload.workCycleProgress);
 
                 TuanziPlantId restoredPlant = Enum.IsDefined(typeof(TuanziPlantId), payload.plantId)
                     ? (TuanziPlantId)payload.plantId
@@ -1654,7 +1715,7 @@ namespace TuanTuanTown.TuanziAI
 
         private void OnTuanziRecovered(TuanziRecoveredEvent e)
         {
-            if (e.TuanziObject != gameObject) return;
+            if (e.FromSaveRestore || e.TuanziObject != gameObject) return;
             EnsureInitialized();
 
             TryFindNearestWalkablePosition(transform.position, BoundsMin, BoundsMax, out Vector3 safePos, _lastSafePosition);

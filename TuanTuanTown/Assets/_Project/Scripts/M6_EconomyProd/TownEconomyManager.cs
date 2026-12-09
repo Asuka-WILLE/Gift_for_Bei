@@ -26,7 +26,7 @@ namespace TuanTuanTown.EconomyProd
     }
 
     [DisallowMultipleComponent]
-    public class TownEconomyManager : MonoBehaviour, IEconomyService, ISaveable
+    public class TownEconomyManager : MonoBehaviour, IEconomyService, ISaveable, ITownEconomySaveInfo
     {
         [Serializable]
         private class BuildingStateSave
@@ -97,7 +97,7 @@ namespace TuanTuanTown.EconomyProd
         public float RallyCooldownRemaining => _rallyCooldownRemaining;
         public int TotalProductionStates => _states.Count;
         public bool AutoStepInUpdate { get => autoStepInUpdate; set => autoStepInUpdate = value; }
-        public string SaveKey => "M6_EconomyProd";
+        public string SaveKey => TownSaveServiceRegistry.EconomyKey;
 
         public bool FreeBuildMode
         {
@@ -207,6 +207,7 @@ namespace TuanTuanTown.EconomyProd
         {
             if (_eventsBound) return;
             _eventsBound = true;
+            TownSaveServiceRegistry.Register(this);
             EventBus.Subscribe<BuildingConstructionCompletedEvent>(OnBuildingConstructionCompleted);
             EventBus.Subscribe<BuildingDemolishedEvent>(OnBuildingDemolished);
             EventBus.Subscribe<BuildingUpgradedEvent>(OnBuildingUpgraded);
@@ -218,6 +219,7 @@ namespace TuanTuanTown.EconomyProd
         {
             if (!_eventsBound) return;
             _eventsBound = false;
+            TownSaveServiceRegistry.Unregister(this);
             EventBus.Unsubscribe<BuildingConstructionCompletedEvent>(OnBuildingConstructionCompleted);
             EventBus.Unsubscribe<BuildingDemolishedEvent>(OnBuildingDemolished);
             EventBus.Unsubscribe<BuildingUpgradedEvent>(OnBuildingUpgraded);

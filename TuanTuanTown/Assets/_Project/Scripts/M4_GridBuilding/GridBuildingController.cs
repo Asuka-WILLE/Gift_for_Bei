@@ -92,7 +92,7 @@ namespace TuanTuanTown.GridBuilding
         public int RoadCount => _roads.Count;
         public int DecorCount => _decorations.Count;
 
-        public string SaveKey => "M4_GridBuilding";
+        public string SaveKey => TownSaveServiceRegistry.GridKey;
 
         private static readonly Vector2Int[] CardinalOffsets =
         {
@@ -117,6 +117,11 @@ namespace TuanTuanTown.GridBuilding
 
         public void EnsureInitialized()
         {
+            if (isActiveAndEnabled && !ReferenceEquals(TownSaveServiceRegistry.GetSaveable(SaveKey), this))
+            {
+                TownSaveServiceRegistry.Register(this);
+                EventBus.Subscribe<GameWillRestoreEvent>(OnGameWillRestore);
+            }
             bool createdGrid = _grid == null;
             if (createdGrid)
             {
@@ -1357,11 +1362,14 @@ namespace TuanTuanTown.GridBuilding
                 TryPaintRoad(new Vector2Int(r.px, r.pz), r.styleId, out _);
             foreach (var b in buildings)
                 TryPlaceBuildingInternal(b.id, b.lv, b.variant, new Vector2Int(b.px, b.pz), b.rot,
-                    b.constructionDuration > 0f, out _, out _, b);
+                    startUnderConstruction: b.constructionDuration > 0f && b.constructionProgress < 1f, out _, out _, b);
             foreach (var d in payload.decorations ?? new List<DecorSaveItem>())
                 TryPlaceDecor(d.id, new Vector2Int(d.sx, d.sz), d.rot, out _, out _);
 
             navMeshManager.ForceRebuildImmediate();
+            if (UsesZones && isActiveAndEnabled) PublishZoneBounds();
         }
+
+        private void OnGameWillRestore(GameWillRestoreEvent evt) => ExitBuildMode();
     }
 }

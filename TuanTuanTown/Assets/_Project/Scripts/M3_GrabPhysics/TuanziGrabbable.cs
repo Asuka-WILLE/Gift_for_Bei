@@ -97,11 +97,24 @@ namespace TuanTuanTown.GrabPhysics
         public void BindEvents()
         {
             EventBus.Subscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
+            EventBus.Subscribe<TuanziRecoveredEvent>(OnTuanziRecovered);
             var zones = TownZoneServiceRegistry.Current;
             if (zones != null) ApplyZoneBounds(zones.CurrentWorldMin, zones.CurrentWorldMax);
         }
 
-        public void UnbindEvents() => EventBus.Unsubscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
+        public void UnbindEvents()
+        {
+            EventBus.Unsubscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
+            EventBus.Unsubscribe<TuanziRecoveredEvent>(OnTuanziRecovered);
+        }
+
+        private void OnTuanziRecovered(TuanziRecoveredEvent evt)
+        {
+            if (!evt.FromSaveRestore || evt.TuanziObject != gameObject) return;
+            AutoBind();
+            ResetMotion(transform.eulerAngles.y);
+            ApplyDeform();
+        }
 
         private void OnMapBoundsChanged(MapBoundsChangedEvent evt) => ApplyZoneBounds(evt.WorldMin, evt.WorldMax);
 
@@ -210,18 +223,9 @@ namespace TuanTuanTown.GrabPhysics
         public void ResetToSpot(Vector3 worldPosition, float yawDegrees)
         {
             AutoBind();
-            _state = GrabState.Grounded;
-            _stateTimer = 0f;
-            _velocity = Vector3.zero;
-            _bounceCount = 0;
-            _adsorbedZone = null;
-            _zoneTriggeredThisFlight = false;
-            _currentSquash = 0f;
-            _currentStretch = 0f;
-
+            ResetMotion(yawDegrees);
             worldPosition.y = 0f;
             transform.position = worldPosition;
-            _baseYaw = yawDegrees;
             transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
 
             if (visualFacade != null)
@@ -233,6 +237,19 @@ namespace TuanTuanTown.GrabPhysics
                 }
                 visualFacade.PlayAnimation(_restAnimState, 0f, 0f);
             }
+        }
+
+        private void ResetMotion(float yawDegrees)
+        {
+            _state = GrabState.Grounded;
+            _stateTimer = 0f;
+            _velocity = Vector3.zero;
+            _bounceCount = 0;
+            _adsorbedZone = null;
+            _zoneTriggeredThisFlight = false;
+            _currentSquash = 0f;
+            _currentStretch = 0f;
+            _baseYaw = yawDegrees;
         }
 
         /// <summary>

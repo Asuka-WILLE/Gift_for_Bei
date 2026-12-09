@@ -68,14 +68,16 @@ namespace TuanTuanTown.Core
         }
     }
 
-    /// <summary>Published by M3_GrabPhysics after dizzy recovery and GetUp finish.</summary>
+    /// <summary>Published when grab physics recovery finishes or a town save recreates a grounded Tuanzi.</summary>
     public readonly struct TuanziRecoveredEvent
     {
         public readonly GameObject TuanziObject;
+        public readonly bool FromSaveRestore;
 
-        public TuanziRecoveredEvent(GameObject tuanziObject)
+        public TuanziRecoveredEvent(GameObject tuanziObject, bool fromSaveRestore = false)
         {
             TuanziObject = tuanziObject;
+            FromSaveRestore = fromSaveRestore;
         }
     }
 

@@ -11,7 +11,7 @@ namespace TuanTuanTown.TuanziAI
     /// construction completion, demolition, and NavMesh updates to assigned TuanziAIController workers.
     /// </summary>
     [DisallowMultipleComponent]
-    public class TownWorkforceCoordinator : MonoBehaviour, IWorkforceService
+    public class TownWorkforceCoordinator : MonoBehaviour, IWorkforceService, ITownPopulationSaveBridge
     {
         private const string DefaultDemolishReason = "咦? 工坊被拆掉啦!";
 
@@ -31,6 +31,10 @@ namespace TuanTuanTown.TuanziAI
         [SerializeField] private Material dropZoneRingMaterial;
         [SerializeField] private Transform dropZonesContainer;
 
+        [Header("Population Persistence")]
+        [SerializeField] private TuanziAIController tuanziPrefab;
+        [SerializeField] private Transform tuanziRoot;
+
         private readonly Dictionary<int, BuildingRecord> _buildingRecords = new Dictionary<int, BuildingRecord>();
         private readonly List<TuanziAIController> _workers = new List<TuanziAIController>();
         private readonly Dictionary<int, ITownBuilding> _lastDemolishedBuildingByWorker = new Dictionary<int, ITownBuilding>();
@@ -44,6 +48,7 @@ namespace TuanTuanTown.TuanziAI
         public IReadOnlyDictionary<int, BuildingRecord> BuildingRecords => _buildingRecords;
         public int DropZoneCount => _buildingRecords.Count;
         public IReadOnlyList<TuanziAIController> Workers => _workers;
+        public int RecruitCounter { get; set; }
 
         private void Awake()
         {
@@ -88,6 +93,7 @@ namespace TuanTuanTown.TuanziAI
             if (_eventsBound) return;
             _eventsBound = true;
             TownWorkforceServiceRegistry.Register(this);
+            TownSaveServiceRegistry.RegisterPopulation(this);
 
             EventBus.Subscribe<BuildingPlacedEvent>(OnBuildingPlaced);
             EventBus.Subscribe<BuildingConstructionCompletedEvent>(OnBuildingConstructionCompleted);
@@ -106,6 +112,7 @@ namespace TuanTuanTown.TuanziAI
             if (!_eventsBound) return;
             _eventsBound = false;
             TownWorkforceServiceRegistry.Unregister(this);
+            TownSaveServiceRegistry.UnregisterPopulation(this);
 
             EventBus.Unsubscribe<BuildingPlacedEvent>(OnBuildingPlaced);
             EventBus.Unsubscribe<BuildingConstructionCompletedEvent>(OnBuildingConstructionCompleted);
@@ -116,6 +123,114 @@ namespace TuanTuanTown.TuanziAI
 
             TownBuildingRegistry.OnRegistered -= OnTownBuildingRegistered;
             TownBuildingRegistry.OnUnregistered -= OnTownBuildingUnregistered;
+        }
+
+        public void ConfigurePopulationPersistence(TuanziAIController prefab, Transform root)
+        {
+            tuanziPrefab = prefab;
+            tuanziRoot = root;
+        }
+
+        public void CapturePopulation(List<TownTuanziSaveRecord> destination)
+        {
+            RefreshActiveWorkersList();
+            foreach (var worker in _workers)
+            {
+                if (worker.gameObject.activeInHierarchy) destination.Add(worker.CapturePopulationRecord());
+            }
+        }
+
+        public bool CanRestorePopulation(int expectedCount, out string reason)
+        {
+            reason = null;
+            var root = tuanziRoot != null ? tuanziRoot : transform;
+            if (expectedCount > 0 && (tuanziPrefab == null || tuanziPrefab.gameObject.scene.IsValid()))
+                reason = "尚未配置团子预制体资源。";
+            else if (!root.gameObject.activeInHierarchy || root.GetComponentInParent<TuanziAIController>(true) != null)
+                reason = "团子容器必须处于启用状态且不能位于团子对象下。";
+            return reason == null;
+        }
+
+        public void ClearAllPopulationImmediate()
+        {
+            var sceneWorkers = new HashSet<TuanziAIController>(FindObjectsOfType<TuanziAIController>(true));
+            sceneWorkers.UnionWith(_workers);
+            foreach (var worker in sceneWorkers)
+            {
+                if (worker == null) continue;
+                // Remove subscriptions and work slots before any building demolition can publish.
+                worker.gameObject.SetActive(false);
+                worker.UnbindEvents();
+                UnregisterWorker(worker);
+                DestroyImmediate(worker.gameObject);
+            }
+            _workers.Clear();
+            _lastDemolishedBuildingByWorker.Clear();
+            _lastWorkerRefreshTime = float.NegativeInfinity;
+        }
+
+        public bool TryRestorePopulation(IReadOnlyList<TownTuanziSaveRecord> records, int recruitCounter, float simSpeed, out string error)
+        {
+            if (!CanRestorePopulation(records.Count, out error)) return false;
+            SyncAllBuildingsFromRegistry();
+            var parent = tuanziRoot != null ? tuanziRoot : transform;
+            var spawned = new List<TuanziAIController>(records.Count);
+            Vector2 min = tuanziPrefab != null ? tuanziPrefab.BoundsMin : Vector2.zero;
+            Vector2 max = tuanziPrefab != null ? tuanziPrefab.BoundsMax : Vector2.zero;
+            var zones = TownZoneServiceRegistry.Current;
+            if (zones != null)
+            {
+                Vector2 inset = Vector2.Min(Vector2.one * 0.6f, (zones.CurrentWorldMax - zones.CurrentWorldMin) * 0.5f);
+                min = zones.CurrentWorldMin + inset;
+                max = zones.CurrentWorldMax - inset;
+            }
+            try
+            {
+                foreach (var record in records)
+                {
+                    var payload = JsonUtility.FromJson<TuanziAIController.TuanziSavePayload>(record.stateJson);
+                    if (payload == null) throw new InvalidOperationException($"团子「{record.displayName}」缺少状态。");
+                    if (payload.assignedBuildingInstanceId != 0 &&
+                        (!_buildingRecords.TryGetValue(payload.assignedBuildingInstanceId, out var workplace) ||
+                         workplace.BuildingId != payload.assignedBuildingId))
+                        throw new InvalidOperationException($"团子「{record.displayName}」的岗位建筑不存在。");
+
+                    if (!TuanziAIController.TryFindNearestWalkablePosition(payload.position, min, max, out var position))
+                        throw new InvalidOperationException($"团子「{record.displayName}」附近没有可行走区域。");
+
+                    var worker = Instantiate(tuanziPrefab, position, Quaternion.Euler(0f, payload.yaw, 0f), parent);
+                    spawned.Add(worker);
+                    worker.SimulationSpeedMultiplier = simSpeed;
+                    worker.EnsureInitialized(professionCatalog, needsConfig, this);
+                    worker.gameObject.SetActive(true);
+                    RegisterWorker(worker);
+
+                    payload.position = position;
+                    payload.persistentId = record.persistentId;
+                    payload.instanceId = record.instanceId;
+                    payload.displayName = record.displayName;
+                    if (record.hasBodyTint)
+                    {
+                        payload.bodyTint = record.bodyTint;
+                        payload.hasBodyTint = true;
+                    }
+                    worker.RestoreSavePayload(payload);
+                    EventBus.Publish(new TuanziRecoveredEvent(worker.gameObject, fromSaveRestore: true));
+                }
+                RecruitCounter = recruitCounter;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                foreach (var worker in spawned)
+                {
+                    UnregisterWorker(worker);
+                    worker.UnbindEvents();
+                    DestroyImmediate(worker.gameObject);
+                }
+                error = ex.Message;
+                return false;
+            }
         }
 
         /// <summary>Registers a TuanziAIController with the coordinator if not already tracked.</summary>
@@ -745,7 +860,7 @@ namespace TuanTuanTown.TuanziAI
             var zones = dropZonesContainer.GetComponentsInChildren<BuildingDropZone>(true);
             for (int i = 0; i < zones.Length; i++)
             {
-                if (zones[i] != null && zones[i].BuildingInstanceId == buildingInstanceId)
+                if (zones[i] != null && zones[i].gameObject.activeInHierarchy && zones[i].BuildingInstanceId == buildingInstanceId)
                 {
                     return zones[i];
                 }
@@ -793,6 +908,7 @@ namespace TuanTuanTown.TuanziAI
             {
                 record.DropZone.ClearWorkSlots();
                 GrabDropZoneRegistry.Unregister(record.DropZone);
+                record.DropZone.gameObject.SetActive(false);
                 TuanziAIInternalUtil.DestroySafe(record.DropZone.gameObject);
                 record.DropZone = null;
             }

@@ -32,6 +32,7 @@ namespace TuanTuanTown.Editor
             {
                 VerifyS7();
                 VerifyS7ZoneUnlockFromBatchMode();
+                VerifyS7SaveLoadFromBatchMode();
             }
             finally
             {

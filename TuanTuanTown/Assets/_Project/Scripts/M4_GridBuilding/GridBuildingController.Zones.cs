@@ -31,8 +31,15 @@ namespace TuanTuanTown.GridBuilding
             if (UsesZones && TownZoneServiceRegistry.Current != this) PublishZoneBounds();
         }
 
-        private void OnDisable() => TownZoneServiceRegistry.Unregister(this);
-        private void OnDestroy() => TownZoneServiceRegistry.Unregister(this);
+        private void OnDisable() => UnregisterServices();
+        private void OnDestroy() => UnregisterServices();
+
+        private void UnregisterServices()
+        {
+            TownZoneServiceRegistry.Unregister(this);
+            TownSaveServiceRegistry.Unregister(this);
+            EventBus.Unsubscribe<GameWillRestoreEvent>(OnGameWillRestore);
+        }
 
         public string GetZoneDisplayName(int tier)
         {
@@ -95,7 +102,7 @@ namespace TuanTuanTown.GridBuilding
 
             ApplyZoneRect(tier);
             SyncZoneBoundaries();
-            if (isActiveAndEnabled) PublishZoneBounds();
+            if (isActiveAndEnabled && !_isRestoringState) PublishZoneBounds();
             if (rebuildNavMesh) navMeshManager.ForceRebuildImmediate();
         }
 
