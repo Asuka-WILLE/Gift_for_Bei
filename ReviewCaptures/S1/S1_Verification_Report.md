@@ -1,5 +1,5 @@
 ﻿# S1 Automated Verification Report
-- Timestamp: 2026-12-09 19:36:43
+- Timestamp: 2026-12-10 06:04:03
 - Engine: 2022.3.61t15 | Graphics: NVIDIA GeForce RTX 5070 Ti Laptop GPU (Direct3D11)
 
 - [PASS] **9 Module .asmdef Skeletons**: Found 9/9 module assemblies
@@ -18,6 +18,6 @@
 - [PASS] **Camera Middle-Mouse Angle & Clamp (18..65 deg)**: MinClamp=18.0 deg, MaxClamp=65.0 deg, Yaw=35.0 deg, Reset=35.0 deg
 - [PASS] **Camera Boundary Clamping**: ClampedPivot=(14.00, 0.00, -14.00)
 - [PASS] **Camera Double-Click Follow Mode**: Entered=True, Exited=True
-- [PASS] **100-Tuanzi URP Render Benchmark (>= 60 FPS)**: 100 Tuanzis @ 1280x720 MSAA4x = 566.3 FPS (1.77 ms/frame)
+- [PASS] **100-Tuanzi URP Render Benchmark (>= 60 FPS)**: 100 Tuanzis @ 1280x720 MSAA4x = 474.7 FPS (2.11 ms/frame)
 
 ## Overall Result: ALL CHECKS PASSED

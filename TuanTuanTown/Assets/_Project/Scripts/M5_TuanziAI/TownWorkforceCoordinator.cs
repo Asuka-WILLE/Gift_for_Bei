@@ -11,7 +11,7 @@ namespace TuanTuanTown.TuanziAI
     /// construction completion, demolition, and NavMesh updates to assigned TuanziAIController workers.
     /// </summary>
     [DisallowMultipleComponent]
-    public class TownWorkforceCoordinator : MonoBehaviour, IWorkforceService, ITownPopulationSaveBridge
+    public class TownWorkforceCoordinator : MonoBehaviour, IWorkforceService, ITownPopulationSaveBridge, ITownPopulationSaveValidator
     {
         private const string DefaultDemolishReason = "咦? 工坊被拆掉啦!";
 
@@ -138,6 +138,92 @@ namespace TuanTuanTown.TuanziAI
             {
                 if (worker != null && !worker.IsTemporaryVisitor && worker.gameObject.activeInHierarchy)
                     destination.Add(worker.CapturePopulationRecord());
+            }
+        }
+
+        [Serializable]
+        private sealed class GridBuildingsEnvelopeView
+        {
+            public List<GridBuildingRefItem> buildings = new List<GridBuildingRefItem>();
+        }
+
+        [Serializable]
+        private sealed class GridBuildingRefItem
+        {
+            public string id;
+            public int instanceId;
+        }
+
+        public void ValidatePopulationRecords(IReadOnlyList<TownTuanziSaveRecord> records, string gridStateJson)
+        {
+            if (records == null || records.Count == 0) return;
+
+            Dictionary<int, string> plannedBuildings = null;
+            if (!string.IsNullOrEmpty(gridStateJson))
+            {
+                try
+                {
+                    var gridView = JsonUtility.FromJson<GridBuildingsEnvelopeView>(gridStateJson);
+                    plannedBuildings = new Dictionary<int, string>();
+                    if (gridView != null && gridView.buildings != null)
+                    {
+                        for (int i = 0; i < gridView.buildings.Count; i++)
+                        {
+                            var b = gridView.buildings[i];
+                            if (b != null && b.instanceId > 0)
+                            {
+                                plannedBuildings[b.instanceId] = b.id;
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    throw new InvalidOperationException($"无法校验团子岗位建筑列表: {ex.Message}", ex);
+                }
+            }
+
+            for (int i = 0; i < records.Count; i++)
+            {
+                var record = records[i];
+                if (record == null || string.IsNullOrEmpty(record.stateJson))
+                    throw new InvalidOperationException($"团子记录 #{i} 缺少状态数据。");
+
+                TuanziAIController.TuanziSavePayload payload;
+                try
+                {
+                    payload = JsonUtility.FromJson<TuanziAIController.TuanziSavePayload>(record.stateJson);
+                }
+                catch (Exception ex)
+                {
+                    throw new InvalidOperationException($"团子「{record.displayName}」状态 JSON 无效: {ex.Message}", ex);
+                }
+
+                if (payload == null)
+                    throw new InvalidOperationException($"团子「{record.displayName}」缺少状态。");
+
+                if (float.IsNaN(payload.position.x) || float.IsNaN(payload.position.y) || float.IsNaN(payload.position.z) ||
+                    float.IsInfinity(payload.position.x) || float.IsInfinity(payload.position.y) || float.IsInfinity(payload.position.z) ||
+                    float.IsNaN(payload.yaw) || float.IsInfinity(payload.yaw))
+                    throw new InvalidOperationException($"团子「{record.displayName}」坐标或朝向无效。");
+
+                if (payload.assignedBuildingInstanceId != 0)
+                {
+                    bool matched;
+                    if (plannedBuildings != null)
+                    {
+                        matched = plannedBuildings.TryGetValue(payload.assignedBuildingInstanceId, out var bId) &&
+                                  string.Equals(bId, payload.assignedBuildingId, StringComparison.Ordinal);
+                    }
+                    else
+                    {
+                        matched = _buildingRecords.TryGetValue(payload.assignedBuildingInstanceId, out var workplace) &&
+                                  string.Equals(workplace.BuildingId, payload.assignedBuildingId, StringComparison.Ordinal);
+                    }
+
+                    if (!matched)
+                        throw new InvalidOperationException($"团子「{record.displayName}」的岗位建筑不存在或类型不匹配 ({payload.assignedBuildingId}#{payload.assignedBuildingInstanceId})。");
+                }
             }
         }
 

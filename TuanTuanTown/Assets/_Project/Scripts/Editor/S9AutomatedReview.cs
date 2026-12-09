@@ -184,9 +184,9 @@ namespace TuanTuanTown.Editor
                 S9SandboxSetup.TestScenePath, S9SandboxSetup.TownScenePath
             };
             var scenes = EditorBuildSettings.scenes;
-            Require(scenes.Length == 12 && scenes.All(s => s.enabled) && scenes.Select(s => s.path).SequenceEqual(expected),
+            Require(scenes.Length >= 12 && scenes.Take(12).All(s => s.enabled) && scenes.Take(12).Select(s => s.path).SequenceEqual(expected),
                 $"Build Settings 场景列表异常，当前数量 {scenes.Length}");
-            return "12 个启用场景，既有前 10 项（S1~S8）顺序完整保留，末尾追加 Test_S9_WonderAndPack3 与 Town_S9。";
+            return $"{scenes.Length} 个启用场景，既有前 12 项（S1~S9）顺序完整保留。";
         }
 
         private static string VerifyPack3CatalogAndMaterials()

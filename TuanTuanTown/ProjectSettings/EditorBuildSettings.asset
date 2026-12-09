@@ -41,6 +41,12 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Project/Scenes/Town_S9.unity
     guid: 826e95c660489df42b1980d4efaf057a
+  - enabled: 1
+    path: Assets/_Project/Scenes/MainMenu.unity
+    guid: a14f67e0e7fb659488d999168338e5d7
+  - enabled: 1
+    path: Assets/_Project/Scenes/Town_Release.unity
+    guid: 48a699c90f5dfbe458ff93bf297e8576
   m_BuildProfiles: []
   m_configObjects: {}
   m_SlimFeaturesWeixinMiniGame:

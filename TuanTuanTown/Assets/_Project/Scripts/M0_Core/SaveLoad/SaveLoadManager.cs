@@ -79,9 +79,13 @@ namespace TuanTuanTown.Core
             var economyInfo = economy as ITownEconomySaveInfo;
             var worldLoop = TownSaveServiceRegistry.GetSaveable(TownSaveServiceRegistry.WorldLoopKey);
             var wonder = TownSaveServiceRegistry.GetSaveable(TownSaveServiceRegistry.WonderKey);
+            var polish = TownSaveServiceRegistry.GetSaveable(TownSaveServiceRegistry.PolishKey);
             string worldLoopJson = worldLoop != null ? worldLoop.CaptureStateJson() : null;
             string wonderJson = (worldLoop != null && wonder != null) ? wonder.CaptureStateJson() : null;
-            int version = (worldLoop != null && wonder != null) ? 3 : (worldLoop != null ? 2 : 1);
+            string polishJson = (worldLoop != null && wonder != null && polish != null) ? polish.CaptureStateJson() : null;
+            int version = (worldLoop != null && wonder != null && polish != null) ? 4
+                : (worldLoop != null && wonder != null) ? 3
+                : (worldLoop != null ? 2 : 1);
             var envelope = new TownSaveEnvelope
             {
                 saveVersion = version,
@@ -93,6 +97,7 @@ namespace TuanTuanTown.Core
                 economyStateJson = economy.CaptureStateJson(),
                 worldLoopStateJson = worldLoopJson,
                 wonderStateJson = wonderJson,
+                polishStateJson = polishJson,
                 starLevel = economyInfo?.CurrentStarLevel ?? 1,
                 unlockedZoneTier = TownZoneServiceRegistry.Current?.UnlockedTier ?? 1,
                 buildingCount = TownBuildingRegistry.Buildings.Count,
@@ -116,7 +121,7 @@ namespace TuanTuanTown.Core
             _operationInProgress = true;
             bool restoreStarted = false;
             TownSaveEnvelope rollback = null;
-            ISaveable grid = null, economy = null, worldLoop = null, wonder = null;
+            ISaveable grid = null, economy = null, worldLoop = null, wonder = null, polish = null;
             ITownPopulationSaveBridge population = null;
             try
             {
@@ -124,6 +129,7 @@ namespace TuanTuanTown.Core
                 if (!TryGetParticipants(out grid, out economy, out population, out message)) return false;
                 worldLoop = TownSaveServiceRegistry.GetSaveable(TownSaveServiceRegistry.WorldLoopKey);
                 wonder = TownSaveServiceRegistry.GetSaveable(TownSaveServiceRegistry.WonderKey);
+                polish = TownSaveServiceRegistry.GetSaveable(TownSaveServiceRegistry.PolishKey);
                 if (envelope.saveVersion >= 2 && worldLoop == null)
                 {
                     message = "此存档包含世界循环数据，当前场景不支持读取 v2 存档。";
@@ -134,20 +140,29 @@ namespace TuanTuanTown.Core
                     message = "此存档包含奇观与终局数据，当前场景不支持读取 v3 存档。";
                     return false;
                 }
+                if (envelope.saveVersion >= 4 && polish == null)
+                {
+                    message = "此存档包含图鉴与成就数据，当前场景不支持读取 v4 存档。";
+                    return false;
+                }
                 if (!population.CanRestorePopulation(envelope.populationCount, out string reason))
                 {
                     message = $"无法还原人口：{reason}";
                     return false;
                 }
 
-                // P0-02: Pre-validate all participating saveables BEFORE mutating any live scene state
-                // so invalid payloads (e.g., bad wonderStage/enum/JSON) never disrupt running celebrations or soaking slots.
+                // Pre-validate all participating saveables AND population cross-references BEFORE mutating any live scene state
+                // so invalid payloads (e.g., bad wonderStage/decor/workplace/enum/JSON) never disrupt running celebrations or soaking slots.
                 if (grid is ISaveableValidator gridValidator) gridValidator.ValidateStateJson(envelope.gridStateJson);
+                if (population is ITownPopulationSaveValidator popValidator)
+                    popValidator.ValidatePopulationRecords(envelope.tuanzis, envelope.gridStateJson);
                 if (economy is ISaveableValidator econValidator) econValidator.ValidateStateJson(envelope.economyStateJson);
                 if (worldLoop is ISaveableValidator wlValidator && envelope.saveVersion >= 2)
                     wlValidator.ValidateStateJson(envelope.worldLoopStateJson);
                 if (wonder is ISaveableValidator wonderValidator && envelope.saveVersion >= 3)
                     wonderValidator.ValidateStateJson(envelope.wonderStateJson);
+                if (polish is ISaveableValidator polishValidator && envelope.saveVersion >= 4)
+                    polishValidator.ValidateStateJson(envelope.polishStateJson);
 
                 // Capture a full in-memory rollback snapshot before mutating any live scene state.
                 rollback = Capture(slotKey, "rollback");
@@ -169,6 +184,11 @@ namespace TuanTuanTown.Core
                     // Strictly honor saveVersion: v1/v2 ignore any unhashed wonderStateJson and reset cleanly.
                     wonder.RestoreStateJson(envelope.saveVersion >= 3 ? envelope.wonderStateJson : null);
                 }
+                if (polish != null)
+                {
+                    // Strictly honor saveVersion: v1/v2/v3 ignore any unhashed polishStateJson and reset cleanly.
+                    polish.RestoreStateJson(envelope.saveVersion >= 4 ? envelope.polishStateJson : null);
+                }
                 TownSaveServiceRegistry.Camera?.RestoreCameraPose(envelope.cameraPose);
                 if (economy is ITownEconomySaveInfo economyInfo) economyInfo.SimulationSpeedMultiplier = envelope.simSpeed;
                 _sessionStart = Time.realtimeSinceStartup;
@@ -183,7 +203,7 @@ namespace TuanTuanTown.Core
                 message = $"读档失败：{ex.Message}";
                 if (restoreStarted)
                 {
-                    TryRollback(rollback, grid, economy, population, worldLoop, wonder);
+                    TryRollback(rollback, grid, economy, population, worldLoop, wonder, polish);
                     EventBus.Publish(new GameRestoredEvent(slotKey, false, message));
                 }
                 return false;
@@ -197,7 +217,8 @@ namespace TuanTuanTown.Core
             ISaveable economy,
             ITownPopulationSaveBridge population,
             ISaveable worldLoop,
-            ISaveable wonder)
+            ISaveable wonder,
+            ISaveable polish)
         {
             if (rollback == null || grid == null || economy == null || population == null) return;
             try
@@ -217,6 +238,10 @@ namespace TuanTuanTown.Core
                 if (wonder != null)
                 {
                     wonder.RestoreStateJson(rollback.saveVersion >= 3 ? rollback.wonderStateJson : null);
+                }
+                if (polish != null)
+                {
+                    polish.RestoreStateJson(rollback.saveVersion >= 4 ? rollback.polishStateJson : null);
                 }
                 TownSaveServiceRegistry.Camera?.RestoreCameraPose(rollback.cameraPose);
                 if (economy is ITownEconomySaveInfo economyInfo) economyInfo.SimulationSpeedMultiplier = rollback.simSpeed;

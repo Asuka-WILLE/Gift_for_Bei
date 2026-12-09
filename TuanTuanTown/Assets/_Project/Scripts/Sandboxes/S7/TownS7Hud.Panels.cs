@@ -111,6 +111,7 @@ namespace TuanTuanTown.Sandbox.S7
                 if (open) RefreshSlots();
             }
 
+            if (open) EventBus.Publish(new HudPanelOpenedEvent(panel.ToString()));
             Refresh();
         }
 
@@ -399,8 +400,15 @@ namespace TuanTuanTown.Sandbox.S7
             _systemMenu.gameObject.SetActive(false);
         }
 
+        public Action OnGearClickedOverride;
+
         private void ToggleSystemMenu()
         {
+            if (OnGearClickedOverride != null)
+            {
+                OnGearClickedOverride.Invoke();
+                return;
+            }
             if (_systemMenu == null) return;
             bool open = !_systemMenu.gameObject.activeSelf;
             if (open)

@@ -1,4 +1,5 @@
 using System;
+using TuanTuanTown.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -169,7 +170,11 @@ namespace TuanTuanTown.UIAudioPolish
                 button.transition = Selectable.Transition.ColorTint;
             }
 
-            if (onClick != null) button.onClick.AddListener(() => onClick());
+            if (onClick != null) button.onClick.AddListener(() =>
+            {
+                EventBus.Publish(new UiButtonClickAudioEvent());
+                onClick();
+            });
             SetButtonTint(button, tint);
             return button;
         }

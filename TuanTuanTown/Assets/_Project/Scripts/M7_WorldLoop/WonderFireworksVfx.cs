@@ -210,6 +210,7 @@ namespace TuanTuanTown.WorldLoop
                 SecondaryColor = secondary,
                 TrailTimer = 0f
             });
+            EventBus.Publish(new FireworkLaunchAudioEvent(launchPos));
         }
 
         private void StepRockets(float dt)
@@ -247,6 +248,7 @@ namespace TuanTuanTown.WorldLoop
         private void SpawnBurst(Vector3 center, Color primary, Color secondary)
         {
             TotalBurstsLaunched++;
+            EventBus.Publish(new FireworkBurstAudioEvent(center));
             // Radiant central starburst flash core
             if (_sparks.Count < 380)
             {

@@ -26,7 +26,7 @@ GraphicsSettings:
     m_Mode: 1
     m_Shader: {fileID: 102, guid: 0000000000000000f000000000000000, type: 0}
   m_VideoShadersIncludeMode: 2
-  m_LengthOfAlwaysIncludedShadersInInspector: 6
+  m_LengthOfAlwaysIncludedShadersInInspector: 18
   m_AlwaysIncludedShaders:
   - {fileID: 7, guid: 0000000000000000f000000000000000, type: 0}
   - {fileID: 15104, guid: 0000000000000000f000000000000000, type: 0}
@@ -34,6 +34,18 @@ GraphicsSettings:
   - {fileID: 15106, guid: 0000000000000000f000000000000000, type: 0}
   - {fileID: 10753, guid: 0000000000000000f000000000000000, type: 0}
   - {fileID: 10770, guid: 0000000000000000f000000000000000, type: 0}
+  - {fileID: 4800000, guid: 7625cc250ab41594590c0e3d5f36acc0, type: 3}
+  - {fileID: 4800000, guid: 4bb2cfb21a458c84db8a247d2da06c48, type: 3}
+  - {fileID: 4800000, guid: 198679e36b9264f46b461e7b134c1a7f, type: 3}
+  - {fileID: 4800000, guid: e5f7c16d2a5f6344da8c02cb6067d415, type: 3}
+  - {fileID: 4800000, guid: f656a94b6de8a3f4d88306c29de22395, type: 3}
+  - {fileID: 4800000, guid: c2e8f4472ff5b87449ac9286440cdb53, type: 3}
+  - {fileID: 4800000, guid: 8174bd0046a4c8d48aa21fdc9448b1ff, type: 3}
+  - {fileID: 4800000, guid: 4f9b3c4bd08ad964ab788e01cf389dbd, type: 3}
+  - {fileID: 4800000, guid: e6e32134f070c584997e1e6f1582284a, type: 3}
+  - {fileID: 4800000, guid: 288bfa59291d5494fa86db159d941f40, type: 3}
+  - {fileID: 4800000, guid: cebee831354db5044b62cb3f49f9c7a6, type: 3}
+  - {fileID: 10755, guid: 0000000000000000f000000000000000, type: 0}
   m_PreloadedShaders: []
   m_PreloadShadersBatchTimeLimit: -1
   m_SpritesDefaultMaterial: {fileID: 10754, guid: 0000000000000000f000000000000000, type: 0}

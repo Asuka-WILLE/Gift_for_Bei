@@ -66,6 +66,7 @@ namespace TuanTuanTown.Sandbox.S7
         }
 
         protected virtual TownSaveStorage CreateStorage() => new TownSaveStorage(Path.Combine(Application.persistentDataPath, "S7", "Saves"));
+        protected void SetStorageOverride(TownSaveStorage storage) { if (storage != null) _storage = storage; }
 
         public void SetUiIconSet(CozyUiIconSetSO icons) => uiIcons = icons;
 
@@ -75,10 +76,18 @@ namespace TuanTuanTown.Sandbox.S7
         protected void OnDisable() => EventBus.Unsubscribe<GameRestoredEvent>(OnGameRestored);
         protected virtual void OnDestroy() => EventBus.Unsubscribe<GameRestoredEvent>(OnGameRestored);
 
-        protected void Update()
+        protected virtual bool HandleHKeyAsCameraReset => true;
+        protected virtual bool AllowDebugOverlayHotkey => true;
+        protected virtual bool BlockShortcutsForTextInput => false;
+
+        protected virtual void Update()
         {
-            if (Input.GetKeyDown(KeyCode.F1) || Input.GetKeyDown(KeyCode.BackQuote)) _hud?.ToggleDebugOverlay();
-            if (Input.GetKeyDown(KeyCode.H)) ResetCamera();
+            if (!BlockShortcutsForTextInput)
+            {
+                if (AllowDebugOverlayHotkey && (Input.GetKeyDown(KeyCode.F1) || Input.GetKeyDown(KeyCode.BackQuote)))
+                    _hud?.ToggleDebugOverlay();
+                if (HandleHKeyAsCameraReset && Input.GetKeyDown(KeyCode.H)) ResetCamera();
+            }
             UpdateGrabInput();
         }
 
@@ -163,7 +172,7 @@ namespace TuanTuanTown.Sandbox.S7
         public void BeginDemolish() { gridBuilding.EnterDemolishMode(); UpdateGrabInput(); }
         public void EnterGrabMode() { gridBuilding.ExitBuildMode(); UpdateGrabInput(); }
 
-        private void UpdateGrabInput()
+        protected virtual void UpdateGrabInput()
         {
             bool allow = gridBuilding.CurrentMode == BuildToolMode.None;
             godHand.InputEnabled = allow;
