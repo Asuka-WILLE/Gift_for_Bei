@@ -138,6 +138,67 @@ namespace TuanTuanTown.Core
         }
     }
 
+    public readonly struct StarLevelChangedEvent
+    {
+        public readonly int OldStar;
+        public readonly int NewStar;
+
+        public StarLevelChangedEvent(int oldStar, int newStar)
+        {
+            OldStar = oldStar;
+            NewStar = newStar;
+        }
+    }
+
+    public readonly struct StoreSaleCompletedEvent
+    {
+        public readonly GameObject StoreObject;
+        public readonly string BuildingId;
+        public readonly TownResourceType SoldResource;
+        public readonly int SoldAmount;
+        public readonly int GoldEarned;
+        public readonly int HeartEarned;
+
+        public StoreSaleCompletedEvent(GameObject storeObject, string buildingId, TownResourceType soldResource,
+            int soldAmount, int goldEarned, int heartEarned)
+        {
+            StoreObject = storeObject;
+            BuildingId = buildingId;
+            SoldResource = soldResource;
+            SoldAmount = soldAmount;
+            GoldEarned = goldEarned;
+            HeartEarned = heartEarned;
+        }
+    }
+
+    public readonly struct CaravanOrdersUpdatedEvent
+    {
+        public readonly int ActiveOrderCount;
+        public readonly string Reason;
+
+        public CaravanOrdersUpdatedEvent(int activeOrderCount, string reason)
+        {
+            ActiveOrderCount = activeOrderCount;
+            Reason = reason;
+        }
+    }
+
+    public readonly struct CaravanOrderFulfilledEvent
+    {
+        public readonly string OrderId;
+        public readonly string OrderTitle;
+        public readonly int GoldReward;
+        public readonly int HeartReward;
+
+        public CaravanOrderFulfilledEvent(string orderId, string orderTitle, int goldReward, int heartReward)
+        {
+            OrderId = orderId;
+            OrderTitle = orderTitle;
+            GoldReward = goldReward;
+            HeartReward = heartReward;
+        }
+    }
+
     /// <summary>Published by M6_EconomyProd when the star-level milestone goal progress changes.</summary>
     public readonly struct MilestoneGoalUpdatedEvent
     {

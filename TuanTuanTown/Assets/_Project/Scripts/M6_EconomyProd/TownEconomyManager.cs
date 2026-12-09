@@ -13,10 +13,18 @@ namespace TuanTuanTown.EconomyProd
         public bool Done;
     }
 
-    /// <summary>
-    /// M6_EconomyProd orchestrator (references ONLY M0_Core): warehouse, production chain, build/upgrade/demolish
-    /// cost gating, bread consumption, population cap, recruit cost, 1-star goals, dual-track panel bridge and ISaveable.
-    /// </summary>
+    public sealed class OverviewBuildingRow
+    {
+        public ITownBuilding Building;
+        public string DisplayName;
+        public int Level;
+        public int AssignedWorkerCount;
+        public int ActiveWorkerCount;
+        public int MaxWorkers;
+        public float EfficiencyMultiplier;
+        public string StatusText;
+    }
+
     [DisallowMultipleComponent]
     public class TownEconomyManager : MonoBehaviour, IEconomyService, ISaveable
     {
@@ -39,6 +47,11 @@ namespace TuanTuanTown.EconomyProd
             public int mealsConsumed;
             public int fallbackRations;
             public float rallyCooldown;
+            public int currentStarLevel;
+            public int completedCaravanOrders;
+            public float caravanRefreshCooldown;
+            public int nextCaravanTemplate;
+            public List<CaravanOrderEntry> activeCaravanOrders;
             public List<BuildingStateSave> buildings = new List<BuildingStateSave>();
         }
 
@@ -48,6 +61,7 @@ namespace TuanTuanTown.EconomyProd
         [SerializeField] private bool freeBuildMode;
 
         private readonly ResourceInventory _inventory = new ResourceInventory();
+        private readonly CaravanOrderManager _caravan = new CaravanOrderManager();
         private readonly Dictionary<int, BuildingProductionState> _states = new Dictionary<int, BuildingProductionState>();
         private readonly List<BuildingStateSave> _pendingStates = new List<BuildingStateSave>();
         private readonly List<ITownWorkerInfo> _scratchWorkers = new List<ITownWorkerInfo>(8);
@@ -60,11 +74,23 @@ namespace TuanTuanTown.EconomyProd
         private int _lastPopulation = -1;
         private int _lastPopulationCap = -1;
         private int _lastGoalsDone = -1;
+        private int _lastGoalStar;
         private float _rallyCooldownRemaining;
         private int _manualPopulation;
 
         public EconomyConfigSO Config => config;
         public ResourceInventory Inventory => _inventory;
+        public bool MultiStarProgressionEnabled
+        {
+            get
+            {
+                EnsureInitialized();
+                return config.enableMultiStarProgression;
+            }
+        }
+        public int CurrentStarLevel { get; private set; } = 1;
+        public int TotalOrdersCompleted => _caravan.TotalOrdersCompleted;
+        public float CaravanRefreshCooldownRemaining => _caravan.RefreshCooldownRemaining;
         public int TotalMealsConsumed { get; private set; }
         public int TotalFallbackRations { get; private set; }
         public float SimulationSpeedMultiplier { get; set; } = 1f;
@@ -149,11 +175,11 @@ namespace TuanTuanTown.EconomyProd
 
         public void SetConfig(EconomyConfigSO newConfig, bool resetInventory = true)
         {
+            var previousInventory = resetInventory ? null : _inventory.CaptureSnapshot();
             config = newConfig;
             _initialized = false;
             EnsureInitialized();
-            if (!resetInventory) return;
-            _inventory.ResetFromConfig(config);
+            if (previousInventory != null) _inventory.RestoreSnapshot(previousInventory);
         }
 
         public void EnsureInitialized()
@@ -169,7 +195,12 @@ namespace TuanTuanTown.EconomyProd
             }
 
             _inventory.ResetFromConfig(config);
+            CurrentStarLevel = 1;
+            _lastGoalsDone = -1;
+            RefreshWarehouseCapacity();
             TownEconomyServiceRegistry.Register(this);
+            _caravan.Restore(CurrentStarLevel, 0, 0f, 0, null, config.enableMultiStarProgression);
+            if (config.enableMultiStarProgression) _caravan.PublishUpdated("商队订单已就绪");
         }
 
         public void BindEvents()
@@ -178,6 +209,9 @@ namespace TuanTuanTown.EconomyProd
             _eventsBound = true;
             EventBus.Subscribe<BuildingConstructionCompletedEvent>(OnBuildingConstructionCompleted);
             EventBus.Subscribe<BuildingDemolishedEvent>(OnBuildingDemolished);
+            EventBus.Subscribe<BuildingUpgradedEvent>(OnBuildingUpgraded);
+            TownBuildingRegistry.OnRegistered += OnBuildingRegistryChanged;
+            TownBuildingRegistry.OnUnregistered += OnBuildingRegistryChanged;
         }
 
         public void UnbindEvents()
@@ -186,6 +220,9 @@ namespace TuanTuanTown.EconomyProd
             _eventsBound = false;
             EventBus.Unsubscribe<BuildingConstructionCompletedEvent>(OnBuildingConstructionCompleted);
             EventBus.Unsubscribe<BuildingDemolishedEvent>(OnBuildingDemolished);
+            EventBus.Unsubscribe<BuildingUpgradedEvent>(OnBuildingUpgraded);
+            TownBuildingRegistry.OnRegistered -= OnBuildingRegistryChanged;
+            TownBuildingRegistry.OnUnregistered -= OnBuildingRegistryChanged;
         }
 
         private void OnBuildingConstructionCompleted(BuildingConstructionCompletedEvent e)
@@ -198,6 +235,29 @@ namespace TuanTuanTown.EconomyProd
             RefreshDerived();
         }
 
+        private void OnBuildingUpgraded(BuildingUpgradedEvent e)
+        {
+            RefreshDerived();
+        }
+
+        private void OnBuildingRegistryChanged(ITownBuilding building)
+        {
+            if (config != null && config.enableMultiStarProgression) RefreshWarehouseCapacity();
+        }
+
+        private void RefreshWarehouseCapacity()
+        {
+            if (!config.enableMultiStarProgression) return;
+            int bonus = 0;
+            foreach (var building in TownBuildingRegistry.Buildings)
+            {
+                if (!TownBuildingRegistry.IsAlive(building) || !building.IsConstructed) continue;
+                var rule = config.FindRule(building.BuildingId);
+                if (rule != null) bonus += rule.GetWarehouseBonus(building.Level);
+            }
+            _inventory.SetExtraStorageCapacity(bonus);
+        }
+
         // ---------------------------------------------------------------------
         // Simulation
         // ---------------------------------------------------------------------
@@ -208,6 +268,7 @@ namespace TuanTuanTown.EconomyProd
             if (dt <= 0f) return;
 
             float simDt = dt * Mathf.Max(0f, SimulationSpeedMultiplier);
+            RefreshWarehouseCapacity();
             if (_rallyCooldownRemaining > 0f)
             {
                 _rallyCooldownRemaining = Mathf.Max(0f, _rallyCooldownRemaining - simDt);
@@ -239,7 +300,7 @@ namespace TuanTuanTown.EconomyProd
 
                 _scratchWorkers.Clear();
                 if (hasWorkforce) wf.GetWorkersAtBuilding(b, _scratchWorkers);
-                state.Step(simDt, config, _inventory, _scratchWorkers);
+                state.Step(simDt, config, _inventory, _scratchWorkers, CurrentStarLevel);
             }
 
             _removeIds.Clear();
@@ -249,7 +310,10 @@ namespace TuanTuanTown.EconomyProd
             }
             for (int i = 0; i < _removeIds.Count; i++) _states.Remove(_removeIds[i]);
 
-            RefreshDerived();
+            if (config.enableMultiStarProgression) _caravan.Step(simDt, CurrentStarLevel);
+            RefreshDerived(updateWarehouse: false);
+            if (simDt > 0f && config.enableMultiStarProgression && CurrentStarLevel < 3 && _lastGoalsDone == _currentGoalScratch.Count)
+                TryPromoteStarLevel(out _);
         }
 
         private static bool IsHiddenButAlive(ITownBuilding b)
@@ -285,9 +349,12 @@ namespace TuanTuanTown.EconomyProd
         }
 
         /// <summary>Recomputes population / goals and publishes change events (idempotent).</summary>
-        public void RefreshDerived()
+        public void RefreshDerived() => RefreshDerived(updateWarehouse: true);
+
+        private void RefreshDerived(bool updateWarehouse)
         {
             EnsureInitialized();
+            if (updateWarehouse) RefreshWarehouseCapacity();
 
             int pop = CurrentPopulation;
             int cap = PopulationCapacity;
@@ -299,11 +366,13 @@ namespace TuanTuanTown.EconomyProd
                 EventBus.Publish(new PopulationChangedEvent(pop, cap, reason));
             }
 
-            int done = CountGoalsDone();
-            if (done != _lastGoalsDone)
+            GetCurrentStarGoals(_currentGoalScratch);
+            int done = CountDone(_currentGoalScratch);
+            if (done != _lastGoalsDone || CurrentStarLevel != _lastGoalStar)
             {
                 _lastGoalsDone = done;
-                EventBus.Publish(new MilestoneGoalUpdatedEvent(1, done, 4, done >= 4));
+                _lastGoalStar = CurrentStarLevel;
+                EventBus.Publish(new MilestoneGoalUpdatedEvent(CurrentStarLevel, done, _currentGoalScratch.Count, done == _currentGoalScratch.Count));
             }
         }
 
@@ -355,13 +424,129 @@ namespace TuanTuanTown.EconomyProd
         }
 
         private readonly List<MilestoneGoalEntry> _goalScratch = new List<MilestoneGoalEntry>(4);
+        private readonly List<MilestoneGoalEntry> _currentGoalScratch = new List<MilestoneGoalEntry>(5);
 
         public int CountGoalsDone()
         {
             GetStar1Goals(_goalScratch);
-            int n = 0;
-            for (int i = 0; i < _goalScratch.Count; i++) if (_goalScratch[i].Done) n++;
-            return n;
+            return CountDone(_goalScratch);
+        }
+
+        private static int CountDone(List<MilestoneGoalEntry> goals)
+        {
+            int count = 0;
+            foreach (var goal in goals)
+            {
+                if (goal.Done) count++;
+            }
+            return count;
+        }
+
+        public void GetCurrentStarGoals(List<MilestoneGoalEntry> results)
+        {
+            EnsureInitialized();
+            GetGoalsForStar(CurrentStarLevel, results);
+        }
+
+        public void GetGoalsForStar(int star, List<MilestoneGoalEntry> results)
+        {
+            if (results == null) return;
+            EnsureInitialized();
+            results.Clear();
+            switch (star)
+            {
+                case 1:
+                    GetStar1Goals(results);
+                    break;
+                case 2:
+                    var second = config.star2Goals;
+                    AddCountGoal(results, "建起建材加工坊、草莓果园、手作杂货坊和小卖部", CountBuiltTypes(
+                        "B_MaterialWorkshop", "B_StrawberryOrchard", "B_CraftWorkshop", "B_ConvenienceStore"), 4);
+                    AddTradeGoals(results, second.targetPopulation, second.targetOrdersCompleted, second.targetHeartsProduced);
+                    break;
+                case 3:
+                    var third = config.star3Goals;
+                    AddCountGoal(results, "建起奶牛牧场、奶茶店、暖心食堂和奶油公寓", CountBuiltTypes(
+                        "B_DairyRanch", "B_MilkTeaShop", "B_WarmCanteen", "B_CreamApartment"), 4);
+                    AddCountGoal(results, "生产鲜草奶茶、暖心料理和团子盲盒", CountProducedTypes(
+                        TownResourceType.MilkTea, TownResourceType.WarmMeal, TownResourceType.BlindBox), 3);
+                    AddTradeGoals(results, third.targetPopulation, third.targetOrdersCompleted, third.targetHeartsProduced);
+                    break;
+            }
+        }
+
+        private void AddTradeGoals(List<MilestoneGoalEntry> goals, int population, int orders, int hearts)
+        {
+            AddCountGoal(goals, $"人口达到 {population} 只", CurrentPopulation, population);
+            AddCountGoal(goals, $"累计交付 {orders} 个商队订单", TotalOrdersCompleted, orders);
+            AddCountGoal(goals, $"累计获得 {hearts} 颗快乐爱心", _inventory.GetTotalProduced(TownResourceType.HappyHeart), hearts);
+        }
+
+        private static void AddCountGoal(List<MilestoneGoalEntry> goals, string label, int amount, int target)
+        {
+            goals.Add(new MilestoneGoalEntry { Label = label, Detail = $"{Mathf.Min(amount, target)}/{target}", Done = amount >= target });
+        }
+
+        private static int CountBuiltTypes(string first, string second, string third, string fourth)
+        {
+            return Mathf.Min(1, CountConstructed(first)) + Mathf.Min(1, CountConstructed(second)) +
+                   Mathf.Min(1, CountConstructed(third)) + Mathf.Min(1, CountConstructed(fourth));
+        }
+
+        private int CountProducedTypes(TownResourceType first, TownResourceType second, TownResourceType third)
+        {
+            return Mathf.Min(1, _inventory.GetTotalProduced(first)) + Mathf.Min(1, _inventory.GetTotalProduced(second)) +
+                   Mathf.Min(1, _inventory.GetTotalProduced(third));
+        }
+
+        public bool TryPromoteStarLevel(out string message)
+        {
+            EnsureInitialized();
+            if (!config.enableMultiStarProgression || CurrentStarLevel >= 3)
+            {
+                message = "已达到当前配置的最高星级";
+                return false;
+            }
+            GetCurrentStarGoals(_goalScratch);
+            if (CountDone(_goalScratch) != _goalScratch.Count)
+            {
+                message = $"请先完成 {CurrentStarLevel}★ 星级目标";
+                return false;
+            }
+
+            int oldStar = CurrentStarLevel;
+            CurrentStarLevel++;
+            message = $"小镇晋升为 {CurrentStarLevel}★！";
+            _caravan.Step(0f, CurrentStarLevel);
+            EventBus.Publish(new StarLevelChangedEvent(oldStar, CurrentStarLevel));
+            RefreshDerived(updateWarehouse: false);
+            return true;
+        }
+
+        public void GetCaravanOrders(List<CaravanOrderEntry> results)
+        {
+            EnsureInitialized();
+            _caravan.GetActiveOrders(results);
+        }
+
+        public bool TryFulfillOrder(string orderId, out CaravanOrderEntry fulfilled, out string message)
+        {
+            fulfilled = null;
+            if (!MultiStarProgressionEnabled)
+            {
+                message = "商队订单尚未开放";
+                return false;
+            }
+            if (!_caravan.TryFulfillOrder(orderId, _inventory, out fulfilled, out message)) return false;
+            RefreshDerived(updateWarehouse: false);
+            return true;
+        }
+
+        public bool TryRefreshOrders(out string message)
+        {
+            if (MultiStarProgressionEnabled) return _caravan.TryRefreshOrders(CurrentStarLevel, out message);
+            message = "商队订单尚未开放";
+            return false;
         }
 
         public bool AreAllStar1GoalsDone()
@@ -437,10 +622,25 @@ namespace TuanTuanTown.EconomyProd
         public int GetAmount(TownResourceType resource) => _inventory.GetAmount(resource);
         public int GetCapacity(TownResourceType resource) => _inventory.GetCapacity(resource);
 
+        private bool IsBuildingUnlocked(string buildingId, out string reason)
+        {
+            EnsureInitialized();
+            reason = string.Empty;
+            if (!config.enableMultiStarProgression) return true;
+            int requiredStar = config.FindRule(buildingId)?.unlockStar ?? 1;
+            if (requiredStar <= CurrentStarLevel) return true;
+            reason = $"需要小镇达到 {requiredStar}★";
+            return false;
+        }
+
         public bool CanAffordBuild(string buildingId, int level, out string reason)
         {
-            reason = string.Empty;
-            if (freeBuildMode) return true;
+            if (freeBuildMode)
+            {
+                reason = string.Empty;
+                return true;
+            }
+            if (!IsBuildingUnlocked(buildingId, out reason)) return false;
             var cost = GetBuildCost(buildingId, level);
             if (_inventory.HasEnough(cost)) return true;
             reason = "建造资源不足: " + _inventory.FormatMissing(cost);
@@ -449,8 +649,12 @@ namespace TuanTuanTown.EconomyProd
 
         public bool TrySpendForBuild(string buildingId, int level, out string reason)
         {
-            reason = string.Empty;
-            if (freeBuildMode) return true;
+            if (freeBuildMode)
+            {
+                reason = string.Empty;
+                return true;
+            }
+            if (!IsBuildingUnlocked(buildingId, out reason)) return false;
             var cost = GetBuildCost(buildingId, level);
             if (_inventory.TrySpendBatch(cost, "建造")) return true;
             reason = "建造资源不足: " + _inventory.FormatMissing(cost);
@@ -512,6 +716,65 @@ namespace TuanTuanTown.EconomyProd
             out float satietyRestoreBonus,
             out float moodRestoreBonus,
             out string feedbackMessage)
+        {
+            return TryConsumeBread(out satietyRestoreBonus, out moodRestoreBonus, out feedbackMessage);
+        }
+
+        public bool CanConsumeCareAtBuilding(ITownBuilding careBuilding)
+        {
+            EnsureInitialized();
+            if (!IsOperational(careBuilding)) return false;
+            if (careBuilding.BuildingId == "B_CozyBakery") return _inventory.HasEnough(config.foodResource, config.foodAmountPerMeal);
+            var care = config.enableMultiStarProgression ? config.FindRule(careBuilding.BuildingId)?.careService : null;
+            return care != null && care.amount > 0 && _inventory.HasEnough(care.resource, care.amount);
+        }
+
+        public bool TryConsumeCareAtBuilding(GameObject tuanziObject, ITownBuilding careBuilding,
+            out float satietyGain, out float staminaGain, out float moodGain,
+            out TownResourceType consumedResource, out int consumedAmount, out string feedbackMessage)
+        {
+            EnsureInitialized();
+            satietyGain = staminaGain = moodGain = 0f;
+            consumedResource = config.foodResource;
+            consumedAmount = 0;
+            feedbackMessage = "护理设施暂不可用";
+            if (!IsOperational(careBuilding)) return false;
+
+            if (careBuilding.BuildingId == "B_CozyBakery")
+            {
+                bool ate = TryConsumeBread(out satietyGain, out moodGain, out feedbackMessage);
+                if (ate) consumedAmount = config.foodAmountPerMeal;
+                return ate;
+            }
+
+            var care = config.enableMultiStarProgression ? config.FindRule(careBuilding.BuildingId)?.careService : null;
+            if (care == null || care.amount <= 0) return false;
+            consumedResource = care.resource;
+            string resourceName = ResourceAmount.GetDisplayName(care.resource);
+            if (!_inventory.TrySpend(care.resource, care.amount, careBuilding.DisplayName + "护理"))
+            {
+                if (care.satietyGain > 0f) TotalFallbackRations++;
+                feedbackMessage = resourceName + (care.satietyGain > 0f ? "库存不足，团子先吃干粮" : "库存不足");
+                return false;
+            }
+
+            if (care.satietyGain > 0f) TotalMealsConsumed++;
+            consumedAmount = care.amount;
+            satietyGain = care.satietyGain;
+            staminaGain = care.staminaGain;
+            moodGain = care.moodGain;
+            feedbackMessage = $"-{care.amount} {resourceName}";
+            return true;
+        }
+
+        public float GetResidenceStaminaBonusMultiplier(ITownBuilding residenceBuilding)
+        {
+            EnsureInitialized();
+            if (!config.enableMultiStarProgression || !IsOperational(residenceBuilding)) return 1f;
+            return 1f + (config.FindRule(residenceBuilding.BuildingId)?.staminaRecoveryBonus ?? 0f);
+        }
+
+        private bool TryConsumeBread(out float satietyRestoreBonus, out float moodRestoreBonus, out string feedbackMessage)
         {
             EnsureInitialized();
             satietyRestoreBonus = 0f;
@@ -575,6 +838,116 @@ namespace TuanTuanTown.EconomyProd
             var rule = config.FindRule(building.BuildingId);
             return rule != null ? rule.GetMaxWorkers(Mathf.Max(1, building.Level)) : 3;
         }
+
+        public void GetOverviewBuildingRows(List<OverviewBuildingRow> results)
+        {
+            if (results == null) return;
+            EnsureInitialized();
+            results.Clear();
+            var workers = new List<ITownWorkerInfo>();
+            foreach (var building in TownBuildingRegistry.Buildings)
+            {
+                if (!TownBuildingRegistry.IsAlive(building) || building.IsHiddenForRelocation) continue;
+                GetBuildingWorkers(building, workers);
+                var state = GetProductionState(building);
+                var rule = config.FindRule(building.BuildingId);
+                int maxWorkers = GetMaxWorkers(building);
+                int activeCount = 0;
+                float efficiency = 0f;
+                for (int i = 0; i < Mathf.Min(maxWorkers, workers.Count); i++)
+                {
+                    var worker = workers[i];
+                    if (worker == null || !worker.IsActivelyWorking) continue;
+                    activeCount++;
+                    efficiency += worker.WorkEfficiencyMultiplier;
+                }
+                results.Add(new OverviewBuildingRow
+                {
+                    Building = building, DisplayName = building.DisplayName, Level = building.Level,
+                    AssignedWorkerCount = workers.Count, MaxWorkers = maxWorkers, ActiveWorkerCount = activeCount,
+                    EfficiencyMultiplier = efficiency * (rule?.GetLevelSpeedMultiplier(building.Level) ?? 1f),
+                    StatusText = !building.IsConstructed ? "施工中" : state?.StatusText ?? "待运行"
+                });
+            }
+        }
+
+        public void GetOverviewWorkerRows(List<ITownWorkerInfo> results)
+        {
+            if (results == null) return;
+            results.Clear();
+            var workforce = TownWorkforceServiceRegistry.Current;
+            if (TownWorkforceServiceRegistry.IsAlive(workforce)) workforce.GetAllWorkers(results);
+        }
+
+        public bool TryAutoAssignIdleWorkers(out int assignedCount, out string message)
+        {
+            EnsureInitialized();
+            assignedCount = 0;
+            var workforce = TownWorkforceServiceRegistry.Current;
+            if (!TownWorkforceServiceRegistry.IsAlive(workforce))
+            {
+                message = "排班系统不可用";
+                return false;
+            }
+
+            var candidates = new List<ITownBuilding>();
+            foreach (var building in TownBuildingRegistry.Buildings)
+            {
+                if (CanScheduleAt(building)) candidates.Add(building);
+            }
+            candidates.Sort((left, right) =>
+            {
+                int priority = config.FindRule(left.BuildingId).productionPriority.CompareTo(config.FindRule(right.BuildingId).productionPriority);
+                return priority != 0 ? priority : left.InstanceId.CompareTo(right.InstanceId);
+            });
+
+            // Staff distinct production steps first, then fill the remaining slots in priority order.
+            foreach (var building in candidates)
+            {
+                if (workforce.GetAssignedWorkerCount(building) != 0) continue;
+                if (CanScheduleAt(building) && workforce.TryAssignNextAvailableWorker(building, false, GetMaxWorkers(building), out _, out _)) assignedCount++;
+            }
+            foreach (var building in candidates)
+            {
+                if (!CanScheduleAt(building)) continue;
+                int maxWorkers = GetMaxWorkers(building);
+                int vacancies = maxWorkers - workforce.GetAssignedWorkerCount(building);
+                for (int i = 0; i < vacancies; i++)
+                {
+                    if (!workforce.TryAssignNextAvailableWorker(building, false, maxWorkers, out _, out _)) break;
+                    assignedCount++;
+                }
+            }
+
+            message = assignedCount > 0 ? $"已安排 {assignedCount} 只空闲团子上岗" : "暂无空闲团子或可用岗位";
+            PublishFeedback(message, assignedCount == 0, null);
+            return assignedCount > 0;
+        }
+
+        public bool TryPanelAssignSpecificWorker(ITownWorkerInfo worker, ITownBuilding building, out string message)
+        {
+            EnsureInitialized();
+            var workforce = TownWorkforceServiceRegistry.Current;
+            if (worker == null || !TownWorkforceServiceRegistry.IsAlive(workforce) || !CanScheduleAt(building))
+            {
+                message = "团子或岗位不可用";
+                return false;
+            }
+            bool assigned = workforce.TryAssignSpecificWorker(worker, building, GetMaxWorkers(building), out message);
+            if (assigned) message = $"{worker.DisplayName} 已调派到 {building.DisplayName}";
+            PublishFeedback(message, !assigned, building);
+            return assigned;
+        }
+
+        private bool CanScheduleAt(ITownBuilding building)
+        {
+            if (!IsOperational(building) || !IsBuildingUnlocked(building.BuildingId, out _)) return false;
+            var rule = config.FindRule(building.BuildingId);
+            return rule != null && (rule.hasRecipe || rule.isRetailStore) && rule.GetMaxWorkers(building.Level) > 0;
+        }
+
+        private static bool IsOperational(ITownBuilding building)
+            => TownBuildingRegistry.IsAlive(building) && building.IsConstructed && !building.IsHiddenForRelocation;
 
         public void GetBuildingWorkers(ITownBuilding building, List<ITownWorkerInfo> results)
         {
@@ -685,8 +1058,15 @@ namespace TuanTuanTown.EconomyProd
                 freeBuildMode = freeBuildMode,
                 mealsConsumed = TotalMealsConsumed,
                 fallbackRations = TotalFallbackRations,
-                rallyCooldown = _rallyCooldownRemaining
+                rallyCooldown = _rallyCooldownRemaining,
+                currentStarLevel = CurrentStarLevel,
+                completedCaravanOrders = TotalOrdersCompleted,
+                caravanRefreshCooldown = CaravanRefreshCooldownRemaining,
+                nextCaravanTemplate = _caravan.NextTemplate,
+                activeCaravanOrders = new List<CaravanOrderEntry>()
             };
+            _caravan.GetActiveOrders(p.activeCaravanOrders);
+            p.buildings.AddRange(_pendingStates);
 
             foreach (var kv in _states)
             {
@@ -731,6 +1111,11 @@ namespace TuanTuanTown.EconomyProd
             TotalMealsConsumed = payload.mealsConsumed;
             TotalFallbackRations = payload.fallbackRations;
             _rallyCooldownRemaining = payload.rallyCooldown;
+            int oldStar = CurrentStarLevel;
+            bool multiStar = config.enableMultiStarProgression;
+            CurrentStarLevel = multiStar ? Mathf.Clamp(payload.currentStarLevel, 1, 3) : 1;
+            _caravan.Restore(CurrentStarLevel, multiStar ? payload.completedCaravanOrders : 0,
+                multiStar ? payload.caravanRefreshCooldown : 0f, payload.nextCaravanTemplate, payload.activeCaravanOrders, multiStar);
 
             _states.Clear();
             _pendingStates.Clear();
@@ -758,7 +1143,11 @@ namespace TuanTuanTown.EconomyProd
                 }
             }
 
+            _inventory.ResetFromConfig(config);
+            RefreshWarehouseCapacity();
             _inventory.RestoreSnapshot(payload.inventory);
+            if (oldStar != CurrentStarLevel) EventBus.Publish(new StarLevelChangedEvent(oldStar, CurrentStarLevel));
+            if (multiStar) _caravan.PublishUpdated("商队订单已读档");
             _lastPopulation = -1;
             _lastGoalsDone = -1;
             RefreshDerived();

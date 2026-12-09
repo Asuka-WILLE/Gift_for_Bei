@@ -28,6 +28,19 @@ namespace TuanTuanTown.Core
             out float moodRestoreBonus,
             out string feedbackMessage);
 
+        bool MultiStarProgressionEnabled { get; }
+        bool CanConsumeCareAtBuilding(ITownBuilding careBuilding);
+        bool TryConsumeCareAtBuilding(
+            GameObject tuanziObject,
+            ITownBuilding careBuilding,
+            out float satietyGain,
+            out float staminaGain,
+            out float moodGain,
+            out TownResourceType consumedResource,
+            out int consumedAmount,
+            out string feedbackMessage);
+        float GetResidenceStaminaBonusMultiplier(ITownBuilding residenceBuilding);
+
         bool CanRecruitTuanzi(out string reason);
         bool TrySpendForRecruit(out string reason);
     }

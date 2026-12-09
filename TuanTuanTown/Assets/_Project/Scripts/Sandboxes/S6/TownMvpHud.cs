@@ -610,7 +610,8 @@ namespace TuanTuanTown.Sandbox.S6
 
         private void OnResourceChanged(ResourceChangedEvent e)
         {
-            if (e.Delta != 0) _resPulse[(int)e.Resource] = 0.6f;
+            int index = (int)e.Resource;
+            if (e.Delta != 0 && (uint)index < (uint)_resPulse.Length) _resPulse[index] = 0.6f;
         }
 
         private void OnFoodConsumed(TuanziConsumedFoodEvent e)
@@ -618,7 +619,11 @@ namespace TuanTuanTown.Sandbox.S6
             if (e.TuanziObject == null) return;
             Vector3 pos = e.TuanziObject.transform.position + Vector3.up * 2.4f;
             if (e.FallbackDryRation) PushPopup("啃干粮…(面包不足)", true, pos);
-            else PushPopup("-" + e.AmountConsumed + " 面包  好吃!", false, pos);
+            else
+            {
+                string food = e.FoodType == TownResourceType.Bread ? "面包" : ResourceAmount.GetDisplayName(e.FoodType);
+                PushPopup($"-{e.AmountConsumed} {food}  好吃!", false, pos);
+            }
         }
 
         private void OnGoalUpdated(MilestoneGoalUpdatedEvent e)

@@ -986,7 +986,7 @@ namespace TuanTuanTown.TuanziAI
         {
             if (!IsBuildingOperational(_targetNeedBuilding))
             {
-                _targetNeedBuilding = FindNearestBuildingSafe("B_CozyBakery", null, requireConstructed: true);
+                _targetNeedBuilding = FindFoodBuilding();
                 _needActionArrived = false;
                 _mealEvaluatedForVisit = false;
                 _mealUsedFallback = false;
@@ -1018,27 +1018,34 @@ namespace TuanTuanTown.TuanziAI
             var econ = TownEconomyServiceRegistry.Current;
             bool hasEconomy = TownEconomyServiceRegistry.IsAlive(econ);
 
-            if (hasEconomy && !_mealEvaluatedForVisit && _targetNeedBuilding.BuildingId == "B_CozyBakery")
+            if (hasEconomy && !_mealEvaluatedForVisit)
             {
                 _mealEvaluatedForVisit = true;
-                if (econ.TryConsumeFoodForTuanzi(gameObject, _targetNeedBuilding, out _, out float moodBonus, out string feedback))
+                if (econ.TryConsumeCareAtBuilding(gameObject, _targetNeedBuilding, out float satietyGain, out float staminaGain,
+                        out float moodGain, out var consumedResource, out int consumedAmount, out string feedback))
                 {
                     _mealUsedFallback = false;
-                    _mealMoodGainRemaining = moodBonus;
-                    ShowQuipInternal("热乎乎的软绵面包真香! (^▽^)", BubbleIcon.Bread, BubbleTone.Happy);
-                    EventBus.Publish(new TuanziConsumedFoodEvent(gameObject, _targetNeedBuilding.GameObject, TownResourceType.Bread, 1, false));
+                    _mealMoodGainRemaining = moodGain;
+                    if (econ.MultiStarProgressionEnabled)
+                    {
+                        needs.satiety += satietyGain;
+                        needs.stamina += staminaGain;
+                    }
+                    string food = ResourceAmount.GetDisplayName(consumedResource);
+                    ShowQuipInternal($"{food}真好吃! (^▽^)", BubbleIcon.Bread, BubbleTone.Happy);
+                    EventBus.Publish(new TuanziConsumedFoodEvent(gameObject, _targetNeedBuilding.GameObject, consumedResource, consumedAmount, false));
                 }
                 else
                 {
                     _mealUsedFallback = true;
                     _mealMoodGainRemaining = 0f;
-                    ShowQuipInternal("面包卖光啦... 先啃点干粮垫垫!", BubbleIcon.Bread, BubbleTone.Hungry);
+                    ShowQuipInternal("食物卖光啦... 先啃点干粮垫垫!", BubbleIcon.Bread, BubbleTone.Hungry);
                     EventBus.Publish(new EconomyActionFeedbackEvent(
-                        string.IsNullOrEmpty(feedback) ? "面包库存不足！团子只能吃干粮，请安排面包师烤面包" : feedback,
+                        string.IsNullOrEmpty(feedback) ? "团子先吃干粮垫垫肚子" : feedback,
                         true,
                         _targetNeedBuilding.WorldCenter + Vector3.up * 2.2f,
                         true));
-                    EventBus.Publish(new TuanziConsumedFoodEvent(gameObject, _targetNeedBuilding.GameObject, TownResourceType.Bread, 0, true));
+                    EventBus.Publish(new TuanziConsumedFoodEvent(gameObject, _targetNeedBuilding.GameObject, consumedResource, 0, true));
                 }
             }
 
@@ -1099,7 +1106,7 @@ namespace TuanTuanTown.TuanziAI
         {
             if (!IsBuildingOperational(_targetNeedBuilding))
             {
-                _targetNeedBuilding = FindNearestBuildingSafe("B_MushroomCottage", TownBuildingRole.Residence, requireConstructed: true);
+                _targetNeedBuilding = FindRestBuilding();
                 _needActionArrived = false;
                 if (!IsBuildingOperational(_targetNeedBuilding))
                 {
@@ -1125,13 +1132,39 @@ namespace TuanTuanTown.TuanziAI
             SyncStationaryNavPosition();
             FacePositionXZ(_targetNeedBuilding.WorldCenter, dt);
 
+            var econ = TownEconomyServiceRegistry.Current;
+            bool hasEconomy = TownEconomyServiceRegistry.IsAlive(econ);
+            if (_targetNeedBuilding.BuildingId == "B_CornerCafe")
+            {
+                if (hasEconomy && econ.TryConsumeCareAtBuilding(gameObject, _targetNeedBuilding, out float satietyGain,
+                    out float staminaGain, out float moodGain, out _, out _, out string feedback))
+                {
+                    needs.satiety += satietyGain;
+                    needs.stamina += staminaGain;
+                    needs.mood += moodGain;
+                    needs.ClampAll();
+                    EventBus.Publish(new EconomyActionFeedbackEvent(feedback, false, _targetNeedBuilding.WorldCenter + Vector3.up * 2.2f, true));
+                    if (!needs.IsExhausted(needsConfig) && !needs.IsPouting(needsConfig))
+                    {
+                        FinishRestAndResume("喝杯咖啡，精神好多啦!");
+                        return;
+                    }
+                }
+                _targetNeedBuilding = FindRestBuilding(allowCafe: false);
+                _needActionArrived = false;
+                if (!IsBuildingOperational(_targetNeedBuilding)) EnterState(TuanziAIState.SlackSleep, "CafeUnavailable");
+                return;
+            }
+
             bool isPlaza = _targetNeedBuilding.BuildingId == "B_TownPlaza";
             if (isPlaza)
             {
+                bool plazaStaminaRecovery = hasEconomy && econ.MultiStarProgressionEnabled;
+                if (plazaStaminaRecovery) needs.stamina += CottageRestStaminaPerSec * 0.5f * simDt;
                 needs.mood += PlazaCheerMoodPerSec * simDt;
                 needs.ClampAll();
 
-                if (needs.mood >= Mathf.Max(PoutRecoverMood, 78f))
+                if (needs.mood >= Mathf.Max(PoutRecoverMood, 78f) && (!plazaStaminaRecovery || !needs.IsExhausted(needsConfig)))
                 {
                     FinishRestAndResume("心情变好啦! (^‿^)");
                 }
@@ -1139,7 +1172,8 @@ namespace TuanTuanTown.TuanziAI
             else
             {
                 float cottageLevelBonus = 1f + 0.15f * Mathf.Max(0, _targetNeedBuilding.Level - 1);
-                needs.stamina += CottageRestStaminaPerSec * cottageLevelBonus * simDt;
+                float residenceBonus = hasEconomy ? econ.GetResidenceStaminaBonusMultiplier(_targetNeedBuilding) : 1f;
+                needs.stamina += CottageRestStaminaPerSec * cottageLevelBonus * residenceBonus * simDt;
                 needs.mood += CottageRestMoodPerSec * simDt;
                 needs.ClampAll();
 
@@ -1245,6 +1279,12 @@ namespace TuanTuanTown.TuanziAI
                     _state != TuanziAIState.SeekFood &&
                     _state != TuanziAIState.SeekRest)
                 {
+                    var cafe = FindAvailableCafe();
+                    if (IsBuildingOperational(cafe))
+                    {
+                        StartRestVisit(cafe, "LowMood");
+                        return true;
+                    }
                     EnterState(TuanziAIState.PoutStrike, "LowMood");
                     ShowQuipInternal("哼! 不开心了要罢工!", BubbleIcon.Pout, BubbleTone.Pout);
                     return true;
@@ -1298,27 +1338,93 @@ namespace TuanTuanTown.TuanziAI
 
         private bool TryStartSeekFood(string reason)
         {
-            ITownBuilding bakery = FindNearestBuildingSafe("B_CozyBakery", null, requireConstructed: true);
-            if (!IsBuildingOperational(bakery)) return false;
+            var foodBuilding = FindFoodBuilding();
+            if (!IsBuildingOperational(foodBuilding)) return false;
 
-            _targetNeedBuilding = bakery;
+            _targetNeedBuilding = foodBuilding;
             _needActionArrived = false;
             EnterState(TuanziAIState.SeekFood, reason);
-            ShowQuipInternal("好饿呀! 去面包房恰饭!", BubbleIcon.Bread, BubbleTone.Hungry);
+            ShowQuipInternal($"好饿呀! 去{foodBuilding.DisplayName}恰饭!", BubbleIcon.Bread, BubbleTone.Hungry);
             return true;
         }
 
         private bool TryStartSeekRest(string reason)
         {
-            ITownBuilding cottage = FindNearestBuildingSafe("B_MushroomCottage", TownBuildingRole.Residence, requireConstructed: true);
-            if (!IsBuildingOperational(cottage)) return false;
+            var restBuilding = FindRestBuilding();
+            if (!IsBuildingOperational(restBuilding)) return false;
 
-            _targetNeedBuilding = cottage;
-            _needActionArrived = false;
-            EnterState(TuanziAIState.SeekRest, reason);
-            ShowQuipInternal("困困了... 回小屋歇会儿~", BubbleIcon.Sleep, BubbleTone.Sleep);
+            StartRestVisit(restBuilding, reason);
             return true;
         }
+
+        private void StartRestVisit(ITownBuilding building, string reason)
+        {
+            _targetNeedBuilding = building;
+            _needActionArrived = false;
+            EnterState(TuanziAIState.SeekRest, reason);
+            ShowQuipInternal($"去{building.DisplayName}歇会儿~", BubbleIcon.Sleep, BubbleTone.Sleep);
+        }
+
+        private ITownBuilding FindFoodBuilding()
+        {
+            var econ = TownEconomyServiceRegistry.Current;
+            if (!TownEconomyServiceRegistry.IsAlive(econ) || !econ.MultiStarProgressionEnabled)
+                return FindNearestBuildingSafe("B_CozyBakery");
+
+            ITownBuilding nearest = null;
+            ITownBuilding nearestStocked = null;
+            float nearestDistance = float.MaxValue;
+            float stockedDistance = float.MaxValue;
+            foreach (var building in TownBuildingRegistry.Buildings)
+            {
+                if (!IsBuildingOperational(building) || !IsFoodBuilding(building.BuildingId)) continue;
+                float distance = XZDistance(transform.position, building.EntranceWorldPosition);
+                if (distance < nearestDistance)
+                {
+                    nearest = building;
+                    nearestDistance = distance;
+                }
+                if (distance >= stockedDistance || !econ.CanConsumeCareAtBuilding(building)) continue;
+                nearestStocked = building;
+                stockedDistance = distance;
+            }
+            return nearestStocked ?? nearest;
+        }
+
+        private ITownBuilding FindRestBuilding(bool allowCafe = true)
+        {
+            var cottage = FindNearestBuildingSafe("B_MushroomCottage", TownBuildingRole.Residence);
+            var econ = TownEconomyServiceRegistry.Current;
+            if (!TownEconomyServiceRegistry.IsAlive(econ) || !econ.MultiStarProgressionEnabled) return cottage;
+
+            var cafe = allowCafe ? FindAvailableCafe() : null;
+            if (IsBuildingOperational(cafe)) return cafe;
+            var apartment = FindNearestBuildingSafe("B_CreamApartment", TownBuildingRole.Residence);
+            if (!IsBuildingOperational(apartment)) return cottage;
+            if (!IsBuildingOperational(cottage)) return apartment;
+            return XZDistance(transform.position, apartment.EntranceWorldPosition) <= XZDistance(transform.position, cottage.EntranceWorldPosition)
+                ? apartment : cottage;
+        }
+
+        private ITownBuilding FindAvailableCafe()
+        {
+            var econ = TownEconomyServiceRegistry.Current;
+            if (!TownEconomyServiceRegistry.IsAlive(econ) || !econ.MultiStarProgressionEnabled) return null;
+            ITownBuilding nearest = null;
+            float nearestDistance = float.MaxValue;
+            foreach (var building in TownBuildingRegistry.Buildings)
+            {
+                if (!IsBuildingOperational(building) || building.BuildingId != "B_CornerCafe" || !econ.CanConsumeCareAtBuilding(building)) continue;
+                float distance = XZDistance(transform.position, building.EntranceWorldPosition);
+                if (distance >= nearestDistance) continue;
+                nearest = building;
+                nearestDistance = distance;
+            }
+            return nearest;
+        }
+
+        private static bool IsFoodBuilding(string buildingId)
+            => buildingId == "B_CozyBakery" || buildingId == "B_WarmCanteen" || buildingId == "B_MilkTeaShop";
 
         private void BeginNeedCareAtTarget(TuanziAIState state)
         {
@@ -1328,7 +1434,7 @@ namespace TuanTuanTown.TuanziAI
 
             if (state == TuanziAIState.SeekFood)
             {
-                ShowQuipInternal("热乎乎的面包真香~", BubbleIcon.Bread, BubbleTone.Hungry);
+                ShowQuipInternal("开饭啦~", BubbleIcon.Bread, BubbleTone.Hungry);
             }
             else if (_targetNeedBuilding != null && _targetNeedBuilding.BuildingId == "B_TownPlaza")
             {
@@ -1336,7 +1442,7 @@ namespace TuanTuanTown.TuanziAI
             }
             else
             {
-                ShowQuipInternal("回小木屋睡个美容觉~", BubbleIcon.Sleep, BubbleTone.Sleep);
+                ShowQuipInternal("坐下来歇一会儿~", BubbleIcon.Sleep, BubbleTone.Sleep);
             }
 
             RefreshExpressionAndAnim(state, forceImmediate: false);
@@ -1482,17 +1588,22 @@ namespace TuanTuanTown.TuanziAI
             {
                 _pendingDropBuilding = bdz.Building;
 
-                bool isHungryAtBakery = bdz.Building.BuildingId == "B_CozyBakery" && needs.IsHungry(needsConfig);
-                bool isCareAtCottage = bdz.Building.BuildingId == "B_MushroomCottage" &&
-                                       (needs.IsExhausted(needsConfig) || needs.IsPouting(needsConfig));
-                bool isCheerAtPlaza = bdz.Building.BuildingId == "B_TownPlaza" && needs.IsPouting(needsConfig);
+                string buildingId = bdz.Building.BuildingId;
+                var econ = TownEconomyServiceRegistry.Current;
+                bool multiStar = TownEconomyServiceRegistry.IsAlive(econ) && econ.MultiStarProgressionEnabled;
+                bool tired = needs.IsExhausted(needsConfig);
+                bool pouting = needs.IsPouting(needsConfig);
+                bool isHungryAtFood = needs.IsHungry(needsConfig) && (multiStar ? IsFoodBuilding(buildingId) : buildingId == "B_CozyBakery");
+                bool isCareAtRest = (tired || pouting) && (buildingId == "B_MushroomCottage" ||
+                    (multiStar && (buildingId == "B_CreamApartment" || buildingId == "B_CornerCafe")));
+                bool isCheerAtPlaza = buildingId == "B_TownPlaza" && (pouting || (multiStar && tired));
 
-                if (isHungryAtBakery || isCareAtCottage || isCheerAtPlaza)
+                if (isHungryAtFood || isCareAtRest || isCheerAtPlaza)
                 {
                     _pendingDropIsCareVisit = true;
-                    if (isHungryAtBakery)
+                    if (isHungryAtFood)
                     {
-                        ShowQuipInternal("哇! 有面包吃啦!", BubbleIcon.Bread, BubbleTone.Hungry);
+                        ShowQuipInternal(buildingId == "B_CozyBakery" ? "哇! 有面包吃啦!" : "哇! 开饭啦!", BubbleIcon.Bread, BubbleTone.Hungry);
                     }
                     else if (isCheerAtPlaza)
                     {
@@ -1500,7 +1611,7 @@ namespace TuanTuanTown.TuanziAI
                     }
                     else
                     {
-                        ShowQuipInternal("回小木屋休息啦~", BubbleIcon.Sleep, BubbleTone.Sleep);
+                        ShowQuipInternal($"到{bdz.Building.DisplayName}休息啦~", BubbleIcon.Sleep, BubbleTone.Sleep);
                     }
                     return;
                 }
@@ -1557,15 +1668,10 @@ namespace TuanTuanTown.TuanziAI
                 _grabWakeGraceTimer = GrabWakeGraceSeconds;
                 if (hasOperationalDrop && isCareVisit)
                 {
-                    string careQuip = droppedBuilding.BuildingId == "B_CozyBakery"
-                        ? "吓醒了! 先垫垫肚子~"
-                        : "吓醒了! 去屋里歇会儿~";
-                    BubbleIcon careIcon = droppedBuilding.BuildingId == "B_CozyBakery"
-                        ? BubbleIcon.Bread
-                        : BubbleIcon.Sleep;
-                    BubbleTone careTone = droppedBuilding.BuildingId == "B_CozyBakery"
-                        ? BubbleTone.Hungry
-                        : BubbleTone.Sleep;
+                    bool foodVisit = IsFoodBuilding(droppedBuilding.BuildingId);
+                    string careQuip = foodVisit ? "吓醒了! 先垫垫肚子~" : "吓醒了! 去屋里歇会儿~";
+                    BubbleIcon careIcon = foodVisit ? BubbleIcon.Bread : BubbleIcon.Sleep;
+                    BubbleTone careTone = foodVisit ? BubbleTone.Hungry : BubbleTone.Sleep;
                     ShowQuipInternal(careQuip, careIcon, careTone);
                 }
                 else
@@ -1579,7 +1685,7 @@ namespace TuanTuanTown.TuanziAI
                 if (isCareVisit)
                 {
                     _targetNeedBuilding = droppedBuilding;
-                    TuanziAIState careState = droppedBuilding.BuildingId == "B_CozyBakery"
+                    TuanziAIState careState = IsFoodBuilding(droppedBuilding.BuildingId)
                         ? TuanziAIState.SeekFood
                         : TuanziAIState.SeekRest;
 

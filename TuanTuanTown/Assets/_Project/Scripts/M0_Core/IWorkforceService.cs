@@ -26,6 +26,7 @@ namespace TuanTuanTown.Core
     public interface IWorkforceService
     {
         int TotalWorkerCount { get; }
+        void GetAllWorkers(List<ITownWorkerInfo> results);
         void GetWorkersAtBuilding(ITownBuilding building, List<ITownWorkerInfo> results);
         int GetAssignedWorkerCount(ITownBuilding building);
         int GetActiveWorkingCount(ITownBuilding building);

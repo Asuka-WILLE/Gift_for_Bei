@@ -307,6 +307,17 @@ namespace TuanTuanTown.TuanziAI
             }
         }
 
+        public void GetAllWorkers(List<ITownWorkerInfo> results)
+        {
+            if (results == null) return;
+            results.Clear();
+            RefreshWorkersThrottled();
+            foreach (var worker in _workers)
+            {
+                if (worker != null) results.Add(worker);
+            }
+        }
+
         public void GetWorkersAtBuilding(ITownBuilding building, List<ITownWorkerInfo> results)
         {
             if (results == null) return;

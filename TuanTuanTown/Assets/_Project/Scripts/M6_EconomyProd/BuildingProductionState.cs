@@ -27,7 +27,7 @@ namespace TuanTuanTown.EconomyProd
             BuildingId = building.BuildingId;
         }
 
-        public void Step(float dt, EconomyConfigSO config, ResourceInventory inventory, List<ITownWorkerInfo> workers)
+        public void Step(float dt, EconomyConfigSO config, ResourceInventory inventory, List<ITownWorkerInfo> workers, int starLevel = 1)
         {
             IsBlockedByInput = false;
             IsBlockedByStorage = false;
@@ -37,15 +37,14 @@ namespace TuanTuanTown.EconomyProd
             LastOutputPerMinute = 0f;
 
             var rule = config != null ? config.FindRule(BuildingId) : null;
-            if (rule == null || !rule.hasRecipe)
-            {
-                StatusText = rule == null ? "无产出配方" : "提供设施效果";
-                return;
-            }
-
             if (!TownBuildingRegistry.IsAlive(Building) || !Building.IsConstructed)
             {
                 StatusText = "施工中";
+                return;
+            }
+            if (rule == null || (!rule.hasRecipe && !rule.isRetailStore))
+            {
+                StatusText = rule == null ? "无产出配方" : "提供设施效果";
                 return;
             }
 
@@ -71,7 +70,11 @@ namespace TuanTuanTown.EconomyProd
             float levelMul = rule.GetLevelSpeedMultiplier(level);
             CombinedEfficiencyMultiplier = effSum * levelMul;
             float cycle = Mathf.Max(0.1f, rule.cycleSeconds);
-            LastOutputPerMinute = ComputePrimaryOutputAmount(rule) * (CombinedEfficiencyMultiplier / cycle) * 60f;
+            bool useAdvanced = rule.advancedRecipeMinStar > 0 && starLevel >= rule.advancedRecipeMinStar &&
+                inventory.HasEnough(rule.advancedInputs) && !TryGetFullOutput(inventory, rule.advancedOutputs, out _);
+            var inputs = useAdvanced ? rule.advancedInputs : rule.inputs;
+            var outputs = useAdvanced ? rule.advancedOutputs : rule.outputs;
+            if (outputs.Length > 0) LastOutputPerMinute = outputs[0].amount * (CombinedEfficiencyMultiplier / cycle) * 60f;
 
             if (AssignedWorkerCount == 0)
             {
@@ -91,42 +94,42 @@ namespace TuanTuanTown.EconomyProd
 
             if (CycleProgress < 1f)
             {
-                StatusText = "生产中";
+                StatusText = rule.isRetailStore ? "营业中" : "生产中";
                 return;
             }
 
-            // Cycle finished: verify inputs and storage atomically.
-            if (!inventory.HasEnough(rule.inputs))
+            if (rule.isRetailStore)
+            {
+                CompleteRetailSale(config.retailItems, inventory, level);
+                return;
+            }
+
+            if (!inventory.HasEnough(inputs))
             {
                 IsBlockedByInput = true;
-                StatusText = "缺少原料: " + inventory.FormatMissing(rule.inputs);
+                StatusText = "缺少原料: " + inventory.FormatMissing(inputs);
                 return;
             }
 
-            for (int i = 0; i < rule.outputs.Length; i++)
+            if (TryGetFullOutput(inventory, outputs, out var fullResource))
             {
-                var o = rule.outputs[i];
-                if (o.resource == TownResourceType.Gold) continue;
-                if (inventory.GetAmount(o.resource) >= inventory.GetCapacity(o.resource))
-                {
-                    IsBlockedByStorage = true;
-                    StatusText = $"仓库已满: {ResourceAmount.GetDisplayName(o.resource)}";
-                    return;
-                }
+                IsBlockedByStorage = true;
+                StatusText = $"仓库已满: {ResourceAmount.GetDisplayName(fullResource)}";
+                return;
             }
 
             string reason = $"{Building.DisplayName}产出";
-            if (!inventory.TrySpendBatch(rule.inputs, reason))
+            if (!inventory.TrySpendBatch(inputs, reason))
             {
                 IsBlockedByInput = true;
-                StatusText = "缺少原料: " + inventory.FormatMissing(rule.inputs);
+                StatusText = "缺少原料: " + inventory.FormatMissing(inputs);
                 return;
             }
 
             Vector3 popPos = Building.WorldCenter + Vector3.up * 3.2f;
-            for (int i = 0; i < rule.outputs.Length; i++)
+            for (int i = 0; i < outputs.Length; i++)
             {
-                var o = rule.outputs[i];
+                var o = outputs[i];
                 int stored = inventory.Add(o.resource, o.amount, reason);
                 if (stored <= 0) continue;
                 EventBus.Publish(new ProductionCompletedEvent(
@@ -140,10 +143,52 @@ namespace TuanTuanTown.EconomyProd
             StatusText = "生产中";
         }
 
-        private static int ComputePrimaryOutputAmount(BuildingEconomyRule rule)
+        private void CompleteRetailSale(RetailItemRule[] items, ResourceInventory inventory, int level)
         {
-            if (rule.outputs == null || rule.outputs.Length == 0) return 0;
-            return rule.outputs[0].amount;
+            int maxSale = Mathf.Max(1, Mathf.FloorToInt(CombinedEfficiencyMultiplier)) + level - 1;
+            bool rewardCapacityBlocked = false;
+            foreach (var item in items)
+            {
+                if (item == null) continue;
+                int excess = inventory.GetAmount(item.resource) - Mathf.Max(0, item.reserveAmount);
+                int sold = Mathf.Min(maxSale, excess);
+                if (sold <= 0) continue;
+
+                int gold = sold * item.goldPerUnit;
+                int hearts = sold * item.heartPerUnit;
+                var cost = new[] { new ResourceAmount(item.resource, sold) };
+                if (!inventory.TryTrade(cost, gold, hearts, "小卖部零售", out var changes))
+                {
+                    rewardCapacityBlocked = true;
+                    continue;
+                }
+
+                CycleProgress = 0f;
+                CompletedCycles++;
+                StatusText = "营业中";
+                foreach (var change in changes) EventBus.Publish(change);
+                EventBus.Publish(new StoreSaleCompletedEvent(Building.GameObject, BuildingId, item.resource, sold, gold, hearts));
+                EventBus.Publish(new EconomyActionFeedbackEvent(
+                    $"售出 {ResourceAmount.GetDisplayName(item.resource)}×{sold}  +{gold} 金币 +{hearts} 快乐爱心",
+                    false, Building.WorldCenter + Vector3.up * 3.2f, true));
+                return;
+            }
+
+            IsBlockedByStorage = rewardCapacityBlocked;
+            IsBlockedByInput = !rewardCapacityBlocked;
+            StatusText = rewardCapacityBlocked ? "金币或快乐爱心已接近存储上限" : "暂无超出保留库存的商品";
+        }
+
+        private static bool TryGetFullOutput(ResourceInventory inventory, ResourceAmount[] outputs, out TownResourceType resource)
+        {
+            foreach (var output in outputs)
+            {
+                resource = output.resource;
+                if (resource == TownResourceType.Gold || resource == TownResourceType.HappyHeart) continue;
+                if (inventory.GetAmount(resource) >= inventory.GetCapacity(resource)) return true;
+            }
+            resource = default;
+            return false;
         }
     }
 }

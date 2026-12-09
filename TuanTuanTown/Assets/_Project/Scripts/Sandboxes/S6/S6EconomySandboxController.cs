@@ -37,6 +37,13 @@ namespace TuanTuanTown.Sandbox.S6
 
         public int TotalWorkerCount => Workers.Count;
 
+        public void GetAllWorkers(List<ITownWorkerInfo> results)
+        {
+            if (results == null) return;
+            results.Clear();
+            results.AddRange(Workers);
+        }
+
         private static bool IsAt(S6MockWorker w, ITownBuilding b)
         {
             return w.AssignedBuilding != null && TownBuildingRegistry.IsAlive(b) && w.AssignedBuilding.InstanceId == b.InstanceId;

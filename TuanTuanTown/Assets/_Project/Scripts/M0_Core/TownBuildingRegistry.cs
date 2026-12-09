@@ -31,7 +31,7 @@ namespace TuanTuanTown.Core
             if (!ContainsReference(building))
             {
                 ActiveBuildings.Add(building);
-                OnRegistered?.Invoke(building);
+                NotifyBuildingChanged(ref OnRegistered, building);
             }
         }
 
@@ -49,7 +49,7 @@ namespace TuanTuanTown.Core
             }
             if (removed)
             {
-                OnUnregistered?.Invoke(building);
+                NotifyBuildingChanged(ref OnUnregistered, building);
             }
         }
 
@@ -87,6 +87,21 @@ namespace TuanTuanTown.Core
         public static void Clear()
         {
             ActiveBuildings.Clear();
+        }
+
+        private static void NotifyBuildingChanged(ref Action<ITownBuilding> handlers, ITownBuilding building)
+        {
+            if (handlers == null) return;
+            foreach (Action<ITownBuilding> handler in handlers.GetInvocationList())
+            {
+                // EditMode verification can replace the scene after manually binding its listeners.
+                if (handler.Target is UnityEngine.Object target && target == null)
+                {
+                    handlers -= handler;
+                    continue;
+                }
+                handler(building);
+            }
         }
 
         private static bool ContainsReference(ITownBuilding building)
