@@ -22,6 +22,7 @@ namespace TuanTuanTown.WorldLoop
         [SerializeField] private TownWorkforceCoordinator workforce;
 
         private readonly HashSet<TownTechId> _unlocked = new HashSet<TownTechId>();
+        private readonly HashSet<TownTechId> _unlockInProgress = new HashSet<TownTechId>();
         private float _wakeupCooldownRemaining;
         private float _autoScheduleTimer;
         private bool _autoScheduleEnabled = true;
@@ -33,6 +34,7 @@ namespace TuanTuanTown.WorldLoop
         }
 
         public float WakeupCooldownRemaining => _wakeupCooldownRemaining;
+        public float AutoScheduleTimerRemaining => _autoScheduleTimer;
         public int UnlockedCount => _unlocked.Count;
         public int TotalWakeupBroadcasts { get; private set; }
         public int TotalAutoAssignedCount { get; private set; }
@@ -107,7 +109,7 @@ namespace TuanTuanTown.WorldLoop
         public bool CanUnlockTech(TownTechId techId, out string reason)
         {
             reason = string.Empty;
-            if (_unlocked.Contains(techId))
+            if (_unlocked.Contains(techId) || _unlockInProgress.Contains(techId))
             {
                 reason = "该科技已研究解锁";
                 return false;
@@ -121,6 +123,11 @@ namespace TuanTuanTown.WorldLoop
             }
 
             bool freeBuild = economy != null && economy.FreeBuildMode;
+            if (!freeBuild && economy == null)
+            {
+                reason = "经济系统未就绪";
+                return false;
+            }
             if (!freeBuild && config != null && config.requireResearchInstitute && !HasConstructedResearchInstitute())
             {
                 reason = "需要先建成「团子研究院」";
@@ -150,22 +157,30 @@ namespace TuanTuanTown.WorldLoop
 
             TechDefinition def = GetDefinition(techId);
             bool freeBuild = economy != null && economy.FreeBuildMode;
-            if (!freeBuild && economy != null)
+            _unlockInProgress.Add(techId);
+            try
             {
-                var costs = def.BuildCosts();
-                if (!economy.TrySpendResources(costs, $"研究科技：{def.title}", out string fail))
+                if (!freeBuild)
                 {
-                    message = "科研经费不足: " + fail;
-                    EventBus.Publish(new EconomyActionFeedbackEvent(message, true, Vector3.zero, false));
-                    return false;
+                    var costs = def.BuildCosts();
+                    if (!economy.TrySpendResources(costs, $"研究科技：{def.title}", out string fail))
+                    {
+                        message = "科研经费不足: " + fail;
+                        EventBus.Publish(new EconomyActionFeedbackEvent(message, true, Vector3.zero, false));
+                        return false;
+                    }
+                }
+
+                _unlocked.Add(techId);
+                if (techId == TownTechId.SmartAutoSchedule)
+                {
+                    _autoScheduleEnabled = true;
+                    _autoScheduleTimer = 0.2f;
                 }
             }
-
-            _unlocked.Add(techId);
-            if (techId == TownTechId.SmartAutoSchedule)
+            finally
             {
-                _autoScheduleEnabled = true;
-                _autoScheduleTimer = 0.2f;
+                _unlockInProgress.Remove(techId);
             }
 
             EventBus.Publish(new TechUnlockedEvent(techId, def.title));
@@ -226,7 +241,7 @@ namespace TuanTuanTown.WorldLoop
             return ids;
         }
 
-        public void RestoreSaveData(int[] unlockedIds, bool autoScheduleEnabled, float wakeupCooldown)
+        public void RestoreSaveData(int[] unlockedIds, bool autoScheduleEnabled, float wakeupCooldown, float? autoScheduleTimer = null)
         {
             _unlocked.Clear();
             if (unlockedIds != null)
@@ -241,7 +256,7 @@ namespace TuanTuanTown.WorldLoop
             }
             _autoScheduleEnabled = autoScheduleEnabled;
             _wakeupCooldownRemaining = Mathf.Max(0f, wakeupCooldown);
-            _autoScheduleTimer = 0.5f;
+            _autoScheduleTimer = autoScheduleTimer.HasValue ? Mathf.Max(0.05f, autoScheduleTimer.Value) : 0.5f;
         }
     }
 }

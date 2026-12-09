@@ -262,8 +262,9 @@ namespace TuanTuanTown.Editor
             // Night transition + streetlamp lights + SkipNight
             wl.SetTimeOfDay(0.84f, 1);
             float nightGlow = dn.CurrentNightGlowFactor;
-            Require(wl.IsNightTime && nightGlow > 1.4f && dn.ActiveLampLightCount >= 3 && dn.CanSkipNight,
-                $"夜景状态或路灯未点亮 (night={wl.IsNightTime}, glow={nightGlow:F2}, lamps={dn.ActiveLampLightCount})");
+            int nightLamps = dn.ActiveLampLightCount;
+            Require(wl.IsNightTime && nightGlow > 1.4f && nightLamps >= 3 && dn.CanSkipNight,
+                $"夜景状态或路灯未点亮 (night={wl.IsNightTime}, glow={nightGlow:F2}, lamps={nightLamps})");
 
             // Frame cozy night plaza & streetlamps for Screenshot 01
             Frame(town, new Vector3(1f, 0f, -5.5f), 0.72f, -12f);
@@ -272,10 +273,10 @@ namespace TuanTuanTown.Editor
             shot(0, town.CameraController.ControlledCamera);
 
             int dayBefore = wl.DayIndex;
-            Require(town.SkipNight() && !wl.IsNightTime && wl.DayIndex == dayBefore + 1 && dn.CurrentNightGlowFactor < 0.25f,
-                "跳过黑夜未切回清晨或未递增天数");
+            Require(town.SkipNight() && !wl.IsNightTime && wl.DayIndex == dayBefore + 1 && dn.CurrentNightGlowFactor < 0.25f && dn.ActiveLampLightCount == 0,
+                "跳过黑夜未切回清晨、未递增天数或未熄灭路灯");
 
-            return $"白天自发光 {dayGlow:F2} → 夜景自发光 {nightGlow:F2}（{dn.ActiveLampLightCount} 盏暖光路灯同步点亮），1×/2×/3×/5× 倍速同步，跳过黑夜进入第 {wl.DayIndex} 天清晨。";
+            return $"白天自发光 {dayGlow:F2} → 夜景自发光 {nightGlow:F2}（{nightLamps} 盏暖光路灯同步点亮，白天归 0），1×/2×/3×/5× 倍速同步，跳过黑夜进入第 {wl.DayIndex} 天清晨。";
         }
 
         // -------------------------------------------------------------------
@@ -390,13 +391,16 @@ namespace TuanTuanTown.Editor
             wl.StepSimulation(0.2f);
             Require(wl.ActiveEvent == WorldEventType.None, "全部摇醒后午后犯困潮应提前圆满结束");
 
-            // Event 2: LostCaravan (2x gold bonus order -> deliver & verify payout)
+            // Event 2: LostCaravan (bonus order -> P1-07 manual refresh keeps slot 0 -> deliver & verify payout)
             wl.TriggerEvent(WorldEventType.LostCaravan, announce: false);
             Require(town.Economy.HasCaravanOrder(RandomEventController.LostCaravanOrderId), "迷路商队特惠订单未注入");
             var orders = new List<CaravanOrderEntry>();
+            town.RefreshOrders();
             town.Economy.GetCaravanOrders(orders);
-            var special = orders.FirstOrDefault(o => o.orderId == RandomEventController.LostCaravanOrderId);
-            Require(special != null && special.goldReward >= 40, "迷路商队双倍金币奖励数值异常");
+            Require(orders.Count >= 4 && orders[0].orderId == RandomEventController.LostCaravanOrderId,
+                "手动刷新后迷路商队特惠单应保留在首位（可见卡位 1）");
+            var special = orders[0];
+            Require(special != null && special.goldReward >= 40, "迷路商队金币奖励数值异常");
             foreach (var req in special.requirements)
             {
                 town.Economy.Inventory.Add(req.resource, req.amount, "S8 测试补料", countAsProduced: false);
@@ -440,16 +444,25 @@ namespace TuanTuanTown.Editor
             finally { cam.fieldOfView = oldFov; }
             wl.EndActiveEvent();
 
-            // Event 5: MysteriousVisitor — test BOTH free recruitment paths (Drop to Plaza + Feed)
+            // Event 5: MysteriousVisitor — test P0-02 population isolation + P1-10 grab/drop/recover sequencing + Feed
             int popBefore = town.Tuanzis.Count;
             int goldBeforeVisitor = town.Economy.GetAmount(TownResourceType.Gold);
             wl.TriggerEvent(WorldEventType.MysteriousVisitor, announce: false);
-            Require(ev.HasActiveVisitor && town.Tuanzis.Count == popBefore, "未收编前神秘团子不应计入人口");
+            var popProbe = new List<TownTuanziSaveRecord>();
+            town.Workforce.CapturePopulation(popProbe);
+            Require(ev.HasActiveVisitor && town.Tuanzis.Count == popBefore && popProbe.Count == popBefore,
+                $"未收编前神秘团子不应进入劳动力或人口存档 (workers={town.Tuanzis.Count}, saved={popProbe.Count}, expected={popBefore})");
             var plaza = town.Workforce.FindNearestBuilding(Vector3.zero, "B_TownPlaza", null, true);
             var plazaZone = town.Workforce.GetDropZoneForBuilding(plaza);
-            EventBus.Publish(new TuanziDroppedInZoneEvent(ev.ActiveVisitorObject, plazaZone));
+            // P1-10: Real grab -> drop -> wait for recover sequence (must not recruit mid-flight or allow feed while grabbed)
+            GameObject visitorObj = ev.ActiveVisitorObject;
+            EventBus.Publish(new TuanziGrabbedEvent(visitorObj));
+            Require(!town.FeedAndRecruitVisitor(), "抓取飞行期间应拒绝喂食收编");
+            EventBus.Publish(new TuanziDroppedInZoneEvent(visitorObj, plazaZone));
+            Require(town.Tuanzis.Count == popBefore && ev.HasActiveVisitor, "首次着地投递应登记待收编，等恢复后再提交");
+            EventBus.Publish(new TuanziRecoveredEvent(visitorObj));
             Require(town.Tuanzis.Count == popBefore + 1 && town.Economy.GetAmount(TownResourceType.Gold) == goldBeforeVisitor && wl.ActiveEvent == WorldEventType.None,
-                "神秘团子抓进广场免费收编失败");
+                "神秘团子抓进广场落地恢复后免费收编失败");
 
             // Second path: Feed & Recruit button
             wl.TriggerEvent(WorldEventType.MysteriousVisitor, announce: false);
@@ -483,7 +496,19 @@ namespace TuanTuanTown.Editor
             econ.Inventory.Add(TownResourceType.Gold, 400, "S8 科研经费", countAsProduced: false);
             econ.Inventory.Add(TownResourceType.HappyHeart, 40, "S8 科研经费", countAsProduced: false);
 
-            // 1) PavedRoadBoost (+30% road speed)
+            // 1) PavedRoadBoost (+30% road speed) — measure real NavMeshAgent.speed on road BEFORE vs AFTER unlock!
+            var walker = town.Tuanzis.First(t => !TownBuildingRegistry.IsAlive(t.AssignedBuilding));
+            walker.CheerUpAndRestoreNeeds();
+            var roadTile = Object.FindObjectOfType<PlacedRoadInstance>();
+            Require(roadTile != null, "场景缺少铺设道路用于验证铺路提速");
+            walker.transform.position = roadTile.transform.position;
+            walker.Agent.Warp(roadTile.transform.position);
+            // Step into Wander so UpdateRoadAndSpeed computes real road speed
+            for (int i = 0; i < 40 && walker.CurrentState != TuanziAIState.Wander; i++) walker.StepSimulation(0.15f);
+            walker.transform.position = roadTile.transform.position;
+            walker.StepSimulation(0.05f);
+            float roadSpeedBefore = walker.Agent.speed;
+
             var roadDef = tech.GetDefinition(TownTechId.PavedRoadBoost);
             int g0 = econ.GetAmount(TownResourceType.Gold);
             int h0 = econ.GetAmount(TownResourceType.HappyHeart);
@@ -493,14 +518,11 @@ namespace TuanTuanTown.Editor
                     wl.RoadSpeedBonusMultiplier >= 1.29f,
                 "铺路提速扣费或加成未生效");
 
-            // Verify actual road speed boost on a walking Tuanzi standing on a real road tile
-            var walker = town.Tuanzis.First();
-            walker.CheerUpAndRestoreNeeds();
-            var roadTile = Object.FindObjectOfType<PlacedRoadInstance>();
-            Require(roadTile != null, "场景缺少铺设道路用于验证铺路提速");
             walker.transform.position = roadTile.transform.position;
             walker.StepSimulation(0.05f);
-            Require(wl.IsTechUnlocked(TownTechId.PavedRoadBoost) && wl.RoadSpeedBonusMultiplier >= 1.29f, "铺路提速未激活");
+            float roadSpeedAfter = walker.Agent.speed;
+            Require(roadSpeedAfter >= roadSpeedBefore * 1.25f,
+                $"铺路提速后道路实际移速未提升: before={roadSpeedBefore:F2}, after={roadSpeedAfter:F2}");
 
             // 2) HandcartHaul (2x production yield)
             var bakery = town.GridBuilding.GetAllBuildings().First(b => b.BuildingId == "B_WheatFarm");
@@ -588,21 +610,64 @@ namespace TuanTuanTown.Editor
                     !wl.IsTechUnlocked(TownTechId.SmartAutoSchedule),
                 "S8 读档未精准还原昼夜/天气/事件/科技状态");
 
-            // Legacy S7 v1 save backward compatibility test (saveVersion=1, worldLoopStateJson=null)
+            // Legacy S7 v1 save backward compatibility test (P1-01: even if an unhashed worldLoopStateJson is injected, v1 ignores it!)
             var legacy = JsonUtility.FromJson<TownSaveEnvelope>(JsonUtility.ToJson(savedEnv));
             legacy.saveVersion = 1;
             legacy.slotKey = "slot_2";
             legacy.slotLabel = "旧版 S7 存档";
             legacy.worldLoopStateJson = null;
             legacy.payloadHash = TownSaveStorage.ComputePayloadHash(legacy);
+            legacy.worldLoopStateJson = savedEnv.worldLoopStateJson; // injected unhashed string must be ignored on v1
             string legacyPath = Path.Combine(town.Storage.SaveDirectory, "slot_2.json");
             File.WriteAllText(legacyPath, JsonUtility.ToJson(legacy, true), new UTF8Encoding(false));
 
             Require(town.Load("slot_2") && wl.DayIndex == 1 && wl.CurrentWeather == WorldWeatherType.Sunny &&
                     wl.ActiveEvent == WorldEventType.None && wl.TechTree.UnlockedCount == 0,
-                "旧版 S7 v1 存档向后兼容加载失败");
+                "旧版 S7 v1 存档向后兼容加载失败或误消费了未校验的 worldLoopStateJson");
 
-            return "v2 JSON 精准还原第 4 天夜景/太阳小雨/彩虹丰收节/3 项科技，SHA-256 拦截 worldLoopStateJson 篡改，旧版 S7 v1 存档零报错向后兼容加载。";
+            // P0-02: Save & Load during active MysteriousVisitor must NOT duplicate visitor into residents!
+            int residentCountBeforeVisitorSave = town.Tuanzis.Count;
+            wl.TriggerEvent(WorldEventType.MysteriousVisitor, announce: false);
+            Require(town.Save("slot_3"), "神秘访客期间存档失败");
+            Require(town.Load("slot_3") && town.Tuanzis.Count == residentCountBeforeVisitorSave && wl.RandomEvents.HasActiveVisitor,
+                $"神秘访客存档还原异常：居民数 {town.Tuanzis.Count}（预期 {residentCountBeforeVisitorSave}），访客存在={wl.RandomEvents.HasActiveVisitor}");
+
+            // P1-02: Save & repeated Load during LostCaravan must preserve exact order without extending remaining time!
+            wl.TriggerEvent(WorldEventType.LostCaravan, announce: false);
+            wl.StepSimulation(25f);
+            town.Economy.StepSimulation(25f);
+            var ordersBeforeSave = new List<CaravanOrderEntry>();
+            town.Economy.GetCaravanOrders(ordersBeforeSave);
+            float remainBeforeSave = ordersBeforeSave.First(o => o.orderId == RandomEventController.LostCaravanOrderId).remainingSeconds;
+            Require(town.Save("slot_3"), "迷路商队存档失败");
+            Require(town.Load("slot_3") && town.Load("slot_3"), "迷路商队重复读档失败");
+            var ordersAfterLoad = new List<CaravanOrderEntry>();
+            town.Economy.GetCaravanOrders(ordersAfterLoad);
+            var restoredOrder = ordersAfterLoad.FirstOrDefault(o => o.orderId == RandomEventController.LostCaravanOrderId);
+            Require(restoredOrder != null && Mathf.Abs(restoredOrder.remainingSeconds - remainBeforeSave) < 0.05f,
+                $"迷路商队重复读档修改了订单剩余时间 ({remainBeforeSave:F2} -> {restoredOrder?.remainingSeconds:F2})");
+
+            // P0-01: Mid-load failure rollback must preserve current town completely intact!
+            // Corrupt worldLoopStateJson with an invalid enum/dayIndex (with valid SHA-256 hash) so load mutates
+            // grid + population + economy first, then fails at worldLoop.RestoreStateJson and rolls everything back.
+            int bldBeforeBadLoad = town.GridBuilding.BuildingCount;
+            int popBeforeBadLoad = town.Tuanzis.Count;
+            int dayBeforeBadLoad = wl.DayIndex;
+            var brokenEnv = JsonUtility.FromJson<TownSaveEnvelope>(JsonUtility.ToJson(savedEnv));
+            brokenEnv.slotKey = "quicksave";
+            brokenEnv.worldLoopStateJson = "{\"dayIndex\":-1,\"currentWeather\":999,\"activeEvent\":0}";
+            brokenEnv.payloadHash = TownSaveStorage.ComputePayloadHash(brokenEnv);
+            File.WriteAllText(Path.Combine(town.Storage.SaveDirectory, "quicksave.json"), JsonUtility.ToJson(brokenEnv, true), new UTF8Encoding(false));
+            bool badLoadOk = town.Load("quicksave");
+            var ordersAfterRollback = new List<CaravanOrderEntry>();
+            town.Economy.GetCaravanOrders(ordersAfterRollback);
+            bool hasCaravanAfterRollback = ordersAfterRollback.Any(o => o.orderId == RandomEventController.LostCaravanOrderId);
+            Require(!badLoadOk && town.GridBuilding.BuildingCount == bldBeforeBadLoad &&
+                    town.Tuanzis.Count == popBeforeBadLoad && wl.DayIndex == dayBeforeBadLoad &&
+                    wl.ActiveEvent == WorldEventType.LostCaravan && hasCaravanAfterRollback,
+                $"读档中途失败未能回滚恢复原城镇状态 (loadOk={badLoadOk}, bld={town.GridBuilding.BuildingCount}/{bldBeforeBadLoad}, pop={town.Tuanzis.Count}/{popBeforeBadLoad}, day={wl.DayIndex}/{dayBeforeBadLoad}, ev={wl.ActiveEvent}, caravan={hasCaravanAfterRollback})");
+
+            return "v2 JSON 精准还原昼夜/天气/事件/科技，SHA-256 拦截篡改，读档失败完整回滚原城镇，访客存档零重复，迷路商队重复读档幂等，S7 v1 旧存档零报错兼容。";
         }
 
         // -------------------------------------------------------------------
@@ -703,6 +768,7 @@ namespace TuanTuanTown.Editor
                 var sw = Stopwatch.StartNew();
                 for (int i = 0; i < frames; i++)
                 {
+                    for (int wIdx = 0; wIdx < town.Tuanzis.Count; wIdx++) town.Tuanzis[wIdx]?.StepSimulation(0.016f);
                     wl.StepSimulation(0.016f);
                     town.Economy.StepSimulation(0.016f);
                     cam.Render();

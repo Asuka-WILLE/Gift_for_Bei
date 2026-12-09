@@ -319,8 +319,7 @@ namespace TuanTuanTown.Sandbox.S8
             if (_clockWeatherText != null && dn != null)
             {
                 string weatherName = WeatherController.GetWeatherDisplayName(wl.CurrentWeather);
-                string phaseShort = dn.IsNight ? "夜晚" : (dn.CanSkipNight ? "黄昏" : "白天");
-                _clockWeatherText.text = $"{dn.ShortClockText} · {phaseShort} · {weatherName}";
+                _clockWeatherText.text = $"{dn.ShortClockText} · {dn.ShortPhaseName} · {weatherName}";
             }
 
             if (_skipNightButton != null && dn != null)

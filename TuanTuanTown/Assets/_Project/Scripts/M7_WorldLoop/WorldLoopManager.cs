@@ -10,7 +10,7 @@ namespace TuanTuanTown.WorldLoop
     /// Top-level S8 M7_WorldLoop orchestrator:
     /// Unifies DayNightCycleController, WeatherController, RandomEventController, and TechTreeController,
     /// exposes IWorldLoopModifiers through M0_Core.TownWorldLoopRegistry, and implements ISaveable
-    /// with full backward compatibility for older v1 (S7) saves.
+    /// with strict v2 validation and clean v1 (S7) backward compatibility.
     /// </summary>
     [DisallowMultipleComponent]
     public class WorldLoopManager : MonoBehaviour, IWorldLoopModifiers, ISaveable
@@ -22,16 +22,22 @@ namespace TuanTuanTown.WorldLoop
             public float normalizedTime = 0.22f;
             public int currentWeather;
             public float weatherTimeRemaining = 100f;
+            public float windGustTimer = 4f;
             public int activeEvent;
             public float eventTimeRemaining;
+            public float eventDurationTotal;
+            public float nextAutoEventCooldown = 120f;
+            public int nextEventCursor;
             public bool visitorActive;
             public Vector3 visitorPosition;
             public string visitorName;
             public int visitorHat;
             public int totalVisitorsRecruited;
+            public string[] sleepyTargetIds = Array.Empty<string>();
             public int[] unlockedTechs = Array.Empty<int>();
             public bool autoScheduleEnabled = true;
             public float wakeupCooldownRemaining;
+            public float autoScheduleTimer = 0.5f;
         }
 
         [Header("Configuration & References")]
@@ -75,7 +81,6 @@ namespace TuanTuanTown.WorldLoop
         public float GetBuildingOutputQuantityMultiplier(string buildingId)
         {
             if (techTree == null || string.IsNullOrEmpty(buildingId)) return 1f;
-            // Handcart boosts gathering & workshop production output (not retail currency conversion)
             if (buildingId == "B_ConvenienceStore") return 1f;
             return techTree.OutputQuantityMultiplier;
         }
@@ -126,19 +131,27 @@ namespace TuanTuanTown.WorldLoop
             if (_initialized || Application.isPlaying)
             {
                 RegisterServices();
+                if (_initialized) SyncLightingVisualContext();
             }
         }
 
         private void OnDisable()
         {
             UnregisterServices();
-            DayNightCycleController.ResetShaderGlobals();
+            // P1-04: Unified clean shutdown across lighting, weather umbrellas/particles, and active event props/orders
+            if (dayNight != null) dayNight.DisableAndRestoreSceneLighting();
+            else DayNightCycleController.ResetShaderGlobals();
+            if (weather != null) weather.CleanupWeatherVisuals();
+            if (randomEvents != null) randomEvents.CleanupForShutdown();
         }
 
         private void OnDestroy()
         {
             UnregisterServices();
-            DayNightCycleController.ResetShaderGlobals();
+            if (dayNight != null) dayNight.DisableAndRestoreSceneLighting();
+            else DayNightCycleController.ResetShaderGlobals();
+            if (weather != null) weather.CleanupWeatherVisuals();
+            if (randomEvents != null) randomEvents.CleanupForShutdown();
         }
 
         private void Update()
@@ -166,7 +179,6 @@ namespace TuanTuanTown.WorldLoop
             dayNight.SetWeatherVisualContext(CurrentWeather, ActiveEvent == WorldEventType.RainbowHarvestFestival);
         }
 
-        // Convenience pass-through APIs for UI / Sandbox / Verification
         public void SetTimeOfDay(float normalizedTime, int? dayIndex = null)
         {
             if (!_initialized) EnsureInitialized();
@@ -223,7 +235,7 @@ namespace TuanTuanTown.WorldLoop
         }
 
         // -------------------------------------------------------------------
-        // ISaveable (Full round-trip + backward compatibility for S7 v1 saves)
+        // ISaveable (Strict v2 validation + clean v1 legacy migration)
         // -------------------------------------------------------------------
 
         public string CaptureStateJson()
@@ -232,11 +244,15 @@ namespace TuanTuanTown.WorldLoop
             randomEvents.CaptureSaveData(
                 out int activeEvent,
                 out float eventRemain,
+                out float eventDurationTotal,
+                out float nextCooldown,
+                out int nextCursor,
                 out bool visitorActive,
                 out Vector3 visitorPos,
                 out string visitorName,
                 out int visitorHat,
-                out int totalVisitors);
+                out int totalVisitors,
+                out string[] sleepyTargetIds);
 
             var payload = new WorldLoopSavePayload
             {
@@ -244,16 +260,22 @@ namespace TuanTuanTown.WorldLoop
                 normalizedTime = dayNight.NormalizedTime,
                 currentWeather = (int)weather.CurrentWeather,
                 weatherTimeRemaining = weather.WeatherRemainingSeconds,
+                windGustTimer = weather.WindGustTimerRemaining,
                 activeEvent = activeEvent,
                 eventTimeRemaining = eventRemain,
+                eventDurationTotal = eventDurationTotal,
+                nextAutoEventCooldown = nextCooldown,
+                nextEventCursor = nextCursor,
                 visitorActive = visitorActive,
                 visitorPosition = visitorPos,
                 visitorName = visitorName,
                 visitorHat = visitorHat,
                 totalVisitorsRecruited = totalVisitors,
+                sleepyTargetIds = sleepyTargetIds ?? Array.Empty<string>(),
                 unlockedTechs = techTree.CaptureUnlockedIds(),
                 autoScheduleEnabled = techTree.AutoScheduleEnabled,
-                wakeupCooldownRemaining = techTree.WakeupCooldownRemaining
+                wakeupCooldownRemaining = techTree.WakeupCooldownRemaining,
+                autoScheduleTimer = techTree.AutoScheduleTimerRemaining
             };
 
             return JsonUtility.ToJson(payload);
@@ -263,11 +285,16 @@ namespace TuanTuanTown.WorldLoop
         {
             if (!_initialized) EnsureInitialized();
 
-            // Backward compatibility: older v1 (S7) saves have empty/null worldLoopStateJson -> reset cleanly.
-            if (string.IsNullOrWhiteSpace(json))
+            // Explicit v1 legacy migration signal (SaveLoadManager passes null for saveVersion == 1)
+            if (json == null)
             {
                 ResetToDefaults();
                 return;
+            }
+
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                throw new InvalidOperationException("世界循环存档数据为空。");
             }
 
             WorldLoopSavePayload payload;
@@ -275,38 +302,50 @@ namespace TuanTuanTown.WorldLoop
             {
                 payload = JsonUtility.FromJson<WorldLoopSavePayload>(json);
             }
-            catch (ArgumentException)
+            catch (ArgumentException ex)
             {
-                ResetToDefaults();
-                return;
+                throw new InvalidOperationException($"世界循环存档 JSON 解析失败：{ex.Message}", ex);
             }
 
             if (payload == null)
             {
-                ResetToDefaults();
-                return;
+                throw new InvalidOperationException("世界循环存档内容为空对象。");
             }
 
-            dayNight.SetTimeOfDay(payload.normalizedTime, Mathf.Max(1, payload.dayIndex), publishEvent: true);
+            // P1-01: Validate enum ranges & finite floats strictly before applying
+            if (payload.dayIndex < 1 || !IsFinite(payload.normalizedTime) || !IsFinite(payload.weatherTimeRemaining) ||
+                !IsFinite(payload.eventTimeRemaining) || !IsFinite(payload.wakeupCooldownRemaining) ||
+                !Enum.IsDefined(typeof(WorldWeatherType), payload.currentWeather) ||
+                !Enum.IsDefined(typeof(WorldEventType), payload.activeEvent))
+            {
+                throw new InvalidOperationException("世界循环存档包含非法枚举或无效数值。");
+            }
 
-            WorldWeatherType restoredWeather = Enum.IsDefined(typeof(WorldWeatherType), payload.currentWeather)
-                ? (WorldWeatherType)payload.currentWeather
-                : WorldWeatherType.Sunny;
-            weather.RestoreWeatherState(restoredWeather, payload.weatherTimeRemaining);
+            if (payload.unlockedTechs != null)
+            {
+                for (int i = 0; i < payload.unlockedTechs.Length; i++)
+                {
+                    if (!Enum.IsDefined(typeof(TownTechId), payload.unlockedTechs[i]))
+                        throw new InvalidOperationException($"世界循环存档包含未知科技 ID: {payload.unlockedTechs[i]}");
+                }
+            }
 
-            techTree.RestoreSaveData(payload.unlockedTechs, payload.autoScheduleEnabled, payload.wakeupCooldownRemaining);
+            dayNight.SetTimeOfDay(payload.normalizedTime, payload.dayIndex, publishEvent: true);
+            weather.RestoreWeatherState((WorldWeatherType)payload.currentWeather, payload.weatherTimeRemaining, payload.windGustTimer);
+            techTree.RestoreSaveData(payload.unlockedTechs, payload.autoScheduleEnabled, payload.wakeupCooldownRemaining, payload.autoScheduleTimer);
 
-            WorldEventType restoredEvent = Enum.IsDefined(typeof(WorldEventType), payload.activeEvent)
-                ? (WorldEventType)payload.activeEvent
-                : WorldEventType.None;
             randomEvents.RestoreSaveData(
-                restoredEvent,
+                (WorldEventType)payload.activeEvent,
                 payload.eventTimeRemaining,
+                payload.eventDurationTotal,
+                payload.nextAutoEventCooldown,
+                payload.nextEventCursor,
                 payload.visitorActive,
                 payload.visitorPosition,
                 payload.visitorName,
                 payload.visitorHat,
-                payload.totalVisitorsRecruited);
+                payload.totalVisitorsRecruited,
+                payload.sleepyTargetIds);
 
             SyncLightingVisualContext();
         }
@@ -317,9 +356,11 @@ namespace TuanTuanTown.WorldLoop
             dayNight.SetTimeOfDay(config != null ? config.initialNormalizedTime : 0.22f, 1, publishEvent: true);
             weather.RestoreWeatherState(WorldWeatherType.Sunny, config != null ? config.weatherDurationMin : 100f);
             techTree.RestoreSaveData(Array.Empty<int>(), true, 0f);
-            randomEvents.EndActiveEvent(false, null, silent: true);
+            randomEvents.ResetSchedulerDefaults();
             SyncLightingVisualContext();
         }
+
+        private static bool IsFinite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 
         private void RegisterServices()
         {

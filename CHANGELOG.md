@@ -21,8 +21,9 @@
   - 新增 [`S8SandboxSetup.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S8SandboxSetup.cs) 与 [`S8AutomatedReview.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S8AutomatedReview.cs)。
 
 ### Verified
-- **S8 自动化验收（12/12 PASS，0 Error）**：[`S8_Verification_Report.md`](ReviewCaptures/S8/S8_Verification_Report.md) — 产出 6 张 1280×720 URP 实机截图（夜景路灯、太阳小雨顶荷叶、大风打滚、双彩虹事件、研究院科技树、100 团子压力 `232.6 FPS`），445 Prefab 严格共享 3 材质（`UnsharedMatCount = 0`）。
-- **S1 ~ S8 全量只读回归（86/86 PASS，0 Error）**：`S1` 17/17（`438.6 FPS`）、`S2` 7/7、`S4` 12/12、`S5` 12/12（`357.1 FPS`）、`S6` 12/12（`273.8 FPS`）、`S7` 14/14（`362.4 FPS`）、`S8` 12/12（`232.6 FPS`）。
+- **只读代码审计与 P0/P1/P2 加固**：完成 `pi-agent`（`codex/gpt-6.2-sol`）全量只读审计并修复全部发现项，涵盖读档中途失败全内存快照回滚、`IsTemporaryVisitor` 访客人口严格隔离、v1→v2 存档严格版本边界与枚举校验、迷路商队重复读档幂等与卡位保留、大风打滚子步防穿墙、犯困潮靶向追踪与提前结束唤醒、神秘访客抓扔飞行期延迟收编，以及场景切换/卸载光照视觉还原。
+- **S8 自动化验收（12/12 PASS，0 Error）**：[`S8_Verification_Report.md`](ReviewCaptures/S8/S8_Verification_Report.md) — 产出 6 张 1280×720 URP 实机截图（夜景路灯、太阳小雨顶荷叶、大风打滚、双彩虹事件、研究院科技树、100 团子含完整 AI 与世界循环压力 `226.3 FPS`），445 Prefab 严格共享 3 材质（`UnsharedMatCount = 0`）。
+- **S1 ~ S8 全量只读回归（86/86 PASS，0 Error）**：`S1` 17/17、`S2` 7/7、`S4` 12/12、`S5` 12/12、`S6` 12/12、`S7` 14/14、`S8` 12/12（`226.3 FPS`）。
 
 ---
 

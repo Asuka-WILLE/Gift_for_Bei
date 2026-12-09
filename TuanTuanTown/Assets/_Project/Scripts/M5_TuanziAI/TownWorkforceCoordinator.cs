@@ -136,7 +136,8 @@ namespace TuanTuanTown.TuanziAI
             RefreshActiveWorkersList();
             foreach (var worker in _workers)
             {
-                if (worker.gameObject.activeInHierarchy) destination.Add(worker.CapturePopulationRecord());
+                if (worker != null && !worker.IsTemporaryVisitor && worker.gameObject.activeInHierarchy)
+                    destination.Add(worker.CapturePopulationRecord());
             }
         }
 
@@ -157,7 +158,7 @@ namespace TuanTuanTown.TuanziAI
             sceneWorkers.UnionWith(_workers);
             foreach (var worker in sceneWorkers)
             {
-                if (worker == null) continue;
+                if (worker == null || worker.IsTemporaryVisitor) continue;
                 // Remove subscriptions and work slots before any building demolition can publish.
                 worker.gameObject.SetActive(false);
                 worker.UnbindEvents();
@@ -236,7 +237,7 @@ namespace TuanTuanTown.TuanziAI
         /// <summary>Registers a TuanziAIController with the coordinator if not already tracked.</summary>
         public void RegisterWorker(TuanziAIController worker)
         {
-            if (worker == null) return;
+            if (worker == null || worker.IsTemporaryVisitor) return;
             PruneDeadWorkers();
             if (!_workers.Contains(worker))
             {
@@ -997,7 +998,7 @@ namespace TuanTuanTown.TuanziAI
             for (int i = 0; i < sceneWorkers.Length; i++)
             {
                 var w = sceneWorkers[i];
-                if (w != null && !_workers.Contains(w))
+                if (w != null && !w.IsTemporaryVisitor && w.enabled && !_workers.Contains(w))
                 {
                     _workers.Add(w);
                 }
@@ -1008,7 +1009,7 @@ namespace TuanTuanTown.TuanziAI
         {
             for (int i = _workers.Count - 1; i >= 0; i--)
             {
-                if (_workers[i] == null)
+                if (_workers[i] == null || _workers[i].IsTemporaryVisitor)
                 {
                     _workers.RemoveAt(i);
                 }

@@ -137,7 +137,9 @@ namespace TuanTuanTown.WorldLoop
             const int segs = 20;
             const int rings = 3;
             float outerRadius = 0.56f;
-            var verts = new Vector3[1 + rings * segs];
+            // Duplicate vertices for top and bottom faces so RecalculateNormals produces clean outward normals on both sides.
+            int singleVertCount = 1 + rings * segs;
+            var verts = new Vector3[singleVertCount * 2];
             var uvs = new Vector2[verts.Length];
             verts[0] = new Vector3(0f, 0.09f, 0f);
             uvs[0] = new Vector2(0.5f, 0.5f);
@@ -149,7 +151,6 @@ namespace TuanTuanTown.WorldLoop
                 {
                     float a = (s / (float)segs) * Mathf.PI * 2f;
                     float scallop = 1f + Mathf.Sin(a * 8f) * 0.06f * rf;
-                    // Signature lotus leaf little notch on the back
                     float notchAngle = Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, 90f));
                     float notch = notchAngle < 14f ? Mathf.Lerp(0.76f, 1f, notchAngle / 14f) : 1f;
                     float rad = outerRadius * rf * scallop * notch;
@@ -160,10 +161,16 @@ namespace TuanTuanTown.WorldLoop
                 }
             }
 
-            // Double-sided so camera never sees missing underside when looking up/sideways
+            for (int i = 0; i < singleVertCount; i++)
+            {
+                verts[singleVertCount + i] = verts[i] + Vector3.down * 0.004f;
+                uvs[singleVertCount + i] = uvs[i];
+            }
+
             int triCountSingle = segs + (rings - 1) * segs * 2;
             var tris = new int[triCountSingle * 6];
             int t = 0;
+            int bo = singleVertCount;
 
             for (int s = 0; s < segs; s++)
             {
@@ -172,7 +179,7 @@ namespace TuanTuanTown.WorldLoop
                 int b = 1 + next;
                 int c = 1 + s;
                 tris[t++] = a; tris[t++] = b; tris[t++] = c;
-                tris[t++] = a; tris[t++] = c; tris[t++] = b;
+                tris[t++] = bo + a; tris[t++] = bo + c; tris[t++] = bo + b;
             }
 
             for (int r = 1; r < rings; r++)
@@ -188,8 +195,8 @@ namespace TuanTuanTown.WorldLoop
                     int d = row1 + next;
                     tris[t++] = a; tris[t++] = b; tris[t++] = d;
                     tris[t++] = a; tris[t++] = d; tris[t++] = c;
-                    tris[t++] = a; tris[t++] = d; tris[t++] = b;
-                    tris[t++] = a; tris[t++] = c; tris[t++] = d;
+                    tris[t++] = bo + a; tris[t++] = bo + d; tris[t++] = bo + b;
+                    tris[t++] = bo + a; tris[t++] = bo + c; tris[t++] = bo + d;
                 }
             }
 

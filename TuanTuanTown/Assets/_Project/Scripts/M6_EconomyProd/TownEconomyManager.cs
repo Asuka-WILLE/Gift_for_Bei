@@ -956,11 +956,13 @@ namespace TuanTuanTown.EconomyProd
                     activeCount++;
                     efficiency += worker.WorkEfficiencyMultiplier;
                 }
+                var wl = TownWorldLoopRegistry.Current;
+                float worldSpeedMul = TownWorldLoopRegistry.IsAlive(wl) ? Mathf.Max(0.1f, wl.GetBuildingProductionSpeedMultiplier(building.BuildingId)) : 1f;
                 results.Add(new OverviewBuildingRow
                 {
                     Building = building, DisplayName = building.DisplayName, Level = building.Level,
                     AssignedWorkerCount = workers.Count, MaxWorkers = maxWorkers, ActiveWorkerCount = activeCount,
-                    EfficiencyMultiplier = efficiency * (rule?.GetLevelSpeedMultiplier(building.Level) ?? 1f),
+                    EfficiencyMultiplier = efficiency * (rule?.GetLevelSpeedMultiplier(building.Level) ?? 1f) * worldSpeedMul,
                     StatusText = !building.IsConstructed ? "施工中" : state?.StatusText ?? "待运行"
                 });
             }
@@ -1226,7 +1228,8 @@ namespace TuanTuanTown.EconomyProd
 
         public void RestoreStateJson(string json)
         {
-            TryRestoreStateJson(json);
+            if (!TryRestoreStateJson(json))
+                throw new InvalidOperationException("经济存档数据无效或已损坏。");
         }
 
         public bool TryRestoreStateJson(string json)

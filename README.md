@@ -49,7 +49,7 @@
 | **S6（程序）** | ✅ 已过审合入 `main` | `M6_EconomyProd` 1★ 经济生产链、双轨排班、建造扣费/50% 返还、`ISaveable`、`Test_S6` 与首个可玩切片 `Town_MVP.unity` | Tag [`v0.6.1-review-fixes`](CHANGELOG.md#v061-review-fixes) · 60/60 隔离回归 PASS（100 团子 MVP `350.6 FPS`） |
 | **S6（美术）** | ✅ 已过审合入 `main` | `Art_Pack2` 217 个 FBX（12 座 2★~3★ 去同质化中级建筑×16 变体、12 款新职业配饰、13 款街景小品与灯具，复用共享 3 材质） | Tag [`v0.6.2-art-pack2`](CHANGELOG.md#v062-art-pack2) · 217/217 审计 PASS（0 未共享材质） |
 | **S7** | ✅ 已完成 | `Town_S7`、Pack2 217 FBX、1★→3★ 生产与商队订单、多片区解锁、4 槽原子 JSON 存档 | [14 项 S7 自动验收](ReviewCaptures/S7/S7_Verification_Report.md) · [S7 收尾报告](ReviewCaptures/S7Closeout/S7_Closeout_Report.md) |
-| **S8** | ✅ 已过审合入 `main` | `M7_WorldLoop`（轻昼夜/路灯自发光/跳夜、晴/太阳小雨/顽皮大风、5 个搞笑随机事件、研究院 4 项实用科技树、v2 统一 JSON 存档）、`Test_S8_WorldLoop` 与 `Town_S8` | [12 项 S8 自动验收](ReviewCaptures/S8/S8_Verification_Report.md) · 100 团子 `232.6 FPS` · S1~S8 全量 86/86 PASS |
+| **S8** | ✅ 已过审合入 `main` | `M7_WorldLoop`（轻昼夜/路灯自发光/跳夜、晴/太阳小雨/顽皮大风、5 个搞笑随机事件、研究院 4 项实用科技树、v2 统一 JSON 存档）、`Test_S8_WorldLoop` 与 `Town_S8` | [12 项 S8 自动验收](ReviewCaptures/S8/S8_Verification_Report.md) · 100 团子 `226.3 FPS` · S1~S8 全量 86/86 PASS |
 | **S9 ~ S10** | 🚧 规划中 | `Art_Pack3` + 5★ 摩天轮奇观与烟花庆典（S9）、`M8_UI_Audio_Polish` 音效 BGM/新手引导与 PC `.exe` 打包（S10） | 待推进（详见 [`HANDOFF.md`](HANDOFF.md)） |
 
 ---

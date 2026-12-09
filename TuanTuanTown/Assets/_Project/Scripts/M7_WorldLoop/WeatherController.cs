@@ -38,6 +38,7 @@ namespace TuanTuanTown.WorldLoop
 
         public WorldWeatherType CurrentWeather => _currentWeather;
         public float WeatherRemainingSeconds => _weatherRemainingSeconds;
+        public float WindGustTimerRemaining => _windGustTimer;
         public int ActiveUmbrellaCount => _lotusUmbrellas.Count;
         public int TotalWindTumblesTriggered { get; private set; }
         public bool IsRainActive => _currentWeather == WorldWeatherType.SunShower;
@@ -86,12 +87,19 @@ namespace TuanTuanTown.WorldLoop
 
         private void OnDisable()
         {
-            Shader.SetGlobalFloat(WindBoostId, 1f);
+            CleanupWeatherVisuals();
         }
 
         private void OnDestroy()
         {
+            CleanupWeatherVisuals();
+        }
+
+        public void CleanupWeatherVisuals()
+        {
             Shader.SetGlobalFloat(WindBoostId, 1f);
+            if (_rainParticles != null) _rainParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            if (_windParticles != null) _windParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             ClearAllUmbrellas();
         }
 
@@ -169,12 +177,16 @@ namespace TuanTuanTown.WorldLoop
             }
         }
 
-        public void RestoreWeatherState(WorldWeatherType weather, float remainingSeconds)
+        public void RestoreWeatherState(WorldWeatherType weather, float remainingSeconds, float? windGustTimer = null)
         {
             if (!_initialized) Initialize(config);
             WorldWeatherType old = _currentWeather;
             _currentWeather = weather;
-            _weatherRemainingSeconds = Mathf.Max(5f, remainingSeconds);
+            _weatherRemainingSeconds = Mathf.Max(0.01f, remainingSeconds);
+            if (windGustTimer.HasValue)
+            {
+                _windGustTimer = Mathf.Max(0.05f, windGustTimer.Value);
+            }
             ApplyWeatherVisualsImmediate();
             if (old != weather)
             {

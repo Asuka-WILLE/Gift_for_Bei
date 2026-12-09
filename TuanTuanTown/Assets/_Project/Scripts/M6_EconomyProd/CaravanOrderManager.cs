@@ -131,7 +131,7 @@ namespace TuanTuanTown.EconomyProd
             var preservedSpecial = _active.FindAll(o => o != null && o.orderId != null && o.orderId.StartsWith("event_", StringComparison.Ordinal));
             _active.Clear();
             FillVacancies();
-            foreach (var sp in preservedSpecial) _active.Add(sp);
+            for (int i = preservedSpecial.Count - 1; i >= 0; i--) _active.Insert(0, preservedSpecial[i]);
             RefreshCooldownRemaining = RefreshCooldownSeconds;
             msg = "商队订单已刷新";
             PublishUpdated(msg);

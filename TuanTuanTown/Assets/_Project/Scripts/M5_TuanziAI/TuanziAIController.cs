@@ -143,6 +143,8 @@ namespace TuanTuanTown.TuanziAI
         public string AIStateName => _state.ToString();
         public bool IsActivelyWorking => _state == TuanziAIState.Working && !IsWindTumbling;
         public bool IsWindTumbling => _windTumbleTimer > 0f;
+        /// <summary>True for unrecruited S8 Mysterious Visitors so workforce/population/save strictly exclude them.</summary>
+        public bool IsTemporaryVisitor { get; set; }
         public float WorkEfficiencyMultiplier
         {
             get
@@ -211,7 +213,7 @@ namespace TuanTuanTown.TuanziAI
             {
                 EnsureInitialized();
                 BindEvents();
-                if (coordinator != null)
+                if (coordinator != null && !IsTemporaryVisitor)
                 {
                     coordinator.RegisterWorker(this);
                 }
@@ -341,7 +343,7 @@ namespace TuanTuanTown.TuanziAI
                 RefreshExpressionAndAnim(_state, forceImmediate: true);
             }
 
-            if (isActiveAndEnabled)
+            if (isActiveAndEnabled && !IsTemporaryVisitor)
             {
                 if (this.coordinator != null) this.coordinator.RegisterWorker(this);
                 BindEvents();
@@ -673,6 +675,10 @@ namespace TuanTuanTown.TuanziAI
             if (snapToNav && _state != TuanziAIState.GrabbedInterrupted)
             {
                 ApplyAgentModeForState(_state);
+                if (IsMovingState(_state))
+                {
+                    MoveAgentToward(_currentMoveTarget);
+                }
                 RefreshExpressionAndAnim(_state, forceImmediate: true);
             }
         }
@@ -722,9 +728,24 @@ namespace TuanTuanTown.TuanziAI
             if (NavMesh.SamplePosition(candidate, out NavMeshHit navHit, 0.45f, _walkableAreaMask))
             {
                 Vector3 clamped = ClampToPlayableXZ(navHit.position, BoundsMin, BoundsMax);
-                clamped.y = navHit.position.y;
-                _windTumbleGroundPos = clamped;
-                _lastSafePosition = clamped;
+                if (NavMesh.SamplePosition(clamped, out NavMeshHit verifiedHit, 0.45f, _walkableAreaMask))
+                {
+                    Vector3 verifiedPos = verifiedHit.position;
+                    if (verifiedPos.x >= BoundsMin.x && verifiedPos.x <= BoundsMax.x &&
+                        verifiedPos.z >= BoundsMin.y && verifiedPos.z <= BoundsMax.y)
+                    {
+                        _windTumbleGroundPos = verifiedPos;
+                        _lastSafePosition = verifiedPos;
+                    }
+                    else
+                    {
+                        _windTumbleDir = -_windTumbleDir;
+                    }
+                }
+                else
+                {
+                    _windTumbleDir = -_windTumbleDir;
+                }
             }
             else
             {
@@ -802,7 +823,13 @@ namespace TuanTuanTown.TuanziAI
 
             if (_windTumbleTimer > 0f)
             {
-                StepWindTumble(Mathf.Min(simDt, 0.1f));
+                float remainingStep = simDt;
+                while (remainingStep > 0.0001f && _windTumbleTimer > 0f)
+                {
+                    float sub = Mathf.Min(remainingStep, 0.05f);
+                    StepWindTumble(sub);
+                    remainingStep -= sub;
+                }
                 if (worldLoop != null && worldLoop.LockMoodFull) needs.mood = 100f;
                 needs.ClampAll();
                 _prevFramePos = transform.position;

@@ -25,6 +25,7 @@ namespace TuanTuanTown.WorldLoop
         private readonly List<Light> _lampLights = new List<Light>();
         private float _normalizedTime = 0.22f;
         private int _dayIndex = 1;
+        private int _lastDayIndex = 1;
         private bool _lastIsNight;
         private string _lastPhaseName = "晴朗白天";
         private float _lampRescanTimer;
@@ -32,14 +33,53 @@ namespace TuanTuanTown.WorldLoop
         private bool _rainbowBoostActive;
         private bool _initialized;
 
+        // Baseline lighting snapshot restored cleanly on OnDisable / OnDestroy (P1-04)
+        private bool _hasBaselineSnapshot;
+        private AmbientMode _baseAmbientMode;
+        private Color _baseAmbientSky;
+        private Color _baseAmbientEq;
+        private Color _baseAmbientGround;
+        private bool _baseFog;
+        private Color _baseFogColor;
+        private Color _baseCamBg;
+        private Color _baseSunColor;
+        private float _baseSunIntensity;
+        private float _baseSunShadowStrength;
+        private Quaternion _baseSunRotation;
+
         public int DayIndex => _dayIndex;
         public float NormalizedTime => _normalizedTime;
         public bool IsNight => EvaluateIsNight(_normalizedTime);
         public bool CanSkipNight => _normalizedTime >= (config != null ? config.duskStartTime : 0.62f) ||
                                     _normalizedTime < (config != null ? config.dawnEndTime : 0.08f);
         public string PhaseName => EvaluatePhaseName(_normalizedTime);
+        public string ShortPhaseName
+        {
+            get
+            {
+                float dusk = config != null ? config.duskStartTime : 0.62f;
+                float night = config != null ? config.nightStartTime : 0.74f;
+                float dawn = config != null ? config.dawnEndTime : 0.08f;
+                if (_normalizedTime >= night || _normalizedTime < dawn * 0.5f) return "夜晚";
+                if (_normalizedTime >= dusk) return "黄昏";
+                if (_normalizedTime < dawn * 1.6f) return "清晨";
+                return "白天";
+            }
+        }
         public float CurrentNightGlowFactor { get; private set; }
-        public int ActiveLampLightCount => _lampLights.Count;
+        public int RegisteredLampLightCount => _lampLights.Count;
+        public int ActiveLampLightCount
+        {
+            get
+            {
+                int lit = 0;
+                for (int i = 0; i < _lampLights.Count; i++)
+                {
+                    if (_lampLights[i] != null && _lampLights[i].enabled && _lampLights[i].intensity > 0.04f) lit++;
+                }
+                return lit;
+            }
+        }
         public Color CurrentDayNightTint { get; private set; } = Color.white;
 
         public string FormattedClockText
@@ -72,11 +112,13 @@ namespace TuanTuanTown.WorldLoop
             if (cam != null) mainCamera = cam;
 
             AutoBindSceneLighting();
+            CaptureBaselineLightingOnce();
             if (!_initialized)
             {
                 _initialized = true;
                 _normalizedTime = config != null ? Mathf.Repeat(config.initialNormalizedTime, 1f) : 0.22f;
                 _dayIndex = 1;
+                _lastDayIndex = 1;
                 _lastIsNight = IsNight;
                 _lastPhaseName = PhaseName;
             }
@@ -94,14 +136,64 @@ namespace TuanTuanTown.WorldLoop
         private void OnDisable()
         {
             EventBus.Unsubscribe<DecorChangedEvent>(OnDecorChanged);
-            ResetShaderGlobals();
+            DisableAndRestoreSceneLighting();
         }
 
         private void OnDestroy()
         {
             EventBus.Unsubscribe<DecorChangedEvent>(OnDecorChanged);
-            ResetShaderGlobals();
+            DisableAndRestoreSceneLighting();
             CleanupLampLights();
+        }
+
+        public void DisableAndRestoreSceneLighting()
+        {
+            ResetShaderGlobals();
+            for (int i = 0; i < _lampLights.Count; i++)
+            {
+                if (_lampLights[i] != null)
+                {
+                    _lampLights[i].intensity = 0f;
+                    _lampLights[i].enabled = false;
+                }
+            }
+            if (_hasBaselineSnapshot)
+            {
+                RenderSettings.ambientMode = _baseAmbientMode;
+                RenderSettings.ambientSkyColor = _baseAmbientSky;
+                RenderSettings.ambientEquatorColor = _baseAmbientEq;
+                RenderSettings.ambientGroundColor = _baseAmbientGround;
+                RenderSettings.fog = _baseFog;
+                RenderSettings.fogColor = _baseFogColor;
+                if (mainCamera != null) mainCamera.backgroundColor = _baseCamBg;
+                if (sunLight != null)
+                {
+                    sunLight.color = _baseSunColor;
+                    sunLight.intensity = _baseSunIntensity;
+                    sunLight.shadowStrength = _baseSunShadowStrength;
+                    sunLight.transform.rotation = _baseSunRotation;
+                }
+            }
+        }
+
+        private void CaptureBaselineLightingOnce()
+        {
+            if (_hasBaselineSnapshot) return;
+            _hasBaselineSnapshot = true;
+            _baseAmbientMode = RenderSettings.ambientMode;
+            _baseAmbientSky = RenderSettings.ambientSkyColor;
+            _baseAmbientEq = RenderSettings.ambientEquatorColor;
+            _baseAmbientGround = RenderSettings.ambientGroundColor;
+            _baseFog = RenderSettings.fog;
+            _baseFogColor = RenderSettings.fogColor;
+            if (mainCamera != null) _baseCamBg = mainCamera.backgroundColor;
+            if (sunLight != null)
+            {
+                _baseSunColor = sunLight.color;
+                _baseSunIntensity = sunLight.intensity;
+                _baseSunShadowStrength = sunLight.shadowStrength;
+                _baseSunRotation = sunLight.transform.rotation;
+            }
         }
 
         public static void ResetShaderGlobals()
@@ -153,6 +245,7 @@ namespace TuanTuanTown.WorldLoop
             ApplyLightingImmediate();
             if (publishEvent)
             {
+                _lastDayIndex = _dayIndex;
                 _lastIsNight = IsNight;
                 _lastPhaseName = PhaseName;
                 EventBus.Publish(new DayNightChangedEvent(_dayIndex, _normalizedTime, _lastIsNight, _lastPhaseName));
@@ -175,6 +268,7 @@ namespace TuanTuanTown.WorldLoop
             }
             _normalizedTime = target;
             ApplyLightingImmediate();
+            _lastDayIndex = _dayIndex;
             _lastIsNight = IsNight;
             _lastPhaseName = PhaseName;
             EventBus.Publish(new DayNightChangedEvent(_dayIndex, _normalizedTime, _lastIsNight, _lastPhaseName));
@@ -268,8 +362,9 @@ namespace TuanTuanTown.WorldLoop
         {
             bool night = IsNight;
             string phase = PhaseName;
-            if (night != _lastIsNight || phase != _lastPhaseName)
+            if (_dayIndex != _lastDayIndex || night != _lastIsNight || phase != _lastPhaseName)
             {
+                _lastDayIndex = _dayIndex;
                 _lastIsNight = night;
                 _lastPhaseName = phase;
                 EventBus.Publish(new DayNightChangedEvent(_dayIndex, _normalizedTime, night, phase));
@@ -402,9 +497,9 @@ namespace TuanTuanTown.WorldLoop
                 sunLight.intensity = sunIntensity;
                 sunLight.shadowStrength = Mathf.Lerp(0.72f, 0.42f, nightWeight);
 
-                // Smooth arc across the sky during day, soft moonlight angle at night
+                // Smooth continuous arc without wrap discontinuity
                 float pitch = Mathf.Lerp(48f, 34f, nightWeight) - duskWeight * 16f;
-                float yaw = Mathf.Lerp(-55f, 45f, Mathf.Repeat(_normalizedTime + 0.1f, 1f));
+                float yaw = -15f + Mathf.Sin((_normalizedTime - 0.25f) * Mathf.PI * 2f) * 44f;
                 sunLight.transform.rotation = Quaternion.Euler(Mathf.Clamp(pitch, 20f, 65f), yaw, 0f);
             }
 

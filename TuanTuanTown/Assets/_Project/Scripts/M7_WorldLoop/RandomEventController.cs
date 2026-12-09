@@ -38,6 +38,7 @@ namespace TuanTuanTown.WorldLoop
         [SerializeField] private Transform tuanziRoot;
 
         private readonly List<TuanziAIController> _sleepyWaveTargets = new List<TuanziAIController>();
+        private readonly List<string> _sleepyWaveTargetIds = new List<string>();
         private WorldEventType _activeEvent = WorldEventType.None;
         private float _eventTimeRemaining;
         private float _eventDurationTotal;
@@ -55,10 +56,14 @@ namespace TuanTuanTown.WorldLoop
         private TuanziProfessionId _visitorHat = TuanziProfessionId.Merchant;
         private float _visitorBobPhase;
         private int _visitorCounter;
+        private bool _visitorGrabbed;
+        private bool _visitorPendingPlazaRecruit;
 
         public WorldEventType ActiveEvent => _activeEvent;
         public float EventTimeRemaining => _eventTimeRemaining;
         public float EventDurationTotal => _eventDurationTotal;
+        public float NextAutoEventCooldown => _nextAutoEventCooldown;
+        public int NextEventCursor => _nextEventCursor;
         public bool HasActiveEvent => _activeEvent != WorldEventType.None;
         public bool HasActiveRainbow => _doubleRainbowGo != null && _doubleRainbowGo.activeInHierarchy;
         public bool HasActiveVisitor => _visitorGo != null && _visitorGo.activeInHierarchy;
@@ -121,7 +126,7 @@ namespace TuanTuanTown.WorldLoop
             switch (type)
             {
                 case WorldEventType.AfternoonSleepyWave: return "半数干活团子原地打盹啦！可拎起摇醒或用早操广播一键唤醒。";
-                case WorldEventType.LostCaravan: return "迷路商队停在镇口，限时特惠单给予双倍金币与额外爱心奖励！";
+                case WorldEventType.LostCaravan: return "迷路商队停在镇口，限时特惠单给予丰厚金币与额外爱心奖励！";
                 case WorldEventType.BigAppetiteDay: return "全镇团子饱食消耗翻倍，但吃饱后干活效率翻倍（×2）！";
                 case WorldEventType.RainbowHarvestFestival: return "天空挂出双彩虹！全镇心情锁满 100%，农田与工坊全线双倍产出！";
                 case WorldEventType.MysteriousVisitor: return "戴着稀奇帽子的流浪团子逛进广场！抓去广场或点击喂食即可免费收编！";
@@ -161,12 +166,26 @@ namespace TuanTuanTown.WorldLoop
         private void OnDisable()
         {
             UnbindEvents();
+            CleanupForShutdown();
         }
 
         private void OnDestroy()
         {
             UnbindEvents();
+            CleanupForShutdown();
+        }
+
+        public void CleanupForShutdown()
+        {
+            if (_activeEvent == WorldEventType.LostCaravan && economy != null)
+            {
+                economy.RemoveSpecialCaravanOrder(LostCaravanOrderId);
+            }
             CleanupAllEventVisuals();
+            _sleepyWaveTargets.Clear();
+            _sleepyWaveTargetIds.Clear();
+            _visitorGrabbed = false;
+            _visitorPendingPlazaRecruit = false;
         }
 
         private void BindEvents()
@@ -174,7 +193,10 @@ namespace TuanTuanTown.WorldLoop
             if (_eventsBound) return;
             _eventsBound = true;
             EventBus.Subscribe<CaravanOrderFulfilledEvent>(OnCaravanOrderFulfilled);
+            EventBus.Subscribe<TuanziGrabbedEvent>(OnTuanziGrabbed);
             EventBus.Subscribe<TuanziDroppedInZoneEvent>(OnTuanziDroppedInZone);
+            EventBus.Subscribe<TuanziRecoveredEvent>(OnTuanziRecovered);
+            EventBus.Subscribe<GameWillRestoreEvent>(OnGameWillRestore);
         }
 
         private void UnbindEvents()
@@ -182,7 +204,24 @@ namespace TuanTuanTown.WorldLoop
             if (!_eventsBound) return;
             _eventsBound = false;
             EventBus.Unsubscribe<CaravanOrderFulfilledEvent>(OnCaravanOrderFulfilled);
+            EventBus.Unsubscribe<TuanziGrabbedEvent>(OnTuanziGrabbed);
             EventBus.Unsubscribe<TuanziDroppedInZoneEvent>(OnTuanziDroppedInZone);
+            EventBus.Unsubscribe<TuanziRecoveredEvent>(OnTuanziRecovered);
+            EventBus.Unsubscribe<GameWillRestoreEvent>(OnGameWillRestore);
+        }
+
+        /// <summary>Silently clears transient event visuals and unrecruited visitor BEFORE SaveLoadManager restores state (P0-02/P1-02).</summary>
+        private void OnGameWillRestore(GameWillRestoreEvent _)
+        {
+            _activeEvent = WorldEventType.None;
+            _eventTimeRemaining = 0f;
+            _eventDurationTotal = 0f;
+            _sleepyWaveTargets.Clear();
+            _sleepyWaveTargetIds.Clear();
+            SleepyWaveInitialCount = 0;
+            _visitorGrabbed = false;
+            _visitorPendingPlazaRecruit = false;
+            CleanupAllEventVisuals();
         }
 
         public void StepSimulation(float simDt)
@@ -211,6 +250,15 @@ namespace TuanTuanTown.WorldLoop
                 if (AreAllSleepyTargetsAwake())
                 {
                     EndActiveEvent(completedByPlayer: true, summary: "犯困团子全被叫醒啦！大家元气满满继续开工~");
+                    return;
+                }
+            }
+            else if (_activeEvent == WorldEventType.LostCaravan)
+            {
+                // Keep event synchronized if the special caravan order expired on the economy side
+                if (economy != null && !economy.HasCaravanOrder(LostCaravanOrderId))
+                {
+                    EndActiveEvent(completedByPlayer: false, summary: "迷路旅行商队踏上新旅程啦~");
                     return;
                 }
             }
@@ -286,8 +334,25 @@ namespace TuanTuanTown.WorldLoop
             _activeEvent = WorldEventType.None;
             _eventTimeRemaining = 0f;
             _eventDurationTotal = 0f;
+
+            // P1-06: Gently wake only the sleepers put to sleep by AfternoonSleepyWave when the event exits
+            if (ended == WorldEventType.AfternoonSleepyWave)
+            {
+                for (int i = 0; i < _sleepyWaveTargets.Count; i++)
+                {
+                    var w = _sleepyWaveTargets[i];
+                    if (w != null && w.CurrentState == TuanziAIState.SlackSleep)
+                    {
+                        w.WakeFromSlackOrStrike("犯困潮过去啦，伸个懒腰继续干活~");
+                    }
+                }
+            }
+
             _sleepyWaveTargets.Clear();
+            _sleepyWaveTargetIds.Clear();
             SleepyWaveInitialCount = 0;
+            _visitorGrabbed = false;
+            _visitorPendingPlazaRecruit = false;
 
             if (ended == WorldEventType.LostCaravan && economy != null)
             {
@@ -315,6 +380,13 @@ namespace TuanTuanTown.WorldLoop
                 return false;
             }
 
+            // P1-10: Never race with M3 mid-air grab/throw physics
+            if (_visitorGrabbed)
+            {
+                message = "请先等神秘团子落地站稳后再喂食哦~";
+                return false;
+            }
+
             string treatNote = "用爱心小点心招待了";
             if (economy != null && economy.GetAmount(TownResourceType.Bread) > 0)
             {
@@ -334,65 +406,89 @@ namespace TuanTuanTown.WorldLoop
                 return false;
             }
 
-            bool ok = economy.TryFulfillOrder(LostCaravanOrderId, out _, out message);
-            return ok;
+            return economy.TryFulfillOrder(LostCaravanOrderId, out _, out message);
+        }
+
+        public void ResetSchedulerDefaults()
+        {
+            EndActiveEvent(false, null, silent: true);
+            TotalVisitorsRecruited = 0;
+            TotalLostCaravansCompleted = 0;
+            _nextEventCursor = 0;
+            _visitorCounter = 0;
+            _nextAutoEventCooldown = config != null ? config.eventCooldownMin : 120f;
         }
 
         public void CaptureSaveData(
             out int activeEvent,
             out float remainingSeconds,
+            out float durationTotal,
+            out float nextCooldown,
+            out int nextCursor,
             out bool visitorActive,
             out Vector3 visitorPos,
             out string visitorName,
             out int visitorHat,
-            out int totalVisitorsRecruited)
+            out int totalVisitorsRecruited,
+            out string[] sleepyTargetIds)
         {
             activeEvent = (int)_activeEvent;
             remainingSeconds = _eventTimeRemaining;
+            durationTotal = _eventDurationTotal;
+            nextCooldown = _nextAutoEventCooldown;
+            nextCursor = _nextEventCursor;
             visitorActive = HasActiveVisitor;
             visitorPos = _visitorGo != null ? _visitorGo.transform.position : Vector3.zero;
             visitorName = _visitorName ?? string.Empty;
             visitorHat = (int)_visitorHat;
             totalVisitorsRecruited = TotalVisitorsRecruited;
+            sleepyTargetIds = _sleepyWaveTargetIds.ToArray();
         }
 
         public void RestoreSaveData(
             WorldEventType savedEvent,
             float remainingSeconds,
+            float durationTotal,
+            float nextCooldown,
+            int nextCursor,
             bool visitorActive,
             Vector3 visitorPos,
             string visitorName,
             int visitorHat,
-            int totalVisitorsRecruited)
+            int totalVisitorsRecruited,
+            string[] sleepyTargetIds)
         {
-            EndActiveEvent(false, null, silent: true);
-            TotalVisitorsRecruited = Mathf.Max(0, totalVisitorsRecruited);
+            // P1-02: Clear visuals/local state WITHOUT calling EndActiveEvent (so we NEVER delete the LostCaravan order just restored by M6!)
+            CleanupAllEventVisuals();
+            _sleepyWaveTargets.Clear();
+            _sleepyWaveTargetIds.Clear();
+            SleepyWaveInitialCount = 0;
+            _visitorGrabbed = false;
+            _visitorPendingPlazaRecruit = false;
+            _activeEvent = WorldEventType.None;
+            _eventTimeRemaining = 0f;
+            _eventDurationTotal = 0f;
 
-            if (savedEvent == WorldEventType.None || remainingSeconds <= 0.1f)
+            TotalVisitorsRecruited = Mathf.Max(0, totalVisitorsRecruited);
+            _nextEventCursor = Mathf.Max(0, nextCursor);
+            _nextAutoEventCooldown = nextCooldown > 0f ? nextCooldown : (config != null ? config.eventCooldownMin : 120f);
+
+            if (savedEvent == WorldEventType.None || remainingSeconds <= 0f)
             {
                 return;
             }
 
             _activeEvent = savedEvent;
-            _eventDurationTotal = GetDefaultDuration(savedEvent);
-            _eventTimeRemaining = Mathf.Clamp(remainingSeconds, 1f, Mathf.Max(_eventDurationTotal, remainingSeconds));
+            _eventDurationTotal = durationTotal > 0f ? durationTotal : GetDefaultDuration(savedEvent);
+            _eventTimeRemaining = Mathf.Max(0.01f, remainingSeconds);
 
             switch (savedEvent)
             {
                 case WorldEventType.AfternoonSleepyWave:
-                    // Re-collect any currently sleeping workers as targets
-                    _sleepyWaveTargets.Clear();
-                    if (workforce != null)
-                    {
-                        for (int i = 0; i < workforce.Workers.Count; i++)
-                        {
-                            var w = workforce.Workers[i];
-                            if (w != null && w.CurrentState == TuanziAIState.SlackSleep) _sleepyWaveTargets.Add(w);
-                        }
-                    }
-                    SleepyWaveInitialCount = _sleepyWaveTargets.Count;
+                    RestoreSleepyWaveTargets(sleepyTargetIds);
                     break;
                 case WorldEventType.LostCaravan:
+                    // P1-02: Bind directly to the exact order restored by TownEconomyManager without altering/extending it!
                     if (economy != null && !economy.HasCaravanOrder(LostCaravanOrderId))
                     {
                         StartLostCaravan(_eventTimeRemaining);
@@ -428,6 +524,7 @@ namespace TuanTuanTown.WorldLoop
         private void StartSleepyWave()
         {
             _sleepyWaveTargets.Clear();
+            _sleepyWaveTargetIds.Clear();
             if (workforce == null) workforce = FindObjectOfType<TownWorkforceCoordinator>();
             if (workforce == null) return;
 
@@ -436,7 +533,7 @@ namespace TuanTuanTown.WorldLoop
             for (int i = 0; i < workforce.Workers.Count; i++)
             {
                 var w = workforce.Workers[i];
-                if (w == null || !w.gameObject.activeInHierarchy || w.CurrentState == TuanziAIState.GrabbedInterrupted) continue;
+                if (w == null || w.IsTemporaryVisitor || !w.gameObject.activeInHierarchy || w.CurrentState == TuanziAIState.GrabbedInterrupted) continue;
                 if (TownBuildingRegistry.IsAlive(w.AssignedBuilding)) working.Add(w);
                 else others.Add(w);
             }
@@ -448,6 +545,37 @@ namespace TuanTuanTown.WorldLoop
                 var w = pool[i];
                 w.ForceSlackSleep("哈欠~ 午后犯困潮来袭 zzz");
                 _sleepyWaveTargets.Add(w);
+                _sleepyWaveTargetIds.Add(w.PersistentId);
+            }
+            SleepyWaveInitialCount = _sleepyWaveTargets.Count;
+        }
+
+        private void RestoreSleepyWaveTargets(string[] savedIds)
+        {
+            _sleepyWaveTargets.Clear();
+            _sleepyWaveTargetIds.Clear();
+            if (workforce == null) workforce = FindObjectOfType<TownWorkforceCoordinator>();
+            if (workforce == null) return;
+
+            var idSet = savedIds != null && savedIds.Length > 0
+                ? new HashSet<string>(savedIds, StringComparer.Ordinal)
+                : null;
+
+            for (int i = 0; i < workforce.Workers.Count; i++)
+            {
+                var w = workforce.Workers[i];
+                if (w == null || w.IsTemporaryVisitor) continue;
+                if (idSet != null && idSet.Contains(w.PersistentId))
+                {
+                    if (w.CurrentState != TuanziAIState.SlackSleep) w.ForceSlackSleep("哈欠~ 午后犯困潮还在继续 zzz");
+                    _sleepyWaveTargets.Add(w);
+                    _sleepyWaveTargetIds.Add(w.PersistentId);
+                }
+                else if (idSet == null && w.CurrentState == TuanziAIState.SlackSleep)
+                {
+                    _sleepyWaveTargets.Add(w);
+                    _sleepyWaveTargetIds.Add(w.PersistentId);
+                }
             }
             SleepyWaveInitialCount = _sleepyWaveTargets.Count;
         }
@@ -458,7 +586,11 @@ namespace TuanTuanTown.WorldLoop
             for (int i = 0; i < _sleepyWaveTargets.Count; i++)
             {
                 var w = _sleepyWaveTargets[i];
-                if (w != null && w.CurrentState == TuanziAIState.SlackSleep) return false;
+                // P1-06: Still pending while sleeping OR mid-grab before recovery finishes
+                if (w != null && (w.CurrentState == TuanziAIState.SlackSleep || w.CurrentState == TuanziAIState.GrabbedInterrupted))
+                {
+                    return false;
+                }
             }
             return true;
         }
@@ -472,11 +604,11 @@ namespace TuanTuanTown.WorldLoop
                 ResourceAmount[] reqs = star >= 2
                     ? new[] { new ResourceAmount(TownResourceType.Wood, 4), new ResourceAmount(TownResourceType.Bread, 2) }
                     : new[] { new ResourceAmount(TownResourceType.Wood, 3), new ResourceAmount(TownResourceType.Wheat, 4) };
-                int goldReward = 44 * star; // 2x standard caravan gold payout!
+                int goldReward = 44 * star;
                 int heartReward = 6 * star;
                 economy.AddSpecialCaravanOrder(
                     LostCaravanOrderId,
-                    "迷路胡萝卜商队特惠单 (2×金币)",
+                    "迷路胡萝卜商队特惠单",
                     "迷路胡萝卜商队",
                     reqs,
                     goldReward,
@@ -500,7 +632,7 @@ namespace TuanTuanTown.WorldLoop
             for (int i = 0; i < workforce.Workers.Count; i++)
             {
                 var w = workforce.Workers[i];
-                if (w == null) continue;
+                if (w == null || w.IsTemporaryVisitor) continue;
                 if (i < 3) w.ShowWorldQuip("大胃王日！吃饱干活双倍效率!", BubbleIcon.Bread, BubbleTone.Happy);
             }
         }
@@ -516,7 +648,7 @@ namespace TuanTuanTown.WorldLoop
                 for (int i = 0; i < workforce.Workers.Count; i++)
                 {
                     var w = workforce.Workers[i];
-                    if (w == null) continue;
+                    if (w == null || w.IsTemporaryVisitor) continue;
                     if (w.CurrentState == TuanziAIState.PoutStrike) w.WakeFromSlackOrStrike("双彩虹太美啦！心情满分!");
                     else if (i < 3) w.ShowWorldQuip("快看双彩虹！丰收双倍产出啦~", BubbleIcon.Sparkle, BubbleTone.Happy);
                 }
@@ -529,20 +661,37 @@ namespace TuanTuanTown.WorldLoop
             for (int i = 0; i < workforce.Workers.Count; i++)
             {
                 var w = workforce.Workers[i];
-                if (w != null && w.Needs != null)
+                if (w != null && !w.IsTemporaryVisitor && w.Needs != null)
                 {
                     w.Needs.mood = 100f;
                 }
             }
         }
 
+        private void ResolveUnlockedWorldBounds(out Vector2 min, out Vector2 max)
+        {
+            var zones = TownZoneServiceRegistry.Current;
+            if (zones != null)
+            {
+                Vector2 inset = Vector2.Min(Vector2.one * 0.6f, (zones.CurrentWorldMax - zones.CurrentWorldMin) * 0.5f);
+                min = zones.CurrentWorldMin + inset;
+                max = zones.CurrentWorldMax - inset;
+                return;
+            }
+            min = new Vector2(-27.4f, -27.4f);
+            max = new Vector2(27.4f, 27.4f);
+        }
+
         private void StartMysteriousVisitor(Vector3? overridePos, string overrideName, TuanziProfessionId? overrideHat)
         {
             CleanupVisitorVisual();
+            _visitorGrabbed = false;
+            _visitorPendingPlazaRecruit = false;
 
             if (workforce == null) workforce = FindObjectOfType<TownWorkforceCoordinator>();
+            ResolveUnlockedWorldBounds(out Vector2 boundsMin, out Vector2 boundsMax);
             Vector3 spawnPos = overridePos ?? ResolvePlazaSpot(new Vector3(-3.2f, 0f, -3.5f));
-            if (TuanziAIController.TryFindNearestWalkablePosition(spawnPos, new Vector2(-24f, -24f), new Vector2(24f, 24f), out Vector3 walkable))
+            if (TuanziAIController.TryFindNearestWalkablePosition(spawnPos, boundsMin, boundsMax, out Vector3 walkable))
             {
                 spawnPos = walkable;
             }
@@ -559,7 +708,8 @@ namespace TuanTuanTown.WorldLoop
 
             Transform parent = tuanziRoot != null ? tuanziRoot : transform;
             var ai = Instantiate(tuanziPrefab, spawnPos, Quaternion.Euler(0f, 180f, 0f), parent);
-            // Temporarily keep visitor unregistered until player drags to plaza or feeds to recruit
+            // P0-02: Mark explicit temporary visitor identity so workforce/population/save strictly exclude it until recruited!
+            ai.IsTemporaryVisitor = true;
             if (workforce != null) workforce.UnregisterWorker(ai);
             ai.UnbindEvents();
             ai.enabled = false;
@@ -604,6 +754,15 @@ namespace TuanTuanTown.WorldLoop
             }
         }
 
+        private void OnTuanziGrabbed(TuanziGrabbedEvent evt)
+        {
+            if (_visitorGo != null && evt.TuanziObject == _visitorGo)
+            {
+                _visitorGrabbed = true;
+                _visitorPendingPlazaRecruit = false;
+            }
+        }
+
         private void OnTuanziDroppedInZone(TuanziDroppedInZoneEvent evt)
         {
             if (_activeEvent != WorldEventType.MysteriousVisitor || _visitorGo == null) return;
@@ -619,8 +778,26 @@ namespace TuanTuanTown.WorldLoop
                 isPlaza = true;
             }
 
-            if (isPlaza)
+            if (!isPlaza) return;
+
+            // P1-10: During real M3 grab/throw flight, wait for TuanziRecoveredEvent so M3 bounce/dizzy/getup finishes cleanly!
+            if (_visitorGrabbed)
             {
+                _visitorPendingPlazaRecruit = true;
+            }
+            else
+            {
+                ConvertVisitorIntoResident("GrabToPlaza", "把神秘旅人抱进了镇长广场，成功免费收编", out _);
+            }
+        }
+
+        private void OnTuanziRecovered(TuanziRecoveredEvent evt)
+        {
+            if (evt.FromSaveRestore || _visitorGo == null || evt.TuanziObject != _visitorGo) return;
+            _visitorGrabbed = false;
+            if (_activeEvent == WorldEventType.MysteriousVisitor && _visitorPendingPlazaRecruit)
+            {
+                _visitorPendingPlazaRecruit = false;
                 ConvertVisitorIntoResident("GrabToPlaza", "把神秘旅人抱进了镇长广场，成功免费收编", out _);
             }
         }
@@ -637,15 +814,19 @@ namespace TuanTuanTown.WorldLoop
             string recruitedName = _visitorName;
             TuanziProfessionId recruitedHat = _visitorHat;
             _visitorGo = null; // Detach so EndActiveEvent won't destroy the newly recruited resident!
+            _visitorGrabbed = false;
+            _visitorPendingPlazaRecruit = false;
+
             if (_visitorHaloGo != null)
             {
                 DestroySafe(_visitorHaloGo);
                 _visitorHaloGo = null;
             }
 
+            ResolveUnlockedWorldBounds(out Vector2 boundsMin, out Vector2 boundsMax);
             var ai = go.GetComponent<TuanziAIController>();
             var agent = go.GetComponent<NavMeshAgent>();
-            if (TuanziAIController.TryFindNearestWalkablePosition(go.transform.position, new Vector2(-24f, -24f), new Vector2(24f, 24f), out Vector3 safePos))
+            if (TuanziAIController.TryFindNearestWalkablePosition(go.transform.position, boundsMin, boundsMax, out Vector3 safePos))
             {
                 go.transform.position = safePos;
             }
@@ -657,6 +838,8 @@ namespace TuanTuanTown.WorldLoop
 
             if (ai != null)
             {
+                // P0-02: Single atomic flip from temporary visitor to permanent resident
+                ai.IsTemporaryVisitor = false;
                 ai.enabled = true;
                 ai.EnsureInitialized(workforce != null ? workforce.ProfessionCatalog : null,
                                      workforce != null ? workforce.NeedsConfig : null,

@@ -19,7 +19,7 @@
 
 | 分支 / Tag | 指向提交 / 说明 | 状态 |
 | --- | --- | --- |
-| `main` | S7 稳定主干 | 从这里切出后续阶段分支 |
+| `main` | S8 稳定主干 | 从这里切出后续阶段分支 |
 | `feat/s1-core-camera-visual` | `2d9c978` | S1 开发分支（已合入 `832582f`，Tag `v0.1-s1-camera-visual`） |
 | `feat/s2-grab-physics` | `b4ff273` | S2 开发分支（已合入 `bde53e2`，Tag `v0.2-s2-grab-physics`） |
 | `art/s3-pack1-core-assets` | `cd08779` | S3 美术分支（已合入 `99ccdc5`，Tag `v0.3-s3-pack1-v2`） |

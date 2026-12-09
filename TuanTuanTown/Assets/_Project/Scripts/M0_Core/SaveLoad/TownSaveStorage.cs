@@ -252,6 +252,8 @@ namespace TuanTuanTown.Core
             else if (string.IsNullOrWhiteSpace(envelope.gridStateJson) || string.IsNullOrWhiteSpace(envelope.economyStateJson) ||
                 envelope.tuanzis == null || envelope.populationCount != envelope.tuanzis.Count)
                 error = "存档缺少有效的建筑、经济或人口数据。";
+            else if (envelope.saveVersion >= 2 && string.IsNullOrWhiteSpace(envelope.worldLoopStateJson))
+                error = "v2 存档缺少有效的世界循环数据。";
             if (error != null) return false;
 
             var persistentIds = new HashSet<string>(StringComparer.Ordinal);
