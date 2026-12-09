@@ -1,0 +1,558 @@
+using System.Collections.Generic;
+using TuanTuanTown.Core;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace TuanTuanTown.WorldLoop
+{
+    /// <summary>
+    /// Light Day/Night cycle controller (GDD 5.1):
+    /// Smoothly blends sun direction/color, ambient trilight, fog, camera backdrop, global shader
+    /// day/night tint &amp; window/streetlamp glow scale, and warm runtime streetlamp PointLights.
+    /// Zero mutation of shared Pack1/Pack2 material assets; resets shader globals cleanly on disable.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public class DayNightCycleController : MonoBehaviour
+    {
+        private static readonly int WorldLoopActiveId = Shader.PropertyToID("_TTT_WorldLoopActive");
+        private static readonly int NightGlowFactorId = Shader.PropertyToID("_TTT_NightGlowFactor");
+        private static readonly int DayNightTintId = Shader.PropertyToID("_TTT_DayNightTint");
+
+        [SerializeField] private WorldLoopConfigSO config;
+        [SerializeField] private Light sunLight;
+        [SerializeField] private Camera mainCamera;
+
+        private readonly List<Light> _lampLights = new List<Light>();
+        private float _normalizedTime = 0.22f;
+        private int _dayIndex = 1;
+        private int _lastDayIndex = 1;
+        private bool _lastIsNight;
+        private string _lastPhaseName = "晴朗白天";
+        private float _lampRescanTimer;
+        private WorldWeatherType _weatherHint = WorldWeatherType.Sunny;
+        private bool _rainbowBoostActive;
+        private bool _initialized;
+
+        // Baseline lighting snapshot restored cleanly on OnDisable / OnDestroy (P1-04)
+        private bool _hasBaselineSnapshot;
+        private AmbientMode _baseAmbientMode;
+        private Color _baseAmbientSky;
+        private Color _baseAmbientEq;
+        private Color _baseAmbientGround;
+        private bool _baseFog;
+        private Color _baseFogColor;
+        private Color _baseCamBg;
+        private Color _baseSunColor;
+        private float _baseSunIntensity;
+        private float _baseSunShadowStrength;
+        private Quaternion _baseSunRotation;
+
+        public int DayIndex => _dayIndex;
+        public float NormalizedTime => _normalizedTime;
+        public bool IsNight => EvaluateIsNight(_normalizedTime);
+        public bool CanSkipNight => _normalizedTime >= (config != null ? config.duskStartTime : 0.62f) ||
+                                    _normalizedTime < (config != null ? config.dawnEndTime : 0.08f);
+        public string PhaseName => EvaluatePhaseName(_normalizedTime);
+        public string ShortPhaseName
+        {
+            get
+            {
+                float dusk = config != null ? config.duskStartTime : 0.62f;
+                float night = config != null ? config.nightStartTime : 0.74f;
+                float dawn = config != null ? config.dawnEndTime : 0.08f;
+                if (_normalizedTime >= night || _normalizedTime < dawn * 0.5f) return "夜晚";
+                if (_normalizedTime >= dusk) return "黄昏";
+                if (_normalizedTime < dawn * 1.6f) return "清晨";
+                return "白天";
+            }
+        }
+        public float CurrentNightGlowFactor { get; private set; }
+        public int RegisteredLampLightCount => _lampLights.Count;
+        public int ActiveLampLightCount
+        {
+            get
+            {
+                int lit = 0;
+                for (int i = 0; i < _lampLights.Count; i++)
+                {
+                    if (_lampLights[i] != null && _lampLights[i].enabled && _lampLights[i].intensity > 0.04f) lit++;
+                }
+                return lit;
+            }
+        }
+        public Color CurrentDayNightTint { get; private set; } = Color.white;
+
+        public string FormattedClockText
+        {
+            get
+            {
+                // Map normalized 0.00 -> 06:00 AM, wrapping 24h smoothly.
+                float hours24 = Mathf.Repeat(_normalizedTime * 24f + 6f, 24f);
+                int hh = Mathf.FloorToInt(hours24);
+                int mm = Mathf.FloorToInt((hours24 - hh) * 60f);
+                return $"第 {_dayIndex} 天  {hh:00}:{mm:00} · {PhaseName}";
+            }
+        }
+
+        public string ShortClockText
+        {
+            get
+            {
+                float hours24 = Mathf.Repeat(_normalizedTime * 24f + 6f, 24f);
+                int hh = Mathf.FloorToInt(hours24);
+                int mm = Mathf.FloorToInt((hours24 - hh) * 60f);
+                return $"第{_dayIndex}天 {hh:00}:{mm:00}";
+            }
+        }
+
+        public void Initialize(WorldLoopConfigSO loopConfig, Light directionalSun = null, Camera cam = null)
+        {
+            if (loopConfig != null) config = loopConfig;
+            if (directionalSun != null) sunLight = directionalSun;
+            if (cam != null) mainCamera = cam;
+
+            AutoBindSceneLighting();
+            CaptureBaselineLightingOnce();
+            if (!_initialized)
+            {
+                _initialized = true;
+                _normalizedTime = config != null ? Mathf.Repeat(config.initialNormalizedTime, 1f) : 0.22f;
+                _dayIndex = 1;
+                _lastDayIndex = 1;
+                _lastIsNight = IsNight;
+                _lastPhaseName = PhaseName;
+            }
+
+            RefreshStreetLampLights(force: true);
+            ApplyLightingImmediate();
+        }
+
+        private void OnEnable()
+        {
+            EventBus.Subscribe<DecorChangedEvent>(OnDecorChanged);
+            if (_initialized) ApplyLightingImmediate();
+        }
+
+        private void OnDisable()
+        {
+            EventBus.Unsubscribe<DecorChangedEvent>(OnDecorChanged);
+            DisableAndRestoreSceneLighting();
+        }
+
+        private void OnDestroy()
+        {
+            EventBus.Unsubscribe<DecorChangedEvent>(OnDecorChanged);
+            DisableAndRestoreSceneLighting();
+            CleanupLampLights();
+        }
+
+        public void DisableAndRestoreSceneLighting()
+        {
+            ResetShaderGlobals();
+            for (int i = 0; i < _lampLights.Count; i++)
+            {
+                if (_lampLights[i] != null)
+                {
+                    _lampLights[i].intensity = 0f;
+                    _lampLights[i].enabled = false;
+                }
+            }
+            if (_hasBaselineSnapshot)
+            {
+                RenderSettings.ambientMode = _baseAmbientMode;
+                RenderSettings.ambientSkyColor = _baseAmbientSky;
+                RenderSettings.ambientEquatorColor = _baseAmbientEq;
+                RenderSettings.ambientGroundColor = _baseAmbientGround;
+                RenderSettings.fog = _baseFog;
+                RenderSettings.fogColor = _baseFogColor;
+                if (mainCamera != null) mainCamera.backgroundColor = _baseCamBg;
+                if (sunLight != null)
+                {
+                    sunLight.color = _baseSunColor;
+                    sunLight.intensity = _baseSunIntensity;
+                    sunLight.shadowStrength = _baseSunShadowStrength;
+                    sunLight.transform.rotation = _baseSunRotation;
+                }
+            }
+        }
+
+        private void CaptureBaselineLightingOnce()
+        {
+            if (_hasBaselineSnapshot) return;
+            _hasBaselineSnapshot = true;
+            _baseAmbientMode = RenderSettings.ambientMode;
+            _baseAmbientSky = RenderSettings.ambientSkyColor;
+            _baseAmbientEq = RenderSettings.ambientEquatorColor;
+            _baseAmbientGround = RenderSettings.ambientGroundColor;
+            _baseFog = RenderSettings.fog;
+            _baseFogColor = RenderSettings.fogColor;
+            if (mainCamera != null) _baseCamBg = mainCamera.backgroundColor;
+            if (sunLight != null)
+            {
+                _baseSunColor = sunLight.color;
+                _baseSunIntensity = sunLight.intensity;
+                _baseSunShadowStrength = sunLight.shadowStrength;
+                _baseSunRotation = sunLight.transform.rotation;
+            }
+        }
+
+        public static void ResetShaderGlobals()
+        {
+            Shader.SetGlobalFloat(WorldLoopActiveId, 0f);
+            Shader.SetGlobalFloat(NightGlowFactorId, 1f);
+            Shader.SetGlobalColor(DayNightTintId, Color.white);
+        }
+
+        public void SetWeatherVisualContext(WorldWeatherType weather, bool rainbowBoost)
+        {
+            _weatherHint = weather;
+            _rainbowBoostActive = rainbowBoost;
+            ApplyLightingImmediate();
+        }
+
+        public void StepSimulation(float simDt)
+        {
+            if (!_initialized) Initialize(config);
+            if (simDt <= 0f) return;
+
+            float daySec = config != null ? Mathf.Max(30f, config.dayDurationSeconds) : 360f;
+            float next = _normalizedTime + (simDt / daySec);
+            if (next >= 1f)
+            {
+                int wrappedDays = Mathf.FloorToInt(next);
+                _dayIndex += Mathf.Max(1, wrappedDays);
+                next = Mathf.Repeat(next, 1f);
+            }
+
+            _normalizedTime = next;
+            _lampRescanTimer -= simDt;
+            if (_lampRescanTimer <= 0f)
+            {
+                _lampRescanTimer = 5f;
+                RefreshStreetLampLights(force: false);
+            }
+
+            ApplyLightingImmediate();
+            PublishPhaseChangeIfNeeded();
+        }
+
+        public void SetTimeOfDay(float normalizedTime, int? dayIndex = null, bool publishEvent = true)
+        {
+            if (!_initialized) Initialize(config);
+            _normalizedTime = Mathf.Repeat(normalizedTime, 1f);
+            if (dayIndex.HasValue) _dayIndex = Mathf.Max(1, dayIndex.Value);
+            RefreshStreetLampLights(force: false);
+            ApplyLightingImmediate();
+            if (publishEvent)
+            {
+                _lastDayIndex = _dayIndex;
+                _lastIsNight = IsNight;
+                _lastPhaseName = PhaseName;
+                EventBus.Publish(new DayNightChangedEvent(_dayIndex, _normalizedTime, _lastIsNight, _lastPhaseName));
+            }
+        }
+
+        public bool SkipNight(out string message)
+        {
+            if (!_initialized) Initialize(config);
+            float target = config != null ? Mathf.Clamp01(config.skipNightTargetTime) : 0.14f;
+            if (!CanSkipNight)
+            {
+                message = "现在还是白天，黄昏或夜晚才可以跳过黑夜哦~";
+                return false;
+            }
+
+            if (_normalizedTime >= (config != null ? config.duskStartTime : 0.62f))
+            {
+                _dayIndex++;
+            }
+            _normalizedTime = target;
+            ApplyLightingImmediate();
+            _lastDayIndex = _dayIndex;
+            _lastIsNight = IsNight;
+            _lastPhaseName = PhaseName;
+            EventBus.Publish(new DayNightChangedEvent(_dayIndex, _normalizedTime, _lastIsNight, _lastPhaseName));
+            message = $"天亮啦！欢迎来到第 {_dayIndex} 天清晨~";
+            EventBus.Publish(new EconomyActionFeedbackEvent(message, false, Vector3.zero, false));
+            return true;
+        }
+
+        public void RefreshStreetLampLights(bool force)
+        {
+            int maxLights = config != null ? Mathf.Clamp(config.maxDynamicLampLights, 0, 16) : 8;
+            if (!force && _lampLights.Count > 0)
+            {
+                // Prune any destroyed lamp lights
+                for (int i = _lampLights.Count - 1; i >= 0; i--)
+                {
+                    if (_lampLights[i] == null) _lampLights.RemoveAt(i);
+                }
+                if (_lampLights.Count >= maxLights) return;
+            }
+
+            var allTransforms = FindObjectsOfType<Transform>();
+            var existingOwners = new HashSet<Transform>();
+            for (int i = 0; i < _lampLights.Count; i++)
+            {
+                if (_lampLights[i] != null && _lampLights[i].transform.parent != null)
+                {
+                    existingOwners.Add(_lampLights[i].transform.parent);
+                }
+            }
+
+            for (int i = 0; i < allTransforms.Length && _lampLights.Count < maxLights; i++)
+            {
+                Transform tr = allTransforms[i];
+                if (tr == null || !tr.gameObject.activeInHierarchy) continue;
+                string n = tr.name;
+                if (!n.StartsWith("E_Lamp_", System.StringComparison.Ordinal)) continue;
+                if (existingOwners.Contains(tr)) continue;
+
+                // Ensure we attach only to the visual or root lamp object once
+                if (tr.parent != null && tr.parent.name.StartsWith("E_Lamp_", System.StringComparison.Ordinal)) continue;
+
+                var lightGo = new GameObject("_S8_LampPointLight");
+                lightGo.transform.SetParent(tr, false);
+                lightGo.transform.localPosition = new Vector3(0f, 2.35f, 0f);
+
+                var pt = lightGo.AddComponent<Light>();
+                pt.type = LightType.Point;
+                pt.color = new Color(1.0f, 0.78f, 0.44f, 1f);
+                pt.range = config != null ? config.streetLampLightRange : 8.5f;
+                pt.intensity = 0f;
+                pt.shadows = LightShadows.None;
+                pt.renderMode = LightRenderMode.Auto;
+                _lampLights.Add(pt);
+                existingOwners.Add(tr);
+            }
+        }
+
+        private void OnDecorChanged(DecorChangedEvent evt)
+        {
+            if (evt.DecorId != null && evt.DecorId.StartsWith("E_Lamp_", System.StringComparison.Ordinal))
+            {
+                RefreshStreetLampLights(force: true);
+                ApplyLightingImmediate();
+            }
+        }
+
+        private void AutoBindSceneLighting()
+        {
+            if (sunLight == null)
+            {
+                var lights = FindObjectsOfType<Light>();
+                for (int i = 0; i < lights.Length; i++)
+                {
+                    if (lights[i] != null && lights[i].type == LightType.Directional)
+                    {
+                        sunLight = lights[i];
+                        break;
+                    }
+                }
+            }
+
+            if (mainCamera == null)
+            {
+                mainCamera = Camera.main;
+                if (mainCamera == null) mainCamera = FindObjectOfType<Camera>();
+            }
+        }
+
+        private void PublishPhaseChangeIfNeeded()
+        {
+            bool night = IsNight;
+            string phase = PhaseName;
+            if (_dayIndex != _lastDayIndex || night != _lastIsNight || phase != _lastPhaseName)
+            {
+                _lastDayIndex = _dayIndex;
+                _lastIsNight = night;
+                _lastPhaseName = phase;
+                EventBus.Publish(new DayNightChangedEvent(_dayIndex, _normalizedTime, night, phase));
+            }
+        }
+
+        private bool EvaluateIsNight(float t)
+        {
+            float nightStart = config != null ? config.nightStartTime : 0.74f;
+            float dawnEnd = config != null ? config.dawnEndTime : 0.08f;
+            return t >= nightStart || t < dawnEnd * 0.6f;
+        }
+
+        private string EvaluatePhaseName(float t)
+        {
+            float dusk = config != null ? config.duskStartTime : 0.62f;
+            float night = config != null ? config.nightStartTime : 0.74f;
+            float dawn = config != null ? config.dawnEndTime : 0.08f;
+            if (t >= night || t < dawn * 0.5f) return "温馨夜晚";
+            if (t >= dusk) return "温柔黄昏";
+            if (t < dawn * 1.6f) return "元气清晨";
+            return "晴朗白天";
+        }
+
+        /// <summary>Computes smooth [0..1] night weight (0 = bright daytime, 1 = full cozy night).</summary>
+        private float EvaluateNightWeight(float t)
+        {
+            float dusk = config != null ? config.duskStartTime : 0.62f;
+            float night = config != null ? config.nightStartTime : 0.74f;
+            float dawn = config != null ? config.dawnEndTime : 0.08f;
+
+            if (t >= dusk && t <= night)
+            {
+                return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(dusk, night, t));
+            }
+            if (t > night || t < 0.01f)
+            {
+                return 1f;
+            }
+            if (t < dawn)
+            {
+                return Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(0.01f, dawn, t));
+            }
+            return 0f;
+        }
+
+        /// <summary>Computes smooth [0..1] golden-dusk/sunrise warmth weight.</summary>
+        private float EvaluateDuskWeight(float t)
+        {
+            float dusk = config != null ? config.duskStartTime : 0.62f;
+            float night = config != null ? config.nightStartTime : 0.74f;
+            float dawn = config != null ? config.dawnEndTime : 0.08f;
+
+            if (t >= dusk - 0.05f && t <= night + 0.03f)
+            {
+                float mid = (dusk + night) * 0.5f;
+                float half = Mathf.Max(0.02f, (night - dusk) * 0.5f + 0.04f);
+                return Mathf.Clamp01(1f - Mathf.Abs(t - mid) / half);
+            }
+            if (t >= 0.01f && t <= dawn + 0.04f)
+            {
+                float mid = dawn * 0.65f;
+                return Mathf.Clamp01(1f - Mathf.Abs(t - mid) / 0.06f) * 0.75f;
+            }
+            return 0f;
+        }
+
+        public void ApplyLightingImmediate()
+        {
+            float nightWeight = EvaluateNightWeight(_normalizedTime);
+            float duskWeight = EvaluateDuskWeight(_normalizedTime);
+
+            // Keyframe palettes (kept warm, pastel, readable — white mochi never turns muddy!)
+            Color daySun = new Color(1.00f, 0.95f, 0.85f, 1f);
+            Color duskSun = new Color(1.00f, 0.68f, 0.44f, 1f);
+            Color nightMoon = new Color(0.56f, 0.68f, 0.96f, 1f);
+
+            Color sunCol = Color.Lerp(daySun, nightMoon, nightWeight);
+            sunCol = Color.Lerp(sunCol, duskSun, duskWeight * 0.85f);
+
+            float sunIntensity = Mathf.Lerp(1.26f, 0.58f, nightWeight);
+            sunIntensity = Mathf.Lerp(sunIntensity, 1.02f, duskWeight * 0.5f);
+
+            Color daySky = new Color(0.86f, 0.93f, 1.00f, 1f);
+            Color duskSky = new Color(0.95f, 0.74f, 0.62f, 1f);
+            Color nightSky = new Color(0.24f, 0.30f, 0.48f, 1f);
+
+            Color dayEq = new Color(0.96f, 0.94f, 0.88f, 1f);
+            Color duskEq = new Color(0.96f, 0.76f, 0.58f, 1f);
+            Color nightEq = new Color(0.28f, 0.33f, 0.46f, 1f);
+
+            Color dayGround = new Color(0.44f, 0.56f, 0.39f, 1f);
+            Color nightGround = new Color(0.18f, 0.22f, 0.32f, 1f);
+
+            Color dayFog = new Color(0.83f, 0.93f, 0.98f, 1f);
+            Color duskFog = new Color(0.94f, 0.77f, 0.66f, 1f);
+            Color nightFog = new Color(0.17f, 0.22f, 0.36f, 1f);
+
+            Color ambSky = Color.Lerp(Color.Lerp(daySky, nightSky, nightWeight), duskSky, duskWeight * 0.75f);
+            Color ambEq = Color.Lerp(Color.Lerp(dayEq, nightEq, nightWeight), duskEq, duskWeight * 0.75f);
+            Color ambGround = Color.Lerp(dayGround, nightGround, nightWeight);
+            Color fogCol = Color.Lerp(Color.Lerp(dayFog, nightFog, nightWeight), duskFog, duskWeight * 0.72f);
+
+            Color dayTint = Color.white;
+            Color duskTint = new Color(1.04f, 0.86f, 0.70f, 1f);
+            Color nightTint = new Color(0.42f, 0.50f, 0.76f, 1f);
+            Color worldTint = Color.Lerp(Color.Lerp(dayTint, nightTint, nightWeight), duskTint, duskWeight * 0.7f);
+
+            // Weather atmosphere nuance
+            if (_weatherHint == WorldWeatherType.SunShower)
+            {
+                fogCol = Color.Lerp(fogCol, new Color(0.76f, 0.86f, 0.93f, 1f), 0.32f);
+                worldTint *= new Color(0.94f, 0.98f, 1.02f, 1f);
+                sunIntensity *= 0.90f;
+            }
+            else if (_weatherHint == WorldWeatherType.PlayfulWind)
+            {
+                fogCol = Color.Lerp(fogCol, new Color(0.88f, 0.95f, 0.96f, 1f), 0.16f);
+            }
+
+            if (_rainbowBoostActive)
+            {
+                worldTint = Color.Lerp(worldTint, new Color(1.04f, 1.03f, 0.99f, 1f), 0.28f);
+                sunIntensity *= 1.06f;
+            }
+
+            if (sunLight != null)
+            {
+                sunLight.color = sunCol;
+                sunLight.intensity = sunIntensity;
+                sunLight.shadowStrength = Mathf.Lerp(0.72f, 0.42f, nightWeight);
+
+                // Smooth continuous arc without wrap discontinuity
+                float pitch = Mathf.Lerp(48f, 34f, nightWeight) - duskWeight * 16f;
+                float yaw = -15f + Mathf.Sin((_normalizedTime - 0.25f) * Mathf.PI * 2f) * 44f;
+                sunLight.transform.rotation = Quaternion.Euler(Mathf.Clamp(pitch, 20f, 65f), yaw, 0f);
+            }
+
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = ambSky;
+            RenderSettings.ambientEquatorColor = ambEq;
+            RenderSettings.ambientGroundColor = ambGround;
+            RenderSettings.fog = true;
+            RenderSettings.fogColor = fogCol;
+
+            if (mainCamera != null)
+            {
+                mainCamera.backgroundColor = fogCol;
+            }
+
+            // Global shader uniforms for shared Pack1/Pack2 materials & terrain (zero asset mutation!)
+            float dayGlow = config != null ? config.dayNightGlowStrength : 0.08f;
+            float nightGlow = config != null ? Mathf.Max(2.35f, config.nightGlowStrength) : 2.35f;
+            float glowStrength = Mathf.Lerp(dayGlow, nightGlow, Mathf.Clamp01(nightWeight * 1.15f + duskWeight * 0.45f));
+            CurrentNightGlowFactor = glowStrength;
+            CurrentDayNightTint = worldTint;
+
+            Shader.SetGlobalFloat(WorldLoopActiveId, 1f);
+            Shader.SetGlobalFloat(NightGlowFactorId, glowStrength);
+            Shader.SetGlobalColor(DayNightTintId, worldTint);
+
+            // Streetlamp warm PointLights fade smoothly in at dusk/night
+            float lampTargetIntensity = Mathf.Max(3.4f, config != null ? config.streetLampLightIntensity : 3.4f) *
+                                        Mathf.Clamp01(nightWeight * 1.05f + duskWeight * 0.35f);
+            for (int i = _lampLights.Count - 1; i >= 0; i--)
+            {
+                var pt = _lampLights[i];
+                if (pt == null)
+                {
+                    _lampLights.RemoveAt(i);
+                    continue;
+                }
+                pt.intensity = lampTargetIntensity;
+                pt.enabled = lampTargetIntensity > 0.04f;
+            }
+        }
+
+        private void CleanupLampLights()
+        {
+            for (int i = 0; i < _lampLights.Count; i++)
+            {
+                if (_lampLights[i] != null)
+                {
+                    if (Application.isPlaying) Destroy(_lampLights[i].gameObject);
+                    else DestroyImmediate(_lampLights[i].gameObject);
+                }
+            }
+            _lampLights.Clear();
+        }
+    }
+}

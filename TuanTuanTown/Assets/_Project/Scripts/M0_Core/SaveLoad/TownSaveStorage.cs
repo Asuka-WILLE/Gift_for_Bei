@@ -9,7 +9,7 @@ namespace TuanTuanTown.Core
 {
     public sealed class TownSaveStorage
     {
-        public const int CurrentSaveVersion = 1;
+        public const int CurrentSaveVersion = 2;
 
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
         private static readonly object FileLock = new object();
@@ -252,6 +252,8 @@ namespace TuanTuanTown.Core
             else if (string.IsNullOrWhiteSpace(envelope.gridStateJson) || string.IsNullOrWhiteSpace(envelope.economyStateJson) ||
                 envelope.tuanzis == null || envelope.populationCount != envelope.tuanzis.Count)
                 error = "存档缺少有效的建筑、经济或人口数据。";
+            else if (envelope.saveVersion >= 2 && string.IsNullOrWhiteSpace(envelope.worldLoopStateJson))
+                error = "v2 存档缺少有效的世界循环数据。";
             if (error != null) return false;
 
             var persistentIds = new HashSet<string>(StringComparer.Ordinal);
@@ -314,6 +316,10 @@ namespace TuanTuanTown.Core
                         WriteFloat(writer, tuanzi.bodyTint.a);
                         writer.Write(tuanzi.hasBodyTint);
                         writer.Write(tuanzi.stateJson ?? string.Empty);
+                    }
+                    if (envelope.saveVersion >= 2)
+                    {
+                        writer.Write(envelope.worldLoopStateJson ?? string.Empty);
                     }
                 }
                 buffer.Position = 0;

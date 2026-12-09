@@ -551,6 +551,64 @@ namespace TuanTuanTown.EconomyProd
             return false;
         }
 
+        public bool AddSpecialCaravanOrder(
+            string orderId,
+            string title,
+            string caravanName,
+            ResourceAmount[] requirements,
+            int goldReward,
+            int heartReward,
+            float durationSeconds)
+        {
+            EnsureInitialized();
+            if (!MultiStarProgressionEnabled) return false;
+            var entry = new CaravanOrderEntry
+            {
+                orderId = orderId,
+                title = title,
+                caravanName = caravanName,
+                minStarLevel = 1,
+                requirements = requirements,
+                goldReward = Mathf.Max(0, goldReward),
+                heartReward = Mathf.Max(0, heartReward),
+                totalSeconds = Mathf.Max(10f, durationSeconds),
+                remainingSeconds = Mathf.Max(10f, durationSeconds)
+            };
+            return _caravan.AddSpecialOrder(entry);
+        }
+
+        public bool RemoveSpecialCaravanOrder(string orderId)
+        {
+            EnsureInitialized();
+            return _caravan.RemoveOrderById(orderId);
+        }
+
+        public bool HasCaravanOrder(string orderId)
+        {
+            EnsureInitialized();
+            return _caravan.HasOrder(orderId);
+        }
+
+        public bool CanAffordResources(ResourceAmount[] costs, out string reason)
+        {
+            EnsureInitialized();
+            reason = string.Empty;
+            if (costs == null || costs.Length == 0) return true;
+            if (_inventory.HasEnough(costs)) return true;
+            reason = "资源不足: " + _inventory.FormatMissing(costs);
+            return false;
+        }
+
+        public bool TrySpendResources(ResourceAmount[] costs, string spendReason, out string failReason)
+        {
+            EnsureInitialized();
+            failReason = string.Empty;
+            if (costs == null || costs.Length == 0) return true;
+            if (_inventory.TrySpendBatch(costs, string.IsNullOrEmpty(spendReason) ? "消耗" : spendReason)) return true;
+            failReason = "资源不足: " + _inventory.FormatMissing(costs);
+            return false;
+        }
+
         public bool AreAllStar1GoalsDone()
         {
             return CountGoalsDone() >= 4;
@@ -898,11 +956,13 @@ namespace TuanTuanTown.EconomyProd
                     activeCount++;
                     efficiency += worker.WorkEfficiencyMultiplier;
                 }
+                var wl = TownWorldLoopRegistry.Current;
+                float worldSpeedMul = TownWorldLoopRegistry.IsAlive(wl) ? Mathf.Max(0.1f, wl.GetBuildingProductionSpeedMultiplier(building.BuildingId)) : 1f;
                 results.Add(new OverviewBuildingRow
                 {
                     Building = building, DisplayName = building.DisplayName, Level = building.Level,
                     AssignedWorkerCount = workers.Count, MaxWorkers = maxWorkers, ActiveWorkerCount = activeCount,
-                    EfficiencyMultiplier = efficiency * (rule?.GetLevelSpeedMultiplier(building.Level) ?? 1f),
+                    EfficiencyMultiplier = efficiency * (rule?.GetLevelSpeedMultiplier(building.Level) ?? 1f) * worldSpeedMul,
                     StatusText = !building.IsConstructed ? "施工中" : state?.StatusText ?? "待运行"
                 });
             }
@@ -958,6 +1018,49 @@ namespace TuanTuanTown.EconomyProd
 
             message = assignedCount > 0 ? $"已安排 {assignedCount} 只空闲团子上岗" : "暂无空闲团子或可用岗位";
             PublishFeedback(message, assignedCount == 0, null);
+            return assignedCount > 0;
+        }
+
+        /// <summary>Silent auto-assignment used by S8 SmartAutoSchedule tech (only publishes feedback when workers are assigned).</summary>
+        public bool TryAutoAssignIdleWorkersSilent(out int assignedCount)
+        {
+            EnsureInitialized();
+            assignedCount = 0;
+            var workforce = TownWorkforceServiceRegistry.Current;
+            if (!TownWorkforceServiceRegistry.IsAlive(workforce)) return false;
+
+            var candidates = new List<ITownBuilding>();
+            foreach (var building in TownBuildingRegistry.Buildings)
+            {
+                if (CanScheduleAt(building)) candidates.Add(building);
+            }
+            candidates.Sort((left, right) =>
+            {
+                int priority = config.FindRule(left.BuildingId).productionPriority.CompareTo(config.FindRule(right.BuildingId).productionPriority);
+                return priority != 0 ? priority : left.InstanceId.CompareTo(right.InstanceId);
+            });
+
+            foreach (var building in candidates)
+            {
+                if (workforce.GetAssignedWorkerCount(building) != 0) continue;
+                if (CanScheduleAt(building) && workforce.TryAssignNextAvailableWorker(building, false, GetMaxWorkers(building), out _, out _)) assignedCount++;
+            }
+            foreach (var building in candidates)
+            {
+                if (!CanScheduleAt(building)) continue;
+                int maxWorkers = GetMaxWorkers(building);
+                int vacancies = maxWorkers - workforce.GetAssignedWorkerCount(building);
+                for (int i = 0; i < vacancies; i++)
+                {
+                    if (!workforce.TryAssignNextAvailableWorker(building, false, maxWorkers, out _, out _)) break;
+                    assignedCount++;
+                }
+            }
+
+            if (assignedCount > 0)
+            {
+                PublishFeedback($"智能排班自动补位 {assignedCount} 只空闲团子", false, null);
+            }
             return assignedCount > 0;
         }
 
@@ -1125,7 +1228,8 @@ namespace TuanTuanTown.EconomyProd
 
         public void RestoreStateJson(string json)
         {
-            TryRestoreStateJson(json);
+            if (!TryRestoreStateJson(json))
+                throw new InvalidOperationException("经济存档数据无效或已损坏。");
         }
 
         public bool TryRestoreStateJson(string json)

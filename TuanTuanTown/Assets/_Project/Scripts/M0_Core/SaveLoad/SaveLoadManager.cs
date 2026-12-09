@@ -77,14 +77,18 @@ namespace TuanTuanTown.Core
 
             EventBus.Publish(new GameWillSaveEvent());
             var economyInfo = economy as ITownEconomySaveInfo;
+            var worldLoop = TownSaveServiceRegistry.GetSaveable(TownSaveServiceRegistry.WorldLoopKey);
+            string worldLoopJson = worldLoop != null ? worldLoop.CaptureStateJson() : null;
             var envelope = new TownSaveEnvelope
             {
+                saveVersion = worldLoop != null ? TownSaveStorage.CurrentSaveVersion : 1,
                 slotKey = slotKey,
                 slotLabel = string.IsNullOrWhiteSpace(slotLabel) ? (slotKey == QuicksaveSlot ? "快速存档" : slotKey) : slotLabel,
                 savedAtUtc = DateTime.UtcNow.ToString("O"),
                 playTimeSeconds = _previousPlayTime + Mathf.Max(0f, Time.realtimeSinceStartup - _sessionStart),
                 gridStateJson = grid.CaptureStateJson(),
                 economyStateJson = economy.CaptureStateJson(),
+                worldLoopStateJson = worldLoopJson,
                 starLevel = economyInfo?.CurrentStarLevel ?? 1,
                 unlockedZoneTier = TownZoneServiceRegistry.Current?.UnlockedTier ?? 1,
                 buildingCount = TownBuildingRegistry.Buildings.Count,
@@ -107,15 +111,27 @@ namespace TuanTuanTown.Core
             }
             _operationInProgress = true;
             bool restoreStarted = false;
+            TownSaveEnvelope rollback = null;
+            ISaveable grid = null, economy = null, worldLoop = null;
+            ITownPopulationSaveBridge population = null;
             try
             {
                 if (!(storage ?? new TownSaveStorage()).TryReadSlot(slotKey, out var envelope, out message)) return false;
-                if (!TryGetParticipants(out var grid, out var economy, out var population, out message)) return false;
+                if (!TryGetParticipants(out grid, out economy, out population, out message)) return false;
+                worldLoop = TownSaveServiceRegistry.GetSaveable(TownSaveServiceRegistry.WorldLoopKey);
+                if (envelope.saveVersion >= 2 && worldLoop == null)
+                {
+                    message = "此存档包含世界循环数据，当前场景不支持读取 v2 存档。";
+                    return false;
+                }
                 if (!population.CanRestorePopulation(envelope.populationCount, out string reason))
                 {
                     message = $"无法还原人口：{reason}";
                     return false;
                 }
+
+                // Capture a full in-memory rollback snapshot before mutating any live scene state.
+                rollback = Capture(slotKey, "rollback");
 
                 restoreStarted = true;
                 EventBus.Publish(new GameWillRestoreEvent(slotKey));
@@ -124,6 +140,11 @@ namespace TuanTuanTown.Core
                 if (!population.TryRestorePopulation(envelope.tuanzis, envelope.recruitCounter, envelope.simSpeed, out reason))
                     throw new InvalidOperationException($"无法还原人口：{reason}");
                 economy.RestoreStateJson(envelope.economyStateJson);
+                if (worldLoop != null)
+                {
+                    // Strictly honor saveVersion: v1 ignores any unhashed worldLoopStateJson and resets cleanly.
+                    worldLoop.RestoreStateJson(envelope.saveVersion >= 2 ? envelope.worldLoopStateJson : null);
+                }
                 TownSaveServiceRegistry.Camera?.RestoreCameraPose(envelope.cameraPose);
                 if (economy is ITownEconomySaveInfo economyInfo) economyInfo.SimulationSpeedMultiplier = envelope.simSpeed;
                 _sessionStart = Time.realtimeSinceStartup;
@@ -136,10 +157,41 @@ namespace TuanTuanTown.Core
             catch (Exception ex)
             {
                 message = $"读档失败：{ex.Message}";
-                if (restoreStarted) EventBus.Publish(new GameRestoredEvent(slotKey, false, message));
+                if (restoreStarted)
+                {
+                    TryRollback(rollback, grid, economy, population, worldLoop);
+                    EventBus.Publish(new GameRestoredEvent(slotKey, false, message));
+                }
                 return false;
             }
             finally { _operationInProgress = false; }
+        }
+
+        private static void TryRollback(
+            TownSaveEnvelope rollback,
+            ISaveable grid,
+            ISaveable economy,
+            ITownPopulationSaveBridge population,
+            ISaveable worldLoop)
+        {
+            if (rollback == null || grid == null || economy == null || population == null) return;
+            try
+            {
+                population.ClearAllPopulationImmediate();
+                grid.RestoreStateJson(rollback.gridStateJson);
+                population.TryRestorePopulation(rollback.tuanzis, rollback.recruitCounter, rollback.simSpeed, out _);
+                economy.RestoreStateJson(rollback.economyStateJson);
+                if (worldLoop != null)
+                {
+                    worldLoop.RestoreStateJson(rollback.saveVersion >= 2 ? rollback.worldLoopStateJson : null);
+                }
+                TownSaveServiceRegistry.Camera?.RestoreCameraPose(rollback.cameraPose);
+                if (economy is ITownEconomySaveInfo economyInfo) economyInfo.SimulationSpeedMultiplier = rollback.simSpeed;
+            }
+            catch (Exception rollbackEx)
+            {
+                Debug.LogError($"[SaveLoadManager] Rollback failed after load error: {rollbackEx.Message}");
+            }
         }
 
         private static bool TryGetParticipants(out ISaveable grid, out ISaveable economy, out ITownPopulationSaveBridge population, out string message)

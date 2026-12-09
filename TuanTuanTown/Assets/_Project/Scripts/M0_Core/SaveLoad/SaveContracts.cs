@@ -66,6 +66,7 @@ namespace TuanTuanTown.Core
         public TownCameraSavePose cameraPose;
         public string gridStateJson;
         public string economyStateJson;
+        public string worldLoopStateJson;
         public List<TownTuanziSaveRecord> tuanzis = new List<TownTuanziSaveRecord>();
         public string payloadHash;
     }
@@ -115,6 +116,7 @@ namespace TuanTuanTown.Core
     {
         public const string GridKey = "M4_GridBuilding";
         public const string EconomyKey = "M6_EconomyProd";
+        public const string WorldLoopKey = "M7_WorldLoop";
 
         private static readonly Dictionary<string, ISaveable> Saveables = new Dictionary<string, ISaveable>(StringComparer.Ordinal);
         private static ITownPopulationSaveBridge _population;

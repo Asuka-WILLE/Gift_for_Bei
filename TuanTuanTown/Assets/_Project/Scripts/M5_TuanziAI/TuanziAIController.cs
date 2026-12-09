@@ -105,6 +105,15 @@ namespace TuanTuanTown.TuanziAI
         private int _animResyncFramesLeft;
         private TuanziVisualFacade.TuanziAnimState _lastRequestedAnim = TuanziVisualFacade.TuanziAnimState.Idle;
 
+        // S8: Playful Wind safe tumbling state
+        private float _windTumbleTimer;
+        private float _windTumbleDuration;
+        private Vector3 _windTumbleDir = Vector3.right;
+        private float _windTumbleSpeed;
+        private float _windTumbleRollAngle;
+        private float _windTumbleBaseYaw;
+        private Vector3 _windTumbleGroundPos;
+
         // Public API properties
         public TuanziAIState CurrentState => _state;
         public TuanziProfessionId CurrentProfession => _wardrobe != null ? _wardrobe.CurrentProfession : initialProfession;
@@ -132,8 +141,23 @@ namespace TuanTuanTown.TuanziAI
         public GameObject GameObject => gameObject;
         public string ProfessionId => CurrentProfession.ToString();
         public string AIStateName => _state.ToString();
-        public bool IsActivelyWorking => _state == TuanziAIState.Working;
-        public float WorkEfficiencyMultiplier => needs != null ? needs.GetWorkEfficiencyMultiplier(needsConfig) : 1f;
+        public bool IsActivelyWorking => _state == TuanziAIState.Working && !IsWindTumbling;
+        public bool IsWindTumbling => _windTumbleTimer > 0f;
+        /// <summary>True for unrecruited S8 Mysterious Visitors so workforce/population/save strictly exclude them.</summary>
+        public bool IsTemporaryVisitor { get; set; }
+        public float WorkEfficiencyMultiplier
+        {
+            get
+            {
+                float baseEff = needs != null ? needs.GetWorkEfficiencyMultiplier(needsConfig) : 1f;
+                var wl = GetWorldLoopModifiers();
+                if (wl != null && wl.WellFedWorkMultiplier > 1f && needs != null && needs.satiety >= 60f)
+                {
+                    baseEff *= wl.WellFedWorkMultiplier;
+                }
+                return baseEff;
+            }
+        }
         public float Satiety => needs != null ? needs.satiety : 0f;
         public float Stamina => needs != null ? needs.stamina : 0f;
         public float Mood => needs != null ? needs.mood : 0f;
@@ -189,7 +213,7 @@ namespace TuanTuanTown.TuanziAI
             {
                 EnsureInitialized();
                 BindEvents();
-                if (coordinator != null)
+                if (coordinator != null && !IsTemporaryVisitor)
                 {
                     coordinator.RegisterWorker(this);
                 }
@@ -319,7 +343,7 @@ namespace TuanTuanTown.TuanziAI
                 RefreshExpressionAndAnim(_state, forceImmediate: true);
             }
 
-            if (isActiveAndEnabled)
+            if (isActiveAndEnabled && !IsTemporaryVisitor)
             {
                 if (this.coordinator != null) this.coordinator.RegisterWorker(this);
                 BindEvents();
@@ -552,6 +576,201 @@ namespace TuanTuanTown.TuanziAI
             }
         }
 
+        /// <summary>Wakes a slacking or pouting Tuanzi (used by the S8 Wakeup Megaphone tech).</summary>
+        public bool WakeFromSlackOrStrike(string customQuip = null)
+        {
+            EnsureInitialized();
+            if (_state != TuanziAIState.SlackSleep && _state != TuanziAIState.PoutStrike) return false;
+
+            needs.stamina = Mathf.Max(needs.stamina, Mathf.Max(GrabWakeMinStamina, 58f));
+            needs.mood = Mathf.Max(needs.mood, Mathf.Max(PoutRecoverMood, 65f));
+            needs.ClampAll();
+            _grabWakeGraceTimer = Mathf.Max(_grabWakeGraceTimer, GrabWakeGraceSeconds);
+            _slackCheckTimer = 0f;
+            _targetNeedBuilding = null;
+            _needActionArrived = false;
+
+            string quip = string.IsNullOrEmpty(customQuip) ? "早操广播响啦! 元气开工~" : customQuip;
+            ShowQuipInternal(quip, BubbleIcon.Sparkle, BubbleTone.Happy);
+
+            if (IsBuildingOperational(_assignedBuilding))
+            {
+                EnterGoToWorkOrWorking(_assignedBuilding, "WakeupBroadcast");
+            }
+            else
+            {
+                EnterState(TuanziAIState.Idle, "WakeupBroadcast");
+            }
+            return true;
+        }
+
+        /// <summary>Triggers a safe comedic wind-rolling tumble within walkable NavMesh bounds (S8 PlayfulWind).</summary>
+        public bool TriggerWindTumble(Vector3 direction, float duration = 2.0f, float speed = 4.2f, string customQuip = null)
+        {
+            EnsureInitialized();
+            if (_state == TuanziAIState.GrabbedInterrupted || _windTumbleTimer > 0f) return false;
+
+            Vector3 dir = new Vector3(direction.x, 0f, direction.z);
+            if (dir.sqrMagnitude < 0.0001f) dir = Vector3.right;
+            dir.Normalize();
+
+            _windTumbleDir = dir;
+            _windTumbleDuration = Mathf.Clamp(duration, 0.6f, 4.0f);
+            _windTumbleTimer = _windTumbleDuration;
+            _windTumbleSpeed = Mathf.Clamp(speed, 1.5f, 8.0f);
+            _windTumbleRollAngle = 0f;
+            _windTumbleBaseYaw = transform.eulerAngles.y;
+            _windTumbleGroundPos = transform.position;
+            _lastSafePosition = transform.position;
+
+            if (_agent != null && _agent.enabled)
+            {
+                if (_agent.isOnNavMesh)
+                {
+                    _agent.ResetPath();
+                    _agent.isStopped = true;
+                }
+                _agent.updatePosition = false;
+                _agent.updateRotation = false;
+            }
+
+            if (_facade != null && _facade.ExpressionController != null)
+            {
+                _facade.ExpressionController.SetExpression(TuanziExpressionController.TuanziExpression.Dizzy);
+            }
+            string quip = string.IsNullOrEmpty(customQuip) ? "呜哇~ 被大风吹得骨碌碌滚!" : customQuip;
+            ShowQuipInternal(quip, BubbleIcon.Dizzy, BubbleTone.Panic);
+            return true;
+        }
+
+        /// <summary>Cancels any active wind tumble and safely restores upright pose.</summary>
+        public void EndWindTumble(bool snapToNav = true)
+        {
+            if (_windTumbleTimer <= 0f && !snapToNav) return;
+            _windTumbleTimer = 0f;
+            _windTumbleRollAngle = 0f;
+
+            Vector3 uprightPos = _windTumbleGroundPos.sqrMagnitude > 0.0001f ? _windTumbleGroundPos : transform.position;
+            uprightPos.y = 0f;
+            if (snapToNav)
+            {
+                if (TryFindNearestWalkablePosition(uprightPos, BoundsMin, BoundsMax, out Vector3 safePos, _lastSafePosition))
+                {
+                    uprightPos = safePos;
+                }
+                else
+                {
+                    uprightPos = ClampToPlayableXZ(uprightPos, BoundsMin, BoundsMax);
+                }
+                transform.position = uprightPos;
+                _lastSafePosition = uprightPos;
+                _prevFramePos = uprightPos;
+                if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
+                {
+                    _agent.Warp(uprightPos);
+                }
+            }
+
+            transform.rotation = Quaternion.Euler(0f, _windTumbleBaseYaw, 0f);
+            if (snapToNav && _state != TuanziAIState.GrabbedInterrupted)
+            {
+                ApplyAgentModeForState(_state);
+                if (IsMovingState(_state))
+                {
+                    MoveAgentToward(_currentMoveTarget);
+                }
+                RefreshExpressionAndAnim(_state, forceImmediate: true);
+            }
+        }
+
+        /// <summary>Displays a world-loop themed 3D speech bubble on this Tuanzi.</summary>
+        public void ShowWorldQuip(string text, BubbleIcon icon = BubbleIcon.Sparkle, BubbleTone tone = BubbleTone.Happy)
+        {
+            EnsureInitialized();
+            if (!string.IsNullOrEmpty(text)) ShowQuipInternal(text, icon, tone);
+        }
+
+        private static IWorldLoopModifiers GetWorldLoopModifiers()
+        {
+            var wl = TownWorldLoopRegistry.Current;
+            return TownWorldLoopRegistry.IsAlive(wl) ? wl : null;
+        }
+
+        private void StepWindTumble(float dt)
+        {
+            if (dt <= 0f) return;
+            _windTumbleTimer = Mathf.Max(0f, _windTumbleTimer - dt);
+            float progress = _windTumbleDuration > 0.001f ? 1f - (_windTumbleTimer / _windTumbleDuration) : 1f;
+            float curSpeed = _windTumbleSpeed * Mathf.Lerp(1.18f, 0.35f, progress);
+
+            Vector3 currentGround = _windTumbleGroundPos;
+            Vector3 candidate = currentGround + _windTumbleDir * (curSpeed * dt);
+            candidate = ClampToPlayableXZ(candidate, BoundsMin, BoundsMax);
+
+            // Keep strictly inside walkable NavMesh and away from buildings/boundaries.
+            if (NavMesh.Raycast(currentGround, candidate, out NavMeshHit hitEdge, _walkableAreaMask))
+            {
+                Vector3 normal = new Vector3(hitEdge.normal.x, 0f, hitEdge.normal.z);
+                if (normal.sqrMagnitude > 0.0001f)
+                {
+                    normal.Normalize();
+                    _windTumbleDir = Vector3.Reflect(_windTumbleDir, normal);
+                    _windTumbleDir.y = 0f;
+                    if (_windTumbleDir.sqrMagnitude > 0.0001f) _windTumbleDir.Normalize();
+                }
+                else
+                {
+                    _windTumbleDir = -_windTumbleDir;
+                }
+                candidate = Vector3.Lerp(currentGround, hitEdge.position, 0.5f);
+            }
+
+            if (NavMesh.SamplePosition(candidate, out NavMeshHit navHit, 0.45f, _walkableAreaMask))
+            {
+                Vector3 clamped = ClampToPlayableXZ(navHit.position, BoundsMin, BoundsMax);
+                if (NavMesh.SamplePosition(clamped, out NavMeshHit verifiedHit, 0.45f, _walkableAreaMask))
+                {
+                    Vector3 verifiedPos = verifiedHit.position;
+                    if (verifiedPos.x >= BoundsMin.x && verifiedPos.x <= BoundsMax.x &&
+                        verifiedPos.z >= BoundsMin.y && verifiedPos.z <= BoundsMax.y)
+                    {
+                        _windTumbleGroundPos = verifiedPos;
+                        _lastSafePosition = verifiedPos;
+                    }
+                    else
+                    {
+                        _windTumbleDir = -_windTumbleDir;
+                    }
+                }
+                else
+                {
+                    _windTumbleDir = -_windTumbleDir;
+                }
+            }
+            else
+            {
+                _windTumbleDir = -_windTumbleDir;
+            }
+
+            float hopY = Mathf.Abs(Mathf.Sin(progress * Mathf.PI * 4.0f)) * 0.24f;
+            Vector3 rollAxis = Vector3.Cross(Vector3.up, _windTumbleDir);
+            if (rollAxis.sqrMagnitude < 0.0001f) rollAxis = Vector3.forward;
+            rollAxis.Normalize();
+            _windTumbleRollAngle += curSpeed * dt * 220f;
+            Quaternion rollRot = Quaternion.AngleAxis(_windTumbleRollAngle, rollAxis) * Quaternion.Euler(0f, _windTumbleBaseYaw, 0f);
+            // Roll around the Tuanzi's body center (y=0.48m) so head/sprout never dips below the ground plane.
+            const float bodyCenterHeight = 0.48f;
+            transform.rotation = rollRot;
+            transform.position = _windTumbleGroundPos + Vector3.up * (bodyCenterHeight + hopY) - rollRot * (Vector3.up * bodyCenterHeight);
+            CurrentSpeed = curSpeed;
+
+            if (_windTumbleTimer <= 0f)
+            {
+                EndWindTumble(snapToNav: true);
+                ShowQuipInternal("呼~ 骨碌碌转晕啦 @_@", BubbleIcon.Dizzy, BubbleTone.Neutral);
+            }
+        }
+
         /// <summary>Advances the autonomous AI, needs drain/recovery, navigation, and bubble animations by dt seconds.</summary>
         public void StepSimulation(float dt)
         {
@@ -592,9 +811,31 @@ namespace TuanTuanTown.TuanziAI
                 return;
             }
 
+            var worldLoop = GetWorldLoopModifiers();
+            if (worldLoop != null && worldLoop.LockMoodFull)
+            {
+                needs.mood = 100f;
+            }
+
             ValidateRuntimeBuildings();
 
             float simDt = dt * Mathf.Max(0f, SimulationSpeedMultiplier);
+
+            if (_windTumbleTimer > 0f)
+            {
+                float remainingStep = simDt;
+                while (remainingStep > 0.0001f && _windTumbleTimer > 0f)
+                {
+                    float sub = Mathf.Min(remainingStep, 0.05f);
+                    StepWindTumble(sub);
+                    remainingStep -= sub;
+                }
+                if (worldLoop != null && worldLoop.LockMoodFull) needs.mood = 100f;
+                needs.ClampAll();
+                _prevFramePos = transform.position;
+                return;
+            }
+
             _stateTimer += simDt;
 
             switch (_state)
@@ -623,6 +864,11 @@ namespace TuanTuanTown.TuanziAI
                 case TuanziAIState.PoutStrike:
                     StepPoutStrike(simDt);
                     break;
+            }
+
+            if (worldLoop != null && worldLoop.LockMoodFull)
+            {
+                needs.mood = 100f;
             }
 
             needs.ClampAll();
@@ -946,7 +1192,8 @@ namespace TuanTuanTown.TuanziAI
         {
             UpdateRoadAndSpeed(allowQuip: true);
 
-            needs.satiety -= MoveSatietyDrain * simDt;
+            float satDrainMul = GetWorldLoopModifiers()?.SatietyDrainMultiplier ?? 1f;
+            needs.satiety -= MoveSatietyDrain * satDrainMul * simDt;
             needs.stamina -= MoveStaminaDrain * simDt;
             needs.mood -= IdleMoodDrain * 0.5f * simDt;
             needs.ClampAll();
@@ -987,7 +1234,8 @@ namespace TuanTuanTown.TuanziAI
 
             UpdateRoadAndSpeed(allowQuip: true);
 
-            needs.satiety -= MoveSatietyDrain * simDt;
+            float satDrainMul = GetWorldLoopModifiers()?.SatietyDrainMultiplier ?? 1f;
+            needs.satiety -= MoveSatietyDrain * satDrainMul * simDt;
             needs.stamina -= MoveStaminaDrain * simDt;
             needs.ClampAll();
 
@@ -1037,7 +1285,7 @@ namespace TuanTuanTown.TuanziAI
 
             FacePositionXZ(_assignedBuilding.WorldCenter, dt);
 
-            float eff = needs.GetWorkEfficiencyMultiplier(needsConfig);
+            float eff = WorkEfficiencyMultiplier;
             _workCycleProgress += simDt * eff;
             while (_workCycleProgress >= WorkCycleDuration)
             {
@@ -1045,7 +1293,8 @@ namespace TuanTuanTown.TuanziAI
                 WorkCyclesCompleted++;
             }
 
-            needs.satiety -= WorkSatietyDrain * simDt;
+            float satDrainMul = GetWorldLoopModifiers()?.SatietyDrainMultiplier ?? 1f;
+            needs.satiety -= WorkSatietyDrain * satDrainMul * simDt;
             needs.stamina -= WorkStaminaDrain * simDt;
             needs.mood -= WorkMoodDrain * simDt;
             needs.ClampAll();
@@ -1276,7 +1525,8 @@ namespace TuanTuanTown.TuanziAI
             string stalledReason)
         {
             UpdateRoadAndSpeed(allowQuip: true);
-            needs.satiety -= MoveSatietyDrain * satietyDrainMul * simDt;
+            float satDrainMul = GetWorldLoopModifiers()?.SatietyDrainMultiplier ?? 1f;
+            needs.satiety -= MoveSatietyDrain * satietyDrainMul * satDrainMul * simDt;
             needs.stamina -= MoveStaminaDrain * staminaDrainMul * simDt;
             needs.ClampAll();
 
@@ -1630,6 +1880,7 @@ namespace TuanTuanTown.TuanziAI
         {
             if (e.TuanziObject != gameObject) return;
             EnsureInitialized();
+            if (_windTumbleTimer > 0f) EndWindTumble(snapToNav: false);
 
             WasInterruptedFromSlack = (_state == TuanziAIState.SlackSleep);
             _pendingDropBuilding = null;
@@ -2007,7 +2258,8 @@ namespace TuanTuanTown.TuanziAI
 
             float profSpeedMul = GetProfessionSpeedMultiplier();
             float needsSpeedMul = needs.GetMoveSpeedMultiplier(needsConfig);
-            float roadMul = IsOnRoad ? RoadSpeedMultiplier : 1f;
+            float techRoadBonus = GetWorldLoopModifiers()?.RoadSpeedBonusMultiplier ?? 1f;
+            float roadMul = IsOnRoad ? RoadSpeedMultiplier * techRoadBonus : 1f;
             float simSpeed = Mathf.Max(0f, SimulationSpeedMultiplier);
 
             float finalSpeed = BaseMoveSpeed * profSpeedMul * needsSpeedMul * roadMul * simSpeed;

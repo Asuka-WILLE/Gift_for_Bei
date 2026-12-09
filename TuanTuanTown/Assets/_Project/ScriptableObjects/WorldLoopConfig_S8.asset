@@ -1,0 +1,75 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aabd6f1e02215af489d0fedabe58dd2d, type: 3}
+  m_Name: WorldLoopConfig_S8
+  m_EditorClassIdentifier: 
+  dayDurationSeconds: 360
+  initialNormalizedTime: 0.22
+  duskStartTime: 0.62
+  nightStartTime: 0.74
+  dawnEndTime: 0.08
+  skipNightTargetTime: 0.14
+  dayNightGlowStrength: 0.08
+  nightGlowStrength: 1.95
+  streetLampLightIntensity: 2.6
+  streetLampLightRange: 8.5
+  maxDynamicLampLights: 8
+  autoCycleWeather: 1
+  weatherDurationMin: 95
+  weatherDurationMax: 150
+  sunShowerFarmSpeedMultiplier: 1.5
+  playfulWindWorkshopSpeedMultiplier: 1.35
+  windGustIntervalSeconds: 7.5
+  windTumbleDurationSeconds: 2.1
+  windTumbleSpeed: 4.2
+  autoTriggerEvents: 1
+  eventCooldownMin: 110
+  eventCooldownMax: 180
+  sleepyWaveDuration: 45
+  lostCaravanDuration: 90
+  bigAppetiteDuration: 60
+  rainbowFestivalDuration: 60
+  mysteriousVisitorDuration: 90
+  bigAppetiteSatietyDrainMultiplier: 2
+  bigAppetiteWellFedWorkMultiplier: 2
+  rainbowFestivalProductionMultiplier: 2
+  requireResearchInstitute: 1
+  pavedRoadBonusMultiplier: 1.3
+  handcartOutputMultiplier: 2
+  wakeupMegaphoneCooldownSeconds: 12
+  smartAutoScheduleIntervalSeconds: 3
+  techs:
+  - techId: 0
+    title: "\u94FA\u8DEF\u63D0\u901F"
+    summary: "\u9053\u8DEF\u79FB\u901F\u989D\u5916 +30%"
+    detail: "\u6539\u826F\u8DEF\u9762\u94FA\u88C5\u5DE5\u827A\uFF0C\u56E2\u5B50\u5728\u9053\u8DEF\u4E0A\u5954\u8DD1\u66F4\u8F7B\u5FEB\uFF0C\u901A\u52E4\u6548\u7387\u5927\u5E45\u63D0\u5347\u3002"
+    goldCost: 40
+    heartCost: 4
+  - techId: 1
+    title: "\u642C\u8FD0\u5C0F\u63A8\u8F66"
+    summary: "\u5355\u6B21\u4EA7\u51FA\u4E0E\u8FD0\u91CF \xD72"
+    detail: "\u4E3A\u5DE5\u574A\u4E0E\u519C\u7530\u914D\u5907\u8F6F\u840C\u6728\u8D28\u5C0F\u63A8\u8F66\uFF0C\u6BCF\u6B21\u4EA7\u51FA\u5468\u671F\u53EF\u591A\u642C\u8FD0\u4E00\u500D\u6210\u54C1\u3002"
+    goldCost: 65
+    heartCost: 6
+  - techId: 2
+    title: "\u65E9\u64CD\u5524\u9192\u5E7F\u64AD\u5587\u53ED"
+    summary: "\u4E00\u952E\u5524\u9192\u5168\u9547\u6478\u9C7C/\u72AF\u56F0\u56E2\u5B50"
+    detail: "\u5728\u5E7F\u573A\u67B6\u8BBE\u5143\u6C14\u65E9\u64CD\u5587\u53ED\uFF0C\u6309\u4E0B\u5373\u53EF\u4E00\u952E\u53EB\u9192\u5168\u9547\u6253\u76F9\u4E0E\u9F13\u816E\u5C0F\u7F62\u5DE5\u7684\u56E2\u5B50\u3002"
+    goldCost: 80
+    heartCost: 8
+  - techId: 3
+    title: "\u667A\u80FD\u81EA\u52A8\u6392\u73ED\u8868"
+    summary: "\u7A7A\u5C97\u81EA\u52A8\u8865\u4F4D\u7A7A\u95F2\u56E2\u5B50"
+    detail: "\u542F\u7528\u7814\u7A76\u9662\u81EA\u52A8\u6392\u73ED\u7CFB\u7EDF\uFF0C\u6BCF
+      3 \u79D2\u81EA\u52A8\u628A\u7A7A\u95F2\u56E2\u5B50\u8865\u4F4D\u5230\u6709\u7A7A\u7F3A\u7684\u4EA7\u7EBF\u5C97\u4F4D\u3002"
+    goldCost: 110
+    heartCost: 12

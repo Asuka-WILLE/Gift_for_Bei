@@ -67,14 +67,19 @@ namespace TuanTuanTown.EconomyProd
                 }
             }
 
+            var wl = TownWorldLoopRegistry.Current;
+            bool hasWl = TownWorldLoopRegistry.IsAlive(wl);
+            float worldSpeedMul = hasWl ? Mathf.Max(0.1f, wl.GetBuildingProductionSpeedMultiplier(BuildingId)) : 1f;
+            float haulMul = hasWl ? Mathf.Max(1f, wl.GetBuildingOutputQuantityMultiplier(BuildingId)) : 1f;
+
             float levelMul = rule.GetLevelSpeedMultiplier(level);
-            CombinedEfficiencyMultiplier = effSum * levelMul;
+            CombinedEfficiencyMultiplier = effSum * levelMul * worldSpeedMul;
             float cycle = Mathf.Max(0.1f, rule.cycleSeconds);
             bool useAdvanced = rule.advancedRecipeMinStar > 0 && starLevel >= rule.advancedRecipeMinStar &&
                 inventory.HasEnough(rule.advancedInputs) && !TryGetFullOutput(inventory, rule.advancedOutputs, out _);
             var inputs = useAdvanced ? rule.advancedInputs : rule.inputs;
             var outputs = useAdvanced ? rule.advancedOutputs : rule.outputs;
-            if (outputs.Length > 0) LastOutputPerMinute = outputs[0].amount * (CombinedEfficiencyMultiplier / cycle) * 60f;
+            if (outputs.Length > 0) LastOutputPerMinute = Mathf.Max(1, Mathf.RoundToInt(outputs[0].amount * haulMul)) * (CombinedEfficiencyMultiplier / cycle) * 60f;
 
             if (AssignedWorkerCount == 0)
             {
@@ -130,7 +135,8 @@ namespace TuanTuanTown.EconomyProd
             for (int i = 0; i < outputs.Length; i++)
             {
                 var o = outputs[i];
-                int stored = inventory.Add(o.resource, o.amount, reason);
+                int yieldAmount = Mathf.Max(1, Mathf.RoundToInt(o.amount * haulMul));
+                int stored = inventory.Add(o.resource, yieldAmount, reason);
                 if (stored <= 0) continue;
                 EventBus.Publish(new ProductionCompletedEvent(
                     Building.GameObject, BuildingId, BuildingInstanceId, o.resource, stored, ActiveWorkerCount, CombinedEfficiencyMultiplier));

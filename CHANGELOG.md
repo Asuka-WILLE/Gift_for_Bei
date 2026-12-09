@@ -4,7 +4,30 @@
 
 ---
 
-## [Unreleased] — S7 完整经营与收尾
+## [Unreleased] — S8 轻昼夜、治愈天气、搞笑随机事件与研究院科技树
+
+### Added
+- **`M0_Core` 世界循环契约与向后兼容 v2 JSON 存档**：
+  - 新增 [`WorldLoopContracts.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/WorldLoopContracts.cs)（`WorldWeatherType`、`WorldEventType`、`TownTechId`、`IWorldLoopModifiers`、`TownWorldLoopRegistry` 及 S8 生命周期事件）。
+  - 扩展 `SaveContracts.cs` / `SaveLoadManager.cs` / `TownSaveStorage.cs` 至 `v2`（`worldLoopStateJson` 纳入 SHA-256 防篡改校验，保持 `v1` S7 旧存档零报错向后兼容加载）。
+- **`M7_WorldLoop` 全量实现**（仅引用 `Core` / `TuanziVisual` / `TuanziAI` / `EconomyProd`，零越界零循环依赖）：
+  - [`DayNightCycleController.cs`](TuanTuanTown/Assets/_Project/Scripts/M7_WorldLoop/DayNightCycleController.cs)：平滑昼夜光照/环境光/雾效与全局 Shader 参数（`_TTT_WorldLoopActive` / `_TTT_NightGlowFactor` / `_TTT_DayNightTint`），夜晚自动点亮窗户自发光与路灯暖光、白天柔和熄灭；支持 `1×/2×/3×/5×` 倍速联动与「跳过黑夜」。
+  - [`WeatherController.cs`](TuanTuanTown/Assets/_Project/Scripts/M7_WorldLoop/WeatherController.cs)：晴天基准、太阳小雨（农田/果园 `+50%` 产出、户外团子头顶荷叶雨伞且雨停收回）、顽皮大风（工坊 `+35%` 提效、阵风吹动团子安全围绕质心打滚且严格约束在可走 NavMesh 与解锁边界内、风车旋转与草叶摇曳增强）。
+  - [`RandomEventController.cs`](TuanTuanTown/Assets/_Project/Scripts/M7_WorldLoop/RandomEventController.cs)：5 个零拆家惩罚搞笑事件——午后集体犯困潮（半数干活团子 `Slack_Sleep`，可拎起摇醒或早操广播唤醒）、迷路商队（限时 2× 金币特惠单）、团子大胃王日（饱食消耗 `2×` 且吃饱工作 `2×`）、彩虹丰收节（天空双彩虹 + 心情锁满 100% + 农田/工坊双倍产出）、神秘隐藏团子来访（抓进镇长广场或喂食免费收编）。
+  - [`TechTreeController.cs`](TuanTuanTown/Assets/_Project/Scripts/M7_WorldLoop/TechTreeController.cs)：团子研究院 4 项消耗金币+快乐爱心的实用科技——铺路提速（道路移速额外 `+30%`）、搬运小推车（单次产出/运量 `×2`）、早操唤醒广播喇叭（一键唤醒全镇摸鱼/罢工团子）、智能自动排班表（每 3s 自动为空岗补派空闲团子）。
+  - [`WorldLoopManager.cs`](TuanTuanTown/Assets/_Project/Scripts/M7_WorldLoop/WorldLoopManager.cs) & [`WorldLoopConfig_S8.asset`](TuanTuanTown/Assets/_Project/ScriptableObjects/WorldLoopConfig_S8.asset)：统一编排并实现 `IWorldLoopModifiers` 与 `ISaveable`。
+- **场景、HUD 与自动化验收**：
+  - 新增 [`Test_S8_WorldLoop.unity`](TuanTuanTown/Assets/_Project/Scenes/Tests/Test_S8_WorldLoop.unity)（含手动/自动触发昼夜、3 天气、5 事件、4 科技的 `Test_S8` 测试台）与 [`Town_S8.unity`](TuanTuanTown/Assets/_Project/Scenes/Town_S8.unity)（整合 S7 经营 + S8 世界循环，清爽玩家 Cozy HUD + 默认隐藏 `DevDebugOverlay`，`EditorBuildSettings` 既有前 8 项顺序完整保留）。
+  - 新增 [`S8SandboxSetup.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S8SandboxSetup.cs) 与 [`S8AutomatedReview.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S8AutomatedReview.cs)。
+
+### Verified
+- **只读代码审计与 P0/P1/P2 加固**：完成 `pi-agent`（`codex/gpt-6.2-sol`）全量只读审计并修复全部发现项，涵盖读档中途失败全内存快照回滚、`IsTemporaryVisitor` 访客人口严格隔离、v1→v2 存档严格版本边界与枚举校验、迷路商队重复读档幂等与卡位保留、大风打滚子步防穿墙、犯困潮靶向追踪与提前结束唤醒、神秘访客抓扔飞行期延迟收编，以及场景切换/卸载光照视觉还原。
+- **S8 自动化验收（12/12 PASS，0 Error）**：[`S8_Verification_Report.md`](ReviewCaptures/S8/S8_Verification_Report.md) — 产出 6 张 1280×720 URP 实机截图（夜景路灯、太阳小雨顶荷叶、大风打滚、双彩虹事件、研究院科技树、100 团子含完整 AI 与世界循环压力 `226.3 FPS`），445 Prefab 严格共享 3 材质（`UnsharedMatCount = 0`）。
+- **S1 ~ S8 全量只读回归（86/86 PASS，0 Error）**：`S1` 17/17、`S2` 7/7、`S4` 12/12、`S5` 12/12、`S6` 12/12、`S7` 14/14、`S8` 12/12（`226.3 FPS`）。
+
+---
+
+## [S7] — S7 完整经营与收尾
 
 ### Added
 - **Pack2 接入 Unity 与 445 Prefab 三材质基线**：`Art_Pack2` 217 个 FBX 接入后，Pack1 + Pack2 合计 445 个 Prefab 统一共享 `Palette` / `WindowGlow` / `FairyGlow` 3 材质。
