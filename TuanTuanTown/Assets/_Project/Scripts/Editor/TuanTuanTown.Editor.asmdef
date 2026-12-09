@@ -19,7 +19,8 @@
         "Unity.AI.Navigation",
         "Unity.RenderPipelines.Universal.Runtime",
         "Unity.RenderPipelines.Core.Runtime",
-        "TuanTuanTown.UIAudioPolish"
+        "TuanTuanTown.UIAudioPolish",
+        "Unity.TextMeshPro"
     ],
     "includePlatforms": [
         "Editor"

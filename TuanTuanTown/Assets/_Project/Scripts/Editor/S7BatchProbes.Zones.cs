@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using TuanTuanTown.Camera;
 using TuanTuanTown.Core;
 using TuanTuanTown.EconomyProd;
 using TuanTuanTown.GrabPhysics;
 using TuanTuanTown.GridBuilding;
+using TuanTuanTown.Sandbox.S7;
 using TuanTuanTown.TuanziAI;
 using Unity.AI.Navigation;
 using UnityEditor;
@@ -13,11 +15,14 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.AI;
 using static TuanTuanTown.Core.TownResourceType;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace TuanTuanTown.Editor
 {
     public static partial class S7BatchProbes
     {
+        private const string ZoneNavPlayModeProbePending = "TuanTuanTown.S7ZoneNavProbePending";
+
         public static void VerifyS7ZoneUnlockFromBatchMode()
         {
             // A single-scene load can unload assets held only by local variables.
@@ -70,6 +75,187 @@ namespace TuanTuanTown.Editor
                 UnityEngine.Object.DestroyImmediate(root);
             }
             Pass("All S7 zone unlock probes passed");
+        }
+
+        public static void VerifyS7ZoneNavIncrementalInPlayModeFromBatchMode()
+        {
+            if (Application.isPlaying) throw new InvalidOperationException("Enter this probe from Edit Mode.");
+            EditorSceneManager.OpenScene(S7SandboxSetup.TownScenePath, OpenSceneMode.Single);
+            SessionState.SetBool(ZoneNavPlayModeProbePending, true);
+            EditorApplication.EnterPlaymode();
+        }
+
+        [InitializeOnLoadMethod]
+        private static void BindZoneNavPlayModeProbe() => EditorApplication.playModeStateChanged += OnZoneNavPlayModeChanged;
+
+        private static void OnZoneNavPlayModeChanged(PlayModeStateChange state)
+        {
+            if (state != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(ZoneNavPlayModeProbePending, false)) return;
+            SessionState.EraseBool(ZoneNavPlayModeProbePending);
+            try
+            {
+                BeginZoneNavIncrementalProbe();
+            }
+            catch (Exception error)
+            {
+                Debug.LogException(error);
+                EditorApplication.Exit(1);
+            }
+        }
+
+        private static void BeginZoneNavIncrementalProbe()
+        {
+            double probeStartedAt = EditorApplication.timeSinceStartup;
+            var catalog = AssetDatabase.LoadAssetAtPath<GridBuildingCatalogSO>(S7SandboxSetup.GridCatalogPath);
+            Require(catalog != null && catalog.config != null && catalog.config.HasZoneTiers, "S7 incremental zone probe assets");
+
+            string[] navAssets =
+            {
+                S7SandboxSetup.TownScenePath.Replace(".unity", "_NavMesh.asset"),
+                S7SandboxSetup.TestScenePath.Replace(".unity", "_NavMesh.asset")
+            };
+            string AssetDiskPath(string assetPath) => Path.GetFullPath(Path.Combine(Application.dataPath, "..", assetPath));
+            var navAssetBytes = navAssets.Select(path => File.ReadAllBytes(AssetDiskPath(path))).ToArray();
+
+            var town = UnityEngine.Object.FindObjectOfType<TownS7Controller>();
+            Require(town != null && town.GridBuilding != null, "Town_S7 scene controller and grid");
+            town.Initialize();
+            var grid = town.GridBuilding;
+            grid.EnforceEconomyCosts = false;
+
+            var nav = grid.NavMeshManager;
+            var surface = nav.Surface;
+            var navData = surface.navMeshData;
+            var bakedNavData = AssetDatabase.LoadAssetAtPath<NavMeshData>(S7SandboxSetup.TownScenePath.Replace(".unity", "_NavMesh.asset"));
+            var tier2Point = new Vector3(-38f, 0f, 12f);
+            var tier3Point = new Vector3(-50f, 0f, 12f);
+            Require(bakedNavData != null && navData != null && !ReferenceEquals(navData, bakedNavData) &&
+                string.IsNullOrEmpty(AssetDatabase.GetAssetPath(navData)),
+                "Probe starts from a runtime NavMeshData clone instead of the baked asset");
+            Require(CanWalkTo(Vector3.zero) && !CanWalkTo(tier2Point) && !CanWalkTo(tier3Point),
+                "Tier 1 NavMesh keeps the center walkable and both outer zones locked");
+
+            var navEvents = new List<NavMeshUpdatedEvent>();
+            var boundsEvents = new List<MapBoundsChangedEvent>();
+            void OnNavMesh(NavMeshUpdatedEvent evt) => navEvents.Add(evt);
+            void OnBounds(MapBoundsChangedEvent evt) => boundsEvents.Add(evt);
+            EventBus.Subscribe<NavMeshUpdatedEvent>(OnNavMesh);
+            EventBus.Subscribe<MapBoundsChangedEvent>(OnBounds);
+
+            var stopwatch = new Stopwatch();
+            var phase = 0;
+            double warmupStartedAt = 0.0;
+            var waitCount = 0;
+            var adjacentStart = 0;
+            PlacedBuildingInstance blocker = null;
+            var blockerPoint = Vector3.zero;
+            var finished = false;
+            EditorApplication.CallbackFunction tick = null;
+
+            void Finish(bool success, string message)
+            {
+                if (finished) return;
+                finished = true;
+                EditorApplication.update -= tick;
+                EventBus.Unsubscribe<NavMeshUpdatedEvent>(OnNavMesh);
+                EventBus.Unsubscribe<MapBoundsChangedEvent>(OnBounds);
+                TownZoneServiceRegistry.Unregister(grid);
+                TownSaveServiceRegistry.Unregister(grid);
+                if (success) Debug.Log($"[S7BatchProbes] PASS {message}");
+                else Debug.LogError($"[S7BatchProbes] FAIL {message}");
+                EditorApplication.Exit(success ? 0 : 1);
+            }
+
+            void BeginTier(int tier)
+            {
+                waitCount = nav.RebuildCount;
+                grid.SetUnlockedZoneTier(tier);
+                Require(nav.RebuildCount == waitCount, $"Tier {tier} zone change must queue instead of rebuilding synchronously");
+            }
+
+            tick = () =>
+            {
+                if (finished) return;
+                if (EditorApplication.timeSinceStartup - probeStartedAt > 20.0)
+                {
+                    Finish(false, "Probe timed out after 20s");
+                    return;
+                }
+                try
+                {
+                    switch (phase)
+                    {
+                        case 0:
+                            if (warmupStartedAt <= 0.0) warmupStartedAt = EditorApplication.timeSinceStartup;
+                            if (nav.IsUpdating || EditorApplication.timeSinceStartup - warmupStartedAt < 0.25) break;
+                            navEvents.Clear();
+                            boundsEvents.Clear();
+                            stopwatch.Start();
+                            BeginTier(2);
+                            phase = 1;
+                            break;
+                        case 1:
+                            if (nav.IsUpdating || nav.RebuildCount == waitCount) break;
+                            string tierEvents = string.Join(",", boundsEvents.Select(evt => evt.UnlockedTier));
+                            float firstNavMs = navEvents.Sum(evt => evt.DurationMs);
+                            bool tier2Walkable = CanWalkTo(tier2Point);
+                            bool tier3Walkable = CanWalkTo(tier3Point);
+                            bool sameNavData = ReferenceEquals(surface.navMeshData, navData);
+                            Require(boundsEvents.Count == 1 && boundsEvents[0].UnlockedTier == 2 && navEvents.Count == 1 &&
+                                tier2Walkable && !tier3Walkable && sameNavData,
+                                $"First incremental expansion opens tier 2 only and keeps the NavMeshData reference: " +
+                                $"boundsEvents={boundsEvents.Count} tierEvents=[{tierEvents}] navEvents={navEvents.Count} " +
+                                $"canWalkTier2={tier2Walkable} canWalkTier3={tier3Walkable} sameNavData={sameNavData} navMs={firstNavMs:F1}");
+                            BeginTier(3);
+                            phase = 2;
+                            break;
+                        case 2:
+                            if (nav.IsUpdating || nav.RebuildCount == waitCount) break;
+                            Require(boundsEvents.Count == 2 && boundsEvents[1].UnlockedTier == 3 && navEvents.Count == 2 &&
+                                CanWalkTo(tier3Point) && ReferenceEquals(surface.navMeshData, navData),
+                                "Second incremental expansion opens tier 3 on the same NavMeshData");
+                            BeginTier(1);
+                            phase = 3;
+                            break;
+                        case 3:
+                            if (nav.IsUpdating || nav.RebuildCount == waitCount) break;
+                            Require(boundsEvents.Count == 3 && boundsEvents[2].UnlockedTier == 1 && navEvents.Count == 3 &&
+                                !CanWalkTo(tier2Point) && !CanWalkTo(tier3Point) && CanWalkTo(Vector3.zero) &&
+                                ReferenceEquals(surface.navMeshData, navData),
+                                "Sandbox shrink re-locks both outer zones");
+                            adjacentStart = nav.RebuildCount;
+                            BeginTier(2);
+                            BeginTier(3);
+                            phase = 4;
+                            break;
+                        case 4:
+                            if (!nav.IsUpdating && nav.RebuildCount == adjacentStart) break;
+                            Require(grid.TryPlaceBuilding("B_LumberCamp", 1, 0, new Vector2Int(3, 3), 0, false, out blocker, out var reason),
+                                $"Place a blocker after adjacent expansions: {reason}");
+                            blockerPoint = blocker.WorldCenter;
+                            phase = 5;
+                            break;
+                        case 5:
+                            if (nav.IsUpdating || nav.RebuildCount < adjacentStart + 2) break;
+                            stopwatch.Stop();
+                            Require(boundsEvents.Count == 5 && boundsEvents[3].UnlockedTier == 2 && boundsEvents[4].UnlockedTier == 3 &&
+                                navEvents.Count == 5 && CanWalkTo(tier3Point) &&
+                                !NavMesh.SamplePosition(blockerPoint, out _, 0.4f, NavMesh.AllAreas) &&
+                                ReferenceEquals(surface.navMeshData, navData) &&
+                                navAssets.Select(path => File.ReadAllBytes(AssetDiskPath(path))).Zip(navAssetBytes, (current, before) => current.SequenceEqual(before)).All(equal => equal),
+                                "Adjacent expansions coalesce, the follow-up obstacle pass lands, and baked NavMeshData assets stay unchanged");
+                            float navMs = navEvents.Sum(evt => evt.DurationMs);
+                            Finish(true, $"Incremental zone NavMesh: 2 expansions + 1 shrink + adjacent expansions/blocker, same NavMeshData, " +
+                                $"wall {stopwatch.Elapsed.TotalMilliseconds:F1}ms, nav {navMs:F1}ms");
+                            break;
+                    }
+                }
+                catch (Exception error)
+                {
+                    Finish(false, error.ToString());
+                }
+            };
+            EditorApplication.update += tick;
         }
 
         private static void VerifyZoneTown(GameObject root, GridBuildingCatalogSO catalog, EconomyConfigSO config,

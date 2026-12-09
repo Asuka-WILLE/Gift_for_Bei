@@ -48,7 +48,8 @@
 | **S5** | ✅ 已过审合入 `main` | `M5_TuanziAI` 9 态自主 AI 与三围、10 职业/23 配饰衣柜、3D 中文气泡、M3/M4 解耦桥接、`Test_S5` | Tag [`v0.5-s5-tuanzi-ai`](CHANGELOG.md#v05-s5-tuanzi-ai) · 12/12 PASS（100 团子 AI+URP `440.9 FPS`） |
 | **S6（程序）** | ✅ 已过审合入 `main` | `M6_EconomyProd` 1★ 经济生产链、双轨排班、建造扣费/50% 返还、`ISaveable`、`Test_S6` 与首个可玩切片 `Town_MVP.unity` | Tag [`v0.6.1-review-fixes`](CHANGELOG.md#v061-review-fixes) · 60/60 隔离回归 PASS（100 团子 MVP `350.6 FPS`） |
 | **S6（美术）** | ✅ 已过审合入 `main` | `Art_Pack2` 217 个 FBX（12 座 2★~3★ 去同质化中级建筑×16 变体、12 款新职业配饰、13 款街景小品与灯具，复用共享 3 材质） | Tag [`v0.6.2-art-pack2`](CHANGELOG.md#v062-art-pack2) · 217/217 审计 PASS（0 未共享材质） |
-| **S7 ~ S10** | 🚧 规划中 | Pack2 接入 Unity + 完整 1★~3★ 生产链/商队订单/分区解锁/统一 JSON 存档（S7）、`M7_WorldLoop` 轻昼夜/3 天气/5 事件/科技树（S8）、`Art_Pack3` + 5★ 摩天轮奇观（S9）、`M8_UI_Audio_Polish` 与 PC `.exe` 打包（S10） | 待推进（详见 [`HANDOFF.md`](HANDOFF.md)） |
+| **S7** | ✅ 已完成 | `Town_S7`、Pack2 217 FBX、1★→3★ 生产与商队订单、多片区解锁、4 槽原子 JSON 存档 | [14 项 S7 自动验收](ReviewCaptures/S7/S7_Verification_Report.md) · [S7 收尾报告](ReviewCaptures/S7Closeout/S7_Closeout_Report.md) |
+| **S8 ~ S10** | 🚧 规划中 | `M7_WorldLoop` 轻昼夜/3 天气/5 事件/科技树（S8）、`Art_Pack3` + 5★ 摩天轮奇观（S9）、`M8_UI_Audio_Polish` 与 PC `.exe` 打包（S10） | 待推进（详见 [`HANDOFF.md`](HANDOFF.md)） |
 
 ---
 

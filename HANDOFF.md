@@ -13,14 +13,13 @@
 
 | 项 | 当前值 | 状态说明 |
 | --- | --- | --- |
-| **本地 `main` 分支** | `v0.6.2-art-pack2` | 已合入 S0 ~ S6 全部程序线与 `Art_Pack2`（217 FBX，0 未共享材质）及审阅 P0/P1 修复补丁 |
-| **远端 `origin/main`** | `v0.6.1-review-fixes`（待按需推送 `v0.6.2-art-pack2`） | `v0.1-s1-camera-visual` ~ `v0.6.1-review-fixes` 已推送至 GitHub `Asuka-WILLE/Gift_for_Bei` |
+| **本地 `main` 分支** | `c804605` | 已合入 S0 ~ S7；Pack2 217 FBX 已接入（Pack1 + Pack2 合计 445 Prefab，共享 `Palette` / `WindowGlow` / `FairyGlow` 3 材质），S7 4 存档槽原子 JSON 备份/恢复收尾通过 14 项 |
 
 ### 1.2 全量分支与里程碑 Tag 一览
 
 | 分支 / Tag | 指向提交 / 说明 | 状态 |
 | --- | --- | --- |
-| `main` | 最新合并提交（Tag `v0.6.2-art-pack2`） | 稳定主干（S0 ~ S6 程序与 `Art_Pack1` / `Art_Pack2` 全量已过审） |
+| `main` | S7 稳定主干 | 从这里切出后续阶段分支 |
 | `feat/s1-core-camera-visual` | `2d9c978` | S1 开发分支（已合入 `832582f`，Tag `v0.1-s1-camera-visual`） |
 | `feat/s2-grab-physics` | `b4ff273` | S2 开发分支（已合入 `bde53e2`，Tag `v0.2-s2-grab-physics`） |
 | `art/s3-pack1-core-assets` | `cd08779` | S3 美术分支（已合入 `99ccdc5`，Tag `v0.3-s3-pack1-v2`） |
@@ -66,7 +65,7 @@
 | `TuanTuanTown.GridBuilding` | `TuanTuanTown.Core`（外部仅 `Unity.AI.Navigation`） | `M1~M3`、`M5~M8` |
 | `TuanTuanTown.TuanziAI` | `TuanTuanTown.Core`、`TuanTuanTown.TuanziVisual` | `M1`、`M3`、`M4`、`M6~M8`、`TMP` |
 | `TuanTuanTown.EconomyProd` | `TuanTuanTown.Core` | `M1~M5`、`M7`、`M8`、`TMP` |
-| `TuanTuanTown.Sandbox.S1~S6` | 仅对应阶段组装所需模块 | 严禁被 `M0~M8` 反向引用 |
+| `TuanTuanTown.Sandbox.S1~S7` | 仅对应阶段组装所需模块 | 严禁被 `M0~M8` 反向引用 |
 
 ### 3.2 `M0_Core` 跨模块契约与服务注册器
 
@@ -79,7 +78,7 @@
   - [`ITownBuilding.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/ITownBuilding.cs) + [`TownBuildingRegistry.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/TownBuildingRegistry.cs)
   - [`IEconomyService.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/IEconomyService.cs)（`TownEconomyServiceRegistry`）
   - [`IWorkforceService.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/IWorkforceService.cs)（`TownWorkforceServiceRegistry`、`ITownWorkerInfo`）
-  - [`ISaveable.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/ISaveable.cs)（统一持久化接口，目前 `TownEconomyManager` 与 `TownGroundPaintController` 已实现）
+  - [`ISaveable.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/ISaveable.cs)（统一持久化接口；S7 已在其上收口 4 槽原子 JSON 备份/恢复，`TownEconomyManager` 与 `TownGroundPaintController` 为已有实现）
   - [`TownResourceTypes.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/TownResourceTypes.cs)（`TownResourceType` 与 `ResourceAmount`）
 
 ### 3.3 美术、网格、寻路与交互红线
@@ -105,6 +104,7 @@
 | **S4** | `TuanTuanTown.Editor.S4AutomatedReview.VerifyOnlyFromBatchMode` | 12 项 | [`ReviewCaptures/S4/S4_Verification_Report.md`](ReviewCaptures/S4/S4_Verification_Report.md) |
 | **S5** | `TuanTuanTown.Editor.S5AutomatedReview.VerifyOnlyFromBatchMode` | 12 项 | [`ReviewCaptures/S5/S5_Verification_Report.md`](ReviewCaptures/S5/S5_Verification_Report.md) |
 | **S6** | `TuanTuanTown.Editor.S6AutomatedReview.VerifyOnlyFromBatchMode` | 12 项 | [`ReviewCaptures/S6/S6_Verification_Report.md`](ReviewCaptures/S6/S6_Verification_Report.md) |
+| **S7** | `TuanTuanTown.Editor.S7AutomatedReview.VerifyOnlyFromBatchMode`（菜单 `TuanTuanTown/S7/2. Verify S7 & Capture URP Screenshots`） | 14 项 | [`ReviewCaptures/S7Closeout/S7_Closeout_Report.md`](ReviewCaptures/S7Closeout/S7_Closeout_Report.md) |
 
 ### 4.2 已知高危避坑清单（Pitfalls）
 
@@ -112,8 +112,8 @@
    - 说明：[`S1SandboxSetup.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S1SandboxSetup.cs#L563-L573) 与 `S2SandboxSetup.cs` 已在 `v0.6.1-review-fixes` 修复为通过 `RegisterBuildScene` 增量追加缺失场景（保留既有顺序与启用状态）；日常回归 S1/S2 仍建议直接调用只读入口 `RunFromBatchMode` / `VerifyOnlyFromBatchMode`，避免反复重写场景文件。
 2. **🍽️ 面包零库存干粮降级兜底语义不可移除**  
    - 现状：在 `Town_MVP` 中，当库存面包为 `0` 时，[`TuanziAIController.cs`](TuanTuanTown/Assets/_Project/Scripts/M5_TuanziAI/TuanziAIController.cs) 会让饥饿团子走干粮降级兜底恢复最低限度饱食度，防止全镇饥饿低效导致的生产死锁。后续扩充多食物配方（鲜果沙拉、蛋糕等）时，请保留该非死锁兜底语义。
-3. **💾 全局 JSON 存档总管（`M0_SaveLoad`）尚未组装**  
-   - 现状：目前仅有 `M4` 地表刷涂（`TownGroundPaintController`）与 `M6` 经济/产线状态（`TownEconomyManager`）实现了局部 `ISaveable` 序列化与单测往返；尚未实现统筹建筑列表、道路、团子个体状态与库存的统一文件级存档读写器（规划于 S7 完成）。
+3. **💾 S7 全局 JSON 存档与恢复**
+   - 现状：S7 已完成 4 存档槽与原子 JSON 备份/恢复；跨进程存档验证已有日志实证，覆盖范围以 [`S7_Closeout_Report.md`](ReviewCaptures/S7Closeout/S7_Closeout_Report.md) 为准。后续改动须保留原子写入、失败回滚与备份恢复路径，不得改回非原子覆盖写入。
 
 ---
 
@@ -121,13 +121,13 @@
 
 ### 5.1 外部代码审阅与当前收口状态
 
-- S6（`M6_EconomyProd` + `Town_MVP.unity`）、项目全套文档以及首轮审阅修复（3 P0 + 3 P1，`v0.6.1-review-fixes`）已合入 `main` 并推送至 GitHub `origin`。
-- 后续仍待在实机/Profiler 完成的项目：[`REVIEW_AND_AUDIT_GUIDE.md`](REVIEW_AND_AUDIT_GUIDE.md) 第五节完整手工压力测试、关闭 Domain Reload 验证及 Frame Debugger Shader 合批分析；后续功能开发可直接基于 `main`（`v0.6.1-review-fixes`）推进。
+- S7 已合入本地 `main` 基线 `c804605`：`Town_S7`、4 槽原子 JSON 备份/恢复、Pack2 接入后的 445 Prefab 三材质基线与 14 项收尾验证均已通过；跨进程存档验证已有日志实证，其余收尾测试结果见 [`S7_Closeout_Report.md`](ReviewCaptures/S7Closeout/S7_Closeout_Report.md)。
+- 后续从本地 `main` 开发。实机和 Profiler 的后续验证见 [`REVIEW_AND_AUDIT_GUIDE.md`](REVIEW_AND_AUDIT_GUIDE.md) 第五节完整手工压力测试、关闭 Domain Reload 验证及 Frame Debugger Shader 合批分析。
 
 ### 5.2 后续并行推进路线（对应原路线图 S6 ~ S10）
 
-- **路线 A（美术线 `Art_Pack2` — ✅ 已完成 `v0.6.2-art-pack2`）**：已完成全部 12 座 2★~3★ 核心建筑（192 FBX，去同质化独立造型）、12 款新职业配饰与 13 款街景小品/灯具（总计 217 FBX，0 未共享材质），待在 S7 接入 Unity 工程。
-- **路线 B（当前主线 `S7` — Pack2 接入 Unity + 完整经济、商队订单、多片区与全量存档）**：导入 `UnityExport/Pack2/` 217 FBX 并保持共享 3 材质（`UnsharedMatCount = 0`）、补齐 12 座中级建筑 `BuildingDefinitionSO` 与 5 套新职业衣柜；扩展 `M6_EconomyProd` 全套配方（建材/食物/商品金币/快乐爱心）、小卖部与商队订单、1★→3★ 片区解锁边界，并落地统一本地 JSON `SaveLoadManager`（串联 `M4` 网格/道路/地面 + `M5` 团子状态 + `M6` 经济库存）。
+- **路线 A（美术线 `Art_Pack2` — ✅ 已完成 `v0.6.2-art-pack2`）**：已完成全部 12 座 2★~3★ 核心建筑（192 FBX，去同质化独立造型）、12 款新职业配饰与 13 款街景小品/灯具（总计 217 FBX，0 未共享材质），已于 S7 接入 Unity 工程（Pack1 + Pack2 合计 445 Prefab，统一共享 3 材质）。
+- **路线 B（`S7` — ✅ 已完成并合入本地 `main` `c804605`）**：Pack2 已接入 Unity（合计 445 Prefab 共享 3 材质），完成 `Town_S7`、4 槽原子 JSON 备份/恢复与 14 项收尾验证；跨进程存档已有日志实证，其余经济/订单/分区项以 [`S7_Closeout_Report.md`](ReviewCaptures/S7Closeout/S7_Closeout_Report.md) 为准。
 - **路线 C（终局线 `S8 ~ S10`）**：`M7_WorldLoop`（轻昼夜、晴/小雨/大风天气、5 个搞笑随机事件、研究院科技树、5★ 摩天轮奇观与烟花庆典）→ `M8_UI_Audio_Polish`（糖果风全套 HUD/图鉴/成就、音效 BGM、3 分钟新手引导、PC `.exe` 打包发布）。
 
 ### 5.3 新会话启动 Prompt 模板（可直接复制使用）
@@ -136,12 +136,12 @@
 请接手《唐唐笨笨团团镇》下一阶段开发。先阅读仓库根目录 README.md、HANDOFF.md、CHANGELOG.md、REVIEW_AND_AUDIT_GUIDE.md 与 Docs/Development_Roadmap_And_Review_Plan.md。
 
 当前约定与约束：
-1. 基于已合入 S6（v0.6-s6-economy-mvp）的 main 分支切出新分支开发。
-2. 严格遵守 HANDOFF.md 第三节的 .asmdef 隔离红线（M1/M2/M4/M6 零直接引用，Pack1 共享 3 材质，GridBuildingController.EnforceEconomyCosts 默认 false）。
-3. 回归已有阶段时仅使用只读验证入口（严禁调用 S1SandboxSetup.BuildAll 覆盖 EditorBuildSettings）。
+1. 从已包含 S7 的本地 `main` 切出新分支。
+2. 严格遵守 HANDOFF.md 第三节的 .asmdef 隔离红线（M1/M2/M4/M6 零直接引用，Pack1 + Pack2 合计 445 Prefab 共享 3 材质，GridBuildingController.EnforceEconomyCosts 默认 false）。
+3. 回归已有阶段时仅使用 S1~S7 只读验证入口（严禁调用 S1SandboxSetup.BuildAll 覆盖 EditorBuildSettings）；S7 收尾证据见 ReviewCaptures/S7Closeout/S7_Closeout_Report.md。
 
-本会话目标（请二选一或按需指定）：
-- [审阅修复] 按 REVIEW_AND_AUDIT_GUIDE.md 核查并修复 P0/P1 隐患，跑通 S1~S6 全量只读回归。
-- [程序线 S7] 扩充 M6_EconomyProd 完整配方/订单/分区解锁，并实现统一 JSON SaveLoadManager 串联 M4/M5/M6 存档读档。
-- [美术线 Art_Pack2] 基于 ArtSource/Pack1 规范制作 2★~3★ 中级建筑、职业帽与夜光路灯，输出四视图与比例合照自检。
+S7 验收结束后，从 S8 开始推进。
+- [审阅修复] 按 REVIEW_AND_AUDIT_GUIDE.md 核查并修复 P0/P1 隐患，跑通 S1~S7 全量只读回归。
+- [程序线 S8] 实现 M7_WorldLoop 轻昼夜、晴/小雨/大风天气、5 个随机事件与研究院科技树；5★ 摩天轮奇观按 S9 推进。
+- [美术线 Art_Pack3（S9）] 基于 ArtSource/Pack1 规范制作 5★ 奇观与终局资产，输出四视图与比例合照自检。
 ```

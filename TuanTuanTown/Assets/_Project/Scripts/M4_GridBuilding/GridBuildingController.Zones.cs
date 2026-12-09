@@ -103,7 +103,13 @@ namespace TuanTuanTown.GridBuilding
             ApplyZoneRect(tier);
             SyncZoneBoundaries();
             if (isActiveAndEnabled && !_isRestoringState) PublishZoneBounds();
-            if (rebuildNavMesh) navMeshManager.ForceRebuildImmediate();
+            if (rebuildNavMesh)
+            {
+                // Keep cold builds and EditMode probes synchronous; live expansions reuse the incremental queue.
+                var surface = navMeshManager.Surface;
+                if (Application.isPlaying && surface != null && surface.navMeshData != null) navMeshManager.RequestIncrementalUpdate();
+                else navMeshManager.ForceRebuildImmediate();
+            }
         }
 
         private void ApplyZoneRect(int tier)

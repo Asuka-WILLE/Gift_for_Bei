@@ -18,6 +18,9 @@ namespace TuanTuanTown.GridBuilding
 
         private bool _dirty;
         private AsyncOperation _activeAsyncUpdate;
+        private NavMeshData _activeUpdateData;
+        private NavMeshData _ownedNavMeshData;
+        private bool _runtimeNavMeshAdopted;
         private readonly Stopwatch _asyncStopwatch = new Stopwatch();
         private bool _initialized;
         private readonly NavMeshModifierVolume[] _lockedVolumes = new NavMeshModifierVolume[4];
@@ -39,6 +42,20 @@ namespace TuanTuanTown.GridBuilding
             EnsureSurfaceConfigured();
         }
 
+        private void OnDisable()
+        {
+            // Requeue an interrupted build so a re-enabled manager still catches up.
+            if (IsUpdating) _dirty = true;
+            CancelActiveUpdate();
+        }
+
+        private void OnDestroy()
+        {
+            CancelActiveUpdate();
+            _dirty = false;
+            ReleaseOwnedNavMeshData();
+        }
+
         public void EnsureSurfaceConfigured()
         {
             if (navMeshSurface == null)
@@ -46,6 +63,9 @@ namespace TuanTuanTown.GridBuilding
                 navMeshSurface = GetComponent<NavMeshSurface>();
                 if (navMeshSurface == null) navMeshSurface = gameObject.AddComponent<NavMeshSurface>();
             }
+
+            if (_ownedNavMeshData != null && !ReferenceEquals(navMeshSurface.navMeshData, _ownedNavMeshData))
+                ReleaseOwnedNavMeshData();
 
             navMeshSurface.agentTypeID = 0;
             navMeshSurface.collectObjects = CollectObjects.Volume;
@@ -74,6 +94,7 @@ namespace TuanTuanTown.GridBuilding
             NavMesh.SetAreaCost(GridConstants.WalkableAreaIndex, walkCost);
             NavMesh.SetAreaCost(GridConstants.RoadAreaIndex, roadCost);
             _initialized = true;
+            AdoptBakedNavMeshDataForRuntime();
         }
 
         internal void SetUnlockedWorldBounds(Vector2 min, Vector2 max, bool hasLockedZones)
@@ -125,6 +146,7 @@ namespace TuanTuanTown.GridBuilding
         public void RequestIncrementalUpdate()
         {
             if (!_initialized) EnsureSurfaceConfigured();
+            // Keep this pending while an async pass runs so LateUpdate follows up with the latest geometry.
             _dirty = true;
         }
 
@@ -132,12 +154,14 @@ namespace TuanTuanTown.GridBuilding
         {
             EnsureSurfaceConfigured();
             _dirty = false;
-            if (IsUpdating && navMeshSurface.navMeshData != null) NavMeshBuilder.Cancel(navMeshSurface.navMeshData);
-            _activeAsyncUpdate = null;
+            CancelActiveUpdate();
+            ReleaseOwnedNavMeshData();
 
             var sw = Stopwatch.StartNew();
             navMeshSurface.BuildNavMesh();
             sw.Stop();
+            if (Application.isPlaying && config != null && config.HasZoneTiers)
+                _ownedNavMeshData = navMeshSurface.navMeshData;
 
             RebuildCount++;
             LastRebuildDurationMs = (float)sw.Elapsed.TotalMilliseconds;
@@ -154,6 +178,7 @@ namespace TuanTuanTown.GridBuilding
                     RebuildCount++;
                     LastRebuildDurationMs = (float)_asyncStopwatch.Elapsed.TotalMilliseconds;
                     _activeAsyncUpdate = null;
+                    _activeUpdateData = null;
                     EventBus.Publish(new NavMeshUpdatedEvent(RebuildCount, LastRebuildDurationMs));
                 }
                 else
@@ -173,8 +198,60 @@ namespace TuanTuanTown.GridBuilding
 
             NavMesh.SetAreaCost(GridConstants.WalkableAreaIndex, config != null ? Mathf.Max(1.0f, config.walkableAreaCost) : 2.8f);
             NavMesh.SetAreaCost(GridConstants.RoadAreaIndex, config != null ? Mathf.Max(1.0f, config.roadAreaCost) : 1.0f);
+            _activeUpdateData = navMeshSurface.navMeshData;
             _asyncStopwatch.Restart();
-            _activeAsyncUpdate = navMeshSurface.UpdateNavMesh(navMeshSurface.navMeshData);
+            _activeAsyncUpdate = navMeshSurface.UpdateNavMesh(_activeUpdateData);
+        }
+
+        private void AdoptBakedNavMeshDataForRuntime()
+        {
+            if (_runtimeNavMeshAdopted || !Application.isPlaying || config == null || !config.HasZoneTiers || navMeshSurface == null)
+                return;
+
+            var source = navMeshSurface.navMeshData;
+            _runtimeNavMeshAdopted = true;
+            if (source == null || ReferenceEquals(source, _ownedNavMeshData)) return;
+
+            CancelActiveUpdate();
+            var runtimeData = UnityEngine.Object.Instantiate(source);
+            if (runtimeData == null)
+            {
+                UnityEngine.Debug.LogError("TownNavMeshManager could not duplicate the baked NavMeshData for runtime use.", this);
+                return;
+            }
+
+            runtimeData.name = source.name + " (Runtime)";
+            ReleaseOwnedNavMeshData();
+            navMeshSurface.RemoveData();
+            navMeshSurface.navMeshData = runtimeData;
+            _ownedNavMeshData = runtimeData;
+            if (navMeshSurface.isActiveAndEnabled) navMeshSurface.AddData();
+        }
+
+        private void ReleaseOwnedNavMeshData()
+        {
+            if (_ownedNavMeshData == null) return;
+
+            CancelActiveUpdate();
+            var data = _ownedNavMeshData;
+            _ownedNavMeshData = null;
+            if (navMeshSurface != null && ReferenceEquals(navMeshSurface.navMeshData, data))
+            {
+                navMeshSurface.RemoveData();
+                navMeshSurface.navMeshData = null;
+            }
+            if (Application.isPlaying) Destroy(data);
+            else DestroyImmediate(data);
+        }
+
+        private void CancelActiveUpdate()
+        {
+            if (_activeAsyncUpdate == null) return;
+            if (IsUpdating && _activeUpdateData != null)
+                NavMeshBuilder.Cancel(_activeUpdateData);
+            _activeAsyncUpdate = null;
+            _activeUpdateData = null;
+            _asyncStopwatch.Reset();
         }
     }
 }

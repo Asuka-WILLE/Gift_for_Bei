@@ -4,6 +4,17 @@
 
 ---
 
+## [Unreleased] — S7 完整经营与收尾
+
+### Added
+- **Pack2 接入 Unity 与 445 Prefab 三材质基线**：`Art_Pack2` 217 个 FBX 接入后，Pack1 + Pack2 合计 445 个 Prefab 统一共享 `Palette` / `WindowGlow` / `FairyGlow` 3 材质。
+- **`Town_S7` 收尾验证与 4 槽原子 JSON 存档**：落地 `Town_S7`、4 存档槽及原子 JSON 备份/恢复流程。
+
+### Verified
+- 正式 `Town_S7` 在运行时增量更新片区导航。跨进程存档和两组各 3 游戏小时的经济模拟通过。 [S7 收尾报告](ReviewCaptures/S7Closeout/S7_Closeout_Report.md)
+
+---
+
 ## [v0.6.2-art-pack2] — S6 剩余美术线 `Art_Pack2`（2★~3★ 中级 3D 资产包，2026-12-09）
 
 > **Git 状态**：由 `art/s6-pack2-midtier-assets`（Pilot `5d3a278` → Batch 1 `221af78` → Batch 2 `e701831` → Batch 3 `d2caeaf` → 全量 12 建筑去同质化建筑造型重构 `24157df`）合并至 `main`（`3a379ae`）并打标签 `v0.6.2-art-pack2`。
