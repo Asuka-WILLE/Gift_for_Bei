@@ -14,7 +14,7 @@ namespace TuanTuanTown.GridBuilding
     ///   - Strictly decoupled via M0_Core EventBus and ISaveable
     /// </summary>
     [DisallowMultipleComponent]
-    public partial class GridBuildingController : MonoBehaviour, ISaveable, ITownZoneService
+    public partial class GridBuildingController : MonoBehaviour, ISaveable, ISaveableValidator, ITownZoneService
     {
         [Header("Catalog & References")]
         [SerializeField] private GridBuildingCatalogSO catalog;
@@ -60,6 +60,7 @@ namespace TuanTuanTown.GridBuilding
 
         public Func<Vector2, bool> PointerOverUIChecker { get; set; }
         public bool InputEnabled { get; set; } = true;
+        public bool AllowEscapeHandling { get; set; } = true;
 
         /// <summary>When true (and an IEconomyService is registered and not in free-build mode), build/upgrade/demolish go through M6 economy costs.</summary>
         public bool EnforceEconomyCosts { get; set; } = false;
@@ -940,7 +941,7 @@ namespace TuanTuanTown.GridBuilding
             if (!Application.isPlaying || !InputEnabled) return;
             EnsureInitialized();
 
-            if (Input.GetKeyDown(KeyCode.Escape))
+            if (AllowEscapeHandling && Input.GetKeyDown(KeyCode.Escape))
             {
                 if (_mode != BuildToolMode.None) ExitBuildMode();
                 else SelectBuilding(null);
@@ -1272,6 +1273,11 @@ namespace TuanTuanTown.GridBuilding
         {
             if (Input.GetMouseButtonDown(1))
             {
+                if (IsPointerOverUi())
+                {
+                    _rightMouseTracking = false;
+                    return;
+                }
                 _rightMouseTracking = true;
                 _rightDownPos = Input.mousePosition;
             }
@@ -1400,6 +1406,103 @@ namespace TuanTuanTown.GridBuilding
             return JsonUtility.ToJson(payload);
         }
 
+        public void ValidateStateJson(string json)
+        {
+            EnsureInitialized();
+            if (string.IsNullOrEmpty(json))
+                throw new InvalidOperationException("存档网格数据为空。");
+            if (catalog == null)
+                throw new InvalidOperationException("建筑目录缺失。");
+
+            GridSavePayload payload;
+            try
+            {
+                payload = JsonUtility.FromJson<GridSavePayload>(json);
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException($"存档网格 JSON 解析失败: {ex.Message}", ex);
+            }
+
+            if (payload == null)
+                throw new InvalidOperationException("存档网格内容无效。");
+
+            byte[] groundCells = null;
+            if (!string.IsNullOrEmpty(payload.groundCellsBase64))
+            {
+                try
+                {
+                    groundCells = Convert.FromBase64String(payload.groundCellsBase64);
+                }
+                catch (Exception ex)
+                {
+                    throw new InvalidOperationException($"存档地表编码无效: {ex.Message}", ex);
+                }
+            }
+
+            int targetTier = UsesZones ? Mathf.Clamp(payload.unlockedZoneTier <= 0 ? 1 : payload.unlockedZoneTier, 1, MaxTier) : 1;
+            var simGrid = new TownGridData(_grid.PrimaryWidth, _grid.PrimaryHeight, _grid.Origin);
+            if (UsesZones)
+            {
+                simGrid.SetUnlockedPrimaryRect(ZoneConfig.zoneTiers[targetTier - 1].PrimaryRect);
+            }
+
+            // Apply legacy grid remapping (e.g. 28x28 or 56x44 S7/S8 -> 68x56 S9/S10) to this temporary payload copy before bounds validation
+            RemapLegacyZoneSave(payload, groundCells, simGrid.UnlockedPrimaryRect);
+
+            int simInstanceId = 1;
+            var buildings = payload.buildings ?? new List<BuildingSaveItem>();
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                if (buildings[i] != null) simInstanceId = Mathf.Max(simInstanceId, buildings[i].instanceId + 1);
+            }
+
+            var roads = payload.roads ?? new List<RoadSaveItem>();
+            for (int i = 0; i < roads.Count; i++)
+            {
+                var r = roads[i];
+                if (r == null || catalog.FindRoadStyle(r.styleId) == null)
+                    throw new InvalidOperationException($"存档包含未知道路样式 ({r?.styleId})。");
+                var cell = new Vector2Int(r.px, r.pz);
+                if (!simGrid.CanPlaceRoad(cell, out var roadFail))
+                    throw new InvalidOperationException($"存档道路位置无效 ({r.styleId} @ {r.px},{r.pz}: {roadFail})。");
+                simGrid.OccupyPrimary(cell, Vector2Int.one, GridOccupantKind.Road, simInstanceId++);
+            }
+
+            int wonderCount = 0;
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                var b = buildings[i];
+                var def = b != null ? catalog.FindBuilding(b.id) : null;
+                if (def == null)
+                    throw new InvalidOperationException($"存档包含未知建筑 ({b?.id})。");
+                if (def.buildingId == "B_DreamFerrisWheel" && ++wonderCount > 1)
+                    throw new InvalidOperationException("存档包含重复的梦幻摩天轮奇观。");
+                int normRot = GridMath.NormalizeRotationSteps(b.rot);
+                Vector2Int rotSize = GridMath.GetRotatedSize(def.primaryFootprint, normRot);
+                var origin = new Vector2Int(b.px, b.pz);
+                if (!simGrid.CanPlaceBuilding(origin, rotSize, 0, out var bldFail))
+                    throw new InvalidOperationException($"存档建筑位置冲突或越界 ({b.id} @ {b.px},{b.pz}: {bldFail})。");
+                int id = b.instanceId > 0 ? b.instanceId : simInstanceId++;
+                simGrid.OccupyPrimary(origin, rotSize, GridOccupantKind.Building, id);
+            }
+
+            var decorations = payload.decorations ?? new List<DecorSaveItem>();
+            for (int i = 0; i < decorations.Count; i++)
+            {
+                var d = decorations[i];
+                var def = d != null ? catalog.FindDecoration(d.id) : null;
+                if (def == null)
+                    throw new InvalidOperationException($"存档包含未知装饰 ({d?.id})。");
+                int normRot = GridMath.NormalizeRotationSteps(d.rot);
+                Vector2Int rotSubSize = GridMath.GetRotatedSize(def.subFootprint, normRot);
+                var subOrigin = new Vector2Int(d.sx, d.sz);
+                if (!simGrid.CanPlaceDecor(subOrigin, rotSubSize, def.allowOverRoad, 0, out var decorFail))
+                    throw new InvalidOperationException($"存档装饰位置冲突或越界 ({d.id} @ {d.sx},{d.sz}: {decorFail})。");
+                simGrid.OccupySubRect(subOrigin, rotSubSize, GridOccupantKind.Decor, simInstanceId++, asRoadOverlay: def.allowOverRoad);
+            }
+        }
+
         public void RestoreStateJson(string json)
         {
             if (string.IsNullOrEmpty(json)) return;
@@ -1445,7 +1548,10 @@ namespace TuanTuanTown.GridBuilding
             }
             foreach (var d in payload.decorations ?? new List<DecorSaveItem>())
             {
-                TryPlaceDecor(d.id, new Vector2Int(d.sx, d.sz), d.rot, out _, out _);
+                if (!TryPlaceDecor(d.id, new Vector2Int(d.sx, d.sz), d.rot, out _, out var decorFail))
+                {
+                    throw new InvalidOperationException($"存档装饰还原失败 ({d.id} @ {d.sx},{d.sz}: {decorFail})。");
+                }
             }
 
             navMeshManager.ForceRebuildImmediate();

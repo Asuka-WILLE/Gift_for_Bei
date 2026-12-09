@@ -79,6 +79,7 @@ namespace TuanTuanTown.Camera
         public bool InputEnabled { get; set; } = true;
         public Func<Vector2, bool> PointerOverUIChecker { get; set; }
         public bool AllowResetHotkey { get; set; } = true;
+        public bool AllowEscapeStopFollow { get; set; } = true;
 
         private float MinDistance => config != null ? config.minDistance : 4.5f;
         private float MaxDistance => _maxDistanceOverride > 0f ? Mathf.Max(MinDistance, _maxDistanceOverride) : (config != null ? config.maxDistance : 26f);
@@ -300,7 +301,7 @@ namespace TuanTuanTown.Camera
             }
 
             // Escape exits follow mode
-            if (Input.GetKeyDown(KeyCode.Escape) && IsFollowing)
+            if (AllowEscapeStopFollow && Input.GetKeyDown(KeyCode.Escape) && IsFollowing)
             {
                 StopFollow();
             }
@@ -314,9 +315,11 @@ namespace TuanTuanTown.Camera
 
         private void HandleMouseInput()
         {
-            // Scroll wheel zoom
+            bool overUi = PointerOverUIChecker != null && PointerOverUIChecker(Input.mousePosition);
+
+            // Scroll wheel zoom (blocked when hovering scrollable UI panels)
             float scroll = Input.mouseScrollDelta.y;
-            if (Mathf.Abs(scroll) > 0.001f)
+            if (!overUi && Mathf.Abs(scroll) > 0.001f)
             {
                 if (IsFollowing)
                 {
@@ -337,8 +340,8 @@ namespace TuanTuanTown.Camera
             bool middleUp = Input.GetMouseButtonUp(2);
 
             // Angle Orbit mode: Middle-Mouse Drag (always) OR Alt + Right Drag OR Right Drag in Follow Mode
-            bool wantOrbitStart = middleDown || (rightDown && (altHeld || IsFollowing));
-            bool wantPanStart = rightDown && !altHeld && !IsFollowing;
+            bool wantOrbitStart = !overUi && (middleDown || (rightDown && (altHeld || IsFollowing)));
+            bool wantPanStart = !overUi && rightDown && !altHeld && !IsFollowing;
 
             if (wantOrbitStart)
             {

@@ -1,6 +1,6 @@
 # 《唐唐笨笨团团镇》跨会话工程交接手册（HANDOFF）
 
-> **交接基准时间**：2026-12-09  
+> **交接基准时间**：2026-12-10（**S10 最终发售里程碑完结**）  
 > **适用对象**：后续接手开发的新会话 AI 代理、美术/程序协作者  
 > **核心原则**：严守 `.asmdef` 模块隔离边界与已过审回归基线，避免任何破坏性跨层引用或覆盖工程设置。  
 > **相关文档**：项目总览见 [`README.md`](README.md)，变更历史见 [`CHANGELOG.md`](CHANGELOG.md)，代码审阅与缺陷排查指南见 [`REVIEW_AND_AUDIT_GUIDE.md`](REVIEW_AND_AUDIT_GUIDE.md)。
@@ -13,13 +13,14 @@
 
 | 项 | 当前值 | 状态说明 |
 | --- | --- | --- |
-| **本地 `main` 分支** | S9 合入后最新稳定主干 | 已合入 S0 ~ S9；Pack1(228) + Pack2(217) + Pack3(87) = 532 Prefab 严格共享 3 材质（`UnsharedMatCount = 0`），4★~5★ 经济与片区 4、露天温泉泡汤、3 阶段梦想摩天轮奇观、烟花庆典、无尽沙盒与 v3 兼容 JSON 存档落地 `Test_S9_WonderAndPack3` 与 `Town_S9`，S1~S9 全量只读回归 98/98 PASS |
+| **本地 `main` 分支** | **S10 最终发售版 `v1.0` 合入后最新稳定主干** | 已合入 S0 ~ S10 全量交付；Pack1(228) + Pack2(217) + Pack3(87) = **532 Prefab** 严格共享 3 材质（`UnsharedMatCount = 0`）；`M8_UI_Audio_Polish`（16 音频 WAV + `AudioMixer` 5 分组路由 + 实时 3D `MainMenu.unity` + 正式版 `Town_Release.unity` + 团子换装起名 + 6 类图鉴/12 成就 + 纯净拍照 + 5 步新手引导 + v4 兼容 JSON 存档）全部通过 `pi-agent` 审计修复，S1~S10 全量只读回归 **110/110 PASS**（0 Error），Windows 64 位独立成品 `Builds/TuanTuanTown_Win64/TuanTuanTown.exe`（224 MB）实机启动冒烟 0 报错通过（未推送远端） |
 
 ### 1.2 全量分支与里程碑 Tag 一览
 
 | 分支 / Tag | 指向提交 / 说明 | 状态 |
 | --- | --- | --- |
-| `main` | S9 稳定主干 | 从这里切出 S10 分支 |
+| `main` | **S10 最终发售版 `v1.0` 稳定主干** | S0 ~ S10 全量里程碑已合入（本地主干，未推送远端） |
+| `feat/s10-ui-audio-polish-release` | S10 最终发售开发与审计修复分支 | 已合入本地 `main`（`M8_UI_Audio_Polish` + `MainMenu.unity` + `Town_Release.unity` + `TuanTuanTown.exe`） |
 | `feat/s1-core-camera-visual` | `2d9c978` | S1 开发分支（已合入 `832582f`，Tag `v0.1-s1-camera-visual`） |
 | `feat/s2-grab-physics` | `b4ff273` | S2 开发分支（已合入 `bde53e2`，Tag `v0.2-s2-grab-physics`） |
 | `art/s3-pack1-core-assets` | `cd08779` | S3 美术分支（已合入 `99ccdc5`，Tag `v0.3-s3-pack1-v2`） |
@@ -67,7 +68,7 @@
 | `TuanTuanTown.EconomyProd` | `TuanTuanTown.Core` | `M1~M5`、`M7`、`M8`、`TMP` |
 | `TuanTuanTown.WorldLoop` | `TuanTuanTown.Core`、`TuanTuanTown.TuanziVisual`、`TuanTuanTown.TuanziAI`、`TuanTuanTown.EconomyProd` | `M1`、`M3`、`M4`、`M8`、`Sandbox.*` |
 | `TuanTuanTown.UIAudioPolish` | `TuanTuanTown.Core`、`TuanTuanTown.WorldLoop`（及 `Unity.UI` / `Unity.TextMeshPro` 按需） | `M1~M6`、`Sandbox.*` |
-| `TuanTuanTown.Sandbox.S1~S9` | 仅对应阶段组装所需模块 | 严禁被 `M0~M8` 反向引用 |
+| `TuanTuanTown.Sandbox.S1~S10` | 仅对应阶段组装所需模块（`S10` 组装 `MainMenu` 与 `Town_Release`） | 严禁被 `M0~M8` 反向引用 |
 
 ### 3.2 `M0_Core` 跨模块契约与服务注册器
 
@@ -81,7 +82,8 @@
   - [`IEconomyService.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/IEconomyService.cs)（`TownEconomyServiceRegistry`）
   - [`IWorkforceService.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/IWorkforceService.cs)（`TownWorkforceServiceRegistry`、`ITownWorkerInfo`）
   - [`WorldLoopContracts.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/WorldLoopContracts.cs)（`IWorldLoopModifiers`、`TownWorldLoopRegistry`、`WorldWeatherType`、`WorldEventType`、`TownTechId` 与 S8 生命周期事件）
-  - [`ISaveable.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/ISaveable.cs)（统一持久化接口；`TownSaveStorage` 已升级至 `v2` 并通过 `SaveLoadManager` 联动 `M7_WorldLoop`，严格向后兼容 `v1` S7 旧存档）
+  - [`PolishContracts.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/PolishContracts.cs)（`TownSessionLaunchRequest`、自定义起名换装/拍照/成就/引导/UI 音效/烟花音效事件）
+  - [`ISaveable.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/ISaveable.cs) & [`SaveContracts.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/SaveLoad/SaveContracts.cs)（统一持久化契约；`TownSaveStorage` 已升级至 `v4` 并含 `ISaveableValidator` + `ITownPopulationSaveValidator` 读档前全量预校验、SHA-256 防篡改、`.bak` 有效备份保护与 `v1/v2/v3` 全版本向后兼容）
   - [`TownResourceTypes.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/TownResourceTypes.cs)（`TownResourceType` 与 `ResourceAmount`）
 
 ### 3.3 美术、网格、寻路与交互红线
@@ -109,6 +111,9 @@
 | **S6** | `TuanTuanTown.Editor.S6AutomatedReview.VerifyOnlyFromBatchMode` | 12 项 | [`ReviewCaptures/S6/S6_Verification_Report.md`](ReviewCaptures/S6/S6_Verification_Report.md) |
 | **S7** | `TuanTuanTown.Editor.S7AutomatedReview.VerifyOnlyFromBatchMode`（菜单 `TuanTuanTown/S7/2. Verify S7 & Capture URP Screenshots`） | 14 项 | [`ReviewCaptures/S7/S7_Verification_Report.md`](ReviewCaptures/S7/S7_Verification_Report.md) / [`S7_Closeout_Report.md`](ReviewCaptures/S7Closeout/S7_Closeout_Report.md) |
 | **S8** | `TuanTuanTown.Editor.S8AutomatedReview.VerifyOnlyFromBatchMode`（菜单 `TuanTuanTown/S8/2. Verify S8 & Capture URP Screenshots`） | 12 项 | [`ReviewCaptures/S8/S8_Verification_Report.md`](ReviewCaptures/S8/S8_Verification_Report.md) |
+| **S9** | `TuanTuanTown.Editor.S9AutomatedReview.VerifyOnlyFromBatchMode`（菜单 `TuanTuanTown/S9/2. Verify S9 & Capture URP Screenshots`） | 12 项 | [`ReviewCaptures/S9/S9_Verification_Report.md`](ReviewCaptures/S9/S9_Verification_Report.md) |
+| **S10** | `TuanTuanTown.Editor.S10AutomatedReview.VerifyOnlyFromBatchMode`（菜单 `TuanTuanTown/S10/4. Verify S10 & Capture URP Screenshots`） | 12 项 | [`ReviewCaptures/S10/S10_Verification_Report.md`](ReviewCaptures/S10/S10_Verification_Report.md) |
+| **Win64 打包** | `TuanTuanTown.Editor.S10BuildPipeline.BuildWindowsRelease`（菜单 `TuanTuanTown/S10/5. Build Windows 64-bit Release (.exe)`） | 独立成品 | `Builds/TuanTuanTown_Win64/TuanTuanTown.exe`（仅打包 `[MainMenu.unity, Town_Release.unity]`） |
 
 ### 4.2 已知高危避坑清单（Pitfalls）
 
@@ -134,7 +139,8 @@
 - **路线 B（`S7` — ✅ 已完成并合入本地 `main` `c804605`）**：Pack2 已接入 Unity（合计 445 Prefab 共享 3 材质），完成 `Town_S7`、4 槽原子 JSON 备份/恢复与 14 项收尾验证；跨进程存档已有日志实证，其余经济/订单/分区项以 [`S7_Closeout_Report.md`](ReviewCaptures/S7Closeout/S7_Closeout_Report.md) 为准。
 - **路线 C（终局线 `S8 ~ S10`）**：
   - **S8（✅ 已完成并合入本地 `main`）**：`M7_WorldLoop` 轻昼夜（路灯与窗户自发光动态点亮/熄灭、1×~5× 倍速与跳过黑夜）、3 种治愈天气（晴天 / 太阳小雨顶荷叶 +50% / 顽皮大风安全打滚 +35%）、5 个温和搞笑随机事件（犯困潮、迷路商队、大胃王日、彩虹丰收节、神秘隐藏团子）、研究院 4 项实用科技树（铺路提速、搬运小推车、早操唤醒广播喇叭、智能自动排班表）、v2 统一 JSON 存档与 S7 旧存档兼容，`Test_S8_WorldLoop` + `Town_S8`，S1~S8 全量只读回归 **86/86 PASS**。
-  - **S9 ~ S10（待推进）**：`Art_Pack3` + 5★ 摩天轮奇观与烟花庆典（S9）→ `M8_UI_Audio_Polish`（音效 BGM、图鉴成就、3 分钟新手引导、PC `.exe` 打包发布，S10）。
+  - **S9（✅ 已完成并合入本地 `main`）**：`Art_Pack3`（87 Prefab，532 共享 3 材质零越界）+ 4★~5★ 经济与片区 4 + 露天温泉泡汤 + 3 阶段旋转梦想摩天轮奇观 + 烟花庆典 + 无尽沙盒 + v3 存档。
+  - **S10（✅ 最终发售里程碑已完成并合入本地 `main`）**：`M8_UI_Audio_Polish` 完整糖果风 UI + 16 音频 WAV + `AudioMixer` 5 分组路由 + 实时 3D `MainMenu.unity` + 正式版 `Town_Release.unity` + 团子换装起名/6 类图鉴/12 成就/纯净拍照/5 步新手引导 + `v4` 兼容存档 + `pi-agent` 审计全量 P0/P1/P2 修复 + S1~S10 全量 **110/110 PASS** + Windows 64 位 `Builds/TuanTuanTown_Win64/TuanTuanTown.exe` 独立打包与实机冒烟 0 报错通过。
 
 ### 5.3 新会话启动 Prompt 模板（可直接复制使用）
 

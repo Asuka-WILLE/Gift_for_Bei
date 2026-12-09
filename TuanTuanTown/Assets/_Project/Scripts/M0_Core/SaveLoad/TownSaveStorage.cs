@@ -9,7 +9,7 @@ namespace TuanTuanTown.Core
 {
     public sealed class TownSaveStorage
     {
-        public const int CurrentSaveVersion = 3;
+        public const int CurrentSaveVersion = 4;
 
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
         private static readonly object FileLock = new object();
@@ -51,7 +51,15 @@ namespace TuanTuanTown.Core
                     snapshot.slotKey = slotKey;
                     if (!ValidatePayload(snapshot, slotKey, out error)) return false;
                     snapshot.payloadHash = ComputePayloadHash(snapshot);
-                    Commit(path, Utf8.GetBytes(JsonUtility.ToJson(snapshot, true)), keepPrevious: true);
+                    // P0-3: Only rotate the existing primary file into .bak if it is valid OR no .bak exists yet.
+                    // Never overwrite the last valid .bak with a corrupted primary file!
+                    bool keepPrev = true;
+                    if (File.Exists(path) && File.Exists(path + ".bak"))
+                    {
+                        bool existingPrimaryValid = TryReadFile(path, slotKey, out _, out _, out _);
+                        keepPrev = existingPrimaryValid;
+                    }
+                    Commit(path, Utf8.GetBytes(JsonUtility.ToJson(snapshot, true)), keepPrevious: keepPrev);
                     envelope.slotKey = slotKey;
                     envelope.payloadHash = snapshot.payloadHash;
                     return true;
@@ -256,6 +264,8 @@ namespace TuanTuanTown.Core
                 error = "v2 存档缺少有效的世界循环数据。";
             else if (envelope.saveVersion >= 3 && string.IsNullOrWhiteSpace(envelope.wonderStateJson))
                 error = "v3 存档缺少有效的奇观与终局数据。";
+            else if (envelope.saveVersion >= 4 && string.IsNullOrWhiteSpace(envelope.polishStateJson))
+                error = "v4 存档缺少有效的图鉴/成就/引导数据。";
             if (error != null) return false;
 
             var persistentIds = new HashSet<string>(StringComparer.Ordinal);
@@ -326,6 +336,10 @@ namespace TuanTuanTown.Core
                     if (envelope.saveVersion >= 3)
                     {
                         writer.Write(envelope.wonderStateJson ?? string.Empty);
+                    }
+                    if (envelope.saveVersion >= 4)
+                    {
+                        writer.Write(envelope.polishStateJson ?? string.Empty);
                     }
                 }
                 buffer.Position = 0;

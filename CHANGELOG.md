@@ -4,7 +4,35 @@
 
 ---
 
-## [Unreleased] — S9 4★~5★ 高级建筑 `Art_Pack3`、终局摩天轮奇观、烟花庆典与无尽沙盒
+## [v1.0.0 — S10] — 最终发售里程碑：`M8_UI_Audio_Polish`、AudioMixer 混音、主菜单/换装/图鉴成就/拍照/引导与 Windows 64 位独立 `.exe`（2026-12-10）
+
+### Added
+- **治愈系 WAV 音频资产与 `AudioMixer` 5 分组路由（`Assets/_Project/Audio/` + `M8_UI_Audio_Polish`）**：
+  - 生成并导入 16 轨无爆音 44.1kHz 治愈 WAV 音频资产（白天五声音阶音乐盒/拇指琴/轻钢琴 BGM、夜晚温柔摇篮曲 BGM、太阳小雨雨声、顽皮大风风声，以及拎起“啾！”/落地“啪叽”/落岗/施工叮当/金币叮咚/爱心波普/UI 轻点/快门/早操号角/烟花升空/烟花绽放/星级晋升礼乐），严格按 `optimize-audio` 规范配置 LoadType（BGM `Streaming` Stereo / 环境音 `CompressedInMemory` / 短 SFX `DecompressOnLoad` Mono + Vorbis）。
+  - 创建 [`TownAudioMixer.mixer`](TuanTuanTown/Assets/_Project/Audio/TownAudioMixer.mixer)（5 分组 `Master/BGM/SFX/Ambience/UI` + 5 个暴露参数 + Auto Mixer Suspend）与 [`TownAudioBank_S10.asset`](TuanTuanTown/Assets/_Project/ScriptableObjects/TownAudioBank_S10.asset)。
+  - 实现 [`TownAudioController.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/TownAudioController.cs) 与 [`TownAudioSettings.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/TownAudioSettings.cs)：经 `EventBus` 自动驱动昼夜 BGM 交叉淡化、天气环境音、100 团子防爆音节流（单音冷却 + 全局 0.15s 限流 6 声）与暂停 `-6 dB` 闪避，PlayerPrefs 持久化 5 通道音量。
+- **完整糖果风发售 UI、玩家个性化与正式发售场景（`M8_UI_Audio_Polish` + `Sandboxes/S10`）**：
+  - **主菜单 [`MainMenu.unity`](TuanTuanTown/Assets/_Project/Scenes/MainMenu.unity)** & [`MainMenuController.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S10/MainMenuController.cs)：实时 3D 团团镇微缩舞台（按真轴旋转的 5★ 梦想摩天轮 + 6 只展示团子）、一键「继续游戏」（自动检测 4 槽最新有效存档）、新局、4 槽读档（含损坏主存档一键「恢复备份」）、设置与退出。
+  - **正式发售小镇 [`Town_Release.unity`](TuanTuanTown/Assets/_Project/Scenes/Town_Release.unity)** & [`TownReleaseController.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S10/TownReleaseController.cs)：整合 1★→5★ 全量经营 + 世界循环 + 温泉 + 摩天轮奇观烟花庆典 + S10 全套音频与 UI，`DevDebugOverlay` 默认隐藏且锁定仅编辑器/开发版可用。
+  - **团子换装与起名面板** [`TuanziCustomizePanel.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S10/TuanziCustomizePanel.cs)：双击跟拍或顶栏打开，支持自定义修改团子名字、自由切换 6 种头顶植物与 6 种糖果淡染色并持久化入 JSON 存档。
+  - **小镇图鉴与 12 项治愈成就墙** [`TownProgressionTracker.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/TownProgressionTracker.cs) / [`EncyclopediaAchievementPanel.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/EncyclopediaAchievementPanel.cs) / [`AchievementToastBanner.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/AchievementToastBanner.cs)：覆盖 22 建筑/19 资源/18 职业/6 头顶植物/5 事件/4 科技图鉴与 12 项治愈成就（带解锁横幅提示与 `v4` 存档持久化）。
+  - **纯净拍照模式** [`PhotoModeController.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/PhotoModeController.cs)（`H` 键或顶栏按钮隐藏全部 HUD，同步导出 1280×720 无 UI 洁净 PNG 至 `Screenshots/`）、**3 分钟 5 步轻量交互式新手引导** [`TownTutorialController.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/TownTutorialController.cs)（不遮挡核心视野、随时可跳过、完成后记录）及 **暂停与设置面板** [`PauseSettingsModal.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/PauseSettingsModal.cs)（`Esc` 统一优先级链）。
+  - 升级 JSON 存档至 **`v4`**（含 `polishStateJson` SHA-256 校验与 `v1/v2/v3` 全版本向后兼容），新增 [`S10AudioSetup.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S10AudioSetup.cs)、[`S10ReleaseSetup.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S10ReleaseSetup.cs)、[`S10BuildPipeline.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S10BuildPipeline.cs) 与 [`S10AutomatedReview.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S10AutomatedReview.cs)。
+
+### Fixed (Post `pi-agent` Read-Only Code Audit)
+- **P0-1 & P0-2 读档前全量预校验**：为 `GridBuildingController` 实现 `ISaveableValidator`（含 `RemapLegacyZoneSave` 跨代坐标映射校验与 `TryPlaceDecor` 失败抛异常）、为 `TownWorkforceCoordinator` 实现 `ITownPopulationSaveValidator`（对照 `gridStateJson` 预校验全体团子岗位建筑引用与合法坐标），在任何活场景被改动前拦截坏存档。
+- **P0-3 `.bak` 有效备份防污染**：加固 `TownSaveStorage.TryWriteSlot`，写入覆盖损坏主 `.json` 时不再用损坏主文件覆写最后一份有效 `.bak`。
+- **P0-4 Standalone URP/Unlit 多变体锚定与发版目录清理**：在 `TownAudioBank_S10.runtimeShaderAnchors` 锚定 Opaque / Alpha / Additive 三份 `URP/Unlit` 材质确保雨丝/彩虹/烟花在独立 `.exe` 零粉屏，并通过 `S10UrpLitShaderStripper` 裁剪无用 `URP/Lit` 变体，打包完成后自动清理 `_BurstDebugInformation_DoNotShip` 目录。
+- **P1/P2 交互与细节打磨**：统一 `TownReleaseController` 为 `Esc` 单一调度者、在暂停/拍照/改名/过场淡出时严格隔离建筑/抓扔/镜头输入、`TownCameraController` 滚轮与拖拽增加 `PointerOverUIChecker` 拦截、主菜单损坏槽增加一键「恢复备份」与真轴摩天轮旋转、读档期间抑制 `TownProgressionTracker` / `AchievementToastBanner` 虚假成就弹窗、延迟音量滑块 `PlayerPrefs.Save()` 落盘并补齐全局 SFX 限流。
+
+### Verified
+- **S10 自动化验收（12/12 PASS，0 Error）**：[`S10_Verification_Report.md`](ReviewCaptures/S10/S10_Verification_Report.md) — 产出 7 张 1280×720 URP 实机截图，100 团子 + 全套 AudioMixer + 完整 Release UI 实机渲染 **`357.7 FPS`**（≥ 60 FPS），532 Prefab 共享 3 材质 `UnsharedMatCount = 0`，`EditorBuildSettings` 前 12 项 S1~S9 顺序完整保留。
+- **S1 ~ S10 全量只读回归（110/110 PASS，0 Error）**：`S1` 17/17、`S2` 7/7、`S4` 12/12、`S5` 12/12、`S6` 12/12、`S7` 14/14、`S8` 12/12、`S9` 12/12、`S10` 12/12。
+- **Windows 64 位独立 `.exe` 打包与实机冒烟（PASS）**：[`S10BuildPipeline.BuildWindowsRelease`](TuanTuanTown/Assets/_Project/Scripts/Editor/S10BuildPipeline.cs) 成功构建 `Builds/TuanTuanTown_Win64/TuanTuanTown.exe`（224 MB，0 Errors），实机窗口运行 14s 存活无崩溃、优雅退出，完整日志 `0 Exception / 0 Shader error / 0 Error` 且 `[MainMenu] Ready · Cozy 3D Stage & AudioMixer initialized.` 正常就绪。
+
+---
+
+## [S9] — S9 4★~5★ 高级建筑 `Art_Pack3`、终局摩天轮奇观、烟花庆典与无尽沙盒
 
 ### Added
 - **`Art_Pack3` 3D 资产（87 Prefab，严格复用 3 共享 GPU-Instanced 材质）**：

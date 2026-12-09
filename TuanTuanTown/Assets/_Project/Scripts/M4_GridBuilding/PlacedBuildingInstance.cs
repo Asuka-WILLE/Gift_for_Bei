@@ -546,7 +546,7 @@ namespace TuanTuanTown.GridBuilding
 
         private static Material CreateFallbackColorMaterial(Color col)
         {
-            var sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var sh = Shader.Find("TuanTuanTown/SoftToonLit") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             var m = new Material(sh);
             m.SetColor("_BaseColor", col);
             m.enableInstancing = true;

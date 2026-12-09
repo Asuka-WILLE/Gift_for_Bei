@@ -1,0 +1,29 @@
+{
+    "name": "TuanTuanTown.Sandbox.S10",
+    "rootNamespace": "TuanTuanTown.Sandbox.S10",
+    "references": [
+        "TuanTuanTown.Core",
+        "TuanTuanTown.Camera",
+        "TuanTuanTown.TuanziVisual",
+        "TuanTuanTown.GrabPhysics",
+        "TuanTuanTown.GridBuilding",
+        "TuanTuanTown.TuanziAI",
+        "TuanTuanTown.EconomyProd",
+        "TuanTuanTown.WorldLoop",
+        "TuanTuanTown.UIAudioPolish",
+        "TuanTuanTown.Sandbox.S7",
+        "TuanTuanTown.Sandbox.S8",
+        "TuanTuanTown.Sandbox.S9",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

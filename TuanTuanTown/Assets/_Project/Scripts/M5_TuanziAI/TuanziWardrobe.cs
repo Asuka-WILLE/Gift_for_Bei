@@ -178,6 +178,14 @@ namespace TuanTuanTown.TuanziAI
             UpdateDefaultSproutVisibility();
         }
 
+        /// <summary>Removes only the Socket_Head hat so a customized head plant on Socket_Sprout is clearly visible.</summary>
+        public void ClearHeadHat()
+        {
+            EnsureVisualBindings();
+            ClearSocket(SocketHead);
+            UpdateDefaultSproutVisibility();
+        }
+
         /// <summary>Removes all equipped accessories across every socket.</summary>
         public void UnequipAll(bool restoreDefaultSprout = true)
         {

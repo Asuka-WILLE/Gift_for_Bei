@@ -3,7 +3,7 @@
 > **融合「物理抓扔解压互动」与「温馨吃喝住玩小镇经营」的 3D 休闲模拟经营游戏**  
 > 主角为 **长草颜团子**，PC（Windows）平台，基于 **团结引擎（Tuanjie / Unity URP）** 与 **Blender 5.3** 构建。
 
-![Town_MVP 实机总览](ReviewCaptures/S6/Review_S6_01_TownMVPOverview.png)
+![《唐唐笨笨团团镇》正式发售版主菜单](ReviewCaptures/S10/Review_S10_01_MainMenu_3DStage.png)
 
 ---
 
@@ -16,9 +16,12 @@
 - **自主三围 AI、动态衣柜与喜剧吐槽（`M5_TuanziAI`）**：9 态自主状态机管理饱食、体力与心情三围（元气 `1.2×` 提速、饥饿 `0.5×` 含泪哭泣、困倦原地 `Slack_Sleep` 流口水打盹、心情差 `15s` 鼓腮小罢工）；支持 10 大职业与 23 款挂点配饰动态换装，以及不遮挡帽子的 3D 中文情绪/吐槽气泡。
 - **双轨排班与 1★ 经济生产闭环（`M6_EconomyProd` + `Town_MVP`）**：支持「手抓扔进光圈」与「建筑面板一键 `+` / `-`」双轨排班无缝同步；已跑通 1★ 资源产销（原木、小麦、软绵面包、金币）、建造/升级资源拦截、拆除 50% 返还与 1★ 阶段目标。
 
-| 228 Pack1 资产与多地貌小镇 | 10 大职业与 23 款动态换装 |
+- **完整昼夜、天气、事件、科技与五星奇观庆典（`M7_WorldLoop` + `Art_Pack3`）**：平滑轻昼夜与路灯暖光、晴/太阳小雨（荷叶伞）/顽皮大风（安全打滚）、5 个温和搞笑随机事件、研究院 4 项实用科技、露天温泉泡汤，以及 3 阶段竣工的可旋转 **5★ 梦想摩天轮奇观** 与全镇烟花毕业庆典（支持无缝进入无尽沙盒）。
+- **糖果治愈 UI、AudioMixer 混音与个性化体验（`M8_UI_Audio_Polish` + `Town_Release`）**：实时 3D 微缩主菜单、5 分组 `AudioMixer`（昼夜双 BGM 交叉淡化 + 天气环境音 + Q 弹交互音效）、团子自定义起名/6 种头顶植物/6 种糖果淡染色、6 大类图鉴与 12 项治愈成就墙、一键纯净拍照（`H` 键导出洁净 PNG）、3 分钟 5 步轻量交互式新手引导与 `v4` 原子 JSON 存档（全版本兼容 `v1/v2/v3`）。
+
+| 实时 3D 主菜单与旋转摩天轮 | 100 团子 + 完整 UI 与音频实机压力 |
 | :---: | :---: |
-| ![228 Pack1 资产与多地貌小镇](ReviewCaptures/S4/Review_S4_01_StarterTownOverview.png) | ![10 大职业与 23 款动态换装](ReviewCaptures/S5/Review_S5_02_All10ProfessionsLineup.png) |
+| ![实时 3D 主菜单与旋转摩天轮](ReviewCaptures/S10/Review_S10_01_MainMenu_3DStage.png) | ![100 团子 + 完整 UI 与音频实机压力](ReviewCaptures/S10/Review_S10_07_100Tuanzi_Audio_FullUI_Stress.png) |
 
 ---
 
@@ -51,7 +54,7 @@
 | **S7** | ✅ 已完成 | `Town_S7`、Pack2 217 FBX、1★→3★ 生产与商队订单、多片区解锁、4 槽原子 JSON 存档 | [14 项 S7 自动验收](ReviewCaptures/S7/S7_Verification_Report.md) · [S7 收尾报告](ReviewCaptures/S7Closeout/S7_Closeout_Report.md) |
 | **S8** | ✅ 已过审合入 `main` | `M7_WorldLoop`（轻昼夜/路灯自发光/跳夜、晴/太阳小雨/顽皮大风、5 个搞笑随机事件、研究院 4 项实用科技树、v2 统一 JSON 存档）、`Test_S8_WorldLoop` 与 `Town_S8` | [12 项 S8 自动验收](ReviewCaptures/S8/S8_Verification_Report.md) · 100 团子 `226.3 FPS` · S1~S8 全量 86/86 PASS |
 | **S9** | ✅ 已过审合入 `main` | `Art_Pack3`（87 Prefab，532 共享 3 材质零越界）、4★~5★ 经济与片区 4、露天温泉泡汤、3 阶段可旋转梦想摩天轮奇观、全镇烟花庆典、无尽沙盒、v3 兼容 JSON 存档、`Test_S9_WonderAndPack3` 与 `Town_S9` | [12 项 S9 自动验收](ReviewCaptures/S9/S9_Verification_Report.md) · 100 团子 `298.8 FPS` · S1~S9 全量 98/98 PASS |
-| **S10** | 🚧 推进中 | `M8_UI_Audio_Polish` 糖果风全套 UI 美化、AudioMixer 音效与昼夜 BGM、新手引导、图鉴/成就/换装起名/拍照模式、PC `.exe` 独立打包 | 独立会话推进中 |
+| **S10** | ✅ 已过审合入 `main` | `M8_UI_Audio_Polish` 全套糖果风 UI、16 WAV + `AudioMixer` 5 分组昼夜 BGM/环境/音效、实时 3D 主菜单 `MainMenu.unity`、正式发售小镇 `Town_Release.unity`、团子换装起名、6 类图鉴 + 12 成就、纯净拍照模式、5 步新手引导、v4 兼容存档、Windows 64 位独立 `.exe` 打包与实机冒烟 | [12 项 S10 自动验收](ReviewCaptures/S10/S10_Verification_Report.md) · 100 团子 `357.7 FPS` · S1~S10 全量 **110/110 PASS** · `TuanTuanTown.exe` 冒烟 0 报错 |
 
 ---
 
@@ -98,8 +101,8 @@
 | `M4_GridBuilding` | `TuanTuanTown.GridBuilding` | `2m/1m` 网格数据、建造预览/旋转/升级/搬迁/拆除、10 式铺路、12 地面刷涂、增量 NavMesh | `Core`、`Unity.AI.Navigation` | ✅ 已过审（S4，S6 接入可选扣费钩子） |
 | `M5_TuanziAI` | `TuanTuanTown.TuanziAI` | 9 态自主 AI、三围阈值与倍率、10 职业/23 配饰衣柜、3D 气泡、双轨劳动力协调器 | `Core`、`TuanziVisual` | ✅ 已过审（S5，S6 接入真面包消耗） |
 | `M6_EconomyProd` | `TuanTuanTown.EconomyProd` | 数据驱动配置、仓库上限、产销周期、建造成本与 50% 返还、招募与 1★ 目标、`ISaveable` | `Core` | ✅ 已过审（S6） |
-| `M7_WorldLoop` | `TuanTuanTown.WorldLoop` | 轻昼夜光照/路灯、晴/小雨/大风 3 天气、5 随机事件、研究院 4 项科技树、`ISaveable`（5★ 奇观归 S9） | `Core`、`TuanziVisual`、`TuanziAI`、`EconomyProd` | ✅ S8 已过审（S9 待扩展奇观） |
-| `M8_UI_Audio_Polish` | `TuanTuanTown.UIAudioPolish` | 糖果风全套 UI 皮肤、音效/BGM、新手引导与发布优化 | 骨架占位 | 🚧 规划中（S10） |
+| `M7_WorldLoop` | `TuanTuanTown.WorldLoop` | 轻昼夜光照/路灯、晴/小雨/大风 3 天气、5 随机事件、研究院 4 项科技树、5★ 梦想摩天轮奇观与全镇烟花庆典、`ISaveable` | `Core`、`TuanziVisual`、`TuanziAI`、`EconomyProd` | ✅ 已过审（S8~S9） |
+| `M8_UI_Audio_Polish` | `TuanTuanTown.UIAudioPolish` | 糖果风全套 UI 皮肤、AudioMixer 5 分组音频系统、6 类图鉴 + 12 成就、5 步新手引导、纯净拍照模式与暂停设置面板 | `Core`、`WorldLoop`、`UnityEngine.UI`、`Unity.TextMeshPro` | ✅ 已过审（S10 正式发售） |
 
 ### 自定义 URP Shaders（`Assets/_Project/Art/Shaders/`）
 
@@ -113,13 +116,20 @@
 
 ## 六、快速开始与场景清单
 
-### 运行环境与试玩步骤
+### 直接试玩 Windows 64 位独立成品（推荐）
+
+无需安装或启动编辑器，直接双击仓库根目录下已打包并通过实机冒烟的独立可执行文件即可开玩：
+
+- **成品路径**：`Builds/TuanTuanTown_Win64/TuanTuanTown.exe`（默认窗口 `1280×720` 启动，直入实时 3D 微缩主菜单，支持在设置内切换全屏/分辨率与 5 通道音量）
+- *(注：`Builds/` 已加入 `.gitignore` 不提交入 Git 仓库，保留于本地磁盘供直接运行；如需重打，可在团结引擎内执行菜单 `TuanTuanTown/S10/5. Build Windows 64-bit Release (.exe)`。)*
+
+### 在团结引擎编辑器中打开
 
 1. 使用 **团结引擎 `1.6.14`（Unity `2022.3.61t15`）** 打开工程目录 [`TuanTuanTown/`](TuanTuanTown/)。
-2. 在 Project 窗口打开 [`TuanTuanTown/Assets/_Project/Scenes/Town_MVP.unity`](TuanTuanTown/Assets/_Project/Scenes/Town_MVP.unity)（或任意模块沙盒 `Scenes/Tests/Test_S*.unity`）。
-3. 点击顶部 **Play** 按钮即可立即试玩 1★ 小镇完整闭环。
+2. 在 Project 窗口打开 [`TuanTuanTown/Assets/_Project/Scenes/MainMenu.unity`](TuanTuanTown/Assets/_Project/Scenes/MainMenu.unity)（或直接打开 [`Town_Release.unity`](TuanTuanTown/Assets/_Project/Scenes/Town_Release.unity) / 任意阶段沙盒 `Scenes/Tests/Test_S*.unity`）。
+3. 点击顶部 **Play** 按钮即可立即试玩 1★→5★ 完整正式版。
 
-### 已注册场景清单（`EditorBuildSettings` 共 10 个）
+### 已注册场景清单（`EditorBuildSettings` 共 14 个）
 
 | 场景路径 | 用途 | 对应阶段 |
 | --- | --- | --- |
@@ -133,20 +143,25 @@
 | `Assets/_Project/Scenes/Town_S7.unity` | 1★→3★ 完整经营、Pack2 资产与商队订单小镇 | S7 |
 | `Assets/_Project/Scenes/Tests/Test_S8_WorldLoop.unity` | S8 轻昼夜/3 天气/5 随机事件/4 科技树交互测试台与探针沙盒 | S8 |
 | `Assets/_Project/Scenes/Town_S8.unity` | 整合 S7 经营 + S8 世界循环的正式可玩小镇（清爽玩家 HUD + 默认隐藏调试层） | S8 |
+| `Assets/_Project/Scenes/Tests/Test_S9_WonderAndPack3.unity` | S9 Pack3 / 露天温泉 / 3 阶段摩天轮奇观 / 烟花庆典与无尽沙盒测试台 | S9 |
+| `Assets/_Project/Scenes/Town_S9.unity` | 1★→5★ 完整经营 + 温泉 + 梦想摩天轮奇观与烟花庆典小镇 | S9 |
+| `Assets/_Project/Scenes/MainMenu.unity` | 正式发售版主菜单（实时 3D 旋转摩天轮微缩舞台、继续/新局/4 槽读档与备份恢复、设置） | S10 |
+| `Assets/_Project/Scenes/Town_Release.unity` | **正式发售版主小镇**（全量 1★→5★ 玩法 + AudioMixer + 换装起名 + 图鉴成就 + 拍照模式 + 5 步新手引导） | S10 |
 
-### 实机操作键位表
+### 实机操作键位表（`Town_Release` 正式发售版）
 
 | 按键 / 鼠标 | 功能 | 说明 |
 | --- | --- | --- |
-| `W / A / S / D` 或方向键 / 鼠标右键拖拽 | 镜头平移 | 受地图边界平滑限制 |
-| 鼠标滚轮 | 镜头缩放 | 俯角随缩放平滑变化 |
+| `W / A / S / D` 或方向键 / 鼠标右键拖拽 | 镜头平移 | 受地图边界平滑限制（输入团子名字或暂停时自动锁定） |
+| 鼠标滚轮 | 镜头缩放 | 俯角随缩放平滑变化（悬停滚动面板时自动拦截防误缩） |
 | `Q` / `E` 或鼠标中键拖拽 | 镜头旋转与俯仰调整 | 默认约 `35°` 俯角，俯仰限制 `18° ~ 65°` |
-| 鼠标左键（点击/拖拽团子） | 拎起与甩飞团子 | 拖至建筑光圈松手自动上岗；双击团子进入跟拍模式 |
-| 鼠标左键（点击建筑） | 选中建筑 | 打开建筑面板，支持一键 `+`/`-` 调岗、升级与拆除 |
+| 鼠标左键（点击/拖拽团子） | 拎起与甩飞团子 | 拖至建筑光圈松手自动上岗；双击团子进入近景跟拍并自动打开换装起名面板 |
+| 鼠标左键（点击建筑） | 选中建筑 | 打开建筑面板，支持一键 `+`/`-` 调岗、升级、换款、搬迁与拆除 |
 | `R` | 旋转建造预览 | 建造/搬迁模式下按 90° 顺时针旋转 |
-| `Esc` | 取消当前操作 | 取消建造/搬迁预览，或退出团子跟拍模式 |
-| `H` | 镜头复位 | 在 `Town_MVP` 中快速回到小镇初始视角 |
-| `F1` | 显隐 HUD | 切换隐藏/显示 `Town_MVP` 界面便于拍照赏景 |
+| `H` | 纯净拍照模式 | 一键隐藏全部 HUD 进入纯净拍照模式，支持导出 1280×720 洁净 PNG 至 `Screenshots/`，再按 `H`/`Esc` 恢复 |
+| `Home` | 镜头复位 | 快速回到小镇默认最佳微缩俯瞰视角 |
+| `Esc` | 优先级取消 / 暂停设置 | 依次退出拍照 → 关闭弹窗/面板 → 取消建造/选中/跟拍 → 打开暂停与设置面板（含 5 通道混音器、分辨率/全屏、4 槽存档、返回主菜单） |
+| `F1` / `` ` `` | 调试浮层（仅编辑器/开发版） | 正式 Release 打包中自动隐藏禁用，保持纯净画面 |
 
 ---
 
@@ -162,7 +177,9 @@
 | **S5** | `TuanTuanTown/S5/1~2` | **12/12 PASS**（S6 回归只读复测通过） | `440.9 FPS`（S5 原测）/ `520.5 FPS`（S6 复测） | [`S5_Verification_Report.md`](ReviewCaptures/S5/S5_Verification_Report.md) |
 | **S6** | `TuanTuanTown/S6/1~2` | **12/12 PASS**（S8 回归只读复测通过） | `273.8 FPS`（S8 复测） | [`S6_Verification_Report.md`](ReviewCaptures/S6/S6_Verification_Report.md) |
 | **S7** | `TuanTuanTown/S7/1~2` | **14/14 PASS**（S8 回归只读复测通过） | `362.4 FPS`（S8 复测） | [`S7_Verification_Report.md`](ReviewCaptures/S7/S7_Verification_Report.md) |
-| **S8** | `TuanTuanTown/S8/1~2` | **12/12 PASS**（含 `Test_S8_WorldLoop` + `Town_S8` + 6 截图） | `232.6 FPS`（100 团子 + 荷叶伞 + 黄昏路灯 + 世界循环） | [`S8_Verification_Report.md`](ReviewCaptures/S8/S8_Verification_Report.md) |
+| **S8** | `TuanTuanTown/S8/1~2` | **12/12 PASS**（S10 回归只读复测通过） | `232.6 FPS` | [`S8_Verification_Report.md`](ReviewCaptures/S8/S8_Verification_Report.md) |
+| **S9** | `TuanTuanTown/S9/1~2` | **12/12 PASS**（S10 回归只读复测通过） | `298.8 FPS` | [`S9_Verification_Report.md`](ReviewCaptures/S9/S9_Verification_Report.md) |
+| **S10** | `TuanTuanTown/S10/1~5` | **12/12 PASS**（S1~S10 全量 **110/110 PASS**, 0 Error） | **`357.7 FPS`**（100 团子 + 全套 AudioMixer + 完整 Release UI） | [`S10_Verification_Report.md`](ReviewCaptures/S10/S10_Verification_Report.md) |
 
 > **⚠️ 重要提示**：做回归验证时请勿运行 `TuanTuanTown/S1/1. Build All S1 Assets & Sandbox Scene`（`S1SandboxSetup.BuildAll` 会覆盖 `EditorBuildSettings.scenes`）；请使用只读验证入口（详情见 [`HANDOFF.md`](HANDOFF.md#四自动化验证手册与已知避坑清单)）。
 

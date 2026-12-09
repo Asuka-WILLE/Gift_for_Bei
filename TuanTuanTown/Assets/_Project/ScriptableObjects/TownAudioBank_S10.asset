@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 498d14eb7220c7e4aa1630bef05a4da9, type: 3}
+  m_Name: TownAudioBank_S10
+  m_EditorClassIdentifier: 
+  mixer: {fileID: 24100000, guid: c1ed961e71ad8ac44bf34c5f8077e0ca, type: 2}
+  masterGroup: {fileID: 24300002, guid: c1ed961e71ad8ac44bf34c5f8077e0ca, type: 2}
+  bgmGroup: {fileID: 7326981642424797699, guid: c1ed961e71ad8ac44bf34c5f8077e0ca, type: 2}
+  sfxGroup: {fileID: -8907750063146511096, guid: c1ed961e71ad8ac44bf34c5f8077e0ca, type: 2}
+  ambienceGroup: {fileID: -3072217068109317514, guid: c1ed961e71ad8ac44bf34c5f8077e0ca, type: 2}
+  uiGroup: {fileID: -4071404747546174929, guid: c1ed961e71ad8ac44bf34c5f8077e0ca, type: 2}
+  bgmDayCozy: {fileID: 8300000, guid: 489e679103b5a9d40bcf6b0322cdf2d9, type: 3}
+  bgmNightLullaby: {fileID: 8300000, guid: c0253c91a2af18444a3c3582e94f5290, type: 3}
+  ambRainSoft: {fileID: 8300000, guid: a627266b93197934cb8f38667a8a65e4, type: 3}
+  ambWindPlayful: {fileID: 8300000, guid: 1d9219c29461abb40a6b5c2dc98ed513, type: 3}
+  sfxGrabChirp: {fileID: 8300000, guid: d829f212676dcb9409b79944c0679af0, type: 3}
+  sfxLandBoing: {fileID: 8300000, guid: 973872f7f9ea8cf4eb10071cd3f7444f, type: 3}
+  sfxDropAssign: {fileID: 8300000, guid: d71697e948e62dc4d96c0f89a6d56b6b, type: 3}
+  sfxBuildHammer: {fileID: 8300000, guid: 1b587d9740f1f7f4fb75c3a8bb7fc703, type: 3}
+  sfxCoinChime: {fileID: 8300000, guid: 067fa6d8086a692439e24c113f0d87bb, type: 3}
+  sfxHeartPop: {fileID: 8300000, guid: 6532e15bef9543345ac55087b4579a29, type: 3}
+  sfxWakeupHorn: {fileID: 8300000, guid: 60c80c6698844264c8db90c3a2cede37, type: 3}
+  sfxFireworkLaunch: {fileID: 8300000, guid: 72a0b849eb50e7b4c932c262af5f4e72, type: 3}
+  sfxFireworkBurst: {fileID: 8300000, guid: 6a2a8e363cdbfba43b8063f39ee4a9e2, type: 3}
+  sfxStarFanfare: {fileID: 8300000, guid: a723e8c2f7e8eb8409a9671c31ada286, type: 3}
+  sfxUiClick: {fileID: 8300000, guid: 78de098c088527c42b4d744e7d106356, type: 3}
+  sfxPhotoShutter: {fileID: 8300000, guid: 6b551af509a7fa14bb54b7caa31b1878, type: 3}
+  runtimeShaderAnchors:
+  - {fileID: 2100000, guid: 19590493c94aeb748bf247b3b5359b5e, type: 2}
+  - {fileID: 2100000, guid: 5598256ce43acd14a94e0904c4ac42dc, type: 2}
+  - {fileID: 2100000, guid: 33fca299f57516b42b6e4b0734fa7306, type: 2}

@@ -1,11 +1,11 @@
 # S9 自动化验收报告（Art_Pack3、4★~5★ 经营扩充、摩天轮奇观、烟花庆典与无尽沙盒）
 
-- **验收时间**：2026-12-10 05:06:38 | Tuanjie `2022.3.61t15`
+- **验收时间**：2026-12-10 06:05:49 | Tuanjie `2022.3.61t15`
 - **图形设备**：NVIDIA GeForce RTX 5070 Ti Laptop GPU · Direct3D11 · Direct3D 11.0 [level 11.1]
 - **渲染配置**：URP 实机 1280×720（MSAA 4x / SSAO / Post-Processing），存档隔离写入临时目录。
 
 - [PASS] **程序集依赖矩阵（M0~M7 + S7/S8/S9 零越界无循环）** — M0~M7 + Sandbox.S7/S8/S9 严格零越界、零循环依赖。
-- [PASS] **Build Settings 场景顺序（前 10 项无破坏 + S9 两项）** — 12 个启用场景，既有前 10 项（S1~S8）顺序完整保留，末尾追加 Test_S9_WonderAndPack3 与 Town_S9。
+- [PASS] **Build Settings 场景顺序（前 10 项无破坏 + S9 两项）** — 14 个启用场景，既有前 12 项（S1~S9）顺序完整保留。
 - [PASS] **532 Prefab 共享 3 材质合批红线与 Pack3 配饰/头顶植物** — Pack1(228)+Pack2(217)+Pack3(87)=532 Prefab 严格共享 3 材质，UnsharedMatCount=0；18 职业与 6 头顶植物齐全，摩天轮含 WheelRotor + 12 独立座舱。
 - [PASS] **实机 URP 图形设备与默认值约束** — URP=URP_TuanTuanTown, EnforceEconomyCosts 默认 false。
 - [PASS] **4★~5★ 经济链、片区 4 解锁增量 NavMesh、别墅回心情与干粮防死锁** — 片区 4（136×112m）解锁与增量 NavMesh 通过，干粮兜底保留；工艺厂产出彩绘玻璃/构件/烟花包、游乐厅产出金币+快乐爱心、花园别墅人口上限=27 & 睡醒回心情+38。
@@ -14,7 +14,7 @@
 - [PASS] **全镇烟花庆典过场、5★ 毕业贺卡与无尽沙盒切换及重放** — 烟花庆典夜景/火花(8簇)/镜头环绕(6.5°)/全镇欢呼(10只) 全部生效；5★ 毕业贺卡无缝切入无尽沙盒并支持随时重放烟花。
 - [PASS] **JSON v3 存档、v1/v2 向后兼容、SHA-256 防篡改与读档失败原子回滚** — v3 JSON 精准还原奇观/毕业/无尽沙盒状态，SHA-256 拦截篡改，真实 S8(56×44)→S9(68×56) 跨代无缝迁移，奇观单实例防重复，读档失败预校验与全内存原子回滚。
 - [PASS] **Town_S9 正式小镇清爽玩家 HUD、GraphicRaycaster 与零穿透** — Town_S9 正式玩家 HUD 清爽无测试台、DevDebugOverlay 默认隐藏、底栏 4★+ 完整呈现 5 座 Pack3 建筑缩略图，所有 S9 胶囊/面板经 GraphicRaycaster 与 PointerOverUIChecker 零穿透。
-- [PASS] **100 团子 + Pack3 + 摩天轮旋转 + 热气粒子 URP 压力帧率** — 100 只团子（含 18 职业 / 6 头顶植物 / 4 只泡汤团子 + Pack3 全套 + 旋转摩天轮 + 温泉蒸汽 + URP SSAO/Bloom）实机 1280×720 压力渲染 298.8 FPS（≥ 60 FPS）。
+- [PASS] **100 团子 + Pack3 + 摩天轮旋转 + 热气粒子 URP 压力帧率** — 100 只团子（含 18 职业 / 6 头顶植物 / 4 只泡汤团子 + Pack3 全套 + 旋转摩天轮 + 温泉蒸汽 + URP SSAO/Bloom）实机 1280×720 压力渲染 293.5 FPS（≥ 60 FPS）。
 - [PASS] **本次 7 张 1280×720 URP 实机截图完整性** — 7 张 1280×720 URP 实机截图全部落盘且像素有效。
 
 ## ALL CHECKS PASSED

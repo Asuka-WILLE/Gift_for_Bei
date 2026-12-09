@@ -169,7 +169,7 @@ namespace TuanTuanTown.GridBuilding
             }
         }
 
-        private byte[] RemapLegacyZoneSave(GridSavePayload payload, byte[] cells)
+        private byte[] RemapLegacyZoneSave(GridSavePayload payload, byte[] cells, RectInt? unlockedRectOverride = null)
         {
             if (!UsesZones || cells == null) return cells;
 
@@ -183,10 +183,11 @@ namespace TuanTuanTown.GridBuilding
             int offsetX = 0;
             int offsetZ = 0;
 
-            if (payload.unlockedZoneTier <= 0 && cells.Length == _grid.UnlockedPrimaryRect.width * _grid.UnlockedPrimaryRect.height)
+            RectInt activeRect = unlockedRectOverride ?? _grid.UnlockedPrimaryRect;
+            if (payload.unlockedZoneTier <= 0 && cells.Length == activeRect.width * activeRect.height)
             {
                 // Early S4/S6/early-S7 28x28 grid centered at world origin
-                RectInt core = _grid.UnlockedPrimaryRect;
+                RectInt core = activeRect;
                 oldW = core.width;
                 oldH = core.height;
                 offsetX = core.x;
