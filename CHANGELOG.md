@@ -4,6 +4,34 @@
 
 ---
 
+## [v0.6.2-art-pack2] — S6 剩余美术线 `Art_Pack2`（2★~3★ 中级 3D 资产包，2026-12-09）
+
+> **Git 状态**：由 `art/s6-pack2-midtier-assets`（Pilot `5d3a278` → Batch 1 `221af78` → Batch 2 `e701831` → Batch 3 `d2caeaf` → 全量 12 建筑去同质化建筑造型重构 `24157df`）合并至 `main`（`3a379ae`）并打标签 `v0.6.2-art-pack2`。
+
+### Added
+- **217 个 Unity-ready Pack2 FBX 资产**（[`UnityExport/Pack2/`](UnityExport/Pack2/) & [`ArtSource/Pack2/`](ArtSource/Pack2/)，复用 64 色糖果色板 `T_Pack1_Palette.png` 与严格 3 个共享材质 `M_Pack1_Palette` / `M_Pack1_WindowGlow` / `M_Pack1_FairyGlow`）：
+  - **192 座 2★~3★ 中级建筑**（12 座核心建筑 × `Lv1~Lv4` 升级形态 × `A/B/C/D` 4 种变体，全面去同质化，去除屋顶大道具拐杖，每座均具独立建筑体量、地台铺装、屋顶构造与夜晚暖光表现）：
+    - `B_TuanziWarehouse`（`3×3`，拱顶重木货运库 + 抬高装卸货月台与悬臂吊车）
+    - `B_ResearchInstitute`（`4×3`，圆柱开缝穹顶天文台 + 黄铜望远镜 + 弧形玻璃实验室）
+    - `B_StoneQuarry`（`3×3`，露天三阶采石岩壁 + 发光水晶脉 + 粗木矿洞 + 铁轨矿车与选矿塔）
+    - `B_StrawberryOrchard`（`4×4`，70% 面积白肋拱形玻璃草莓温室 + 阶梯红草莓田 + 分拣木屋）
+    - `B_DairyRanch`（`4×4`，四段折坡 Gambrel 红白大谷仓 + 超高圆柱筒仓 + 挤奶棚与牧场围栏）
+    - `B_MaterialWorkshop`（`4×3`，三联锯齿发光天窗厂房 + 开放锯木棚 + 圆拱发光红砖窑）
+    - `B_MilkTeaShop`（`4×3`，圆筒全弧面玻璃奶茶吧台亭 + 高脚凳 + 波浪滴落奶油糖霜檐）
+    - `B_CraftWorkshop`（`4×3`，45° 斜坡玻璃采光画室顶 + 弧形玻璃陶艺展塔 + 彩色染布晾晒架与画架）
+    - `B_ConvenienceStore`（`3×3`，正面 75% 全敞开集市大货棚 + 大单坡悬挑彩条顶 + 阶梯蔬果架与彩旗）
+    - `B_CornerCafe`（`3×3`，巴黎 45° 斜切转角大门 + L 型落地格栅窗 + 玻璃阳光房 + 八角时钟角楼）
+    - `B_CreamApartment`（`4×3`，高密度 2~3.5 层居民公寓 + 外置折返楼梯 + 差异化生活阳台晾衣/花箱/遮阳篷）
+    - `B_WarmCanteen`（`4×4`，宽体重木构大食堂 + 屋脊排烟气楼 Monitor Roof + 明档红砖蒸笼灶台与暖帘餐廊）
+  - **12 款 2★~3★ 新职业配饰**（精准贴合 `1.0m` 团子 `Socket_Head / Hand_R / Back`）：学者（博士帽+烧瓶+背负蓝图）、牛仔（牛仔帽+牛奶桶）、手艺人（贝雷帽+调色板）、甜点师（甜点师帽+珍珠奶茶）、店员（遮阳帽+托盘+算盘）*(采石小站直接复用 Pack1 矿工装)*。
+  - **13 款互补主题街景小品与灯具**：10 款小品（咖啡伞桌、甜点牌、水车、牧场栅栏、矿轨、矿车、奶茶立牌、集市摊、火锅餐桌、公寓公告亭）+ 3 款暖光商业/食堂灯饰。
+- **全套渲染自检与合规审计**：[`ArtSource/Pack2/Previews/`](ArtSource/Pack2/Previews/)（含全套 12 建筑昼夜全景合照 `Preview_Pack2_GrandTown_Day/Night/DayNight.png`、单建筑 16 宫格、四视图与配饰穿戴图）及自动化审计报告 [`Pack2_Audit_Report.json`](ArtSource/Pack2/Pack2_Audit_Report.json)。
+
+### Verified
+- **Pack2 全量自动化合规审计（217/217 PASS）**：`UnsharedMatCount = 0`，全部 192 座建筑严格居中落格（`3×3 ≤ 5.96m`、`4×3 ≤ 7.96×5.96m`、`4×4 ≤ 7.96m`）且脚底归零；`ArtSource/Pack1/`、`UnityExport/Pack1/`、`TuanTuanTown/` 零意外修改。
+
+---
+
 ## [v0.6.1-review-fixes] — 审阅 P0/P1 缺陷修复与回归验证（2026-12-08）
 
 > **Git 状态**：合并自 `fix/s6-review-p0-p1`，修复外部代码审阅确认的 **3 个 P0 阻塞与 3 个 P1 运行期缺陷**（详见 [`REVIEW_AND_AUDIT_GUIDE.md`](REVIEW_AND_AUDIT_GUIDE.md) 第 6.4 节）。

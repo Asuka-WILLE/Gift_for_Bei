@@ -46,8 +46,9 @@
 | **S3** | ✅ 已过审合入 `main` | `Art_Pack1 v2.0` 204 个 FBX（80 建筑、51 道路/草块、50 环境道具、23 配饰）+ 64 色色板 | Tag [`v0.3-s3-pack1-v2`](CHANGELOG.md#v03-s3-pack1-v2) |
 | **S4** | ✅ 已过审合入 `main` | `M4_GridBuilding` 双精度网格建造、10 风格道路拼接、12 种地面材质、Pack1 v2.1 增补 20 动物 + 4 栖息小品（共 228 Prefab）、`Test_S4` | Tag [`v0.4-s4-grid-building`](CHANGELOG.md#v04-s4-grid-building) · 12/12 PASS |
 | **S5** | ✅ 已过审合入 `main` | `M5_TuanziAI` 9 态自主 AI 与三围、10 职业/23 配饰衣柜、3D 中文气泡、M3/M4 解耦桥接、`Test_S5` | Tag [`v0.5-s5-tuanzi-ai`](CHANGELOG.md#v05-s5-tuanzi-ai) · 12/12 PASS（100 团子 AI+URP `440.9 FPS`） |
-| **S6** | ✅ 已过审合入 `main` | `M6_EconomyProd` 1★ 经济生产链、双轨排班、建造扣费/50% 返还、`ISaveable`、`Test_S6` 与首个可玩切片 `Town_MVP.unity` | Tag [`v0.6-s6-economy-mvp`](CHANGELOG.md#v06-s6-economy-mvp) · 12/12 PASS（100 团子 MVP `303.4 FPS`） |
-| **S7 ~ S10** | 🚧 规划中 | `Art_Pack2`（2★~3★ 资产）、完整 1★~3★ 生产链/商队订单/分区解锁/统一 JSON 存档、`M7_WorldLoop`（轻昼夜/3 天气/5 事件/科技树）、`Art_Pack3` + 5★ 摩天轮奇观、`M8_UI_Audio_Polish` 与 PC `.exe` 打包 | 待推进（详见 [`HANDOFF.md`](HANDOFF.md)） |
+| **S6（程序）** | ✅ 已过审合入 `main` | `M6_EconomyProd` 1★ 经济生产链、双轨排班、建造扣费/50% 返还、`ISaveable`、`Test_S6` 与首个可玩切片 `Town_MVP.unity` | Tag [`v0.6.1-review-fixes`](CHANGELOG.md#v061-review-fixes) · 60/60 隔离回归 PASS（100 团子 MVP `350.6 FPS`） |
+| **S6（美术）** | ✅ 已过审合入 `main` | `Art_Pack2` 217 个 FBX（12 座 2★~3★ 去同质化中级建筑×16 变体、12 款新职业配饰、13 款街景小品与灯具，复用共享 3 材质） | Tag [`v0.6.2-art-pack2`](CHANGELOG.md#v062-art-pack2) · 217/217 审计 PASS（0 未共享材质） |
+| **S7 ~ S10** | 🚧 规划中 | Pack2 接入 Unity + 完整 1★~3★ 生产链/商队订单/分区解锁/统一 JSON 存档（S7）、`M7_WorldLoop` 轻昼夜/3 天气/5 事件/科技树（S8）、`Art_Pack3` + 5★ 摩天轮奇观（S9）、`M8_UI_Audio_Polish` 与 PC `.exe` 打包（S10） | 待推进（详见 [`HANDOFF.md`](HANDOFF.md)） |
 
 ---
 
@@ -57,10 +58,12 @@
 唐唐笨笨团团镇/
 ├── ArtSource/                  # Blender 源工程、Python 建模/贴图脚本、Versions/v1.x~v2.x 与四视图预览
 │   ├── Characters/Tuanzi/      # 主角长草颜团子（v1.0 ~ v1.3 历史版本与预览）
-│   └── Pack1/                  # 核心小镇资产包（v1.0 ~ v2.1 脚本、28 张预览图与色板）
+│   ├── Pack1/                  # 核心小镇资产包（v1.0 ~ v2.1 脚本、28 张预览图与色板）
+│   └── Pack2/                  # 2★~3★ 中级资产包（12 建筑/配饰/小品脚本、昼夜全景预览与 217-FBX 审计报告）
 ├── UnityExport/                # 从 Blender 导出的 FBX、贴图与脚本中转目录
 │   ├── Characters/Tuanzi/      # Tuanzi_Base.fbx、FaceAtlas/Body/Sprout 贴图
-│   └── Pack1/                  # 228 个 Pack1 FBX（Buildings/80, Roads/51, Animals/20, Accessories/23 等）
+│   ├── Pack1/                  # 228 个 Pack1 FBX（Buildings/80, Roads/51, Animals/20, Accessories/23 等）
+│   └── Pack2/                  # 217 个 Pack2 FBX（Buildings/192, Accessories/12, StreetProps/10, Lamps/3）
 ├── TuanTuanTown/               # 团结引擎（Unity URP）主工程
 │   ├── Assets/_Project/
 │   │   ├── Art/                # 导入材质、贴图、模型与 10 个 TuanTuanTown/* URP Shader

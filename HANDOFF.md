@@ -1,6 +1,6 @@
 # 《唐唐笨笨团团镇》跨会话工程交接手册（HANDOFF）
 
-> **交接基准时间**：2026-12-08  
+> **交接基准时间**：2026-12-09  
 > **适用对象**：后续接手开发的新会话 AI 代理、美术/程序协作者  
 > **核心原则**：严守 `.asmdef` 模块隔离边界与已过审回归基线，避免任何破坏性跨层引用或覆盖工程设置。  
 > **相关文档**：项目总览见 [`README.md`](README.md)，变更历史见 [`CHANGELOG.md`](CHANGELOG.md)，代码审阅与缺陷排查指南见 [`REVIEW_AND_AUDIT_GUIDE.md`](REVIEW_AND_AUDIT_GUIDE.md)。
@@ -13,14 +13,14 @@
 
 | 项 | 当前值 | 状态说明 |
 | --- | --- | --- |
-| **本地 `main` 分支** | `v0.6.1-review-fixes` | 已合入 S0 ~ S6 及审阅 P0/P1 修复补丁（60/60 隔离回归通过） |
-| **远端 `origin/main`** | 与本地 `main` 同步 | `v0.1-s1-camera-visual` ~ `v0.6.1-review-fixes` 全量里程碑与标签均已推送至 GitHub `Asuka-WILLE/Gift_for_Bei` |
+| **本地 `main` 分支** | `v0.6.2-art-pack2` | 已合入 S0 ~ S6 全部程序线与 `Art_Pack2`（217 FBX，0 未共享材质）及审阅 P0/P1 修复补丁 |
+| **远端 `origin/main`** | `v0.6.1-review-fixes`（待按需推送 `v0.6.2-art-pack2`） | `v0.1-s1-camera-visual` ~ `v0.6.1-review-fixes` 已推送至 GitHub `Asuka-WILLE/Gift_for_Bei` |
 
 ### 1.2 全量分支与里程碑 Tag 一览
 
 | 分支 / Tag | 指向提交 / 说明 | 状态 |
 | --- | --- | --- |
-| `main` | 最新合并提交（Tag `v0.6.1-review-fixes`） | 稳定主干（S0 ~ S6 + 审阅修复已过审并同步 `origin/main`） |
+| `main` | 最新合并提交（Tag `v0.6.2-art-pack2`） | 稳定主干（S0 ~ S6 程序与 `Art_Pack1` / `Art_Pack2` 全量已过审） |
 | `feat/s1-core-camera-visual` | `2d9c978` | S1 开发分支（已合入 `832582f`，Tag `v0.1-s1-camera-visual`） |
 | `feat/s2-grab-physics` | `b4ff273` | S2 开发分支（已合入 `bde53e2`，Tag `v0.2-s2-grab-physics`） |
 | `art/s3-pack1-core-assets` | `cd08779` | S3 美术分支（已合入 `99ccdc5`，Tag `v0.3-s3-pack1-v2`） |
@@ -28,6 +28,7 @@
 | `feat/m5-tuanzi-ai` | `c9237b5` | S5 开发分支（已合入 `139ba10`，Tag `v0.5-s5-tuanzi-ai`） |
 | `feat/m6-economy-mvp` | `462c836` + 文档提交 `613ca6e` | S6 开发分支（已通过 Review Gate 合入 `main`，Tag `v0.6-s6-economy-mvp`） |
 | `fix/s6-review-p0-p1` | 审阅 3 P0 + 3 P1 修复提交 | 审阅修复分支（已合入 `main`，Tag `v0.6.1-review-fixes`） |
+| `art/s6-pack2-midtier-assets` | `24157df` | S6 美术分支 `Art_Pack2`（217 FBX，全量去同质化重构，已合入 `main`，Tag `v0.6.2-art-pack2`） |
 
 ---
 
@@ -43,7 +44,8 @@
 | **S4** | [S4 网格自由建造系统 (M4_GridBuilding)](conversation://cdaf2365-c0cc-41c7-92e4-a7af169836c6) | `cdaf2365-c0cc-41c7-92e4-a7af169836c6` | `S4`, `M4_GridBuilding` | `2026-12-07 12:13` ~ `2026-12-07 17:00` | `M4_GridBuilding`（`2m/1m` 网格、4 级/4 变体、10 式道路、12 地面刷涂、增量 NavMesh）、Pack1 v2.1 扩充至 228 Prefab（含 20 动物 + 4 栖息小品）、`Test_S4`（`v0.4-s4-grid-building`） |
 | **S5** | [S5 团子自主AI·换装与摸鱼系统 (M5_TuanziAI)](conversation://2510570c-2f67-4b04-97c0-f22ce8766546) | `2510570c-2f67-4b04-97c0-f22ce8766546` | `S5`, `M5_TuanziAI` | `2026-12-07 16:58` ~ `2026-12-08 01:55` | `M5_TuanziAI`（9 态 FSM、三围阈值与倍率、10 职业/23 配饰衣柜、3D 中文气泡、M3/M4 解耦桥接）、`Test_S5`（`v0.5-s5-tuanzi-ai`） |
 | **S6** | [S6 经济生产链·双轨排班与Town_MVP闭环 (M6_EconomyProd / Town_MVP)](conversation://577822fe-b396-409e-aab6-b34e83b46e42) | `577822fe-b396-409e-aab6-b34e83b46e42` | `S6`, `M6_EconomyProd`, `Town_MVP` | `2026-12-08 01:54` ~ `2026-12-08 04:16` | `M6_EconomyProd` 1★ 经济生产链、双轨排班、建造资源拦截与 50% 返还、`ISaveable`、`Test_S6` 与 `Town_MVP.unity`（`v0.6-s6-economy-mvp`） |
-| **Docs** | [Docs 项目会话整理与文档编写 (README / HANDOFF / CHANGELOG)](conversation://d105b455-5eb2-4fcd-b38c-de31acf78dc7) | `d105b455-5eb2-4fcd-b38c-de31acf78dc7` | `Docs`, `Handoff`, `Changelog` | `2026-12-08 04:18` ~ 进行中 | 规范 7 个会话标题与标签，编写 `README.md`、`HANDOFF.md`、`CHANGELOG.md`、`REVIEW_AND_AUDIT_GUIDE.md` 并完成 S6 Review Gate 合入推送 |
+| **Docs** | [Docs 项目会话整理与文档编写 (README / HANDOFF / CHANGELOG)](conversation://d105b455-5eb2-4fcd-b38c-de31acf78dc7) | `d105b455-5eb2-4fcd-b38c-de31acf78dc7` | `Docs`, `Handoff`, `Changelog` | `2026-12-08 04:18` ~ `2026-12-08 13:20` | 规范项目会话标题与标签，编写 `README.md`、`HANDOFF.md`、`CHANGELOG.md`、`REVIEW_AND_AUDIT_GUIDE.md` 并完成 S6 Review Gate 合入推送 |
+| **S6-Art** | [S6 中级3D美术资产包与去同质化重构 (Art_Pack2)](conversation://4ef13d56-75e9-4251-894a-1849891e6eac) | `4ef13d56-75e9-4251-894a-1849891e6eac` | `S6`, `Art_Pack2` | `2026-12-08 13:21` ~ `2026-12-09 00:05` | 完成 `Art_Pack2` 217 FBX（12 建筑×16 变体、12 职业配饰、13 街景小品与灯具，零未共享材质）及全量去同质化建筑重构（`v0.6.2-art-pack2`） |
 
 > **说明**：各历史会话 Brain 目录（`C:\Users\hz_wu\.gemini\antigravity\brain\<conversation-id>\`）下的预览图与阶段性文档已归档保留；正式工程成果与验收报告均已落盘在仓库 `ArtSource/`、`UnityExport/`、`TuanTuanTown/`、`Docs/` 与 `ReviewCaptures/` 中。
 
@@ -124,8 +126,8 @@
 
 ### 5.2 后续并行推进路线（对应原路线图 S6 ~ S10）
 
-- **路线 A（美术线 `Art_Pack2` — 2★~3★ 中级资产包）**：沿用 `ArtSource/Pack1/Versions/v2.x` 的 Blender 脚本化建模 + 四视图渲染自检 + 64 色色板流程，制作 2★~3★ 核心建筑（团子仓库、研究院、采石小站、草莓果园、奶牛牧场、建材加工坊、甜点奶茶店、手作杂货坊、小卖部、街角咖啡馆、奶油公寓、暖心大食堂）、配套职业帽及暖光路灯。
-- **路线 B（程序线 `S7` — 完整经济、商队订单、多片区与全量存档）**：扩展 `M6_EconomyProd` 全套配方（建材/食物/商品金币/快乐爱心）、小卖部与商队订单、1★→3★ 片区解锁边界，并落地统一本地 JSON `SaveLoadManager`（串联 `M4` 网格/道路/地面 + `M5` 团子状态 + `M6` 经济库存）。
+- **路线 A（美术线 `Art_Pack2` — ✅ 已完成 `v0.6.2-art-pack2`）**：已完成全部 12 座 2★~3★ 核心建筑（192 FBX，去同质化独立造型）、12 款新职业配饰与 13 款街景小品/灯具（总计 217 FBX，0 未共享材质），待在 S7 接入 Unity 工程。
+- **路线 B（当前主线 `S7` — Pack2 接入 Unity + 完整经济、商队订单、多片区与全量存档）**：导入 `UnityExport/Pack2/` 217 FBX 并保持共享 3 材质（`UnsharedMatCount = 0`）、补齐 12 座中级建筑 `BuildingDefinitionSO` 与 5 套新职业衣柜；扩展 `M6_EconomyProd` 全套配方（建材/食物/商品金币/快乐爱心）、小卖部与商队订单、1★→3★ 片区解锁边界，并落地统一本地 JSON `SaveLoadManager`（串联 `M4` 网格/道路/地面 + `M5` 团子状态 + `M6` 经济库存）。
 - **路线 C（终局线 `S8 ~ S10`）**：`M7_WorldLoop`（轻昼夜、晴/小雨/大风天气、5 个搞笑随机事件、研究院科技树、5★ 摩天轮奇观与烟花庆典）→ `M8_UI_Audio_Polish`（糖果风全套 HUD/图鉴/成就、音效 BGM、3 分钟新手引导、PC `.exe` 打包发布）。
 
 ### 5.3 新会话启动 Prompt 模板（可直接复制使用）
