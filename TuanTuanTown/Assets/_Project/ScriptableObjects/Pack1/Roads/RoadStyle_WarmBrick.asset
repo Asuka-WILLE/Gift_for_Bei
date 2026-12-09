@@ -20,3 +20,4 @@ MonoBehaviour:
   tPrefab: {fileID: 1653449263250267799, guid: 9aa21b579ab95264991c3d03210b47fb, type: 3}
   crossPrefab: {fileID: 5869359657949459708, guid: d208cf581b9885c4686d832519870f25, type: 3}
   endPrefab: {fileID: 8495394834885155612, guid: fd65c5ab9ea10d34c9031d5595c50b7d, type: 3}
+  thumbnail: {fileID: 21300000, guid: 7f5a6d1b8e0bfa4438b5842e09d4a2e9, type: 3}

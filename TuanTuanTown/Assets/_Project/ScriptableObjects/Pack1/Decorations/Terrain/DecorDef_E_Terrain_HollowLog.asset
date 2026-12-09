@@ -23,3 +23,4 @@ MonoBehaviour:
   meshYawOffset: 180
   critterMotion: 0
   prefab: {fileID: 4052357841445415748, guid: c579e03209125cd448c1c5647776187b, type: 3}
+  thumbnail: {fileID: 21300000, guid: 8435e6f90f536334fb5106f1b7f1c027, type: 3}

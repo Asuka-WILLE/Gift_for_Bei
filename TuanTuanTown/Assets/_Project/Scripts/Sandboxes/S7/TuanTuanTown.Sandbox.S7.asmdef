@@ -10,6 +10,7 @@
         "TuanTuanTown.TuanziAI",
         "TuanTuanTown.EconomyProd",
         "Unity.AI.Navigation",
-        "UnityEngine.UI"
+        "UnityEngine.UI",
+        "TuanTuanTown.UIAudioPolish"
     ]
 }

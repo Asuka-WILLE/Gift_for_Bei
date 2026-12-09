@@ -3,7 +3,8 @@
     "rootNamespace": "TuanTuanTown.UIAudioPolish",
     "references": [
         "TuanTuanTown.Core",
-        "TuanTuanTown.WorldLoop"
+        "TuanTuanTown.WorldLoop",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -15,6 +15,9 @@ namespace TuanTuanTown.GridBuilding
         public GameObject crossPrefab;
         public GameObject endPrefab;
 
+        [Header("UI")]
+        public Sprite thumbnail;
+
         public GameObject GetPrefab(RoadShape shape)
         {
             switch (shape)

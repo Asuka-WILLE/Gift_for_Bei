@@ -21,6 +21,7 @@ MonoBehaviour:
   navObstacleMargin: 0.34
   dropZoneLocalOffset: {x: 0, y: 0, z: -4.6}
   dropZoneRadius: 1.25
+  dropZoneRingMaxDiameter: 0
   meshYawOffset: 180
   levels:
   - level: 1
@@ -91,3 +92,4 @@ MonoBehaviour:
     - variant: 3
       variantDisplayName: "\u5357\u74DC\u6536\u83B7\u5E84\u56ED"
       prefab: {fileID: 4393057882275841685, guid: 8269b8c7f7b185742a6e0e68f9763137, type: 3}
+  thumbnail: {fileID: 21300000, guid: 903df8733d1cb1b44940edf530fc0b61, type: 3}

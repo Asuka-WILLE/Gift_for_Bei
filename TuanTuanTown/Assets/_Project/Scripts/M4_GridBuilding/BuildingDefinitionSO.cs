@@ -53,6 +53,9 @@ namespace TuanTuanTown.GridBuilding
         [Header("Lv1 -> Lv4 Progression (Each with A/B/C/D Variants)")]
         public BuildingLevelEntry[] levels = new BuildingLevelEntry[4];
 
+        [Header("UI")]
+        public Sprite thumbnail;
+
         public BuildingLevelEntry GetLevelEntry(int level)
         {
             if (levels == null || levels.Length == 0) return null;

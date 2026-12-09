@@ -92,3 +92,4 @@ MonoBehaviour:
     - variant: 3
       variantDisplayName: "\u9999\u828B\u85B0\u8863\u8349"
       prefab: {fileID: 4095560948223643421, guid: 9026ab85fb34846419245955c03fb75b, type: 3}
+  thumbnail: {fileID: 21300000, guid: 08dc17f94f16baf459e2e2ae57402dbe, type: 3}

@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 156d5edcd97375145bd28d1270cf6689, type: 3}
+  m_Name: CozyUiIconSet
+  m_EditorClassIdentifier: 
+  overrideFont: {fileID: 0}
+  wood: {fileID: 21300000, guid: 2945b9ed87786804592eec1505367ee4, type: 3}
+  wheat: {fileID: 21300000, guid: 7a63f110ad1371e4b8f2c0c00bcafed0, type: 3}
+  bread: {fileID: 21300000, guid: 2411cc8227477be4e89f1564d42bb32d, type: 3}
+  gold: {fileID: 21300000, guid: 97171fccc847f024e89cf2f88e0c4d18, type: 3}
+  stone: {fileID: 21300000, guid: da493e0d0bc4c57419204c74ceafe397, type: 3}
+  plank: {fileID: 21300000, guid: e698b10211b109c48920c34572aaec3b, type: 3}
+  brick: {fileID: 21300000, guid: 9c4403feb4afe37418056cf07e8a2f15, type: 3}
+  strawberry: {fileID: 21300000, guid: bdcb0520047e4704dbf3311ffb26103d, type: 3}
+  milk: {fileID: 21300000, guid: a55ac8f86aa06db4bb2daff5567906f3, type: 3}
+  milkTea: {fileID: 21300000, guid: 2175586ad20cb504b91cb338175cc932, type: 3}
+  warmMeal: {fileID: 21300000, guid: b6ba59d8339e2b04e9ff413f7a08652e, type: 3}
+  craftGoods: {fileID: 21300000, guid: 9d88a016e1ad7fe45bc3630801e1ac0f, type: 3}
+  blindBox: {fileID: 21300000, guid: 0fdf1b764a996d84ba10701f523ce6c2, type: 3}
+  happyHeart: {fileID: 21300000, guid: 4046f73f65abd8c47b8b357c48355474, type: 3}
+  star: {fileID: 21300000, guid: e174941bb60ae8f41ba3b1060d0f96a7, type: 3}
+  population: {fileID: 21300000, guid: 79a57c8895ff60646b2e5fc911bde41a, type: 3}
+  warehouse: {fileID: 21300000, guid: de12efaaf699a5d4780a9211e495266f, type: 3}
+  roster: {fileID: 21300000, guid: ec7dfa933eeed30418abebc48a088348, type: 3}
+  orders: {fileID: 21300000, guid: 56e412c5bc47a1d4c92c2a5acd8f9316, type: 3}
+  milestones: {fileID: 21300000, guid: 45c8bdcd0e782a64d8f69cc108294d5b, type: 3}
+  gear: {fileID: 21300000, guid: 646379c233f70d64382b8d99567353d9, type: 3}
+  close: {fileID: 21300000, guid: f1cecb5004e011845bb3a48b29bcde13, type: 3}
+  speed: {fileID: 21300000, guid: fe923d2522f92cc4eba68a477707f22c, type: 3}
+  lock: {fileID: 21300000, guid: 5cb0137dbf4c3d84b8dcd89086375844, type: 3}
+  buildTab: {fileID: 21300000, guid: d32902125c2e38c40a76898acde5fa65, type: 3}
+  roadTab: {fileID: 21300000, guid: 834cc0f17648ddd4999412cd6d0ccb36, type: 3}
+  decorTab: {fileID: 21300000, guid: d533a7ee49c5e0b4ca4b83906c146d60, type: 3}
+  groundTab: {fileID: 21300000, guid: 2c15cd37d6bbd8145a21c1bb67d00851, type: 3}
+  toolTab: {fileID: 21300000, guid: b7a91d8f84159424ca82fb8839f328c0, type: 3}
+  saveDisk: {fileID: 21300000, guid: 33352bc666940dc46a474f3de8fdb30e, type: 3}

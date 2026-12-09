@@ -177,7 +177,7 @@ namespace TuanTuanTown.Editor
                 ("M5_TuanziAI", "TuanTuanTown.TuanziAI", new[] { core, visual }),
                 ("M6_EconomyProd", "TuanTuanTown.EconomyProd", new[] { core }),
                 ("Sandboxes/S7", "TuanTuanTown.Sandbox.S7", new[] { core, "TuanTuanTown.Camera", visual, "TuanTuanTown.GrabPhysics",
-                    "TuanTuanTown.GridBuilding", "TuanTuanTown.TuanziAI", "TuanTuanTown.EconomyProd", "Unity.AI.Navigation", "UnityEngine.UI" })
+                    "TuanTuanTown.GridBuilding", "TuanTuanTown.TuanziAI", "TuanTuanTown.EconomyProd", "Unity.AI.Navigation", "UnityEngine.UI", "TuanTuanTown.UIAudioPolish" })
             };
             foreach (var item in expected)
             {

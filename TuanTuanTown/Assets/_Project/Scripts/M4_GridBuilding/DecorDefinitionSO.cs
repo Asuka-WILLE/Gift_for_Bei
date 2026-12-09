@@ -19,5 +19,8 @@ namespace TuanTuanTown.GridBuilding
         public float meshYawOffset = 0f;
         public CritterMotionStyle critterMotion = CritterMotionStyle.None;
         public GameObject prefab;
+
+        [Header("UI")]
+        public Sprite thumbnail;
     }
 }
