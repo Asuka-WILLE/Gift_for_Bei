@@ -48,13 +48,18 @@ namespace TuanTuanTown.TuanziAI
         [SerializeField] private Renderer ringRenderer;
         [SerializeField] private Color idleColor = new Color(0.32f, 0.90f, 0.72f, 0.85f);
         [SerializeField] private Color highlightColor = new Color(1.00f, 0.88f, 0.28f, 0.96f);
+        [SerializeField] private float visibilityFadeSpeed = 6.5f;
 
         private ITownBuilding _building;
         private MaterialPropertyBlock _mpb;
         private Vector3 _baseRingScale = Vector3.one;
         private bool _isHovered;
+        private bool _isAnyTuanziGrabbed;
+        private bool _isBuildingSelected;
         private float _highlightBlend;
+        private float _visibilityBlend;
         private float _acceptFlashTimer;
+        private bool _eventsBound;
         private readonly List<SlotOccupant> _slots = new List<SlotOccupant>(8);
 
         public ITownBuilding Building
@@ -92,47 +97,86 @@ namespace TuanTuanTown.TuanziAI
             RestoreBuildingReference();
             _baseRingScale = ComputeBaseRingScale();
             GrabDropZoneRegistry.Register(this);
-            if (ringRenderer != null)
-            {
-                ringRenderer.enabled = TownBuildingRegistry.IsAlive(Building) && !Building.IsHiddenForRelocation;
-            }
-            ApplyVisuals(_highlightBlend);
+            BindEvents();
+
+            _isAnyTuanziGrabbed = false;
+            _isBuildingSelected = false;
+            _visibilityBlend = ComputeShouldBeVisible() ? 1f : 0f;
+            ApplyVisuals(_highlightBlend, _visibilityBlend);
         }
 
         private void OnDisable()
         {
+            UnbindEvents();
             GrabDropZoneRegistry.Unregister(this);
-            if (ringRenderer != null)
-            {
-                ringRenderer.enabled = false;
-            }
+
+            _isAnyTuanziGrabbed = false;
+            _isHovered = false;
+            _isBuildingSelected = false;
+            _acceptFlashTimer = 0f;
+            _highlightBlend = 0f;
+            _visibilityBlend = 0f;
+            if (ringRenderer != null) ringRenderer.enabled = false;
         }
 
         private void OnDestroy()
         {
+            UnbindEvents();
             GrabDropZoneRegistry.Unregister(this);
+        }
+
+        public void BindEvents()
+        {
+            if (_eventsBound) return;
+            _eventsBound = true;
+            EventBus.Subscribe<TuanziGrabStateChangedEvent>(OnGrabStateChanged);
+            EventBus.Subscribe<BuildingSelectedEvent>(OnBuildingSelected);
+        }
+
+        public void UnbindEvents()
+        {
+            if (!_eventsBound) return;
+            _eventsBound = false;
+            EventBus.Unsubscribe<TuanziGrabStateChangedEvent>(OnGrabStateChanged);
+            EventBus.Unsubscribe<BuildingSelectedEvent>(OnBuildingSelected);
         }
 
         private void Update()
         {
             if (!Application.isPlaying) return;
 
-            bool shouldShow = IsBuildingAlive() && !Building.IsHiddenForRelocation;
-            if (ringRenderer != null && ringRenderer.enabled != shouldShow)
-            {
-                ringRenderer.enabled = shouldShow;
-            }
+            float dt = Time.unscaledDeltaTime;
 
             if (_acceptFlashTimer > 0f)
             {
-                _acceptFlashTimer = Mathf.Max(0f, _acceptFlashTimer - Time.deltaTime);
+                _acceptFlashTimer = Mathf.Max(0f, _acceptFlashTimer - dt);
             }
 
+            float targetVisibility = ComputeShouldBeVisible() ? 1f : 0f;
             float targetHighlight = (_isHovered || _acceptFlashTimer > 0f) ? 1f : 0f;
-            if (!Mathf.Approximately(_highlightBlend, targetHighlight) || _acceptFlashTimer > 0f)
+            bool changed = false;
+
+            if (!Mathf.Approximately(_visibilityBlend, targetVisibility))
             {
-                _highlightBlend = Mathf.MoveTowards(_highlightBlend, targetHighlight, Time.deltaTime * 7f);
-                ApplyVisuals(_highlightBlend);
+                _visibilityBlend = Mathf.MoveTowards(_visibilityBlend, targetVisibility, dt * Mathf.Max(1f, visibilityFadeSpeed));
+                changed = true;
+            }
+
+            if (!Mathf.Approximately(_highlightBlend, targetHighlight))
+            {
+                _highlightBlend = Mathf.MoveTowards(_highlightBlend, targetHighlight, dt * 7f);
+                changed = true;
+            }
+
+            if (changed || _acceptFlashTimer > 0f)
+            {
+                ApplyVisuals(_highlightBlend, _visibilityBlend);
+            }
+
+            if (ringRenderer != null)
+            {
+                bool shouldEnable = IsBuildingAlive() && !Building.IsHiddenForRelocation && _visibilityBlend > 0.005f;
+                if (ringRenderer.enabled != shouldEnable) ringRenderer.enabled = shouldEnable;
             }
         }
 
@@ -148,6 +192,7 @@ namespace TuanTuanTown.TuanziAI
 
             EnsureRingVisual(ringMaterial);
             GrabDropZoneRegistry.Register(this);
+            if (isActiveAndEnabled) BindEvents();
             SyncFromBuilding();
         }
 
@@ -155,8 +200,10 @@ namespace TuanTuanTown.TuanziAI
         public void SyncFromBuilding()
         {
             RestoreBuildingReference();
+            if (isActiveAndEnabled) BindEvents();
             if (!TownBuildingRegistry.IsAlive(Building))
             {
+                _visibilityBlend = 0f;
                 if (ringRenderer != null) ringRenderer.enabled = false;
                 return;
             }
@@ -178,12 +225,12 @@ namespace TuanTuanTown.TuanziAI
             idleColor = ResolveZoneColor(Building);
             _baseRingScale = ComputeBaseRingScale();
 
-            if (ringRenderer != null)
+            if (!Application.isPlaying)
             {
-                ringRenderer.enabled = isActiveAndEnabled && !Building.IsHiddenForRelocation;
+                _visibilityBlend = ComputeShouldBeVisible() ? 1f : 0f;
             }
 
-            ApplyVisuals(_highlightBlend);
+            ApplyVisuals(_highlightBlend, _visibilityBlend);
         }
 
         /// <summary>Returns true if this drop zone is active and its owning building is alive and operational.</summary>
@@ -201,7 +248,8 @@ namespace TuanTuanTown.TuanziAI
             if (!Application.isPlaying)
             {
                 _highlightBlend = highlighted ? 1f : 0f;
-                ApplyVisuals(_highlightBlend);
+                _visibilityBlend = ComputeShouldBeVisible() ? 1f : 0f;
+                ApplyVisuals(_highlightBlend, _visibilityBlend);
             }
         }
 
@@ -211,9 +259,51 @@ namespace TuanTuanTown.TuanziAI
 
             _acceptFlashTimer = 0.85f;
             _highlightBlend = 1f;
-            ApplyVisuals(1f);
+            _visibilityBlend = 1f;
+            ApplyVisuals(1f, 1f);
 
             EventBus.Publish(new TuanziDroppedInZoneEvent(grabbable, this));
+
+            if (!Application.isPlaying)
+            {
+                _acceptFlashTimer = 0f;
+                _highlightBlend = _isHovered ? 1f : 0f;
+                _visibilityBlend = ComputeShouldBeVisible() ? 1f : 0f;
+                ApplyVisuals(_highlightBlend, _visibilityBlend);
+            }
+        }
+
+        private void OnGrabStateChanged(TuanziGrabStateChangedEvent evt)
+        {
+            bool changed = _isAnyTuanziGrabbed != evt.IsGrabbing;
+            _isAnyTuanziGrabbed = evt.IsGrabbing;
+            if (!Application.isPlaying && changed)
+            {
+                _visibilityBlend = ComputeShouldBeVisible() ? 1f : 0f;
+                ApplyVisuals(_highlightBlend, _visibilityBlend);
+            }
+        }
+
+        private void OnBuildingSelected(BuildingSelectedEvent evt)
+        {
+            bool selected = IsBuildingAlive() &&
+                ((evt.Building != null &&
+                  (ReferenceEquals(evt.Building, Building) || evt.Building.InstanceId == BuildingInstanceId)) ||
+                 (evt.BuildingObject != null && Building.GameObject != null && evt.BuildingObject == Building.GameObject));
+
+            _isBuildingSelected = selected;
+            if (!Application.isPlaying)
+            {
+                _visibilityBlend = ComputeShouldBeVisible() ? 1f : 0f;
+                ApplyVisuals(_highlightBlend, _visibilityBlend);
+            }
+        }
+
+        public bool ComputeShouldBeVisible()
+        {
+            return IsBuildingAlive() &&
+                   !Building.IsHiddenForRelocation &&
+                   (_isAnyTuanziGrabbed || _isHovered || _isBuildingSelected || _acceptFlashTimer > 0f);
         }
 
         /// <summary>
@@ -432,14 +522,24 @@ namespace TuanTuanTown.TuanziAI
             }
         }
 
-        private void ApplyVisuals(float highlight)
+        private void ApplyVisuals(float highlight, float visibility)
         {
             if (ringRenderer == null) return;
 
+            bool shouldEnable = IsBuildingAlive() && !Building.IsHiddenForRelocation && visibility > 0.005f;
+            ringRenderer.enabled = shouldEnable;
+            if (!shouldEnable) return;
+
             _mpb ??= new MaterialPropertyBlock();
             ringRenderer.GetPropertyBlock(_mpb);
-            _mpb.SetColor(BaseColorId, idleColor);
-            _mpb.SetColor(HighlightColorId, highlightColor);
+
+            Color visibleIdle = idleColor;
+            visibleIdle.a *= Mathf.Clamp01(visibility);
+            Color visibleHighlight = highlightColor;
+            visibleHighlight.a *= Mathf.Clamp01(visibility);
+
+            _mpb.SetColor(BaseColorId, visibleIdle);
+            _mpb.SetColor(HighlightColorId, visibleHighlight);
             _mpb.SetFloat(HighlightAmountId, highlight);
             ringRenderer.SetPropertyBlock(_mpb);
 

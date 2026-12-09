@@ -59,7 +59,7 @@ namespace TuanTuanTown.Editor
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var catalog = Asset<GridBuildingCatalogSO>(GridCatalogPath);
-            SetupLighting();
+            var sun = SetupLighting();
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Meadow 124 × 100";
             ground.transform.localScale = new Vector3(12.4f, 1f, 10f);
@@ -90,6 +90,20 @@ namespace TuanTuanTown.Editor
             grid.SetBuildGridVisible(false);
             BakeNavigation(grid, path);
 
+            // Phase 2 (Step 2B): SSAO + cozy post-processing + 124x100 floating island & perimeter nature.
+            // Runs AFTER BakeNavigation on purpose: the island base / perimeter props carry no Collider and
+            // a NavMeshModifier(ignoreFromBuild = true), so they can never obstruct the baked NavMesh.
+            CozyDioramaLightingSetup.ApplyToScene(
+                sun,
+                camera,
+                planeWidthMeters: 124f,
+                planeDepthMeters: 100f,
+                playableHalfWidthMeters: 56f,
+                playableHalfDepthMeters: 44f,
+                fogStart: 52f,
+                fogEnd: 145f,
+                placePerimeterNature: true);
+
             var workforce = new GameObject("Workforce").AddComponent<TownWorkforceCoordinator>();
             workforce.Configure(Asset<TuanziProfessionCatalogSO>(ProfessionCatalogPath), Asset<TuanziNeedsConfigSO>(S5SandboxSetup.NeedsConfigPath),
                 Asset<Material>(S2SandboxSetup.DropZoneMatPath));
@@ -115,7 +129,7 @@ namespace TuanTuanTown.Editor
             Debug.Log($"[S7Setup] {path}: {grid.BuildingCount} buildings, {grid.RoadCount} roads, {grid.DecorCount} decorations, {residents.childCount} residents, NavMesh 124 × 8 × 100.");
         }
 
-        private static void SetupLighting()
+        private static Light SetupLighting()
         {
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.85f, 0.93f, 1f);
@@ -133,6 +147,7 @@ namespace TuanTuanTown.Editor
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.68f;
             sun.transform.rotation = Quaternion.Euler(47f, -36f, 0f);
+            return sun;
         }
 
         private static void PopulateStarter(GridBuildingController grid, bool isolated)

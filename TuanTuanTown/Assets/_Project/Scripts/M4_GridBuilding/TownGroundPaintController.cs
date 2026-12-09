@@ -304,7 +304,7 @@ namespace TuanTuanTown.GridBuilding
             if (!Mathf.Approximately(_gridAlpha, _gridAlphaTarget))
             {
                 float duration = Mathf.Max(0.01f, gridFadeDuration);
-                _gridAlpha = Mathf.MoveTowards(_gridAlpha, _gridAlphaTarget, Time.deltaTime / duration);
+                _gridAlpha = Mathf.MoveTowards(_gridAlpha, _gridAlphaTarget, Time.unscaledDeltaTime / duration);
                 _gridPropsDirty = true;
             }
 

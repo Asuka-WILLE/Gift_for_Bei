@@ -80,7 +80,7 @@ namespace TuanTuanTown.Editor
             if (econConfig == null) econConfig = AssetDatabase.LoadAssetAtPath<EconomyConfigSO>(EconomyConfigPath);
             var groundMat = AssetDatabase.LoadAssetAtPath<Material>(S4AssetImporter.MeadowS4MatPath);
 
-            SetupStudioLighting(out _);
+            SetupStudioLighting(out Light sun);
 
             var groundGo = GameObject.CreatePrimitive(PrimitiveType.Plane);
             groundGo.name = "MeadowGround_TestS6";
@@ -121,6 +121,19 @@ namespace TuanTuanTown.Editor
             sandbox.EnsureSetup();
             sandbox.SpawnDefaultFiveBuildings();
             AddVisualPedestalsToMocks(sandbox);
+
+            // Phase 2 (Step 2B): full 45x45 floating island base + warm sun / SSAO / post-processing.
+            // Outer band is too thin for perimeter nature, and the (0,14,-18) pedestal showcase camera must stay clear.
+            CozyDioramaLightingSetup.ApplyToScene(
+                sun,
+                cam,
+                planeWidthMeters: 45f,
+                planeDepthMeters: 45f,
+                playableHalfWidthMeters: 22.5f,
+                playableHalfDepthMeters: 22.5f,
+                fogStart: 58f,
+                fogEnd: 145f,
+                placePerimeterNature: false);
 
             EditorSceneManager.SaveScene(scene, S6TestScenePath);
             RegisterSceneInBuildSettings(S6TestScenePath);
@@ -373,6 +386,18 @@ namespace TuanTuanTown.Editor
                 tProp.GetArrayElementAtIndex(i).objectReferenceValue = createdTuanzis[i];
             }
             mvpSo.ApplyModifiedPropertiesWithoutUndo();
+
+            // Phase 2 (Step 2B): URP SSAO + cozy post-processing + floating diorama island & perimeter nature
+            CozyDioramaLightingSetup.ApplyToScene(
+                sun,
+                cam,
+                planeWidthMeters: 68f,
+                planeDepthMeters: 68f,
+                playableHalfWidthMeters: 28f,
+                playableHalfDepthMeters: 28f,
+                fogStart: 38f,
+                fogEnd: 105f,
+                placePerimeterNature: true);
 
             EditorSceneManager.SaveScene(scene, TownMvpScenePath);
             RegisterSceneInBuildSettings(TownMvpScenePath);

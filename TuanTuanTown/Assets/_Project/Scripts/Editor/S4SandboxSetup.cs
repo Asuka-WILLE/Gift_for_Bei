@@ -270,6 +270,18 @@ namespace TuanTuanTown.Editor
             }
             sbSo.ApplyModifiedPropertiesWithoutUndo();
 
+            // Phase 2 (Step 2B): URP SSAO + cozy post-processing + floating diorama island & perimeter nature
+            CozyDioramaLightingSetup.ApplyToScene(
+                sun,
+                cam,
+                planeWidthMeters: 68f,
+                planeDepthMeters: 68f,
+                playableHalfWidthMeters: 28f,
+                playableHalfDepthMeters: 28f,
+                fogStart: 38f,
+                fogEnd: 105f,
+                placePerimeterNature: true);
+
             EditorSceneManager.SaveScene(scene, S4ScenePath);
 
             // Register Test_S4_GridBuilding in EditorBuildSettings while preserving S1 & S2

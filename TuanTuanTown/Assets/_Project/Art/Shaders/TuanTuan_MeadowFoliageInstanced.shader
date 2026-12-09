@@ -44,6 +44,7 @@ Shader "TuanTuanTown/MeadowFoliageInstanced"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _SHADOWS_SOFT
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
 
@@ -194,6 +195,10 @@ Shader "TuanTuanTown/MeadowFoliageInstanced"
                 half3 litBase = col * sunTint;
                 half shadowTerm = lerp(1.0h, mainLight.shadowAttenuation, _ShadowStrength);
                 half3 litCol = lerp(litBase * _ShadowColor.rgb, litBase, shadowTerm) * _GlobalTint.rgb;
+
+                // Soft SSAO settle only (no DepthNormals pass here on purpose: avoids high-frequency turf noise).
+                AmbientOcclusionFactor aoFactor = GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(input.positionCS));
+                litCol *= lerp(1.0h, aoFactor.indirectAmbientOcclusion, 0.45h);
 
                 litCol = MixFog(litCol, input.fogFactor);
                 return half4(litCol, 1.0h);

@@ -94,6 +94,19 @@ namespace TuanTuanTown.Core
         }
     }
 
+    /// <summary>Published by M3_GrabPhysics when the player begins or ends dragging a Tuanzi.</summary>
+    public readonly struct TuanziGrabStateChangedEvent
+    {
+        public readonly GameObject TuanziObject;
+        public readonly bool IsGrabbing;
+
+        public TuanziGrabStateChangedEvent(GameObject tuanziObject, bool isGrabbing)
+        {
+            TuanziObject = tuanziObject;
+            IsGrabbing = isGrabbing;
+        }
+    }
+
     // -------------------------------------------------------------------
     // S4: M4_GridBuilding Decoupled Lifecycle Events
     // -------------------------------------------------------------------

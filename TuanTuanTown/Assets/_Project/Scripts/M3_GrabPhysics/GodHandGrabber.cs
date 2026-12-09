@@ -47,6 +47,7 @@ namespace TuanTuanTown.GrabPhysics
         private Vector3 _predictedLandingPos;
         private Vector3 _currentThrowVelocity;
         private MaterialPropertyBlock _ringMpb;
+        private bool _publishedGrabbingState;
 
         public bool IsGrabbing => _grabbedTarget != null;
         public TuanziGrabbable GrabbedTarget => _grabbedTarget;
@@ -224,6 +225,12 @@ namespace TuanTuanTown.GrabPhysics
             _grabbedTarget.BeginGrab(initialAnchor);
             UpdateAimPreview(_grabbedTarget.transform.position, Vector3.zero);
             SetAimVisualsVisible(true);
+
+            if (!_publishedGrabbingState)
+            {
+                _publishedGrabbingState = true;
+                EventBus.Publish(new TuanziGrabStateChangedEvent(target.gameObject, true));
+            }
         }
 
         public void UpdateGrabProgrammatic(Vector3 anchorWorld, float sampleTime)
@@ -260,11 +267,18 @@ namespace TuanTuanTown.GrabPhysics
                 launchVel = new Vector3(toZone.x / flightTime, vy, toZone.z / flightTime);
             }
 
+            GameObject releasedObj = _grabbedTarget.gameObject;
             _grabbedTarget.ReleaseAndThrow(launchVel);
             _grabbedTarget = null;
             _samples.Clear();
             ClearHoverZone();
             SetAimVisualsVisible(false);
+
+            if (_publishedGrabbingState)
+            {
+                _publishedGrabbingState = false;
+                EventBus.Publish(new TuanziGrabStateChangedEvent(releasedObj, false));
+            }
         }
 
         public void ShowPreviewForVelocity(Vector3 startPos, Vector3 launchVelocity, GameObject grabbableObj)

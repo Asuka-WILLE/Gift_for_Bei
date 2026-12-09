@@ -46,6 +46,7 @@ Shader "TuanTuanTown/SoftToonLit"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _SHADOWS_SOFT
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
 
@@ -137,7 +138,15 @@ Shader "TuanTuanTown/SoftToonLit"
 
                 // Keep ambient clean & soft without blowing out pure white into flat #FFFFFF
                 half3 lightTint = lerp(half3(1.0h, 1.0h, 1.0h), saturate(mainLight.color), 0.35h);
-                half3 diffuse = albedo * shadeRamp * lightTint + albedo * (_AmbientLift * 0.15h * hemi);
+
+                // SSAO (DepthNormals source): only softly settles creases / contact seams.
+                // Spec, rim and the soft shoulder curve stay untouched so blind-box mochi & walls remain creamy.
+                float2 screenUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                AmbientOcclusionFactor aoFactor = GetScreenSpaceAmbientOcclusion(screenUV);
+                half aoDirect = lerp(aoFactor.indirectAmbientOcclusion, aoFactor.directAmbientOcclusion, lightTerm);
+
+                half3 diffuse = albedo * shadeRamp * lightTint * lerp(1.0h, aoDirect, 0.72h)
+                              + albedo * (_AmbientLift * 0.15h * hemi) * aoFactor.indirectAmbientOcclusion;
 
                 // Subtle blind-box PVC specular sheen
                 float3 H = normalize(L + V);
@@ -266,6 +275,64 @@ Shader "TuanTuanTown/SoftToonLit"
             half4 DepthOnlyFragment(Varyings input) : SV_Target
             {
                 return 0;
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+
+            ZWrite On
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma vertex DepthNormalsVertex
+            #pragma fragment DepthNormalsFragment
+            #pragma multi_compile_instancing
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 normalWS   : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings DepthNormalsVertex(Attributes input)
+            {
+                Varyings output;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+
+                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                output.normalWS = NormalizeNormalPerVertex(GetVertexNormalInputs(input.normalOS).normalWS);
+                return output;
+            }
+
+            half4 DepthNormalsFragment(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+
+                #if defined(_GBUFFER_NORMALS_OCT)
+                    float3 normalWS = normalize(input.normalWS);
+                    float2 octNormalWS = PackNormalOctQuadEncode(normalWS);
+                    float2 remappedOctNormalWS = saturate(octNormalWS * 0.5 + 0.5);
+                    half3 packedNormalWS = PackFloat2To888(remappedOctNormalWS);
+                    return half4(packedNormalWS, 0.0);
+                #else
+                    return half4(NormalizeNormalPerPixel(input.normalWS), 0.0);
+                #endif
             }
             ENDHLSL
         }
