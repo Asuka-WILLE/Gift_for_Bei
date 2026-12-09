@@ -22,6 +22,7 @@ namespace TuanTuanTown.GridBuilding
         [SerializeField] private TownNavMeshManager navMeshManager;
         [SerializeField] private PlacementPreviewController previewController;
         [SerializeField] private TownGroundPaintController groundPaintController;
+        [SerializeField] private MeadowFoliageScatter meadowFoliage;
 
         [Header("Scene Containers")]
         [SerializeField] private Transform buildingsContainer;
@@ -55,6 +56,7 @@ namespace TuanTuanTown.GridBuilding
         private Vector2Int _lastPaintedGroundCell = new Vector2Int(int.MinValue, int.MinValue);
         private Vector3 _rightDownPos;
         private bool _rightMouseTracking;
+        private bool _gridVisibilitySynced;
 
         public Func<Vector2, bool> PointerOverUIChecker { get; set; }
         public bool InputEnabled { get; set; } = true;
@@ -76,6 +78,7 @@ namespace TuanTuanTown.GridBuilding
         public TownNavMeshManager NavMeshManager => navMeshManager;
         public PlacementPreviewController PreviewController => previewController;
         public TownGroundPaintController GroundPaintController => groundPaintController;
+        public MeadowFoliageScatter MeadowFoliage => meadowFoliage;
         public BuildToolMode CurrentMode => _mode;
         public int PreviewRotationSteps => _previewRotationSteps;
         public PlacedBuildingInstance SelectedBuilding => _selectedBuilding;
@@ -158,6 +161,20 @@ namespace TuanTuanTown.GridBuilding
             }
             if (catalog != null) catalog.EnsureDefaultGroundMaterials();
             groundPaintController.Initialize(null, catalog != null ? catalog.config : null);
+
+            if (meadowFoliage == null)
+            {
+                meadowFoliage = GetComponentInChildren<MeadowFoliageScatter>();
+                if (meadowFoliage == null) meadowFoliage = gameObject.AddComponent<MeadowFoliageScatter>();
+            }
+            meadowFoliage.Initialize(this);
+
+            // Initial build-grid state follows the active tool (None = default view = hidden).
+            if (!_gridVisibilitySynced)
+            {
+                _gridVisibilitySynced = true;
+                SyncBuildGridVisibility();
+            }
             if (createdGrid && UsesZones)
             {
                 SyncZoneBoundaries();
@@ -386,7 +403,35 @@ namespace TuanTuanTown.GridBuilding
 
         private void PublishModeChanged()
         {
+            SyncBuildGridVisibility();
             EventBus.Publish(new BuildModeChangedEvent(_mode != BuildToolMode.None, _mode.ToString()));
+        }
+
+        private static bool IsEditingMode(BuildToolMode mode)
+        {
+            switch (mode)
+            {
+                case BuildToolMode.PlaceBuilding:
+                case BuildToolMode.PlaceRoad:
+                case BuildToolMode.EraseRoad:
+                case BuildToolMode.PlaceDecor:
+                case BuildToolMode.PaintGround:
+                case BuildToolMode.Relocate:
+                case BuildToolMode.Demolish:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// The radial build grid only appears while an editing tool is active.
+        /// Explicit external calls to SetBuildGridVisible() are never overridden here.
+        /// </summary>
+        private void SyncBuildGridVisibility()
+        {
+            if (groundPaintController == null) return;
+            groundPaintController.SetGridVisible(IsEditingMode(_mode));
         }
 
         // -------------------------------------------------------------------
@@ -714,6 +759,7 @@ namespace TuanTuanTown.GridBuilding
             _decorations.Clear();
             _grid.ClearAll();
 
+            if (meadowFoliage != null) meadowFoliage.MarkDirty();
             if (rebuildNavMesh) navMeshManager.RequestIncrementalUpdate();
         }
 
@@ -779,6 +825,8 @@ namespace TuanTuanTown.GridBuilding
                 }
             }
             groundPaintController.FillRect(origin, size, (byte)Mathf.Clamp(entry.shaderIndex, 0, 255));
+            // FillRect does not publish an event: refresh the instanced foliage directly.
+            if (meadowFoliage != null) meadowFoliage.MarkDirty();
             return true;
         }
 
@@ -889,6 +937,12 @@ namespace TuanTuanTown.GridBuilding
             HandleShortRightClickCancel();
 
             bool overUi = IsPointerOverUi();
+            if (!overUi && IsEditingMode(_mode) && TryGetMouseGroundPoint(out Vector3 cursorGroundPoint))
+            {
+                // Radial build-grid halo follows the mouse (keeps the last valid point when over UI).
+                groundPaintController?.SetCursorWorldPos(cursorGroundPoint);
+            }
+
             if (overUi)
             {
                 if (previewController != null) previewController.Hide();
@@ -1367,6 +1421,7 @@ namespace TuanTuanTown.GridBuilding
                 TryPlaceDecor(d.id, new Vector2Int(d.sx, d.sz), d.rot, out _, out _);
 
             navMeshManager.ForceRebuildImmediate();
+            if (meadowFoliage != null) meadowFoliage.MarkDirty();
             if (UsesZones && isActiveAndEnabled) PublishZoneBounds();
         }
 

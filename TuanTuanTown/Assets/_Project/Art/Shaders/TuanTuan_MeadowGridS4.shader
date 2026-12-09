@@ -2,20 +2,22 @@ Shader "TuanTuanTown/MeadowGridS4"
 {
     Properties
     {
-        _GrassColorA ("Grass Light Pastel", Color) = (0.67, 0.88, 0.59, 1)
-        _GrassColorB ("Grass Soft Meadow", Color) = (0.60, 0.83, 0.53, 1)
+        _GrassColorA ("Grass Sunlit Warm Yellow-Green", Color) = (0.62, 0.80, 0.38, 1)
+        _GrassColorB ("Grass Shaded Soft Green", Color) = (0.44, 0.67, 0.34, 1)
         _OuterMeadowTint ("Outer Skirt Tint", Color) = (0.50, 0.74, 0.46, 1)
         _PrimaryGridColor ("2m Primary Grid Color", Color) = (0.98, 1.0, 0.96, 1)
-        _PrimaryGridOpacity ("2m Primary Grid Opacity", Range(0.0, 0.8)) = 0.24
+        _PrimaryGridOpacity ("2m Primary Grid Opacity", Range(0.0, 0.8)) = 0.22
         _SubGridColor ("1m Sub-Grid Color", Color) = (0.94, 0.99, 0.92, 1)
         _SubGridOpacity ("1m Sub-Grid Opacity", Range(0.0, 0.6)) = 0.08
-        _GridVisible ("Show Build Grid", Range(0.0, 1.0)) = 1.0
+        _GridVisible ("Show Build Grid", Range(0.0, 1.0)) = 0.0
+        _CursorWorldPos ("Build Cursor World XZ", Vector) = (0, 0, 0, 0)
+        _GridFadeRadius ("Build Grid Fade Radius", Float) = 8.5
         _BorderColor ("Playable Border Color", Color) = (1.0, 0.94, 0.62, 1)
         _PlayableHalfExtent ("1-Star Half Extent (28m)", Float) = 28.0
         _PlayableBoundsMinMax ("Playable Bounds Min XZ, Max XZ", Vector) = (-28, -28, 28, 28)
         _UseBoundsRect ("Use Playable Bounds Rectangle", Float) = 0.0
-        _ShadowColor ("Cast Shadow Tint", Color) = (0.44, 0.60, 0.52, 1)
-        _ShadowStrength ("Shadow Strength", Range(0.0, 1.0)) = 0.40
+        _ShadowColor ("Cast Shadow Tint", Color) = (0.36, 0.52, 0.46, 1)
+        _ShadowStrength ("Shadow Strength", Range(0.0, 1.0)) = 0.60
         _GlobalTint ("Day Night Global Tint", Color) = (1, 1, 1, 1)
 
         [NoScaleOffset] _GroundMap ("Ground Material Index Map (R = ID/255)", 2D) = "black" {}
@@ -62,6 +64,8 @@ Shader "TuanTuanTown/MeadowGridS4"
             half4 _SubGridColor;
             half _SubGridOpacity;
             half _GridVisible;
+            float4 _CursorWorldPos;
+            float _GridFadeRadius;
             half4 _BorderColor;
             float _PlayableHalfExtent;
             float4 _PlayableBoundsMinMax;
@@ -143,18 +147,31 @@ Shader "TuanTuanTown/MeadowGridS4"
             }
 
             // Evaluates 12 distinct cozy healing diorama ground styles
+            // (no checkerboard anywhere: every biome is a continuous organic gradient)
             half3 EvalGroundSurface(int id, float2 wp)
             {
-                float2 pCell = floor(wp * 0.5);
-                float checker = fmod(abs(pCell.x + pCell.y), 2.0);
                 float nSlow = Fbm2(wp * 0.55);
                 float nMed  = Fbm2(wp * 1.95);
 
-                // 0: PastelMeadow - Classic healing pastel grass
+                // 0: PastelMeadow - Sunlit warm yellow-green <-> shaded soft green in large soft patches
                 if (id == 0)
                 {
-                    half3 col = lerp(_GrassColorA.rgb, _GrassColorB.rgb, checker * 0.45h);
-                    col = lerp(col, col * 1.04h, (half)(nMed * 0.55));
+                    float nBig   = Fbm2(wp * 0.12);
+                    float nBrush = Fbm2(wp * 0.75);
+                    float nFine  = ValueNoise(wp * 4.5);
+
+                    half3 col = lerp(_GrassColorB.rgb, _GrassColorA.rgb, (half)smoothstep(0.28, 0.72, nBig));
+                    // Mid-frequency painterly brush layering
+                    col = lerp(col, col * 1.07h, (half)(smoothstep(0.34, 0.78, nBrush) * 0.55));
+                    col = lerp(col, col * 0.94h, (half)((1.0 - smoothstep(0.30, 0.62, nBrush)) * 0.35));
+                    // High-frequency blade grain
+                    col *= 1.0h + (half)((nFine - 0.5) * 0.10);
+
+                    // Very sparse tiny wildflowers (density strictly 0.12 ~ 0.18)
+                    float dotM, seed;
+                    ScatterDot(wp, 1.15, 0.15, 0.085, dotM, seed);
+                    half3 flowerCol = seed < 0.56 ? half3(0.99, 0.98, 0.90) : half3(0.98, 0.86, 0.44);
+                    col = lerp(col, flowerCol, (half)dotM * 0.88h);
                     return col;
                 }
                 // 1: CloverWildflower - Lush emerald clover meadow with tiny wildflowers
@@ -171,7 +188,11 @@ Shader "TuanTuanTown/MeadowGridS4"
                 // 2: SakuraGrass - Spring mint-pastel lawn sprinkled with fallen sakura petals
                 if (id == 2)
                 {
-                    half3 col = lerp(half3(0.68, 0.87, 0.65), half3(0.76, 0.86, 0.74), checker * 0.25h + (half)nSlow * 0.45h);
+                    float nBig  = Fbm2(wp * 0.12 + 4.7);
+                    float nFine = ValueNoise(wp * 4.5);
+                    half3 col = lerp(half3(0.68, 0.87, 0.65), half3(0.76, 0.86, 0.74), (half)smoothstep(0.25, 0.75, nSlow * 0.55 + nBig * 0.45));
+                    col = lerp(col, col * 1.05h, (half)(smoothstep(0.38, 0.80, nMed) * 0.45));
+                    col *= 1.0h + (half)((nFine - 0.5) * 0.08);
                     float p1, s1, p2, s2;
                     ScatterDot(wp, 1.95, 0.64, 0.21, p1, s1);
                     ScatterDot(wp + 0.37, 2.75, 0.50, 0.17, p2, s2);
@@ -182,7 +203,11 @@ Shader "TuanTuanTown/MeadowGridS4"
                 // 3: AutumnGolden - Warm golden autumn meadow with maple leaf flecks
                 if (id == 3)
                 {
-                    half3 col = lerp(half3(0.90, 0.79, 0.47), half3(0.84, 0.70, 0.39), checker * 0.30h + (half)nSlow * 0.55h);
+                    float nBig  = Fbm2(wp * 0.12 + 9.1);
+                    float nFine = ValueNoise(wp * 4.5);
+                    half3 col = lerp(half3(0.90, 0.79, 0.47), half3(0.84, 0.70, 0.39), (half)smoothstep(0.25, 0.75, nSlow * 0.55 + nBig * 0.45));
+                    col = lerp(col, col * 1.05h, (half)(smoothstep(0.38, 0.80, nMed) * 0.45));
+                    col *= 1.0h + (half)((nFine - 0.5) * 0.08);
                     float leafM, seed;
                     ScatterDot(wp, 1.9, 0.50, 0.17, leafM, seed);
                     half3 leafCol = seed < 0.75 ? half3(0.90, 0.50, 0.28) : half3(0.82, 0.36, 0.24);
@@ -302,15 +327,14 @@ Shader "TuanTuanTown/MeadowGridS4"
                 }
 
                 float2 cellF = (wp - _GridOrigin.xy) * 0.5;
-                // Gentle organic wobble so painted terrain borders look soft & hand-crafted
-                float2 wobble = float2(
-                    sin(wp.y * 1.35 + wp.x * 0.60) * 0.085,
-                    cos(wp.x * 1.35 - wp.y * 0.60) * 0.085
-                );
-                float2 s = cellF + wobble - 0.5;
+                // Noise-warped organic borders: kills the rectangular "smeared brush" look
+                float2 warp = float2(Fbm2(wp * 0.65) - 0.5, Fbm2(wp * 0.65 + float2(19.3, 7.1)) - 0.5) * 0.48;
+                float2 s = cellF + warp - 0.5;
                 int2 baseCell = (int2)floor(s);
                 float2 f = frac(s);
-                float2 w = smoothstep(0.22, 0.78, f);
+                // Height-blend style sharpening with high-frequency breakup
+                float edgeNoise = (Fbm2(wp * 2.4) - 0.5) * 0.32;
+                float2 w = smoothstep(0.36, 0.64, f + edgeNoise);
 
                 int id00 = SampleGroundId(baseCell.x,     baseCell.y);
                 int id10 = SampleGroundId(baseCell.x + 1, baseCell.y);
@@ -357,16 +381,19 @@ Shader "TuanTuanTown/MeadowGridS4"
                     borderDistance = abs(signedDistance);
                 }
 
-                // Crisp 1.0m sub-grid & 2.0m primary grid lines inside playable 56x56m core
+                // Dynamic mouse-radial build grid: only visible around the cursor while editing
                 if (_GridVisible > 0.01h)
                 {
-                    float subMask = ComputeGridLineMask(wp, 1.0, 0.75) * insidePlayable * _GridVisible;
-                    float priMask = ComputeGridLineMask(wp, 2.0, 1.15) * insidePlayable * _GridVisible;
+                    float cursorDist = length(wp - _CursorWorldPos.xz);
+                    float radialFade = 1.0 - smoothstep(_GridFadeRadius * 0.45, _GridFadeRadius, cursorDist);
+                    float gridFade = radialFade * insidePlayable * saturate(_GridVisible);
+                    float subMask = ComputeGridLineMask(wp, 1.0, 0.75) * gridFade;
+                    float priMask = ComputeGridLineMask(wp, 2.0, 1.15) * gridFade;
                     baseGround = lerp(baseGround, _SubGridColor.rgb, subMask * _SubGridOpacity);
                     baseGround = lerp(baseGround, _PrimaryGridColor.rgb, priMask * _PrimaryGridOpacity);
                 }
 
-                // Harmonized outer non-buildable skirt + warm border frame at +-28m
+                // Harmonized outer non-buildable skirt (natural darker soft green + fog), no hard frame
                 half3 outerCol = lerp(baseGround * 0.87h, _OuterMeadowTint.rgb, 0.18h);
                 if (_UseBoundsRect > 0.5h)
                 {
@@ -374,13 +401,17 @@ Shader "TuanTuanTown/MeadowGridS4"
                     outerCol = lerp(_OuterMeadowTint.rgb * 0.57h, half3(0.47, 0.56, 0.48), mist * 0.6h);
                 }
                 baseGround = lerp(outerCol, baseGround, (half)insidePlayable);
+
+                // Buildable boundary hint: only a faint hint while in build mode (no solid yellow frame)
                 float borderBand = 1.0 - smoothstep(0.06, 0.22, borderDistance);
-                baseGround = lerp(baseGround, _BorderColor.rgb, (half)(borderBand * 0.65));
+                baseGround = lerp(baseGround, _BorderColor.rgb, (half)(borderBand * 0.28 * saturate(_GridVisible)));
 
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
+                half3 sunTint = lerp(half3(1.0h, 1.0h, 1.0h), saturate((half3)mainLight.color), 0.35h);
+                half3 litBase = baseGround * sunTint;
                 half shadowTerm = lerp(1.0h, mainLight.shadowAttenuation, _ShadowStrength);
-                half3 litCol = lerp(baseGround * _ShadowColor.rgb * 1.15h, baseGround, shadowTerm) * _GlobalTint.rgb;
+                half3 litCol = lerp(litBase * _ShadowColor.rgb, litBase, shadowTerm) * _GlobalTint.rgb;
 
                 litCol = MixFog(litCol, input.fogFactor);
                 return half4(litCol, 1.0h);

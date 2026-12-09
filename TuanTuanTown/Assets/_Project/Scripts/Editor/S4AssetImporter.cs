@@ -224,18 +224,20 @@ namespace TuanTuanTown.Editor
         {
             var sh = Shader.Find("TuanTuanTown/MeadowGridS4") ?? Shader.Find("TuanTuanTown/StylizedGround");
             var mat = LoadOrCreateMaterial(MeadowS4MatPath, sh);
-            mat.SetColor("_GrassColorA", new Color(0.67f, 0.88f, 0.59f, 1f));
-            mat.SetColor("_GrassColorB", new Color(0.60f, 0.83f, 0.53f, 1f));
+            mat.SetColor("_GrassColorA", new Color(0.62f, 0.80f, 0.38f, 1f));
+            mat.SetColor("_GrassColorB", new Color(0.44f, 0.67f, 0.34f, 1f));
             mat.SetColor("_OuterMeadowTint", new Color(0.50f, 0.74f, 0.46f, 1f));
             mat.SetColor("_PrimaryGridColor", new Color(0.98f, 1.0f, 0.96f, 1f));
-            mat.SetFloat("_PrimaryGridOpacity", 0.24f);
+            mat.SetFloat("_PrimaryGridOpacity", 0.22f);
             mat.SetColor("_SubGridColor", new Color(0.94f, 0.99f, 0.92f, 1f));
             mat.SetFloat("_SubGridOpacity", 0.08f);
             mat.SetColor("_BorderColor", new Color(1.0f, 0.94f, 0.58f, 1f));
             mat.SetFloat("_PlayableHalfExtent", 28.0f);
-            mat.SetFloat("_GridVisible", 1.0f);
-            mat.SetColor("_ShadowColor", new Color(0.44f, 0.60f, 0.52f, 1f));
-            mat.SetFloat("_ShadowStrength", 0.40f);
+            mat.SetFloat("_GridVisible", 0.0f);
+            mat.SetVector("_CursorWorldPos", Vector4.zero);
+            mat.SetFloat("_GridFadeRadius", 8.5f);
+            mat.SetColor("_ShadowColor", new Color(0.36f, 0.52f, 0.46f, 1f));
+            mat.SetFloat("_ShadowStrength", 0.60f);
             EditorUtility.SetDirty(mat);
             return mat;
         }

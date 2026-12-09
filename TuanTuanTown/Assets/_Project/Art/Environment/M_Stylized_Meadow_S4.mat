@@ -29,20 +29,24 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _GridVisible: 1
+    - _GridFadeRadius: 8.5
+    - _GridVisible: 0
     - _PlayableHalfExtent: 28
-    - _PrimaryGridOpacity: 0.24
-    - _ShadowStrength: 0.4
+    - _PrimaryGridOpacity: 0.22
+    - _ShadowStrength: 0.6
     - _SubGridOpacity: 0.08
+    - _UseBoundsRect: 0
     - _UseGroundMap: 0
     m_Colors:
     - _BorderColor: {r: 1, g: 0.94, b: 0.58, a: 1}
+    - _CursorWorldPos: {r: 0, g: 0, b: 0, a: 0}
     - _GlobalTint: {r: 1, g: 1, b: 1, a: 1}
-    - _GrassColorA: {r: 0.67, g: 0.88, b: 0.59, a: 1}
-    - _GrassColorB: {r: 0.6, g: 0.83, b: 0.53, a: 1}
+    - _GrassColorA: {r: 0.62, g: 0.8, b: 0.38, a: 1}
+    - _GrassColorB: {r: 0.44, g: 0.67, b: 0.34, a: 1}
     - _GridOrigin: {r: -28, g: -28, b: 28, a: 28}
     - _OuterMeadowTint: {r: 0.5, g: 0.74, b: 0.46, a: 1}
+    - _PlayableBoundsMinMax: {r: -28, g: -28, b: 28, a: 28}
     - _PrimaryGridColor: {r: 0.98, g: 1, b: 0.96, a: 1}
-    - _ShadowColor: {r: 0.44, g: 0.6, b: 0.52, a: 1}
+    - _ShadowColor: {r: 0.36, g: 0.52, b: 0.46, a: 1}
     - _SubGridColor: {r: 0.94, g: 0.99, b: 0.92, a: 1}
   m_BuildTextureStacks: []

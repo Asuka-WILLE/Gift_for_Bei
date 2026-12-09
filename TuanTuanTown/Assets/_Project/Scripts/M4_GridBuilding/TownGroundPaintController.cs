@@ -16,6 +16,8 @@ namespace TuanTuanTown.GridBuilding
         private static readonly int GridOriginId = Shader.PropertyToID("_GridOrigin");
         private static readonly int UseGroundMapId = Shader.PropertyToID("_UseGroundMap");
         private static readonly int GridVisibleId = Shader.PropertyToID("_GridVisible");
+        private static readonly int CursorWorldPosId = Shader.PropertyToID("_CursorWorldPos");
+        private static readonly int GridFadeRadiusId = Shader.PropertyToID("_GridFadeRadius");
         private static readonly int BoundsRectId = Shader.PropertyToID("_PlayableBoundsMinMax");
         private static readonly int UseBoundsRectId = Shader.PropertyToID("_UseBoundsRect");
 
@@ -23,7 +25,9 @@ namespace TuanTuanTown.GridBuilding
         [SerializeField] private int gridWidth = GridConstants.DefaultPrimaryWidth;
         [SerializeField] private int gridHeight = GridConstants.DefaultPrimaryHeight;
         [SerializeField] private Vector3 gridOrigin = new Vector3(-28f, 0f, -28f);
-        [SerializeField] private bool showBuildGrid = true;
+        [SerializeField] private bool showBuildGrid = false;
+        [SerializeField] private float gridFadeDuration = 0.15f;
+        [SerializeField] private float gridFadeRadius = 8.5f;
         [SerializeField] private byte[] cellMaterials;
 
         private Texture2D _groundMapTex;
@@ -32,10 +36,20 @@ namespace TuanTuanTown.GridBuilding
         private GridBuildingConfigSO _config;
         private RectInt? _unlockedRect;
         private Vector4 _worldBounds;
+        private Vector3 _cursorWorldPos;
+        private float _gridAlpha;
+        private float _gridAlphaTarget;
+        private bool _gridPropsDirty = true;
+        private bool _gridStateInitialized;
 
         public int GridWidth => gridWidth;
         public int GridHeight => gridHeight;
         public bool ShowBuildGrid => showBuildGrid;
+        public Renderer GroundRenderer => groundRenderer;
+        public Texture2D GroundMapTexture => _groundMapTex;
+        public Vector4 GridOriginVector => new Vector4(gridOrigin.x, gridOrigin.z, gridWidth, gridHeight);
+        public float GridOpacity => _gridAlpha;
+        public Vector3 CursorWorldPos => _cursorWorldPos;
 
         public void Initialize(Renderer targetGroundRenderer, GridBuildingConfigSO config)
         {
@@ -73,6 +87,15 @@ namespace TuanTuanTown.GridBuilding
             {
                 ApplyPropertyBlock();
             }
+
+            // Keep the serialized target in sync with the live fade state (never re-uploads the map).
+            if (!_gridStateInitialized)
+            {
+                _gridStateInitialized = true;
+                _gridAlphaTarget = showBuildGrid ? 1f : 0f;
+                _gridAlpha = _gridAlphaTarget;
+            }
+            ApplyGridProperties();
         }
 
         public void SetUnlockedWorldBounds(Vector2 min, Vector2 max)
@@ -246,7 +269,50 @@ namespace TuanTuanTown.GridBuilding
         public void SetGridVisible(bool visible)
         {
             showBuildGrid = visible;
-            ApplyPropertyBlock();
+            _gridAlphaTarget = visible ? 1f : 0f;
+            if (!Application.isPlaying)
+            {
+                // EditMode (e.g. S4AutomatedReview captures) must apply immediately.
+                _gridAlpha = _gridAlphaTarget;
+                ApplyGridProperties();
+            }
+            else
+            {
+                _gridPropsDirty = true;
+            }
+        }
+
+        /// <summary>Immediate build-grid opacity (0 = hidden, 1 = fully visible).</summary>
+        public void SetGridOpacity(float alpha)
+        {
+            _gridAlpha = Mathf.Clamp01(alpha);
+            _gridAlphaTarget = _gridAlpha;
+            showBuildGrid = _gridAlphaTarget > 0.001f;
+            ApplyGridProperties();
+        }
+
+        /// <summary>Radial build-grid center (world space). Lightweight MPB-only update.</summary>
+        public void SetCursorWorldPos(Vector3 worldPos)
+        {
+            _cursorWorldPos = worldPos;
+            ApplyGridProperties();
+        }
+
+        private void Update()
+        {
+            if (!Application.isPlaying) return;
+            if (!Mathf.Approximately(_gridAlpha, _gridAlphaTarget))
+            {
+                float duration = Mathf.Max(0.01f, gridFadeDuration);
+                _gridAlpha = Mathf.MoveTowards(_gridAlpha, _gridAlphaTarget, Time.deltaTime / duration);
+                _gridPropsDirty = true;
+            }
+
+            if (_gridPropsDirty)
+            {
+                _gridPropsDirty = false;
+                ApplyGridProperties();
+            }
         }
 
         public byte[] ExportCells()
@@ -286,10 +352,29 @@ namespace TuanTuanTown.GridBuilding
             _mpb.SetTexture(GroundMapId, _groundMapTex);
             _mpb.SetVector(GridOriginId, new Vector4(gridOrigin.x, gridOrigin.z, gridWidth, gridHeight));
             _mpb.SetFloat(UseGroundMapId, 1f);
-            _mpb.SetFloat(GridVisibleId, showBuildGrid ? 1f : 0f);
+            _mpb.SetFloat(GridVisibleId, _gridAlpha);
+            _mpb.SetVector(CursorWorldPosId, new Vector4(_cursorWorldPos.x, _cursorWorldPos.y, _cursorWorldPos.z, 0f));
+            _mpb.SetFloat(GridFadeRadiusId, Mathf.Max(0.5f, gridFadeRadius));
             _mpb.SetFloat(UseBoundsRectId, _unlockedRect.HasValue ? 1f : 0f);
             if (_unlockedRect.HasValue) _mpb.SetVector(BoundsRectId, _worldBounds);
             groundRenderer.SetPropertyBlock(_mpb);
+            _gridPropsDirty = false;
+        }
+
+        /// <summary>
+        /// Lightweight path used by cursor tracking / grid fade: writes ONLY the two dynamic
+        /// properties into the existing property block (never re-uploads the ground index map).
+        /// </summary>
+        private void ApplyGridProperties()
+        {
+            if (groundRenderer == null) return;
+            if (_mpb == null) _mpb = new MaterialPropertyBlock();
+
+            groundRenderer.GetPropertyBlock(_mpb);
+            _mpb.SetFloat(GridVisibleId, _gridAlpha);
+            _mpb.SetVector(CursorWorldPosId, new Vector4(_cursorWorldPos.x, _cursorWorldPos.y, _cursorWorldPos.z, 0f));
+            groundRenderer.SetPropertyBlock(_mpb);
+            _gridPropsDirty = false;
         }
     }
 }
