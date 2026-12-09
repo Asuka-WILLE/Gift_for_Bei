@@ -1,0 +1,106 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0836a16b68e2dde4fb2d102361ed8560, type: 3}
+  m_Name: GridBuildingCatalog_Pack2
+  m_EditorClassIdentifier: 
+  config: {fileID: 11400000, guid: 9ebafe26e6085a04bbdda3206d647c79, type: 2}
+  grassTile2mPrefab: {fileID: 0}
+  buildings:
+  - {fileID: 11400000, guid: 42df766f195da9f44899e04b84865d42, type: 2}
+  - {fileID: 11400000, guid: 689aa3e003c058345bbb7e13883b34d1, type: 2}
+  - {fileID: 11400000, guid: 0db68df43fdf4bd448ab90a84bd7eb72, type: 2}
+  - {fileID: 11400000, guid: 072b74e2f99f8254b8bcaf2d2afb704a, type: 2}
+  - {fileID: 11400000, guid: 43d96406a86a0d04892aaf976f97969c, type: 2}
+  - {fileID: 11400000, guid: e93991f96eb490b498bcfc978dc79f06, type: 2}
+  - {fileID: 11400000, guid: 70ca9c606c0815b4ea3b852084c3c27b, type: 2}
+  - {fileID: 11400000, guid: 1dc5f415e0a39e743a610ed3c33bcc7d, type: 2}
+  - {fileID: 11400000, guid: acdc22e83b3ba9e4a92128cc9eb6596c, type: 2}
+  - {fileID: 11400000, guid: a8e01ec82819fa2478bce2caae916ca5, type: 2}
+  - {fileID: 11400000, guid: 35b3f976b101e534caeb7e31e1bc6dfd, type: 2}
+  - {fileID: 11400000, guid: fd8f5a5732fe2754bb0f15a1d918308c, type: 2}
+  roadStyles: []
+  decorations:
+  - {fileID: 11400000, guid: 419a2eaa6f688e74a97d5d5533156265, type: 2}
+  - {fileID: 11400000, guid: ac91c4393cace6e40a1d82697273f173, type: 2}
+  - {fileID: 11400000, guid: cb96902ddb7dd194cbf340be68001d89, type: 2}
+  - {fileID: 11400000, guid: 8fe2d3a6b8217d347a420b84aebb49af, type: 2}
+  - {fileID: 11400000, guid: 6593f91741d158d4483a54214fa9d076, type: 2}
+  - {fileID: 11400000, guid: cb419a200d7f7a443ab980e54d7eb005, type: 2}
+  - {fileID: 11400000, guid: 48c8a6b92cc5b9942986475c282dfcf6, type: 2}
+  - {fileID: 11400000, guid: 854fd29a1ccf80f45bdf0f8f5d0d4e74, type: 2}
+  - {fileID: 11400000, guid: b08e07f0d06fa5b46b0db3e4c70119d0, type: 2}
+  - {fileID: 11400000, guid: 46f778bf5e34ae24dbd1cf4722c2686e, type: 2}
+  - {fileID: 11400000, guid: 401d87b6734bdd24dbe67e6b6c739bef, type: 2}
+  - {fileID: 11400000, guid: 1b5a711401174aa48ba3e72db1552def, type: 2}
+  - {fileID: 11400000, guid: 62a29ecc50803074d8abb121e9de275b, type: 2}
+  accessories:
+  - accessoryId: A_Hat_Scholar
+    displayName: "\u7814\u7A76\u5458\u535A\u58EB\u5E3D"
+    roleName: Scholar
+    socketType: Head
+    prefab: {fileID: 8689527570958198950, guid: fb294101054297048bbfa611225baad4, type: 3}
+  - accessoryId: A_Prop_Scholar_Flask
+    displayName: "\u7814\u7A76\u5458\u70E7\u74F6"
+    roleName: Scholar
+    socketType: Hand_R
+    prefab: {fileID: 3738008829821272081, guid: 790625fccade26a4787ef13eb6fddee8, type: 3}
+  - accessoryId: A_Prop_Scholar_Blueprint
+    displayName: "\u7814\u7A76\u5458\u56FE\u7EB8"
+    roleName: Scholar
+    socketType: Back
+    prefab: {fileID: 6968758341595242852, guid: a485acde921510444895185ca3c2bf63, type: 3}
+  - accessoryId: A_Hat_Cowboy
+    displayName: "\u7267\u573A\u725B\u4ED4\u5E3D"
+    roleName: Cowboy
+    socketType: Head
+    prefab: {fileID: 5770505813464588428, guid: 786f889afb6bde244846929250f2b604, type: 3}
+  - accessoryId: A_Prop_Cowboy_MilkBucket
+    displayName: "\u7267\u573A\u5C0F\u5976\u6876"
+    roleName: Cowboy
+    socketType: Hand_R
+    prefab: {fileID: 5418304878196528084, guid: 82c5dffbff5d06547842d307b60eebf0, type: 3}
+  - accessoryId: A_Hat_Artisan
+    displayName: "\u624B\u4F5C\u8D1D\u96F7\u5E3D"
+    roleName: Artisan
+    socketType: Head
+    prefab: {fileID: 941489873671405101, guid: 848dde463d464ce419586dd868bfaf0a, type: 3}
+  - accessoryId: A_Prop_Artisan_Palette
+    displayName: "\u624B\u4F5C\u8C03\u8272\u76D8"
+    roleName: Artisan
+    socketType: Hand_R
+    prefab: {fileID: 7578633726899278577, guid: f7f5a25ec3f2c344caee5d04284f77cc, type: 3}
+  - accessoryId: A_Hat_Patissier
+    displayName: "\u751C\u70B9\u5E08\u5E3D"
+    roleName: Patissier
+    socketType: Head
+    prefab: {fileID: 7210970544014774270, guid: dde171613835415458e968fbe8d26d16, type: 3}
+  - accessoryId: A_Prop_Patissier_MilkTea
+    displayName: "\u73CD\u73E0\u5976\u8336"
+    roleName: Patissier
+    socketType: Hand_R
+    prefab: {fileID: 9009315616019892432, guid: 4d423e95c5f97eb41a7ed87bffa4a060, type: 3}
+  - accessoryId: A_Hat_Clerk
+    displayName: "\u5E97\u5458\u906E\u9633\u5E3D"
+    roleName: Clerk
+    socketType: Head
+    prefab: {fileID: 3953641933327329382, guid: f04ff74b3dfb6814998854b2494e8bba, type: 3}
+  - accessoryId: A_Prop_Clerk_Tray
+    displayName: "\u5496\u5561\u6258\u76D8"
+    roleName: Clerk
+    socketType: Hand_R
+    prefab: {fileID: 5589901459775101235, guid: 36f7a34c4a8955a48a06a6965e3bbb0f, type: 3}
+  - accessoryId: A_Prop_Clerk_Abacus
+    displayName: "\u5C0F\u5356\u90E8\u7B97\u76D8"
+    roleName: Clerk
+    socketType: Hand_R
+    prefab: {fileID: 3315620471404935951, guid: 18004e7109be45b4c8414de2f1d7d2f7, type: 3}
+  groundMaterials: []

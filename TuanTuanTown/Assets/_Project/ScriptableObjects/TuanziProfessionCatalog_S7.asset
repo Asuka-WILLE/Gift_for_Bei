@@ -1,0 +1,271 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ace7f9bfd116e414890773c8bf392d70, type: 3}
+  m_Name: TuanziProfessionCatalog_S7
+  m_EditorClassIdentifier: 
+  professions:
+  - professionId: 0
+    roleKey: Citizen
+    displayName: "\u5E02\u6C11\u56E2\u5B50"
+    preferredBuildingId: B_MushroomCottage
+    headAccessoryId: A_Hat_Citizen
+    handAccessoryId: A_Prop_Citizen_Mug
+    backAccessoryId: 
+    headPrefab: {fileID: 1719492785096906240, guid: be4c7747b41f9944598493d4f3b72143, type: 3}
+    handRPrefab: {fileID: 7493426783789363795, guid: 4838d86789ab311469bc9aed7f0b6507, type: 3}
+    backPrefab: {fileID: 0}
+    buildingPropOverrides: []
+    moveSpeedMultiplier: 1
+    workQuips:
+    - "\u65E9\u5B89\u9A6C\u514B\u676F\u6EE1\u4E0A~"
+    - "\u5C0F\u9547\u4ECA\u5929\u771F\u70ED\u95F9!"
+    - "\u6652\u7740\u592A\u9633\u53D1\u5446\u4E2D~"
+  - professionId: 1
+    roleKey: Farmer
+    displayName: "\u519C\u592B\u56E2\u5B50"
+    preferredBuildingId: B_WheatFarm
+    headAccessoryId: A_Hat_Farmer
+    handAccessoryId: A_Prop_Farmer_Wheat
+    backAccessoryId: 
+    headPrefab: {fileID: 6674120625110236792, guid: 1cf7671ace78e434a9fc21285edcb2ef, type: 3}
+    handRPrefab: {fileID: 1300868258906284239, guid: 7d4873800a9b62e458ea7f3325d48006, type: 3}
+    backPrefab: {fileID: 0}
+    buildingPropOverrides: []
+    moveSpeedMultiplier: 1
+    workQuips:
+    - "\u9EA6\u7A57\u91D1\u707F\u707F\u7684~"
+    - "\u7B49\u4E00\u573A\u592A\u9633\u5C0F\u96E8~"
+    - "\u4E30\u6536\u5728\u671B\u5566!"
+  - professionId: 2
+    roleKey: Lumber
+    displayName: "\u6728\u5DE5\u56E2\u5B50"
+    preferredBuildingId: B_LumberCamp
+    headAccessoryId: A_Hat_Hardhat
+    handAccessoryId: A_Prop_Lumber_Axe
+    backAccessoryId: 
+    headPrefab: {fileID: 3222790208561065936, guid: a400e0415e6623c4bb44c2f94f54a272, type: 3}
+    handRPrefab: {fileID: 3555608531287158461, guid: 8f12e9899f3174345a390f99f4ca78f9, type: 3}
+    backPrefab: {fileID: 0}
+    buildingPropOverrides: []
+    moveSpeedMultiplier: 1
+    workQuips:
+    - "\u563F\u54BB\u563F\u54BB\u780D\u6728\u5934!"
+    - "\u5B89\u5168\u5E3D\u6234\u7A33\u7A33!"
+    - "\u53EE\u5F53\u65BD\u5DE5\u8D85\u8D77\u52B2!"
+  - professionId: 3
+    roleKey: Chef
+    displayName: "\u9762\u5305\u5E08"
+    preferredBuildingId: B_CozyBakery
+    headAccessoryId: A_Hat_Chef
+    handAccessoryId: A_Prop_Chef_Bread
+    backAccessoryId: 
+    headPrefab: {fileID: 8100351149081557973, guid: 07e4e7d153279034384410033d2563ed, type: 3}
+    handRPrefab: {fileID: 1064417666781445078, guid: 1e51e2189fe525740bb05501c642256b, type: 3}
+    backPrefab: {fileID: 0}
+    buildingPropOverrides: []
+    moveSpeedMultiplier: 1
+    workQuips:
+    - "\u9762\u5305\u521A\u51FA\u7089\u9999\u55B7\u55B7~"
+    - "\u63C9\u9762\u63C9\u5230\u80F3\u818A\u5706~"
+    - "\u8BF7\u6162\u7528\u70ED\u4E4E\u6CD5\u68CD!"
+  - professionId: 4
+    roleKey: Mayor
+    displayName: "\u9547\u957F\u56E2\u5B50"
+    preferredBuildingId: B_TownPlaza
+    headAccessoryId: A_Hat_Mayor
+    handAccessoryId: A_Prop_Mayor_Bell
+    backAccessoryId: 
+    headPrefab: {fileID: 2343384425064765567, guid: 915f17eaa2e5a9848b2e2ab4049041d0, type: 3}
+    handRPrefab: {fileID: 3807031262214593661, guid: 036bcd1d26ba64c4f91bb79beaf4fd66, type: 3}
+    backPrefab: {fileID: 0}
+    buildingPropOverrides: []
+    moveSpeedMultiplier: 1.02
+    workQuips:
+    - "\u53EE\u94C3\u94C3~ \u5168\u9547\u96C6\u5408!"
+    - "\u4ECA\u5929\u4E5F\u8981\u5143\u6C14\u5EFA\u8BBE!"
+    - "\u8DEF\u9762\u94FA\u5F97\u771F\u5E73\u6574~"
+  - professionId: 5
+    roleKey: Merchant
+    displayName: "\u65C5\u884C\u5546\u4EBA"
+    preferredBuildingId: B_TownPlaza
+    headAccessoryId: A_Hat_Merchant
+    handAccessoryId: 
+    backAccessoryId: A_Prop_Merchant_Pack
+    headPrefab: {fileID: 30563053508781088, guid: dcb2c50faeaa97b4ba4cc78fe8366190, type: 3}
+    handRPrefab: {fileID: 0}
+    backPrefab: {fileID: 2856040317398851269, guid: 7fbb364ead2c05545abab59790ab5688, type: 3}
+    buildingPropOverrides: []
+    moveSpeedMultiplier: 1.04
+    workQuips:
+    - "\u80CC\u5305\u91CC\u5168\u662F\u597D\u5B9D\u8D1D!"
+    - "\u6765\u770B\u770B\u7279\u4EA7\u6742\u8D27~"
+    - "\u8D70\u8857\u4E32\u5DF7\u5FC3\u60C5\u597D!"
+  - professionId: 6
+    roleKey: Shopper
+    displayName: "\u901B\u8857\u987E\u5BA2"
+    preferredBuildingId: B_CozyBakery
+    headAccessoryId: A_Hat_Shopper
+    handAccessoryId: A_Prop_Shopper_Bag
+    backAccessoryId: 
+    headPrefab: {fileID: 5584075942912347713, guid: 0d0df5fc1c9e88845be9407aa69dfba5, type: 3}
+    handRPrefab: {fileID: 4413408669021674670, guid: 74fb5867a1fafa541a67a4ef104726a6, type: 3}
+    backPrefab: {fileID: 0}
+    buildingPropOverrides: []
+    moveSpeedMultiplier: 0.98
+    workQuips:
+    - "\u4E70\u70B9\u9762\u5305\u5E26\u56DE\u5BB6~"
+    - "\u901B\u8857\u901B\u5F97\u817F\u9178\u5566~"
+    - "\u8FD9\u5BB6\u5E97\u597D\u53EF\u7231!"
+  - professionId: 7
+    roleKey: Gardener
+    displayName: "\u56ED\u4E01\u82B1\u5320"
+    preferredBuildingId: B_MushroomCottage
+    headAccessoryId: A_Hat_Gardener
+    handAccessoryId: A_Prop_Gardener_Can
+    backAccessoryId: 
+    headPrefab: {fileID: 1352364085847643979, guid: cba62fd0c845126479613e25854b79ed, type: 3}
+    handRPrefab: {fileID: 4418308912099952393, guid: a74eb714fc879104c8e76a59d5fdf9b7, type: 3}
+    backPrefab: {fileID: 0}
+    buildingPropOverrides: []
+    moveSpeedMultiplier: 1
+    workQuips:
+    - "\u6D47\u6D47\u6C34\u82B1\u513F\u5FEB\u957F\u9AD8~"
+    - "\u5C0F\u96CF\u83CA\u4ECA\u5929\u4E5F\u5F88\u7CBE\u795E!"
+    - "\u677E\u677E\u571F\u6652\u6652\u592A\u9633~"
+  - professionId: 8
+    roleKey: Miner
+    displayName: "\u77FF\u5DE5\u56E2\u5B50"
+    preferredBuildingId: B_LumberCamp
+    headAccessoryId: A_Hat_Miner
+    handAccessoryId: A_Prop_Miner_Pickaxe
+    backAccessoryId: 
+    headPrefab: {fileID: 7284548822485656469, guid: b3d3ba387caf78248b5cfca36ac492e5, type: 3}
+    handRPrefab: {fileID: 5481886523752780971, guid: 3168d0c4ebddddf41bab4f76ffc34f5e, type: 3}
+    backPrefab: {fileID: 0}
+    buildingPropOverrides: []
+    moveSpeedMultiplier: 1
+    workQuips:
+    - "\u4EAE\u6676\u6676\u7684\u5C0F\u77FF\u77F3~"
+    - "\u5934\u706F\u7535\u529B\u6EE1\u6EE1!"
+    - "\u53EE\u53EE\u5F53\u5F53\u6316\u5B9D\u85CF!"
+  - professionId: 9
+    roleKey: Postman
+    displayName: "\u90AE\u5DEE\u5FEB\u9012"
+    preferredBuildingId: B_TownPlaza
+    headAccessoryId: A_Hat_Postman
+    handAccessoryId: 
+    backAccessoryId: A_Prop_Postman_Satchel
+    headPrefab: {fileID: 7212130691441980858, guid: 796df701b3e69a8418ebd9c9604bcffe, type: 3}
+    handRPrefab: {fileID: 0}
+    backPrefab: {fileID: 1609721667445386904, guid: d66dd1dccf0615c4eb46452f2cb13dc2, type: 3}
+    buildingPropOverrides: []
+    moveSpeedMultiplier: 1.12
+    workQuips:
+    - "\u5FEB\u9012\u4F7F\u547D\u5FC5\u8FBE!"
+    - "\u5927\u8DEF\u8D70\u8D77\u6765\u771F\u5FEB~"
+    - "\u7ED9\u5C0F\u9547\u9001\u53BB\u597D\u6D88\u606F!"
+  - professionId: 10
+    roleKey: Scholar
+    displayName: "\u7814\u7A76\u5458"
+    preferredBuildingId: B_ResearchInstitute
+    headAccessoryId: A_Hat_Scholar
+    handAccessoryId: A_Prop_Scholar_Flask
+    backAccessoryId: A_Prop_Scholar_Blueprint
+    headPrefab: {fileID: 8689527570958198950, guid: fb294101054297048bbfa611225baad4, type: 3}
+    handRPrefab: {fileID: 3738008829821272081, guid: 790625fccade26a4787ef13eb6fddee8, type: 3}
+    backPrefab: {fileID: 6968758341595242852, guid: a485acde921510444895185ca3c2bf63, type: 3}
+    buildingPropOverrides: []
+    moveSpeedMultiplier: 1
+    workQuips:
+    - "\u8BD5\u7BA1\u53C8\u5192\u6CE1\u5566!"
+    - "\u56FE\u7EB8\u753B\u53CD\u5566\uFF0C\u91CD\u6765!"
+    - "\u4ECA\u5929\u4E5F\u6709\u5C0F\u53D1\u73B0!"
+  - professionId: 11
+    roleKey: Cowboy
+    displayName: "\u7267\u573A\u725B\u4ED4"
+    preferredBuildingId: B_DairyRanch
+    headAccessoryId: A_Hat_Cowboy
+    handAccessoryId: A_Prop_Cowboy_MilkBucket
+    backAccessoryId: 
+    headPrefab: {fileID: 5770505813464588428, guid: 786f889afb6bde244846929250f2b604, type: 3}
+    handRPrefab: {fileID: 5418304878196528084, guid: 82c5dffbff5d06547842d307b60eebf0, type: 3}
+    backPrefab: {fileID: 0}
+    buildingPropOverrides: []
+    moveSpeedMultiplier: 1
+    workQuips:
+    - "\u54DE~ \u5F00\u996D\u5566!"
+    - "\u725B\u5976\u6876\u6C89\u7538\u7538!"
+    - "\u725B\u4ED4\u5E3D\u5DEE\u70B9\u5439\u98DE\u5566!"
+  - professionId: 12
+    roleKey: Artisan
+    displayName: "\u624B\u4F5C\u5320"
+    preferredBuildingId: B_CraftWorkshop
+    headAccessoryId: A_Hat_Artisan
+    handAccessoryId: A_Prop_Artisan_Palette
+    backAccessoryId: 
+    headPrefab: {fileID: 941489873671405101, guid: 848dde463d464ce419586dd868bfaf0a, type: 3}
+    handRPrefab: {fileID: 7578633726899278577, guid: f7f5a25ec3f2c344caee5d04284f77cc, type: 3}
+    backPrefab: {fileID: 0}
+    buildingPropOverrides: []
+    moveSpeedMultiplier: 1
+    workQuips:
+    - "\u8C03\u4E2A\u8349\u8393\u7C89\u8BD5\u8BD5~"
+    - "\u989C\u6599\u53C8\u8E6D\u5230\u5E3D\u5B50\u5566!"
+    - "\u5C0F\u6446\u4EF6\u667E\u597D\u5566!"
+  - professionId: 13
+    roleKey: Patissier
+    displayName: "\u751C\u70B9\u5E08"
+    preferredBuildingId: B_MilkTeaShop
+    headAccessoryId: A_Hat_Patissier
+    handAccessoryId: A_Prop_Patissier_MilkTea
+    backAccessoryId: 
+    headPrefab: {fileID: 7210970544014774270, guid: dde171613835415458e968fbe8d26d16, type: 3}
+    handRPrefab: {fileID: 9009315616019892432, guid: 4d423e95c5f97eb41a7ed87bffa4a060, type: 3}
+    backPrefab: {fileID: 0}
+    buildingPropOverrides: []
+    moveSpeedMultiplier: 1
+    workQuips:
+    - "\u73CD\u73E0\u5495\u561F\u716E\u597D\u4E86!"
+    - "\u4ECA\u5929\u7684\u86CB\u7CD5\u6B6A\u4E86\u4E00\u70B9~"
+    - "\u8BF7\u6162\u7528\u4E09\u5206\u7CD6\u5976\u8336!"
+  - professionId: 14
+    roleKey: Clerk
+    displayName: "\u5E97\u5458"
+    preferredBuildingId: B_CornerCafe
+    headAccessoryId: A_Hat_Clerk
+    handAccessoryId: A_Prop_Clerk_Tray
+    backAccessoryId: 
+    headPrefab: {fileID: 3953641933327329382, guid: f04ff74b3dfb6814998854b2494e8bba, type: 3}
+    handRPrefab: {fileID: 5589901459775101235, guid: 36f7a34c4a8955a48a06a6965e3bbb0f, type: 3}
+    backPrefab: {fileID: 0}
+    buildingPropOverrides:
+    - buildingId: B_ConvenienceStore
+      handRPrefab: {fileID: 3315620471404935951, guid: 18004e7109be45b4c8414de2f1d7d2f7, type: 3}
+      backPrefab: {fileID: 0}
+    moveSpeedMultiplier: 1
+    workQuips:
+    - "\u6B22\u8FCE\u5149\u4E34\u5440!"
+    - "\u4E00\u4E8C\u4E09\uFF0C\u6570\u6F0F\u4E86\u4E00\u4EFD!"
+    - "\u7AEF\u7A33\u7AEF\u7A33\uFF0C\u95E8\u69DB\u6765\u5566!"
+  plants:
+  - plantId: 1
+    accessoryId: A_Plant_Sprout
+    displayName: "\u7ECF\u5178\u5AE9\u82BD"
+    prefab: {fileID: 1915511247464682724, guid: 3ba2c0e8d7824f44182ee4db2073c8af, type: 3}
+  - plantId: 2
+    accessoryId: A_Plant_Clover
+    displayName: "\u5E78\u8FD0\u56DB\u53F6\u8349"
+    prefab: {fileID: 870757249756777879, guid: badde663c22f6214484e11a9e56a7adb, type: 3}
+  - plantId: 3
+    accessoryId: A_Plant_Daisy
+    displayName: "\u5C0F\u96CF\u83CA"
+    prefab: {fileID: 8396808811318908472, guid: 9f1e9792fbf4b0a40bc70c2cd6cc43cb, type: 3}

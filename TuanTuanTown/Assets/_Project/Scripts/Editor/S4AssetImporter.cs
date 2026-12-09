@@ -406,7 +406,7 @@ namespace TuanTuanTown.Editor
             return mask != RoadNeighborMask.None ? mask : RoadNeighborMask.North;
         }
 
-        private static float DetectBuildingFrontYawOffset()
+        internal static float DetectBuildingFrontYawOffset()
         {
             // B_TownPlaza_Lv1_A has front stairs extending further on its front side (-Y in Blender).
             // Check min/max Z of vertices in B_TownPlaza_Lv1_A!
@@ -874,13 +874,13 @@ namespace TuanTuanTown.Editor
             return mat;
         }
 
-        private static string ToFullAssetPath(string unityRelativePath)
+        internal static string ToFullAssetPath(string unityRelativePath)
         {
             string sub = unityRelativePath.StartsWith("Assets/") ? unityRelativePath.Substring("Assets/".Length) : unityRelativePath;
             return Path.GetFullPath(Path.Combine(Application.dataPath, sub));
         }
 
-        private static void EnsureFolderForAsset(string assetPath)
+        internal static void EnsureFolderForAsset(string assetPath)
         {
             string dir = Path.GetDirectoryName(assetPath)?.Replace('\\', '/');
             if (string.IsNullOrEmpty(dir) || AssetDatabase.IsValidFolder(dir)) return;

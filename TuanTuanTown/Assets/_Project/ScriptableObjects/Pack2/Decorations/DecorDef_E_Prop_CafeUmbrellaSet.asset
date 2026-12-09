@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e623b3bc46663604ab92338563e6e2bf, type: 3}
+  m_Name: DecorDef_E_Prop_CafeUmbrellaSet
+  m_EditorClassIdentifier: 
+  decorId: E_Prop_CafeUmbrellaSet
+  displayName: "\u5496\u5561\u9986\u906E\u9633\u4F1E\u5EA7"
+  category: 3
+  subFootprint: {x: 2, y: 2}
+  snapToPrimaryGrid: 0
+  allowOverRoad: 0
+  blocksNavigation: 1
+  navBlockSize: {x: 1.92, y: 2.02, z: 1.92}
+  meshYawOffset: 180
+  critterMotion: 0
+  prefab: {fileID: 7138330360374971517, guid: 386ae20e48c6a434fb8295a6f3656d74, type: 3}

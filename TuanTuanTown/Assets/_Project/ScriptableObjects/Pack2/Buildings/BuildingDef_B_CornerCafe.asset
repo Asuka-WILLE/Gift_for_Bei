@@ -1,0 +1,94 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c983b2e330e94c947b146d5b17319eb9, type: 3}
+  m_Name: BuildingDef_B_CornerCafe
+  m_EditorClassIdentifier: 
+  buildingId: B_CornerCafe
+  displayName: "\u8857\u89D2\u5496\u5561\u9986"
+  category: 5
+  unlockStar: 2
+  primaryFootprint: {x: 3, y: 3}
+  visualHeightEstimate: 6.76
+  navObstacleMargin: 0.34
+  dropZoneLocalOffset: {x: 0, y: 0, z: -3.6}
+  dropZoneRadius: 1.25
+  dropZoneRingMaxDiameter: 1.15
+  meshYawOffset: 180
+  levels:
+  - level: 1
+    buildDurationSeconds: 1.15
+    woodCost: 10
+    stoneCost: 5
+    variants:
+    - variant: 0
+      variantDisplayName: "\u80E1\u6843\u6696\u7816\u5496\u5561\u9986"
+      prefab: {fileID: 6604817699097580378, guid: a723a850407a6914fad7f5bd67076f38, type: 3}
+    - variant: 1
+      variantDisplayName: "\u5DF4\u9ECE\u6D77\u76D0\u5496\u5561\u9986"
+      prefab: {fileID: 8970183859478621158, guid: a3902a3c2631fea4f9d8e6f7d4a316fa, type: 3}
+    - variant: 2
+      variantDisplayName: "\u7EF4\u4E5F\u7EB3\u7126\u7CD6\u5496\u5561\u9986"
+      prefab: {fileID: 9111641846714501912, guid: f81b9b097e30b564d871b09bd5bffdf0, type: 3}
+    - variant: 3
+      variantDisplayName: "\u6668\u95F4\u8584\u8377\u5496\u5561\u9986"
+      prefab: {fileID: 1800216035101495044, guid: 5d1dcecb049a1774c88e84c0f58da32f, type: 3}
+  - level: 2
+    buildDurationSeconds: 1.4
+    woodCost: 20
+    stoneCost: 10
+    variants:
+    - variant: 0
+      variantDisplayName: "\u80E1\u6843\u6696\u7816\u5496\u5561\u9986"
+      prefab: {fileID: 9104492684946506145, guid: e8c78496a02d59b49b9242cec9553300, type: 3}
+    - variant: 1
+      variantDisplayName: "\u5DF4\u9ECE\u6D77\u76D0\u5496\u5561\u9986"
+      prefab: {fileID: 870251512759422525, guid: 7e7128b926e150440960719abe5c677c, type: 3}
+    - variant: 2
+      variantDisplayName: "\u7EF4\u4E5F\u7EB3\u7126\u7CD6\u5496\u5561\u9986"
+      prefab: {fileID: 8520409133127187309, guid: dae04973e43a4b14c8d2aaa04597c91a, type: 3}
+    - variant: 3
+      variantDisplayName: "\u6668\u95F4\u8584\u8377\u5496\u5561\u9986"
+      prefab: {fileID: 5372991072794504160, guid: 8bb6a10452e29554c8992ba1811243c2, type: 3}
+  - level: 3
+    buildDurationSeconds: 1.65
+    woodCost: 30
+    stoneCost: 15
+    variants:
+    - variant: 0
+      variantDisplayName: "\u80E1\u6843\u6696\u7816\u5496\u5561\u9986"
+      prefab: {fileID: 5606388010322985650, guid: 6a85cc84cacc3ca48905b5057ee913a6, type: 3}
+    - variant: 1
+      variantDisplayName: "\u5DF4\u9ECE\u6D77\u76D0\u5496\u5561\u9986"
+      prefab: {fileID: 3096059822235999064, guid: 9613e14102939b540a9580e9b92ff499, type: 3}
+    - variant: 2
+      variantDisplayName: "\u7EF4\u4E5F\u7EB3\u7126\u7CD6\u5496\u5561\u9986"
+      prefab: {fileID: 5279104015732314263, guid: 92020cfe6d3350e4eae2fe6acaf41903, type: 3}
+    - variant: 3
+      variantDisplayName: "\u6668\u95F4\u8584\u8377\u5496\u5561\u9986"
+      prefab: {fileID: 3171050736805890397, guid: d2f7c9385e647754e8191de9846bf457, type: 3}
+  - level: 4
+    buildDurationSeconds: 1.9
+    woodCost: 40
+    stoneCost: 20
+    variants:
+    - variant: 0
+      variantDisplayName: "\u80E1\u6843\u6696\u7816\u5496\u5561\u9986"
+      prefab: {fileID: 7765514466141326788, guid: f162fa984f7ce004bb26934bb18615ea, type: 3}
+    - variant: 1
+      variantDisplayName: "\u5DF4\u9ECE\u6D77\u76D0\u5496\u5561\u9986"
+      prefab: {fileID: 1551777356423430126, guid: acb599a6e1715ff4984368ec09d84f4b, type: 3}
+    - variant: 2
+      variantDisplayName: "\u7EF4\u4E5F\u7EB3\u7126\u7CD6\u5496\u5561\u9986"
+      prefab: {fileID: 9054346928935565209, guid: a0af2a8fc65bb2545b414f766a76afe9, type: 3}
+    - variant: 3
+      variantDisplayName: "\u6668\u95F4\u8584\u8377\u5496\u5561\u9986"
+      prefab: {fileID: 2995438141740848480, guid: 557e652ffd13e4949aaed739eccf3a8b, type: 3}

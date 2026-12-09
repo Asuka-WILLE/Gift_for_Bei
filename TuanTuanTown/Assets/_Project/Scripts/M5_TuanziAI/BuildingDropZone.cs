@@ -444,7 +444,12 @@ namespace TuanTuanTown.TuanziAI
             ringRenderer.SetPropertyBlock(_mpb);
 
             float pop = 1f + highlight * 0.06f + (_acceptFlashTimer > 0f ? Mathf.Sin(_acceptFlashTimer * 18f) * 0.04f : 0f);
-            ringRenderer.transform.localScale = new Vector3(_baseRingScale.x * pop, _baseRingScale.y * pop, _baseRingScale.z);
+            float diameter = _baseRingScale.x * pop;
+            if (Building is ITownBuildingDropZoneVisual visual && visual.DropZoneRingMaxDiameter > 0f)
+            {
+                diameter = Mathf.Min(diameter, visual.DropZoneRingMaxDiameter);
+            }
+            ringRenderer.transform.localScale = new Vector3(diameter, diameter, 1f);
         }
 
         private void RestoreBuildingReference()

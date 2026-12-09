@@ -4,8 +4,7 @@ using UnityEngine;
 namespace TuanTuanTown.TuanziAI
 {
     /// <summary>
-    /// Self-contained M5_TuanziAI catalog mapping all 10 Pack1 professions and 3 head plants
-    /// to Prefabs/Accessories without referencing M4_GridBuilding.
+    /// Self-contained catalog mapping professions and head plants to accessory prefabs.
     /// </summary>
     [CreateAssetMenu(fileName = "TuanziProfessionCatalog", menuName = "TuanTuanTown/TuanziAI/Profession Catalog")]
     public class TuanziProfessionCatalogSO : ScriptableObject
@@ -13,17 +12,19 @@ namespace TuanTuanTown.TuanziAI
         public List<TuanziProfessionSpec> professions = new List<TuanziProfessionSpec>();
         public List<TuanziPlantSpec> plants = new List<TuanziPlantSpec>();
 
-        /// <summary>Returns the profession entry matching id, or falls back to the first catalog entry.</summary>
+        /// <summary>Returns the requested profession, then Citizen, then the first available entry.</summary>
         public TuanziProfessionSpec GetSpec(TuanziProfessionId id)
         {
-            for (int i = 0; i < professions.Count; i++)
+            TuanziProfessionSpec citizen = null;
+            TuanziProfessionSpec first = null;
+            foreach (var spec in professions)
             {
-                if (professions[i] != null && professions[i].professionId == id)
-                {
-                    return professions[i];
-                }
+                if (spec == null) continue;
+                if (spec.professionId == id) return spec;
+                if (spec.professionId == TuanziProfessionId.Citizen) citizen = spec;
+                first ??= spec;
             }
-            return professions.Count > 0 ? professions[0] : null;
+            return citizen ?? first;
         }
 
         /// <summary>Looks up a profession entry by string roleKey, defaulting to Citizen.</summary>
@@ -54,7 +55,7 @@ namespace TuanTuanTown.TuanziAI
             return null;
         }
 
-        /// <summary>Maps a Pack1 building ID and construction state to its assigned worker profession.</summary>
+        /// <summary>Maps a building ID and construction state to its assigned worker profession.</summary>
         public static TuanziProfessionId ResolveProfessionForBuilding(string buildingId, bool isConstructed)
         {
             if (!isConstructed)
@@ -65,15 +66,33 @@ namespace TuanTuanTown.TuanziAI
             switch (buildingId)
             {
                 case "B_WheatFarm":
+                case "B_StrawberryOrchard":
                     return TuanziProfessionId.Farmer;
                 case "B_LumberCamp":
+                case "B_MaterialWorkshop":
                     return TuanziProfessionId.Lumber;
                 case "B_CozyBakery":
+                case "B_WarmCanteen":
                     return TuanziProfessionId.Chef;
                 case "B_TownPlaza":
                     return TuanziProfessionId.Mayor;
+                case "B_TuanziWarehouse":
+                    return TuanziProfessionId.Merchant;
+                case "B_ResearchInstitute":
+                    return TuanziProfessionId.Scholar;
+                case "B_StoneQuarry":
+                    return TuanziProfessionId.Miner;
+                case "B_DairyRanch":
+                    return TuanziProfessionId.Cowboy;
+                case "B_CraftWorkshop":
+                    return TuanziProfessionId.Artisan;
+                case "B_MilkTeaShop":
+                    return TuanziProfessionId.Patissier;
+                case "B_ConvenienceStore":
+                case "B_CornerCafe":
+                    return TuanziProfessionId.Clerk;
                 case "B_MushroomCottage":
-                    return TuanziProfessionId.Citizen;
+                case "B_CreamApartment":
                 default:
                     return TuanziProfessionId.Citizen;
             }
@@ -94,6 +113,11 @@ namespace TuanTuanTown.TuanziAI
                 case TuanziProfessionId.Gardener: return "花匠";
                 case TuanziProfessionId.Miner:    return "矿工";
                 case TuanziProfessionId.Postman:  return "邮差";
+                case TuanziProfessionId.Scholar:  return "研究员";
+                case TuanziProfessionId.Cowboy:   return "牧场牛仔";
+                case TuanziProfessionId.Artisan:  return "手作匠";
+                case TuanziProfessionId.Patissier: return "甜点师";
+                case TuanziProfessionId.Clerk:    return "店员";
                 default:                          return "团子";
             }
         }
@@ -121,6 +145,16 @@ namespace TuanTuanTown.TuanziAI
                     return new[] { "亮晶晶的小矿石~", "头灯电力满满!", "叮叮当当挖宝藏!" };
                 case TuanziProfessionId.Postman:
                     return new[] { "快递使命必达!", "大路走起来真快~", "给小镇送去好消息!" };
+                case TuanziProfessionId.Scholar:
+                    return new[] { "试管又冒泡啦!", "图纸画反啦，重来!", "今天也有小发现!" };
+                case TuanziProfessionId.Cowboy:
+                    return new[] { "哞~ 开饭啦!", "牛奶桶沉甸甸!", "牛仔帽差点吹飞啦!" };
+                case TuanziProfessionId.Artisan:
+                    return new[] { "调个草莓粉试试~", "颜料又蹭到帽子啦!", "小摆件晾好啦!" };
+                case TuanziProfessionId.Patissier:
+                    return new[] { "珍珠咕嘟煮好了!", "今天的蛋糕歪了一点~", "请慢用三分糖奶茶!" };
+                case TuanziProfessionId.Clerk:
+                    return new[] { "欢迎光临呀!", "一二三，数漏了一份!", "端稳端稳，门槛来啦!" };
                 case TuanziProfessionId.Citizen:
                 default:
                     return new[] { "早安马克杯满上~", "小镇今天真热闹!", "晒着太阳发呆中~" };

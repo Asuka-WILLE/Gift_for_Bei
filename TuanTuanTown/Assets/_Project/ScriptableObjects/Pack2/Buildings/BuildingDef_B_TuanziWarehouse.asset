@@ -1,0 +1,94 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c983b2e330e94c947b146d5b17319eb9, type: 3}
+  m_Name: BuildingDef_B_TuanziWarehouse
+  m_EditorClassIdentifier: 
+  buildingId: B_TuanziWarehouse
+  displayName: "\u56E2\u5B50\u4ED3\u5E93"
+  category: 0
+  unlockStar: 2
+  primaryFootprint: {x: 3, y: 3}
+  visualHeightEstimate: 5.66
+  navObstacleMargin: 0.34
+  dropZoneLocalOffset: {x: 0, y: 0, z: -3.6}
+  dropZoneRadius: 1.25
+  dropZoneRingMaxDiameter: 1.15
+  meshYawOffset: 180
+  levels:
+  - level: 1
+    buildDurationSeconds: 1.15
+    woodCost: 10
+    stoneCost: 5
+    variants:
+    - variant: 0
+      variantDisplayName: "\u6A61\u6728\u62F1\u9876\u8D27\u4ED3"
+      prefab: {fileID: 8971871649531764676, guid: 98b880b8b494abb46bf13569200c4e13, type: 3}
+    - variant: 1
+      variantDisplayName: "\u7EA2\u7816\u8F6C\u8FD0\u7AD9"
+      prefab: {fileID: 373692245033028152, guid: 51c744622f5287f4aa3ff496900d15ae, type: 3}
+    - variant: 2
+      variantDisplayName: "\u84DD\u7070\u677F\u5CA9\u4ED3"
+      prefab: {fileID: 2539363530153862823, guid: 9ea6957b2437d074ea398613889bfdfd, type: 3}
+    - variant: 3
+      variantDisplayName: "\u6749\u6728\u8D27\u8FD0\u68DA"
+      prefab: {fileID: 4310069956192169918, guid: 1e50b7abe569580428cecce60fe6f457, type: 3}
+  - level: 2
+    buildDurationSeconds: 1.4
+    woodCost: 20
+    stoneCost: 10
+    variants:
+    - variant: 0
+      variantDisplayName: "\u6A61\u6728\u62F1\u9876\u8D27\u4ED3"
+      prefab: {fileID: 2018500018555519873, guid: 0766a7d19b30acd4ab71df5edcfd37c0, type: 3}
+    - variant: 1
+      variantDisplayName: "\u7EA2\u7816\u8F6C\u8FD0\u7AD9"
+      prefab: {fileID: 8305809406729798189, guid: 9fd7ea30fb5b6c649b314db9a57a186f, type: 3}
+    - variant: 2
+      variantDisplayName: "\u84DD\u7070\u677F\u5CA9\u4ED3"
+      prefab: {fileID: 5651704336226675825, guid: 3052cc739d2fcd1478c3c2be30c617c9, type: 3}
+    - variant: 3
+      variantDisplayName: "\u6749\u6728\u8D27\u8FD0\u68DA"
+      prefab: {fileID: 4190009024931118573, guid: c40a54d01d3cb6e419feb1609842ddb5, type: 3}
+  - level: 3
+    buildDurationSeconds: 1.65
+    woodCost: 30
+    stoneCost: 15
+    variants:
+    - variant: 0
+      variantDisplayName: "\u6A61\u6728\u62F1\u9876\u8D27\u4ED3"
+      prefab: {fileID: 1312088932315453516, guid: 97a7d65fc5168d44fbf49580f3da88e4, type: 3}
+    - variant: 1
+      variantDisplayName: "\u7EA2\u7816\u8F6C\u8FD0\u7AD9"
+      prefab: {fileID: 5904136878295311865, guid: 1ff37da196a60ad41915c56a0d14f005, type: 3}
+    - variant: 2
+      variantDisplayName: "\u84DD\u7070\u677F\u5CA9\u4ED3"
+      prefab: {fileID: 9095663134062068064, guid: 229eca3b3cef12846857c42bbc736542, type: 3}
+    - variant: 3
+      variantDisplayName: "\u6749\u6728\u8D27\u8FD0\u68DA"
+      prefab: {fileID: 6785134658273811465, guid: 1f2b5b248d9d30d4da26d68156472ffb, type: 3}
+  - level: 4
+    buildDurationSeconds: 1.9
+    woodCost: 40
+    stoneCost: 20
+    variants:
+    - variant: 0
+      variantDisplayName: "\u6A61\u6728\u62F1\u9876\u8D27\u4ED3"
+      prefab: {fileID: 5388021281435966501, guid: 5995cba837f6d4a49a7d0a3a53016805, type: 3}
+    - variant: 1
+      variantDisplayName: "\u7EA2\u7816\u8F6C\u8FD0\u7AD9"
+      prefab: {fileID: 2110605836137730623, guid: 852f4affc26ca1341b37d4064d20272a, type: 3}
+    - variant: 2
+      variantDisplayName: "\u84DD\u7070\u677F\u5CA9\u4ED3"
+      prefab: {fileID: 8748964245707671743, guid: 9c71fd5de2a09b941adc4910907cd9ad, type: 3}
+    - variant: 3
+      variantDisplayName: "\u6749\u6728\u8D27\u8FD0\u68DA"
+      prefab: {fileID: 5250815261191932719, guid: b0c3d375aab087b48a9aadd75cd467a3, type: 3}

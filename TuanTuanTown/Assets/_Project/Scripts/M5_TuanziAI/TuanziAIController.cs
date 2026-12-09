@@ -274,7 +274,7 @@ namespace TuanTuanTown.TuanziAI
                     initialProfession = startProf;
                     if (professionCatalog != null)
                     {
-                        _wardrobe.EquipProfession(startProf, false);
+                        _wardrobe.EquipProfession(startProf, _assignedBuilding?.BuildingId);
                     }
 
                     TuanziPlantId startPlant = _wardrobe.CurrentPlant != TuanziPlantId.Default
@@ -368,7 +368,7 @@ namespace TuanTuanTown.TuanziAI
             initialProfession = professionId;
             if (_wardrobe != null)
             {
-                _wardrobe.EquipProfession(professionId, false);
+                _wardrobe.EquipProfession(professionId, workplace?.BuildingId);
             }
 
             if (oldProfession != professionId || !ReferenceEquals(oldWorkplace, workplace))

@@ -72,8 +72,14 @@ namespace TuanTuanTown.TuanziAI
             professionCatalog = catalog;
         }
 
-        /// <summary>Clears previous profession gear and wears head/hand/back accessories for professionId.</summary>
+        /// <summary>Equips the profession's default head, hand and back accessories.</summary>
         public void EquipProfession(TuanziProfessionId professionId, bool forceRefresh = false)
+        {
+            EquipProfession(professionId, null, forceRefresh);
+        }
+
+        /// <summary>Equips profession accessories with optional prop replacements for the workplace.</summary>
+        public void EquipProfession(TuanziProfessionId professionId, string buildingId, bool forceRefresh = false)
         {
             EnsureVisualBindings();
 
@@ -87,7 +93,19 @@ namespace TuanTuanTown.TuanziAI
             }
 
             TuanziProfessionSpec spec = professionCatalog.GetSpec(professionId);
-            if (!forceRefresh && currentProfession == professionId && IsProfessionSpecEquipped(spec))
+            BuildingPropOverride props = string.IsNullOrEmpty(buildingId)
+                ? null
+                : spec?.buildingPropOverrides?.Find(entry => entry != null && entry.buildingId == buildingId);
+            GameObject head = spec?.headPrefab;
+            GameObject overrideHand = props?.handRPrefab;
+            GameObject overrideBack = props?.backPrefab;
+            GameObject hand = overrideHand != null ? overrideHand : spec?.handRPrefab;
+            GameObject back = overrideBack != null ? overrideBack : spec?.backPrefab;
+
+            if (!forceRefresh && currentProfession == professionId && spec != null &&
+                HasExpectedPrefabOnSocket(SocketHead, head) &&
+                HasExpectedPrefabOnSocket(SocketHandR, hand) &&
+                HasExpectedPrefabOnSocket(SocketBack, back))
             {
                 UpdateDefaultSproutVisibility();
                 return;
@@ -98,20 +116,9 @@ namespace TuanTuanTown.TuanziAI
 
             if (spec != null)
             {
-                if (spec.headPrefab != null)
-                {
-                    EquipPrefabOnSocket(spec.headPrefab, SocketHead);
-                }
-
-                if (spec.handRPrefab != null)
-                {
-                    EquipPrefabOnSocket(spec.handRPrefab, SocketHandR);
-                }
-
-                if (spec.backPrefab != null)
-                {
-                    EquipPrefabOnSocket(spec.backPrefab, SocketBack);
-                }
+                EquipPrefabOnSocket(head, SocketHead);
+                EquipPrefabOnSocket(hand, SocketHandR);
+                EquipPrefabOnSocket(back, SocketBack);
             }
             else
             {
@@ -494,14 +501,6 @@ namespace TuanTuanTown.TuanziAI
             bool hasHeadOrSprout = HasEquippedAccessoryOnSocket(SocketHead) ||
                                    HasEquippedAccessoryOnSocket(SocketSprout);
             _socketRig.SetDefaultSproutVisible(!hasHeadOrSprout);
-        }
-
-        private bool IsProfessionSpecEquipped(TuanziProfessionSpec spec)
-        {
-            if (spec == null) return false;
-            return HasExpectedPrefabOnSocket(SocketHead, spec.headPrefab) &&
-                   HasExpectedPrefabOnSocket(SocketHandR, spec.handRPrefab) &&
-                   HasExpectedPrefabOnSocket(SocketBack, spec.backPrefab);
         }
 
         private bool HasExpectedPrefabOnSocket(string socketType, GameObject expectedPrefab)

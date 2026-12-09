@@ -11,7 +11,9 @@ namespace TuanTuanTown.Core
         CoreManagement = 0,
         Residence = 1,
         Gathering = 2,
-        Workshop = 3
+        Workshop = 3,
+        Commerce = 4,
+        Entertainment = 5
     }
 
     /// <summary>
@@ -34,5 +36,11 @@ namespace TuanTuanTown.Core
         float DropZoneRadius { get; }
         Vector3 FootprintWorldSize { get; }
         GameObject GameObject { get; }
+    }
+
+    /// <summary>Optional visual diameter limit for an entrance ring, independent of its capture radius.</summary>
+    public interface ITownBuildingDropZoneVisual
+    {
+        float DropZoneRingMaxDiameter { get; }
     }
 }

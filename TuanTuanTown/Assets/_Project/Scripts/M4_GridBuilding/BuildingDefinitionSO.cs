@@ -45,6 +45,7 @@ namespace TuanTuanTown.GridBuilding
         [Header("S5 Ready Drop Zone Metadata")]
         public Vector3 dropZoneLocalOffset = new Vector3(0f, 0f, -2.5f);
         public float dropZoneRadius = 1.15f;
+        [Min(0f)] public float dropZoneRingMaxDiameter;
 
         [Header("FBX Default Facing Offset (degrees around Y)")]
         public float meshYawOffset = 0f;

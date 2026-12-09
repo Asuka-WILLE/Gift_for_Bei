@@ -1,9 +1,10 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TuanTuanTown.TuanziAI
 {
-    /// <summary>10 Pack1 Tuanzi professions mapped to the 20 profession hats and props.</summary>
+    /// <summary>Stable IDs for Pack1 and Pack2 Tuanzi professions.</summary>
     public enum TuanziProfessionId
     {
         Citizen = 0,
@@ -15,7 +16,12 @@ namespace TuanTuanTown.TuanziAI
         Shopper = 6,
         Gardener = 7,
         Miner = 8,
-        Postman = 9
+        Postman = 9,
+        Scholar = 10,
+        Cowboy = 11,
+        Artisan = 12,
+        Patissier = 13,
+        Clerk = 14
     }
 
     /// <summary>Head sprout customization options (built-in default + 3 Pack1 A_Plant_* replacements).</summary>
@@ -55,8 +61,18 @@ namespace TuanTuanTown.TuanziAI
         public GameObject headPrefab;
         public GameObject handRPrefab;
         public GameObject backPrefab;
+        public List<BuildingPropOverride> buildingPropOverrides = new List<BuildingPropOverride>();
         [Range(0.75f, 1.5f)] public float moveSpeedMultiplier = 1.0f;
         public string[] workQuips = Array.Empty<string>();
+    }
+
+    /// <summary>Replaces the assigned hand or back prop for a specific workplace.</summary>
+    [Serializable]
+    public class BuildingPropOverride
+    {
+        public string buildingId;
+        public GameObject handRPrefab;
+        public GameObject backPrefab;
     }
 
     /// <summary>Definition of a replaceable Socket_Sprout head plant prefab.</summary>

@@ -31,7 +31,9 @@ namespace TuanTuanTown.GridBuilding
         CoreManagement = 0,
         Residence = 1,
         Gathering = 2,
-        Workshop = 3
+        Workshop = 3,
+        Commerce = 4,
+        Entertainment = 5
     }
 
     public enum DecorCategory

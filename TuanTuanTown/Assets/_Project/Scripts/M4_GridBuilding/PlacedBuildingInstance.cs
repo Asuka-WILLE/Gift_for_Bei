@@ -12,7 +12,7 @@ namespace TuanTuanTown.GridBuilding
     /// construction fence phase, Q-elastic bounce pop-in, and NavMesh carving.
     /// </summary>
     [DisallowMultipleComponent]
-    public class PlacedBuildingInstance : MonoBehaviour, ITownBuilding
+    public class PlacedBuildingInstance : MonoBehaviour, ITownBuilding, ITownBuildingDropZoneVisual
     {
         [SerializeField, HideInInspector] private int instanceId;
         [SerializeField, HideInInspector] private BuildingDefinitionSO definition;
@@ -58,6 +58,7 @@ namespace TuanTuanTown.GridBuilding
             }
         }
         public float DropZoneRadius => definition != null ? Mathf.Max(0.8f, definition.dropZoneRadius) : 1.25f;
+        public float DropZoneRingMaxDiameter => definition != null ? definition.dropZoneRingMaxDiameter : 0f;
         public Vector3 FootprintWorldSize => WorldFootprintSize;
         public GameObject GameObject => gameObject;
 
