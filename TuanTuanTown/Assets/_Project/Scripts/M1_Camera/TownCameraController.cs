@@ -59,8 +59,17 @@ namespace TuanTuanTown.Camera
         private Vector2? _boundsMaxOverride;
         private float _maxDistanceOverride = -1f;
 
+        // S9 Cinematic Orbit mode (driven via M0_Core.CameraCinematicOrbitRequestEvent)
+        private bool _isCinematicOrbit;
+        private Vector3 _cinematicPivot;
+        private float _cinematicDistance = 26f;
+        private float _cinematicPitch = 24f;
+        private float _cinematicAngularSpeed = 18f;
+        private TownCameraSavePose _preCinematicPose;
+
         public UnityEngine.Camera ControlledCamera => targetCamera;
         public bool IsFollowing => _followTarget != null && _followTarget.FollowTransform != null;
+        public bool IsCinematicOrbit => _isCinematicOrbit;
         public ICameraFollowTarget CurrentFollowTarget => _followTarget;
         public Vector3 PivotPosition => _currentPivot;
         public float CurrentDistance => _currentDistance;
@@ -108,6 +117,19 @@ namespace TuanTuanTown.Camera
 
         private void OnDisable()
         {
+            if (_isCinematicOrbit)
+            {
+                _isCinematicOrbit = false;
+                if (_preCinematicPose.hasPose)
+                {
+                    _targetPivot = ClampPivot(_preCinematicPose.pivot);
+                    _targetDistance = Mathf.Clamp(_preCinematicPose.distance, MinDistance, MaxDistance);
+                    _targetYaw = _preCinematicPose.yaw;
+                    _targetPitch = Mathf.Clamp(_preCinematicPose.pitch, MinManualPitch, MaxManualPitch);
+                    _manualPitchOffset = _targetPitch - ComputeBasePitch(_targetDistance);
+                    _targetFov = DioramaFov;
+                }
+            }
             UnbindEvents();
         }
 
@@ -120,6 +142,7 @@ namespace TuanTuanTown.Camera
         {
             if (_eventsBound) return;
             EventBus.Subscribe<CameraFollowRequestedEvent>(OnFollowRequested);
+            EventBus.Subscribe<CameraCinematicOrbitRequestEvent>(OnCinematicOrbitRequested);
             EventBus.Subscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
             EventBus.Subscribe<GameWillRestoreEvent>(OnGameWillRestore);
             TownSaveServiceRegistry.RegisterCamera(this);
@@ -132,6 +155,7 @@ namespace TuanTuanTown.Camera
         {
             if (!_eventsBound) return;
             EventBus.Unsubscribe<CameraFollowRequestedEvent>(OnFollowRequested);
+            EventBus.Unsubscribe<CameraCinematicOrbitRequestEvent>(OnCinematicOrbitRequested);
             EventBus.Unsubscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
             EventBus.Unsubscribe<GameWillRestoreEvent>(OnGameWillRestore);
             TownSaveServiceRegistry.UnregisterCamera(this);
@@ -199,7 +223,7 @@ namespace TuanTuanTown.Camera
         {
             EnsureInitialized();
 
-            if (InputEnabled)
+            if (InputEnabled && !_isCinematicOrbit)
             {
                 HandleDoubleClickFollow();
                 HandleKeyboardInput();
@@ -361,6 +385,16 @@ namespace TuanTuanTown.Camera
 
         private void UpdateTargetValues()
         {
+            if (_isCinematicOrbit)
+            {
+                _targetPivot = _cinematicPivot;
+                _targetDistance = Mathf.Clamp(_cinematicDistance, MinDistance, Mathf.Max(MaxDistance, 45f));
+                _targetPitch = Mathf.Clamp(_cinematicPitch, 10f, 55f);
+                _targetYaw += _cinematicAngularSpeed * Time.unscaledDeltaTime;
+                _targetFov = DioramaFov;
+                return;
+            }
+
             if (IsFollowing)
             {
                 _targetPivot = _followTarget.FollowTransform.position + _followTarget.FollowOffset;
@@ -413,10 +447,59 @@ namespace TuanTuanTown.Camera
 
         private void OnGameWillRestore(GameWillRestoreEvent evt)
         {
+            _isCinematicOrbit = false;
             StopFollow();
             _isGroundDragging = false;
             _isOrbitDragging = false;
             _lastLeftClickTime = float.NegativeInfinity;
+        }
+
+        private void OnCinematicOrbitRequested(CameraCinematicOrbitRequestEvent evt)
+        {
+            EnsureInitialized();
+            if (evt.Active)
+            {
+                if (!_isCinematicOrbit)
+                {
+                    StopFollow();
+                    _isGroundDragging = false;
+                    _isOrbitDragging = false;
+                    _preCinematicPose = CaptureCameraPose();
+                }
+                _isCinematicOrbit = true;
+                _cinematicPivot = evt.Pivot;
+                _cinematicDistance = Mathf.Max(8f, evt.Distance);
+                _cinematicPitch = Mathf.Clamp(evt.Pitch, 10f, 55f);
+                _cinematicAngularSpeed = evt.AngularSpeedDegPerSec;
+                _targetPivot = _cinematicPivot;
+                _targetDistance = _cinematicDistance;
+                _targetPitch = _cinematicPitch;
+            }
+            else if (_isCinematicOrbit)
+            {
+                _isCinematicOrbit = false;
+                if (_preCinematicPose.hasPose)
+                {
+                    _targetPivot = ClampPivot(_preCinematicPose.pivot);
+                    _targetDistance = Mathf.Clamp(_preCinematicPose.distance, MinDistance, MaxDistance);
+                    _targetYaw = _preCinematicPose.yaw;
+                    _targetPitch = Mathf.Clamp(_preCinematicPose.pitch, MinManualPitch, MaxManualPitch);
+                    _manualPitchOffset = _targetPitch - ComputeBasePitch(_targetDistance);
+                    _targetFov = DioramaFov;
+                }
+            }
+        }
+
+        /// <summary>Advances cinematic orbit deterministically in EditMode / automated reviews.</summary>
+        public void StepCinematicOrbit(float dt)
+        {
+            if (!_isCinematicOrbit || dt <= 0f) return;
+            _targetPivot = _cinematicPivot;
+            _targetDistance = Mathf.Clamp(_cinematicDistance, MinDistance, Mathf.Max(MaxDistance, 45f));
+            _targetPitch = Mathf.Clamp(_cinematicPitch, 10f, 55f);
+            _targetYaw += _cinematicAngularSpeed * dt;
+            _targetFov = DioramaFov;
+            ApplySmoothTransform(dt);
         }
 
         public TownCameraSavePose CaptureCameraPose()

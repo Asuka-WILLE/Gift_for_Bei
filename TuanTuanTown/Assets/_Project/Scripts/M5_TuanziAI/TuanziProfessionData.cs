@@ -21,16 +21,22 @@ namespace TuanTuanTown.TuanziAI
         Cowboy = 11,
         Artisan = 12,
         Patissier = 13,
-        Clerk = 14
+        Clerk = 14,
+        CraftMaster = 15,
+        OnsenGuest = 16,
+        CelebrationStar = 17
     }
 
-    /// <summary>Head sprout customization options (built-in default + 3 Pack1 A_Plant_* replacements).</summary>
+    /// <summary>Head sprout customization options (built-in default + Pack1/Pack3 A_Plant_* replacements).</summary>
     public enum TuanziPlantId
     {
         Default = 0,
         Sprout = 1,
         Clover = 2,
-        Daisy = 3
+        Daisy = 3,
+        Mushroom = 4,
+        Strawberry = 5,
+        Sunflower = 6
     }
 
     /// <summary>Autonomous AI finite-state-machine states for M5_TuanziAI.</summary>

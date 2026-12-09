@@ -88,6 +88,14 @@ namespace TuanTuanTown.EconomyProd
                 return config.enableMultiStarProgression;
             }
         }
+        public int MaxStarLevel
+        {
+            get
+            {
+                EnsureInitialized();
+                return config.enableMultiStarProgression ? Mathf.Clamp(config.maxStarLevel, 1, 5) : 1;
+            }
+        }
         public int CurrentStarLevel { get; private set; } = 1;
         public int TotalOrdersCompleted => _caravan.TotalOrdersCompleted;
         public float CaravanRefreshCooldownRemaining => _caravan.RefreshCooldownRemaining;
@@ -314,7 +322,7 @@ namespace TuanTuanTown.EconomyProd
 
             if (config.enableMultiStarProgression) _caravan.Step(simDt, CurrentStarLevel);
             RefreshDerived(updateWarehouse: false);
-            if (simDt > 0f && config.enableMultiStarProgression && CurrentStarLevel < 3 && _lastGoalsDone == _currentGoalScratch.Count)
+            if (simDt > 0f && config.enableMultiStarProgression && CurrentStarLevel < MaxStarLevel && _lastGoalsDone == _currentGoalScratch.Count)
                 TryPromoteStarLevel(out _);
         }
 
@@ -474,6 +482,28 @@ namespace TuanTuanTown.EconomyProd
                         TownResourceType.MilkTea, TownResourceType.WarmMeal, TownResourceType.BlindBox), 3);
                     AddTradeGoals(results, third.targetPopulation, third.targetOrdersCompleted, third.targetHeartsProduced);
                     break;
+                case 4:
+                    var fourth = config.star4Goals ?? new Star4GoalConfig();
+                    AddCountGoal(results, "建起花园别墅、精致工艺厂、温泉汤屋和游乐厅", CountBuiltTypes(
+                        "B_GardenVilla", "B_FineCraftFactory", "B_OnsenBathhouse", "B_ClawArcade"), 4);
+                    AddCountGoal(results, "生产彩绘玻璃、精致构件和庆典烟花包", CountProducedTypes(
+                        TownResourceType.StainedGlass, TownResourceType.FineComponent, TownResourceType.FireworkPack), 3);
+                    AddTradeGoals(results, fourth.targetPopulation, fourth.targetOrdersCompleted, fourth.targetHeartsProduced);
+                    if (fourth.requireWonderCompleted)
+                    {
+                        var wonder = TownWonderServiceRegistry.Current;
+                        int stage = TownWonderServiceRegistry.IsAlive(wonder) ? Mathf.Clamp(wonder.WonderStage, 0, 3) : 0;
+                        AddCountGoal(results, "分 3 阶段建成「团团梦想摩天轮 & 庆典钟楼」", stage, 3);
+                    }
+                    break;
+                case 5:
+                    results.Add(new MilestoneGoalEntry
+                    {
+                        Label = "已达成 5★ 梦想团团镇！畅玩无尽沙盒与随时重放烟花庆典~",
+                        Detail = "5★ 毕业",
+                        Done = true
+                    });
+                    break;
             }
         }
 
@@ -504,7 +534,7 @@ namespace TuanTuanTown.EconomyProd
         public bool TryPromoteStarLevel(out string message)
         {
             EnsureInitialized();
-            if (!config.enableMultiStarProgression || CurrentStarLevel >= 3)
+            if (!config.enableMultiStarProgression || CurrentStarLevel >= MaxStarLevel)
             {
                 message = "已达到当前配置的最高星级";
                 return false;
@@ -724,6 +754,11 @@ namespace TuanTuanTown.EconomyProd
         public bool CanAffordUpgrade(string buildingId, int fromLevel, int toLevel, out string reason)
         {
             reason = string.Empty;
+            if (buildingId == "B_DreamFerrisWheel" && toLevel <= 3)
+            {
+                reason = "请在奇观建造面板投入高阶建材推进摩天轮阶段";
+                return false;
+            }
             if (freeBuildMode) return true;
             var cost = GetUpgradeCost(buildingId, fromLevel, toLevel);
             if (_inventory.HasEnough(cost)) return true;
@@ -734,6 +769,11 @@ namespace TuanTuanTown.EconomyProd
         public bool TrySpendForUpgrade(string buildingId, int fromLevel, int toLevel, out string reason)
         {
             reason = string.Empty;
+            if (buildingId == "B_DreamFerrisWheel" && toLevel <= 3)
+            {
+                reason = "请在奇观建造面板投入高阶建材推进摩天轮阶段";
+                return false;
+            }
             if (freeBuildMode) return true;
             var cost = GetUpgradeCost(buildingId, fromLevel, toLevel);
             if (_inventory.TrySpendBatch(cost, "升级")) return true;
@@ -783,7 +823,51 @@ namespace TuanTuanTown.EconomyProd
             var rule = config.FindRule(buildingId);
             if (rule == null) return;
 
-            var cost = GetBuildCost(buildingId, Mathf.Max(1, level));
+            ResourceAmount[] cost;
+            if (buildingId == "B_DreamFerrisWheel")
+            {
+                // P1-02: Compute refund from actual Wonder Stage 1..3 investments instead of generic Lv* multiplier
+                var totals = new Dictionary<TownResourceType, int>();
+                void Accumulate(ResourceAmount[] items)
+                {
+                    if (items == null) return;
+                    for (int k = 0; k < items.Length; k++)
+                    {
+                        if (items[k].amount <= 0) continue;
+                        totals.TryGetValue(items[k].resource, out int cur);
+                        totals[items[k].resource] = cur + items[k].amount;
+                    }
+                }
+                Accumulate(GetBuildCost(buildingId, 1));
+                if (level >= 2)
+                {
+                    Accumulate(new[]
+                    {
+                        new ResourceAmount(TownResourceType.StainedGlass, 8),
+                        new ResourceAmount(TownResourceType.FineComponent, 8),
+                        new ResourceAmount(TownResourceType.Plank, 16),
+                        new ResourceAmount(TownResourceType.Gold, 220)
+                    });
+                }
+                if (level >= 3)
+                {
+                    Accumulate(new[]
+                    {
+                        new ResourceAmount(TownResourceType.StainedGlass, 12),
+                        new ResourceAmount(TownResourceType.FineComponent, 12),
+                        new ResourceAmount(TownResourceType.FireworkPack, 8),
+                        new ResourceAmount(TownResourceType.Gold, 350),
+                        new ResourceAmount(TownResourceType.HappyHeart, 40)
+                    });
+                }
+                cost = new ResourceAmount[totals.Count];
+                int idx = 0;
+                foreach (var kv in totals) cost[idx++] = new ResourceAmount(kv.Key, kv.Value);
+            }
+            else
+            {
+                cost = GetBuildCost(buildingId, Mathf.Max(1, level));
+            }
             var sb = new System.Text.StringBuilder();
             for (int i = 0; i < cost.Length; i++)
             {
@@ -820,6 +904,8 @@ namespace TuanTuanTown.EconomyProd
             EnsureInitialized();
             if (!IsOperational(careBuilding)) return false;
             if (careBuilding.BuildingId == "B_CozyBakery") return _inventory.HasEnough(config.foodResource, config.foodAmountPerMeal);
+            if (careBuilding.BuildingId == "B_MilkTeaShop" && MaxStarLevel >= 4 && _inventory.HasEnough(TownResourceType.CreamCake, 1)) return true;
+            if (careBuilding.BuildingId == "B_WarmCanteen" && MaxStarLevel >= 4 && _inventory.HasEnough(TownResourceType.DeluxeBento, 1)) return true;
             var care = config.enableMultiStarProgression ? config.FindRule(careBuilding.BuildingId)?.careService : null;
             return care != null && care.amount > 0 && _inventory.HasEnough(care.resource, care.amount);
         }
@@ -840,6 +926,32 @@ namespace TuanTuanTown.EconomyProd
                 bool ate = TryConsumeBread(out satietyGain, out moodGain, out feedbackMessage);
                 if (ate) consumedAmount = config.foodAmountPerMeal;
                 return ate;
+            }
+
+            if (MaxStarLevel >= 4)
+            {
+                if (careBuilding.BuildingId == "B_MilkTeaShop" && _inventory.TrySpend(TownResourceType.CreamCake, 1, "享用招牌奶油蛋糕"))
+                {
+                    TotalMealsConsumed++;
+                    consumedResource = TownResourceType.CreamCake;
+                    consumedAmount = 1;
+                    satietyGain = 78f;
+                    staminaGain = 22f;
+                    moodGain = 52f;
+                    feedbackMessage = "-1 招牌奶油蛋糕";
+                    return true;
+                }
+                if (careBuilding.BuildingId == "B_WarmCanteen" && _inventory.TrySpend(TownResourceType.DeluxeBento, 1, "享用豪华大福便当"))
+                {
+                    TotalMealsConsumed++;
+                    consumedResource = TownResourceType.DeluxeBento;
+                    consumedAmount = 1;
+                    satietyGain = 96f;
+                    staminaGain = 50f;
+                    moodGain = 58f;
+                    feedbackMessage = "-1 豪华大福便当";
+                    return true;
+                }
             }
 
             var care = config.enableMultiStarProgression ? config.FindRule(careBuilding.BuildingId)?.careService : null;
@@ -867,6 +979,32 @@ namespace TuanTuanTown.EconomyProd
             EnsureInitialized();
             if (!config.enableMultiStarProgression || !IsOperational(residenceBuilding)) return 1f;
             return 1f + (config.FindRule(residenceBuilding.BuildingId)?.staminaRecoveryBonus ?? 0f);
+        }
+
+        public float GetResidenceMoodBonus(ITownBuilding residenceBuilding)
+        {
+            EnsureInitialized();
+            if (!config.enableMultiStarProgression || !IsOperational(residenceBuilding)) return 0f;
+            return Mathf.Max(0f, config.FindRule(residenceBuilding.BuildingId)?.moodWakeBonus ?? 0f);
+        }
+
+        /// <summary>Promotes town to the requested star (up to MaxStarLevel), e.g. when Wonder Stage 3 triggers 5★ graduation.</summary>
+        public bool TrySetStarLevelAtLeast(int targetStar, out string message)
+        {
+            EnsureInitialized();
+            int clamped = Mathf.Clamp(targetStar, 1, MaxStarLevel);
+            if (CurrentStarLevel >= clamped)
+            {
+                message = $"小镇已达 {CurrentStarLevel}★";
+                return false;
+            }
+            int oldStar = CurrentStarLevel;
+            CurrentStarLevel = clamped;
+            message = $"小镇晋升为 {CurrentStarLevel}★！";
+            _caravan.Step(0f, CurrentStarLevel);
+            EventBus.Publish(new StarLevelChangedEvent(oldStar, CurrentStarLevel));
+            RefreshDerived(updateWarehouse: false);
+            return true;
         }
 
         private bool TryConsumeBread(out float satietyRestoreBonus, out float moodRestoreBonus, out string feedbackMessage)
@@ -1254,7 +1392,7 @@ namespace TuanTuanTown.EconomyProd
             _rallyCooldownRemaining = payload.rallyCooldown;
             int oldStar = CurrentStarLevel;
             bool multiStar = config.enableMultiStarProgression;
-            CurrentStarLevel = multiStar ? Mathf.Clamp(payload.currentStarLevel, 1, 3) : 1;
+            CurrentStarLevel = multiStar ? Mathf.Clamp(payload.currentStarLevel, 1, MaxStarLevel) : 1;
             _caravan.Restore(CurrentStarLevel, multiStar ? payload.completedCaravanOrders : 0,
                 multiStar ? payload.caravanRefreshCooldown : 0f, payload.nextCaravanTemplate, payload.activeCaravanOrders, multiStar);
 

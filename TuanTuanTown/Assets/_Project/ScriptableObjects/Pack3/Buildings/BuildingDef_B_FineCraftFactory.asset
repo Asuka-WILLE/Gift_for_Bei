@@ -1,0 +1,95 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c983b2e330e94c947b146d5b17319eb9, type: 3}
+  m_Name: BuildingDef_B_FineCraftFactory
+  m_EditorClassIdentifier: 
+  buildingId: B_FineCraftFactory
+  displayName: "\u7CBE\u81F4\u5DE5\u827A\u5382"
+  category: 3
+  unlockStar: 4
+  primaryFootprint: {x: 4, y: 4}
+  visualHeightEstimate: 7.55
+  navObstacleMargin: 0.34
+  dropZoneLocalOffset: {x: 0, y: 0, z: -4.65}
+  dropZoneRadius: 1.25
+  dropZoneRingMaxDiameter: 1.15
+  meshYawOffset: 180
+  levels:
+  - level: 1
+    buildDurationSeconds: 1.25
+    woodCost: 14
+    stoneCost: 10
+    variants:
+    - variant: 0
+      variantDisplayName: "\u6696\u94DC\u5F69\u7A97\u5DE5\u574A"
+      prefab: {fileID: 4985855191061130907, guid: 81a006f86e9c4c54f80ccda287459297, type: 3}
+    - variant: 1
+      variantDisplayName: "\u84DD\u5B9D\u77F3\u6676\u827A\u9601"
+      prefab: {fileID: 3400627120228053465, guid: a58d9035554978a488a1e9f321ecb651, type: 3}
+    - variant: 2
+      variantDisplayName: "\u6A31\u82B1\u82B1\u706B\u5DE5\u574A"
+      prefab: {fileID: 4217687157982229734, guid: a9b0b14c5d3872a4a9747b79f78df096, type: 3}
+    - variant: 3
+      variantDisplayName: "\u7FE1\u7FE0\u949F\u8868\u827A\u5382"
+      prefab: {fileID: 6363184060949433045, guid: 6dfbfdf2a9dcec14d9fa01d707db57ec, type: 3}
+  - level: 2
+    buildDurationSeconds: 1.5
+    woodCost: 28
+    stoneCost: 20
+    variants:
+    - variant: 0
+      variantDisplayName: "\u6696\u94DC\u5F69\u7A97\u5DE5\u574A"
+      prefab: {fileID: 2296706536001682929, guid: 80a5930250dd5144eb73ee203dc4a542, type: 3}
+    - variant: 1
+      variantDisplayName: "\u84DD\u5B9D\u77F3\u6676\u827A\u9601"
+      prefab: {fileID: 5454708820846084494, guid: d5909c9ed958aa848a1977fce1f07534, type: 3}
+    - variant: 2
+      variantDisplayName: "\u6A31\u82B1\u82B1\u706B\u5DE5\u574A"
+      prefab: {fileID: 1874498726202722062, guid: da7271d0558f1ba4797ddbdb2d011df4, type: 3}
+    - variant: 3
+      variantDisplayName: "\u7FE1\u7FE0\u949F\u8868\u827A\u5382"
+      prefab: {fileID: 5425400231611806571, guid: 65cfe749ce9892542bfff380cb4fc617, type: 3}
+  - level: 3
+    buildDurationSeconds: 1.75
+    woodCost: 42
+    stoneCost: 30
+    variants:
+    - variant: 0
+      variantDisplayName: "\u6696\u94DC\u5F69\u7A97\u5DE5\u574A"
+      prefab: {fileID: 1027304671880379150, guid: 4beaa36e7ec547a4a9b7f7bd4cb88f5f, type: 3}
+    - variant: 1
+      variantDisplayName: "\u84DD\u5B9D\u77F3\u6676\u827A\u9601"
+      prefab: {fileID: 1835799051832556286, guid: d74e10955446a664fa5eb39c80b10bca, type: 3}
+    - variant: 2
+      variantDisplayName: "\u6A31\u82B1\u82B1\u706B\u5DE5\u574A"
+      prefab: {fileID: 5867193851662809447, guid: ec5c9b7eb0fc72445a261d6001f865ce, type: 3}
+    - variant: 3
+      variantDisplayName: "\u7FE1\u7FE0\u949F\u8868\u827A\u5382"
+      prefab: {fileID: 7475364137925946753, guid: 929fab7432d185842b1267d74a206974, type: 3}
+  - level: 4
+    buildDurationSeconds: 2
+    woodCost: 56
+    stoneCost: 40
+    variants:
+    - variant: 0
+      variantDisplayName: "\u6696\u94DC\u5F69\u7A97\u5DE5\u574A"
+      prefab: {fileID: 5966609738155599218, guid: b32fab69e2b760942b01fc8e3355730a, type: 3}
+    - variant: 1
+      variantDisplayName: "\u84DD\u5B9D\u77F3\u6676\u827A\u9601"
+      prefab: {fileID: 4096335835144815409, guid: d1cb1cf85ed318d4aa0213ba0d5e041d, type: 3}
+    - variant: 2
+      variantDisplayName: "\u6A31\u82B1\u82B1\u706B\u5DE5\u574A"
+      prefab: {fileID: 448356480695559430, guid: e176c5abab2d23942b4217012ada6f19, type: 3}
+    - variant: 3
+      variantDisplayName: "\u7FE1\u7FE0\u949F\u8868\u827A\u5382"
+      prefab: {fileID: 3446410838114037994, guid: b2436b9a02a74c341a9dc6da6dea06ff, type: 3}
+  thumbnail: {fileID: 21300000, guid: 523e383d79871004e8e259c72c6a8581, type: 3}

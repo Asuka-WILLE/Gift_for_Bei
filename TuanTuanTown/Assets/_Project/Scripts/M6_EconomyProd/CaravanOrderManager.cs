@@ -54,6 +54,20 @@ namespace TuanTuanTown.EconomyProd
                 Template(3, "山间庆典", BlindBox, 2, WarmMeal, 3, 46),
                 Template(3, "团子甜品会", MilkTea, 3, BlindBox, 2, 45),
                 Template(3, "旅店晚饭", WarmMeal, 3, Milk, 3, 42)
+            },
+            new[]
+            {
+                Template(4, "皇家彩窗订单", StainedGlass, 3, FineComponent, 2, 68),
+                Template(4, "温泉下午茶", CreamCake, 2, MilkTea, 2, 62),
+                Template(4, "花火祭筹备", FireworkPack, 2, BlindBox, 2, 72),
+                Template(4, "豪华团圆宴", DeluxeBento, 2, WarmMeal, 2, 66)
+            },
+            new[]
+            {
+                Template(5, "五星梦想巡游", FireworkPack, 3, CreamCake, 2, 95),
+                Template(5, "奇观庆典大单", StainedGlass, 3, DeluxeBento, 2, 92),
+                Template(5, "梦幻嘉年华", FineComponent, 3, FireworkPack, 2, 98),
+                Template(5, "星光礼宾宴", CreamCake, 3, DeluxeBento, 2, 96)
             }
         };
 
@@ -75,7 +89,7 @@ namespace TuanTuanTown.EconomyProd
 
         public void Step(float simDt, int starLevel)
         {
-            _starLevel = Mathf.Clamp(starLevel, 1, 3);
+            _starLevel = Mathf.Clamp(starLevel, 1, Templates.Length);
             simDt = Mathf.Max(0f, simDt);
             RefreshCooldownRemaining = Mathf.Max(0f, RefreshCooldownRemaining - simDt);
             for (int i = _active.Count - 1; i >= 0; i--)
@@ -127,7 +141,7 @@ namespace TuanTuanTown.EconomyProd
                 return false;
             }
 
-            _starLevel = Mathf.Clamp(starLevel, 1, 3);
+            _starLevel = Mathf.Clamp(starLevel, 1, Templates.Length);
             var preservedSpecial = _active.FindAll(o => o != null && o.orderId != null && o.orderId.StartsWith("event_", StringComparison.Ordinal));
             _active.Clear();
             FillVacancies();
@@ -172,7 +186,7 @@ namespace TuanTuanTown.EconomyProd
 
         internal void Restore(int starLevel, int completed, float cooldown, int nextTemplate, List<CaravanOrderEntry> orders, bool enabled = true)
         {
-            _starLevel = Mathf.Clamp(starLevel, 1, 3);
+            _starLevel = Mathf.Clamp(starLevel, 1, Templates.Length);
             TotalOrdersCompleted = Mathf.Max(0, completed);
             RefreshCooldownRemaining = Mathf.Clamp(cooldown, 0f, RefreshCooldownSeconds);
             _nextTemplate = Mathf.Max(0, nextTemplate) % Templates[_starLevel - 1].Length;
@@ -180,15 +194,29 @@ namespace TuanTuanTown.EconomyProd
             if (!enabled) return;
             if (orders != null)
             {
+                int specialCount = 0;
                 foreach (var order in orders)
                 {
-                    bool isSpecial = order != null && !string.IsNullOrEmpty(order.orderId) && order.orderId.StartsWith("event_", StringComparison.Ordinal);
-                    if (!isSpecial && CountRegularOrders() >= MaxActiveOrders) continue;
+                    bool isSpecial = IsSpecialOrder(order);
+                    if (isSpecial)
+                    {
+                        if (specialCount >= 1) continue;
+                    }
+                    else if (CountRegularOrders() >= MaxActiveOrders)
+                    {
+                        continue;
+                    }
                     if (!IsValid(order) || _active.Exists(existing => existing.orderId == order.orderId)) continue;
                     _active.Add(order.Copy());
+                    if (isSpecial) specialCount++;
                 }
             }
             FillVacancies();
+        }
+
+        private static bool IsSpecialOrder(CaravanOrderEntry order)
+        {
+            return order != null && !string.IsNullOrEmpty(order.orderId) && order.orderId.StartsWith("event_", StringComparison.Ordinal);
         }
 
         private int CountRegularOrders()
@@ -197,7 +225,7 @@ namespace TuanTuanTown.EconomyProd
             for (int i = 0; i < _active.Count; i++)
             {
                 var o = _active[i];
-                if (o != null && (string.IsNullOrEmpty(o.orderId) || !o.orderId.StartsWith("event_", StringComparison.Ordinal))) n++;
+                if (o != null && !IsSpecialOrder(o)) n++;
             }
             return n;
         }
@@ -216,11 +244,17 @@ namespace TuanTuanTown.EconomyProd
         {
             if (CountRegularOrders() >= MaxActiveOrders) return false;
             var pool = Templates[_starLevel - 1];
-            while (CountRegularOrders() < MaxActiveOrders)
+            if (pool == null || pool.Length == 0) return false;
+
+            int attempts = 0;
+            int maxAttempts = pool.Length * 2;
+            while (CountRegularOrders() < MaxActiveOrders && attempts < maxAttempts)
             {
+                attempts++;
                 var template = pool[_nextTemplate % pool.Length];
                 _nextTemplate = (_nextTemplate + 1) % pool.Length;
-                if (_active.Exists(order => order.title == template.title)) continue;
+                // Deduplicate against regular orders only so special event orders can never starve or loop FillVacancies.
+                if (_active.Exists(order => !IsSpecialOrder(order) && order.title == template.title)) continue;
                 var entry = template.Copy();
                 entry.orderId = Guid.NewGuid().ToString("N");
                 _active.Add(entry);

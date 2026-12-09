@@ -63,14 +63,15 @@ namespace TuanTuanTown.Sandbox.S7
         private static Color NoticeWarning => CozyUiTheme.FromHex("#FBE9E4");
 
         // Acceptance index mapping is preserved (0/1/2 building stars, 3 decoration subset, 4 roads,
-        // 5 all decorations, 6 ground, 7 tools). These names are internal only and are never displayed.
-        private static readonly string[] Categories = { "1★建筑", "2★建筑", "3★建筑", "街景小品", "道路", "全部装饰", "地表刷", "工具" };
+        // 5 all decorations, 6 ground, 7 tools, 8 4★~5★ Pack3 buildings). These names are internal only.
+        private static readonly string[] Categories = { "1★建筑", "2★建筑", "3★建筑", "街景小品", "道路", "全部装饰", "地表刷", "工具", "4★~5★建筑" };
         private static readonly string[] TabNames = { "建筑", "道路", "装饰", "地表", "工具" };
         private static readonly CozyUiIconId[] TabIcons =
         {
             CozyUiIconId.BuildTab, CozyUiIconId.RoadTab, CozyUiIconId.DecorTab, CozyUiIconId.GroundTab, CozyUiIconId.ToolTab
         };
         private static readonly string[] StarChipLabels = { "1★", "2★", "3★" };
+        private static readonly string[] StarChipLabels5 = { "1★", "2★", "3★", "4★+" };
         private static readonly string[] DecorChipLabels = { "全部", "街景小品" };
         private static readonly string[] BrushChipLabels = { "1 格", "2 格", "3 格" };
         private static readonly string[] NoChipLabels = Array.Empty<string>();
@@ -80,7 +81,7 @@ namespace TuanTuanTown.Sandbox.S7
         {
             new[] { TownResourceType.Wood },
             new[] { TownResourceType.Stone },
-            new[] { TownResourceType.Bread, TownResourceType.MilkTea, TownResourceType.WarmMeal },
+            new[] { TownResourceType.Bread, TownResourceType.MilkTea, TownResourceType.WarmMeal, TownResourceType.CreamCake, TownResourceType.DeluxeBento },
             new[] { TownResourceType.Gold },
             new[] { TownResourceType.HappyHeart }
         };
@@ -98,8 +99,8 @@ namespace TuanTuanTown.Sandbox.S7
         private readonly ResourceEntry[] _resources = new ResourceEntry[ResourceTypes.Length];
         private readonly Button[] _speedButtons = new Button[3];
         private readonly Button[] _tabs = new Button[TabNames.Length];
-        private readonly Button[] _chips = new Button[3];
-        private readonly Text[] _chipLabels = new Text[3];
+        private readonly Button[] _chips = new Button[4];
+        private readonly Text[] _chipLabels = new Text[4];
         private readonly BuildCard[] _cards = new BuildCard[BuildPageSize];
         private readonly List<Notice> _notices = new List<Notice>();
 
@@ -210,6 +211,7 @@ namespace TuanTuanTown.Sandbox.S7
             EventBus.Subscribe<ProductionCompletedEvent>(OnProduction);
             EventBus.Subscribe<StoreSaleCompletedEvent>(OnSale);
             EventBus.Subscribe<TuanziConsumedFoodEvent>(OnFood);
+            EventBus.Subscribe<StarLevelChangedEvent>(OnStarLevelChanged);
             EventBus.Subscribe<GameRestoredEvent>(OnGameRestored);
             _town.SlotsChanged += OnSlotsChanged;
             ResetResourceStats();
@@ -222,6 +224,7 @@ namespace TuanTuanTown.Sandbox.S7
             EventBus.Unsubscribe<ProductionCompletedEvent>(OnProduction);
             EventBus.Unsubscribe<StoreSaleCompletedEvent>(OnSale);
             EventBus.Unsubscribe<TuanziConsumedFoodEvent>(OnFood);
+            EventBus.Unsubscribe<StarLevelChangedEvent>(OnStarLevelChanged);
             EventBus.Unsubscribe<GameRestoredEvent>(OnGameRestored);
             if (_town != null) _town.SlotsChanged -= OnSlotsChanged;
             // The cozy font is owned and cached by CozyUiTheme: never destroy the shared instance.
@@ -349,7 +352,8 @@ namespace TuanTuanTown.Sandbox.S7
             var grid = _town.GridBuilding;
             foreach (var building in grid.Catalog.buildings)
             {
-                _choices[Mathf.Clamp(building.unlockStar - 1, 0, 2)].Add(new BuildChoice
+                int cat = building.unlockStar >= 4 ? 8 : Mathf.Clamp(building.unlockStar - 1, 0, 2);
+                _choices[cat].Add(new BuildChoice
                 {
                     Name = building.displayName,
                     Building = building,
@@ -498,6 +502,11 @@ namespace TuanTuanTown.Sandbox.S7
                 _tab = 0;
                 _starFilter = _category;
             }
+            else if (_category == 8)
+            {
+                _tab = 0;
+                _starFilter = 3;
+            }
             else if (_category == 3)
             {
                 _tab = 2;
@@ -527,7 +536,8 @@ namespace TuanTuanTown.Sandbox.S7
         private void SelectTab(int tab)
         {
             _tab = Mathf.Clamp(tab, 0, TabNames.Length - 1);
-            _category = _tab == 0 ? _starFilter : _tab == 1 ? 4 : _tab == 2 ? (_decorSubset ? 3 : 5) : _tab == 3 ? 6 : 7;
+            int buildCat = _starFilter == 3 ? 8 : _starFilter;
+            _category = _tab == 0 ? buildCat : _tab == 1 ? 4 : _tab == 2 ? (_decorSubset ? 3 : 5) : _tab == 3 ? 6 : 7;
             _page = 0;
             RefreshBuildBar();
         }
@@ -536,7 +546,8 @@ namespace TuanTuanTown.Sandbox.S7
         {
             if (_tab == 0)
             {
-                _starFilter = Mathf.Clamp(index, 0, 2);
+                int maxChip = (_town != null && _town.Economy != null && _town.Economy.MaxStarLevel >= 4) ? 3 : 2;
+                _starFilter = Mathf.Clamp(index, 0, maxChip);
                 SelectTab(0);
             }
             else if (_tab == 2)
@@ -609,6 +620,11 @@ namespace TuanTuanTown.Sandbox.S7
             switch (_tab)
             {
                 case 0:
+                    if (_town != null && _town.Economy != null && _town.Economy.MaxStarLevel >= 4)
+                    {
+                        count = 4;
+                        return StarChipLabels5;
+                    }
                     count = 3;
                     return StarChipLabels;
                 case 2:
@@ -868,6 +884,8 @@ namespace TuanTuanTown.Sandbox.S7
                 entry.BaseConsumed = consumed;
             }
         }
+
+        private void OnStarLevelChanged(StarLevelChangedEvent evt) => Refresh();
 
         private void OnGameRestored(GameRestoredEvent restored)
         {

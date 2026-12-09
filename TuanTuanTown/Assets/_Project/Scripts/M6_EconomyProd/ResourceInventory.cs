@@ -18,7 +18,7 @@ namespace TuanTuanTown.EconomyProd
     /// <summary>Pure C# warehouse: per-resource stock, capacity clamping, atomic batch spend, production/consumption stats.</summary>
     public sealed class ResourceInventory
     {
-        public const int ResourceCount = 14;
+        public const int ResourceCount = 19;
         public const int CurrencyCapacity = 99999;
 
         private readonly int[] _amounts = new int[ResourceCount];

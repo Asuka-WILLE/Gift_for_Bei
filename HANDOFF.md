@@ -13,13 +13,13 @@
 
 | 项 | 当前值 | 状态说明 |
 | --- | --- | --- |
-| **本地 `main` 分支** | S8 合入后最新稳定主干 | 已合入 S0 ~ S8；Pack1 + Pack2 合计 445 Prefab 共享 3 材质（`UnsharedMatCount = 0`），`M7_WorldLoop`（轻昼夜/3 天气/5 事件/4 科技 + v2 兼容 JSON 存档）落地 `Test_S8_WorldLoop` 与 `Town_S8`，S1~S8 全量只读回归 86/86 PASS |
+| **本地 `main` 分支** | S9 合入后最新稳定主干 | 已合入 S0 ~ S9；Pack1(228) + Pack2(217) + Pack3(87) = 532 Prefab 严格共享 3 材质（`UnsharedMatCount = 0`），4★~5★ 经济与片区 4、露天温泉泡汤、3 阶段梦想摩天轮奇观、烟花庆典、无尽沙盒与 v3 兼容 JSON 存档落地 `Test_S9_WonderAndPack3` 与 `Town_S9`，S1~S9 全量只读回归 98/98 PASS |
 
 ### 1.2 全量分支与里程碑 Tag 一览
 
 | 分支 / Tag | 指向提交 / 说明 | 状态 |
 | --- | --- | --- |
-| `main` | S8 稳定主干 | 从这里切出后续阶段分支 |
+| `main` | S9 稳定主干 | 从这里切出 S10 分支 |
 | `feat/s1-core-camera-visual` | `2d9c978` | S1 开发分支（已合入 `832582f`，Tag `v0.1-s1-camera-visual`） |
 | `feat/s2-grab-physics` | `b4ff273` | S2 开发分支（已合入 `bde53e2`，Tag `v0.2-s2-grab-physics`） |
 | `art/s3-pack1-core-assets` | `cd08779` | S3 美术分支（已合入 `99ccdc5`，Tag `v0.3-s3-pack1-v2`） |
@@ -66,7 +66,8 @@
 | `TuanTuanTown.TuanziAI` | `TuanTuanTown.Core`、`TuanTuanTown.TuanziVisual` | `M1`、`M3`、`M4`、`M6~M8`、`TMP` |
 | `TuanTuanTown.EconomyProd` | `TuanTuanTown.Core` | `M1~M5`、`M7`、`M8`、`TMP` |
 | `TuanTuanTown.WorldLoop` | `TuanTuanTown.Core`、`TuanTuanTown.TuanziVisual`、`TuanTuanTown.TuanziAI`、`TuanTuanTown.EconomyProd` | `M1`、`M3`、`M4`、`M8`、`Sandbox.*` |
-| `TuanTuanTown.Sandbox.S1~S8` | 仅对应阶段组装所需模块 | 严禁被 `M0~M8` 反向引用 |
+| `TuanTuanTown.UIAudioPolish` | `TuanTuanTown.Core`、`TuanTuanTown.WorldLoop`（及 `Unity.UI` / `Unity.TextMeshPro` 按需） | `M1~M6`、`Sandbox.*` |
+| `TuanTuanTown.Sandbox.S1~S9` | 仅对应阶段组装所需模块 | 严禁被 `M0~M8` 反向引用 |
 
 ### 3.2 `M0_Core` 跨模块契约与服务注册器
 

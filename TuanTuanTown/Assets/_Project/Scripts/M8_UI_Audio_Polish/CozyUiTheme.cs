@@ -996,6 +996,46 @@ namespace TuanTuanTown.UIAudioPolish
                     c.Draw(Heart(new Vector2(32f, 33f), 46f), Coral, CoralDark, 1.9f);
                     c.Draw(Capsule(new Vector2(22f, 26f), new Vector2(27f, 21f), 2.2f), Hex32("#FFC2B8"));
                     break;
+
+                case TownResourceType.StainedGlass:
+                    c.Draw(Circle(new Vector2(32f, 32f), 22f), Hex32("#4E607A"), Hex32("#2E3B4E"), 2.0f);
+                    c.Draw(Circle(new Vector2(24f, 24f), 8f), Hex32("#6BE5F2"));
+                    c.Draw(Circle(new Vector2(40f, 24f), 8f), Hex32("#FF8FB1"));
+                    c.Draw(Circle(new Vector2(24f, 40f), 8f), Hex32("#FFD95A"));
+                    c.Draw(Circle(new Vector2(40f, 40f), 8f), Hex32("#B088F9"));
+                    c.Draw(Circle(new Vector2(32f, 32f), 6.5f), Hex32("#FFF7D6"), Hex32("#2E3B4E"), 1.2f);
+                    break;
+
+                case TownResourceType.FineComponent:
+                    c.Draw(Circle(new Vector2(32f, 32f), 20f), Hex32("#E8B44C"), Hex32("#9E6D22"), 2.0f);
+                    c.Draw(Circle(new Vector2(32f, 32f), 9f), Hex32("#FAF4E6"), Hex32("#9E6D22"), 1.8f);
+                    c.Draw(Box(new Vector2(32f, 10f), new Vector2(4.5f, 4.5f), 1.5f), Hex32("#E8B44C"), Hex32("#9E6D22"), 1.2f);
+                    c.Draw(Box(new Vector2(32f, 54f), new Vector2(4.5f, 4.5f), 1.5f), Hex32("#E8B44C"), Hex32("#9E6D22"), 1.2f);
+                    c.Draw(Box(new Vector2(10f, 32f), new Vector2(4.5f, 4.5f), 1.5f), Hex32("#E8B44C"), Hex32("#9E6D22"), 1.2f);
+                    c.Draw(Box(new Vector2(54f, 32f), new Vector2(4.5f, 4.5f), 1.5f), Hex32("#E8B44C"), Hex32("#9E6D22"), 1.2f);
+                    break;
+
+                case TownResourceType.FireworkPack:
+                    c.Draw(Box(new Vector2(32f, 38f), new Vector2(10f, 14f), 3f), Hex32("#E85458"), Hex32("#962B30"), 1.8f);
+                    c.Draw(Box(new Vector2(32f, 38f), new Vector2(10f, 3.5f), 1f), Hex32("#FFF3D1"));
+                    c.Draw(Circle(new Vector2(32f, 20f), 11f), Hex32("#FFD44D"), Hex32("#B87B18"), 1.6f);
+                    c.Draw(Circle(new Vector2(20f, 16f), 4f), Hex32("#76F0D8"));
+                    c.Draw(Circle(new Vector2(45f, 17f), 4f), Hex32("#FF8FB1"));
+                    break;
+
+                case TownResourceType.CreamCake:
+                    c.Draw(Box(new Vector2(32f, 40f), new Vector2(20f, 12f), 5f), Hex32("#FFF5DE"), Hex32("#C79E68"), 1.8f);
+                    c.Draw(Box(new Vector2(32f, 31f), new Vector2(21f, 5.5f), 3.5f), Hex32("#FFB3C8"), Hex32("#D16686"), 1.5f);
+                    c.Draw(Circle(new Vector2(32f, 20f), 7f), Hex32("#E63B4E"), Hex32("#8F1D2C"), 1.5f);
+                    break;
+
+                case TownResourceType.DeluxeBento:
+                    c.Draw(Box(new Vector2(32f, 34f), new Vector2(22f, 17f), 5f), Hex32("#8A4E32"), Hex32("#4A2918"), 2.0f);
+                    c.Draw(Box(new Vector2(32f, 34f), new Vector2(18f, 13f), 3f), Hex32("#FAF4E6"));
+                    c.Draw(Circle(new Vector2(23f, 33f), 6.5f), Hex32("#FFD25A"));
+                    c.Draw(Circle(new Vector2(39f, 31f), 6f), Hex32("#FF8CA8"));
+                    c.Draw(Circle(new Vector2(39f, 40f), 5f), Hex32("#7AD674"));
+                    break;
             }
         }
 

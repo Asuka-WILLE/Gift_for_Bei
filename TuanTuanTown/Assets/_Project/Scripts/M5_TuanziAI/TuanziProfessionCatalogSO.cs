@@ -91,8 +91,17 @@ namespace TuanTuanTown.TuanziAI
                 case "B_ConvenienceStore":
                 case "B_CornerCafe":
                     return TuanziProfessionId.Clerk;
+                case "B_FineCraftFactory":
+                    return TuanziProfessionId.CraftMaster;
+                case "B_OnsenBathhouse":
+                    return TuanziProfessionId.OnsenGuest;
+                case "B_ClawArcade":
+                    return TuanziProfessionId.Shopper;
+                case "B_DreamFerrisWheel":
+                    return TuanziProfessionId.CelebrationStar;
                 case "B_MushroomCottage":
                 case "B_CreamApartment":
+                case "B_GardenVilla":
                 default:
                     return TuanziProfessionId.Citizen;
             }
@@ -118,6 +127,9 @@ namespace TuanTuanTown.TuanziAI
                 case TuanziProfessionId.Artisan:  return "手作匠";
                 case TuanziProfessionId.Patissier: return "甜点师";
                 case TuanziProfessionId.Clerk:    return "店员";
+                case TuanziProfessionId.CraftMaster: return "工艺大师";
+                case TuanziProfessionId.OnsenGuest: return "温泉汤客";
+                case TuanziProfessionId.CelebrationStar: return "庆典之星";
                 default:                          return "团子";
             }
         }

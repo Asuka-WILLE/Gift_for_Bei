@@ -47,6 +47,7 @@ namespace TuanTuanTown.EconomyProd
         public int warehouseCapacityBonus;
         public int warehouseCapacityBonusPerExtraLevel;
         public float staminaRecoveryBonus;
+        public float moodWakeBonus;
         public CareServiceRule careService;
 
         public int GetWarehouseBonus(int level)
@@ -123,6 +124,15 @@ namespace TuanTuanTown.EconomyProd
         public int targetHeartsProduced = 30;
     }
 
+    [Serializable]
+    public class Star4GoalConfig
+    {
+        public int targetPopulation = 20;
+        public int targetOrdersCompleted = 8;
+        public int targetHeartsProduced = 60;
+        public bool requireWonderCompleted = true;
+    }
+
     /// <summary>ScriptableObject-driven town economy table.</summary>
     [CreateAssetMenu(fileName = "EconomyConfig", menuName = "TuanTuanTown/EconomyProd/Economy Config")]
     public class EconomyConfigSO : ScriptableObject
@@ -146,9 +156,11 @@ namespace TuanTuanTown.EconomyProd
 
         [Header("Star Progression & Retail")]
         public bool enableMultiStarProgression;
+        [Range(1, 5)] public int maxStarLevel = 3;
         public Star1GoalConfig star1Goals = new Star1GoalConfig();
         public Star2GoalConfig star2Goals = new Star2GoalConfig();
         public Star3GoalConfig star3Goals = new Star3GoalConfig();
+        public Star4GoalConfig star4Goals = new Star4GoalConfig();
         public RetailItemRule[] retailItems = new RetailItemRule[0];
         public ZoneUnlockRule[] zoneUnlockRules = Array.Empty<ZoneUnlockRule>();
 
@@ -187,6 +199,7 @@ namespace TuanTuanTown.EconomyProd
         public void PopulateDefaultStar1Defaults()
         {
             enableMultiStarProgression = false;
+            maxStarLevel = 1;
             zoneUnlockRules = Array.Empty<ZoneUnlockRule>();
             resources = new[]
             {
@@ -275,6 +288,7 @@ namespace TuanTuanTown.EconomyProd
         {
             PopulateDefaultStar1Defaults();
             enableMultiStarProgression = true;
+            maxStarLevel = 3;
             zoneUnlockRules = new[]
             {
                 new ZoneUnlockRule { tier = 1, zoneName = "1★ 中央草地核心区", requiredStar = 1 },
@@ -290,7 +304,7 @@ namespace TuanTuanTown.EconomyProd
                 }
             };
             resources[(int)Gold].capacity = ResourceInventory.CurrencyCapacity;
-            Array.Resize(ref resources, ResourceInventory.ResourceCount);
+            Array.Resize(ref resources, 14);
             resources[(int)Stone] = Spec(Stone, 8, 120);
             resources[(int)Plank] = Spec(Plank, 0, 100);
             resources[(int)Brick] = Spec(Brick, 0, 100);
@@ -353,6 +367,111 @@ namespace TuanTuanTown.EconomyProd
             };
             star2Goals = new Star2GoalConfig();
             star3Goals = new Star3GoalConfig();
+        }
+
+        public void PopulateDefaultS9Defaults()
+        {
+            PopulateDefaultS7Defaults();
+            enableMultiStarProgression = true;
+            maxStarLevel = 5;
+
+            zoneUnlockRules = new[]
+            {
+                new ZoneUnlockRule { tier = 1, zoneName = "1★ 中央草地核心区", requiredStar = 1 },
+                new ZoneUnlockRule
+                {
+                    tier = 2, zoneName = "2★ 河畔肥沃农区", requiredStar = 2,
+                    unlockCost = new[] { A(Wood, 24), A(Stone, 12), A(Gold, 60) }
+                },
+                new ZoneUnlockRule
+                {
+                    tier = 3, zoneName = "3★ 林间矿山工坊区", requiredStar = 3,
+                    unlockCost = new[] { A(Plank, 18), A(Brick, 14), A(Gold, 120) }
+                },
+                new ZoneUnlockRule
+                {
+                    tier = 4, zoneName = "4★~5★ 商业街与奇观高地", requiredStar = 4,
+                    unlockCost = new[] { A(Plank, 24), A(Brick, 20), A(Gold, 180), A(HappyHeart, 20) }
+                }
+            };
+
+            Array.Resize(ref resources, ResourceInventory.ResourceCount);
+            resources[(int)StainedGlass] = Spec(StainedGlass, 0, 100);
+            resources[(int)FineComponent] = Spec(FineComponent, 0, 100);
+            resources[(int)FireworkPack] = Spec(FireworkPack, 0, 80);
+            resources[(int)CreamCake] = Spec(CreamCake, 0, 80);
+            resources[(int)DeluxeBento] = Spec(DeluxeBento, 0, 80);
+
+            // Upgrade 3★ food buildings with 4★ luxury recipes (graceful fallback to base recipe so zero deadlock)
+            var milkTeaRule = FindRule("B_MilkTeaShop");
+            if (milkTeaRule != null)
+            {
+                milkTeaRule.advancedRecipeMinStar = 4;
+                milkTeaRule.advancedInputs = new[] { A(Strawberry, 2), A(Milk, 2), A(Bread, 1) };
+                milkTeaRule.advancedOutputs = new[] { A(CreamCake, 2) };
+            }
+            var canteenRule = FindRule("B_WarmCanteen");
+            if (canteenRule != null)
+            {
+                canteenRule.advancedRecipeMinStar = 4;
+                canteenRule.advancedInputs = new[] { A(WarmMeal, 2), A(Strawberry, 1), A(Milk, 1) };
+                canteenRule.advancedOutputs = new[] { A(DeluxeBento, 2) };
+            }
+
+            // 5 Pack3 4★~5★ High-Tier & Endgame Wonder buildings
+            var villa = Rule("B_GardenVilla", 4, 0, 0f, 0,
+                new[] { A(Plank, 16), A(Brick, 14), A(StainedGlass, 4), A(Gold, 90) });
+            villa.populationCapBonus = 12;
+            villa.populationCapBonusPerExtraLevel = 3;
+            villa.staminaRecoveryBonus = 0.55f;
+            villa.moodWakeBonus = 38f;
+
+            var fineCraft = Rule("B_FineCraftFactory", 4, 3, 8f, 35,
+                new[] { A(Plank, 14), A(Brick, 14), A(Gold, 80) },
+                new[] { A(Plank, 2), A(Brick, 2) },
+                new[] { A(StainedGlass, 2), A(FineComponent, 2), A(FireworkPack, 1) });
+            fineCraft.advancedRecipeMinStar = 4;
+            fineCraft.advancedInputs = new[] { A(Plank, 2), A(Brick, 2), A(CraftGoods, 1) };
+            fineCraft.advancedOutputs = new[] { A(StainedGlass, 3), A(FineComponent, 3), A(FireworkPack, 2) };
+
+            var onsen = Rule("B_OnsenBathhouse", 4, 2, 9f, 55,
+                new[] { A(Plank, 14), A(Brick, 12), A(Stone, 10), A(Gold, 85) },
+                Array.Empty<ResourceAmount>(),
+                new[] { A(HappyHeart, 4), A(Gold, 8) });
+
+            var arcade = Rule("B_ClawArcade", 4, 2, 7f, 55,
+                new[] { A(Plank, 12), A(Brick, 10), A(StainedGlass, 4), A(Gold, 95) },
+                Array.Empty<ResourceAmount>(),
+                new[] { A(Gold, 16), A(HappyHeart, 6) });
+            arcade.advancedRecipeMinStar = 4;
+            arcade.advancedInputs = new[] { A(BlindBox, 1) };
+            arcade.advancedOutputs = new[] { A(Gold, 28), A(HappyHeart, 10) };
+
+            // Endgame Wonder unlocks at 4★ so players can lay foundation & advance Stages 1→2→3 to achieve 5★!
+            var wonder = Rule("B_DreamFerrisWheel", 4, 0, 0f, 0,
+                new[] { A(Plank, 20), A(Brick, 20), A(StainedGlass, 6), A(FineComponent, 6), A(Gold, 150) });
+            wonder.populationCapBonus = 0;
+
+            var pack3 = new[] { villa, fineCraft, onsen, arcade, wonder };
+            int existingCount = buildingRules.Length;
+            Array.Resize(ref buildingRules, existingCount + pack3.Length);
+            Array.Copy(pack3, 0, buildingRules, existingCount, pack3.Length);
+
+            retailItems = new[]
+            {
+                Retail(DeluxeBento, 2, 22, 5),
+                Retail(CreamCake, 2, 18, 4),
+                Retail(FireworkPack, 4, 20, 4),
+                Retail(FineComponent, 4, 15, 3),
+                Retail(StainedGlass, 4, 15, 3),
+                Retail(BlindBox, 0, 12, 3),
+                Retail(CraftGoods, 3, 7, 2),
+                Retail(MilkTea, 2, 9, 2),
+                Retail(Strawberry, 3, 3, 1),
+                Retail(Bread, 6, 4, 1),
+                Retail(Plank, 2, 4, 1)
+            };
+            star4Goals = new Star4GoalConfig();
         }
 
         private static ResourceSpec Spec(TownResourceType resource, int amount, int capacity)

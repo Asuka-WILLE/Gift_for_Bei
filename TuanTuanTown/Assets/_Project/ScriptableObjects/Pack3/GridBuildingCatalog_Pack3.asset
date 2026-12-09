@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0836a16b68e2dde4fb2d102361ed8560, type: 3}
+  m_Name: GridBuildingCatalog_Pack3
+  m_EditorClassIdentifier: 
+  config: {fileID: 11400000, guid: 0862652b794575f419098b57af34fafa, type: 2}
+  grassTile2mPrefab: {fileID: 0}
+  buildings:
+  - {fileID: 11400000, guid: c81a626276d4a904ca16fbdda4f05fc8, type: 2}
+  - {fileID: 11400000, guid: 92758d805a54f46449ab3f4559eebe10, type: 2}
+  - {fileID: 11400000, guid: aaf0884a8151b3f41b23ea171deb6c8b, type: 2}
+  - {fileID: 11400000, guid: 063d5ae58f744b64bb88e19021a2cc3d, type: 2}
+  - {fileID: 11400000, guid: 0cbfc2153252e7a40a91a83ea961a70e, type: 2}
+  roadStyles: []
+  decorations: []
+  accessories:
+  - accessoryId: A_Plant_Mushroom
+    displayName: "\u5934\u9876\u5C0F\u7EA2\u8611\u83C7"
+    roleName: Plant
+    socketType: Sprout
+    prefab: {fileID: 6274273899292850236, guid: dcba5ce392ad7d644a35fefef346c788, type: 3}
+  - accessoryId: A_Plant_Strawberry
+    displayName: "\u5934\u9876\u9C9C\u7EA2\u8349\u8393"
+    roleName: Plant
+    socketType: Sprout
+    prefab: {fileID: 3551517898707904914, guid: 1d9567a3d0214114d99774135b143bf6, type: 3}
+  - accessoryId: A_Plant_Sunflower
+    displayName: "\u5934\u9876\u5411\u65E5\u8475"
+    roleName: Plant
+    socketType: Sprout
+    prefab: {fileID: 3199678060880108651, guid: 4177b1f0a42e62b4c82e8a30111fb7a9, type: 3}
+  - accessoryId: A_Hat_CraftGoggles
+    displayName: "\u5DE5\u827A\u62A4\u76EE\u955C"
+    roleName: CraftMaster
+    socketType: Head
+    prefab: {fileID: 3781236054206252076, guid: 514acd0f9db23aa4db97739e3690bf12, type: 3}
+  - accessoryId: A_Hat_OnsenTowel
+    displayName: "\u6E29\u6CC9\u6298\u53E0\u6BDB\u5DFE"
+    roleName: OnsenGuest
+    socketType: Head
+    prefab: {fileID: 7729627479399179890, guid: 8822da4b0680ba84a8dd6a89ca993fa6, type: 3}
+  - accessoryId: A_Hat_CelebrationCrown
+    displayName: "\u4E94\u661F\u5E86\u5178\u738B\u51A0"
+    roleName: CelebrationStar
+    socketType: Head
+    prefab: {fileID: 1373940867310917210, guid: fdb2b6d44d3892949ab15d508676cab9, type: 3}
+  - accessoryId: A_Prop_FireworkSparkler
+    displayName: "\u661F\u5149\u70DF\u82B1\u68D2"
+    roleName: CraftMaster
+    socketType: Hand_R
+    prefab: {fileID: 9088045796092759835, guid: a0ad1abc8ddc13342919a1f1bcd40954, type: 3}
+  groundMaterials: []

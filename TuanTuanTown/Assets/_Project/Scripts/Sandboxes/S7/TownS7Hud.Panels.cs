@@ -132,8 +132,13 @@ namespace TuanTuanTown.Sandbox.S7
 
         private void BuildWarehouse()
         {
-            RectTransform root = Drawer(Panel.Warehouse, "仓库 · 全部资源", TopLeft, 16f, 359, 330);
-            for (int i = 0; i < _stock.Length; i++)
+            int visibleCount = (_town != null && _town.Economy != null && _town.Economy.MaxStarLevel >= 4)
+                ? ResourceInventory.ResourceCount
+                : 14;
+            int rows = (visibleCount + 1) / 2;
+            int height = Mathf.Max(330, 56 + rows * 36);
+            RectTransform root = Drawer(Panel.Warehouse, "仓库 · 全部资源", TopLeft, 16f, 359, height);
+            for (int i = 0; i < visibleCount && i < _stock.Length; i++)
             {
                 int x = 10 + i % 2 * 171;
                 int y = 48 + i / 2 * 36;
@@ -455,6 +460,7 @@ namespace TuanTuanTown.Sandbox.S7
             {
                 for (int i = 0; i < _stock.Length; i++)
                 {
+                    if (_stock[i] == null) continue;
                     var type = (TownResourceType)i;
                     _stock[i].text = $"{ResourceAmount.GetDisplayName(type)}  {_town.Economy.GetAmount(type)} / {_town.Economy.GetCapacity(type)}";
                 }
@@ -478,7 +484,7 @@ namespace TuanTuanTown.Sandbox.S7
             }
 
             _goalsText.text = string.Join("\n", lines);
-            bool maxStar = _town.Economy.CurrentStarLevel >= 3;
+            bool maxStar = _town.Economy.CurrentStarLevel >= _town.Economy.MaxStarLevel;
             // Original gate preserved: only the hard cap disables the button, the economy still rejects early clicks.
             _promote.interactable = !maxStar;
             _promoteHint.text = maxStar ? "已达最高星级" : pending == 0 ? "目标全部完成，可以晋升" : $"还有 {pending} 项目标未完成";
@@ -645,10 +651,13 @@ namespace TuanTuanTown.Sandbox.S7
                 _variants[i].interactable = building.IsConstructed;
             }
 
-            _upgrade.interactable = building.IsConstructed && building.CurrentLevel < 4;
-            _upgrade.GetComponentInChildren<Text>().text = building.CurrentLevel == 4 ? "Lv4 已满级" : $"升至 Lv{building.CurrentLevel + 1}";
+            bool isWonder = building.BuildingId == "B_DreamFerrisWheel";
+            _upgrade.interactable = !isWonder && building.IsConstructed && building.CurrentLevel < 4;
+            _upgrade.GetComponentInChildren<Text>().text = isWonder
+                ? "请至奇观面板推进"
+                : (building.CurrentLevel == 4 ? "Lv4 已满级" : $"升至 Lv{building.CurrentLevel + 1}");
             _relocate.interactable = building.IsConstructed;
-            _inspectCosts.text = building.CurrentLevel == 4 ? string.Empty : "升级费用  " + FormatResources(economy.GetUpgradeStepCost(building.BuildingId, building.CurrentLevel + 1));
+            _inspectCosts.text = isWonder || building.CurrentLevel == 4 ? string.Empty : "升级费用  " + FormatResources(economy.GetUpgradeStepCost(building.BuildingId, building.CurrentLevel + 1));
             _inspectJobs.text = $"岗位  {count}/{max}";
             _assign.interactable = _fill.interactable = building.IsConstructed && count < max;
             _unassign.interactable = count > 0;
