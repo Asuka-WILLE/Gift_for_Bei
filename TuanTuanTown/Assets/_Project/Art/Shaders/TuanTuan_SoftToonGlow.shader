@@ -43,6 +43,9 @@ Shader "TuanTuanTown/SoftToonGlow"
             float4 _BaseMap_ST;
             half4 _RimColor;
             half _RimIntensity;
+            half _TTT_WorldLoopActive;
+            half _TTT_NightGlowFactor;
+            half4 _TTT_DayNightTint;
 
             UNITY_INSTANCING_BUFFER_START(Props)
                 UNITY_DEFINE_INSTANCED_PROP(half4, _BaseColor)
@@ -100,9 +103,12 @@ Shader "TuanTuanTown/SoftToonGlow"
                 half centerGlow = lerp(0.82h, 1.15h, ndv);
                 half fresnel = pow(1.0h - ndv, 2.5h);
 
-                half3 baseLit = texCol.rgb * baseColorProp.rgb * 0.45h;
-                half3 glow = emissiveProp.rgb * (emissiveStrength * centerGlow);
-                half3 rim = _RimColor.rgb * (fresnel * _RimIntensity);
+                half3 dayTint = _TTT_WorldLoopActive > 0.5h ? _TTT_DayNightTint.rgb : half3(1.0h, 1.0h, 1.0h);
+                half glowScale = _TTT_WorldLoopActive > 0.5h ? _TTT_NightGlowFactor : 1.0h;
+
+                half3 baseLit = texCol.rgb * baseColorProp.rgb * 0.45h * dayTint;
+                half3 glow = emissiveProp.rgb * (emissiveStrength * centerGlow * glowScale);
+                half3 rim = _RimColor.rgb * (fresnel * _RimIntensity * saturate(0.35h + glowScale * 0.65h));
 
                 half3 finalCol = baseLit + glow + rim;
                 finalCol = MixFog(finalCol, input.fogFactor);

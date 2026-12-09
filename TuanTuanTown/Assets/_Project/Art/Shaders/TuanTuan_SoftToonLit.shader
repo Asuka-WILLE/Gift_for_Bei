@@ -45,6 +45,7 @@ Shader "TuanTuanTown/SoftToonLit"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
@@ -68,6 +69,8 @@ Shader "TuanTuanTown/SoftToonLit"
             half _SpecPower;
             half _SpecIntensity;
             half _AmbientLift;
+            half _TTT_WorldLoopActive;
+            half4 _TTT_DayNightTint;
 
             UNITY_INSTANCING_BUFFER_START(Props)
                 UNITY_DEFINE_INSTANCED_PROP(half4, _BaseColor)
@@ -148,6 +151,22 @@ Shader "TuanTuanTown/SoftToonLit"
                 half3 diffuse = albedo * shadeRamp * lightTint * lerp(1.0h, aoDirect, 0.72h)
                               + albedo * (_AmbientLift * 0.15h * hemi) * aoFactor.indirectAmbientOcclusion;
 
+                half3 worldTint = _TTT_WorldLoopActive > 0.5h ? _TTT_DayNightTint.rgb : half3(1.0h, 1.0h, 1.0h);
+                diffuse *= worldTint;
+
+                #if defined(_ADDITIONAL_LIGHTS)
+                if (_TTT_WorldLoopActive > 0.5h)
+                {
+                    uint pixelLightCount = GetAdditionalLightsCount();
+                    for (uint lightIndex = 0u; lightIndex < pixelLightCount; ++lightIndex)
+                    {
+                        Light addLight = GetAdditionalLight(lightIndex, input.positionWS);
+                        half addNdl = saturate(dot(N, addLight.direction) * 0.5h + 0.5h);
+                        diffuse += albedo * addLight.color * (addLight.distanceAttenuation * addNdl * 0.55h);
+                    }
+                }
+                #endif
+
                 // Subtle blind-box PVC specular sheen
                 float3 H = normalize(L + V);
                 half spec = pow(saturate(dot(N, H)), _SpecPower) * _SpecIntensity * lightTerm;
@@ -155,7 +174,7 @@ Shader "TuanTuanTown/SoftToonLit"
                 // Soft warm plush Fresnel rim light (gentle so highlights never clip flat)
                 half fresnel = pow(1.0h - saturate(dot(N, V)), _RimPower);
                 half rimMask = saturate(halfLambert * 0.65h + 0.35h);
-                half3 rim = _RimColor.rgb * (fresnel * _RimIntensity * rimMask);
+                half3 rim = _RimColor.rgb * (fresnel * _RimIntensity * rimMask) * worldTint;
 
                 // Soft filmic shoulder prevents blown-out flat white while keeping snow-mochi brightness
                 half3 rawCol = diffuse + _SpecColorSoft.rgb * spec + rim;

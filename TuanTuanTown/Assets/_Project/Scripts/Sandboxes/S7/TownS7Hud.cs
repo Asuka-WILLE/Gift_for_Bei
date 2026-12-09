@@ -160,10 +160,16 @@ namespace TuanTuanTown.Sandbox.S7
         }
 
         public Canvas Canvas => _canvas;
+        public RectTransform RootRect => _root;
         /// <summary>Resource capsule of the top bar (the rect the pointer review hits).</summary>
         public RectTransform TopBar { get; private set; }
         public RectTransform BuildBar { get; private set; }
         public bool IsVisible => _canvas != null && _canvas.gameObject.activeInHierarchy;
+
+        public void RegisterExternalBlocker(RectTransform rect)
+        {
+            if (rect != null && !_blockers.Contains(rect)) _blockers.Add(rect);
+        }
         public int BuildChoiceCount(int category) => _choices[category] != null ? _choices[category].Count : 0;
         public RectTransform GetPanel(Panel panel) => _panels.TryGetValue(panel, out var rect) ? rect : null;
 

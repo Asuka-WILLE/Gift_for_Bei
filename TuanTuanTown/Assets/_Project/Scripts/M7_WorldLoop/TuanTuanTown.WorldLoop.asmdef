@@ -3,6 +3,7 @@
     "rootNamespace": "TuanTuanTown.WorldLoop",
     "references": [
         "TuanTuanTown.Core",
+        "TuanTuanTown.TuanziVisual",
         "TuanTuanTown.TuanziAI",
         "TuanTuanTown.EconomyProd"
     ],

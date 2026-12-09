@@ -128,12 +128,46 @@ namespace TuanTuanTown.EconomyProd
             }
 
             _starLevel = Mathf.Clamp(starLevel, 1, 3);
+            var preservedSpecial = _active.FindAll(o => o != null && o.orderId != null && o.orderId.StartsWith("event_", StringComparison.Ordinal));
             _active.Clear();
             FillVacancies();
+            foreach (var sp in preservedSpecial) _active.Add(sp);
             RefreshCooldownRemaining = RefreshCooldownSeconds;
             msg = "商队订单已刷新";
             PublishUpdated(msg);
             return true;
+        }
+
+        public bool AddSpecialOrder(CaravanOrderEntry specialOrder)
+        {
+            if (specialOrder == null || string.IsNullOrEmpty(specialOrder.orderId) ||
+                specialOrder.requirements == null || specialOrder.requirements.Length == 0)
+            {
+                return false;
+            }
+
+            _active.RemoveAll(o => o != null && o.orderId == specialOrder.orderId);
+            _active.Insert(0, specialOrder.Copy());
+            PublishUpdated($"限时商队「{specialOrder.caravanName}」抵达");
+            return true;
+        }
+
+        public bool RemoveOrderById(string orderId)
+        {
+            if (string.IsNullOrEmpty(orderId)) return false;
+            int removed = _active.RemoveAll(o => o != null && o.orderId == orderId);
+            if (removed > 0)
+            {
+                FillVacancies();
+                PublishUpdated("限时商队已离开");
+                return true;
+            }
+            return false;
+        }
+
+        public bool HasOrder(string orderId)
+        {
+            return !string.IsNullOrEmpty(orderId) && _active.Exists(o => o != null && o.orderId == orderId);
         }
 
         internal void Restore(int starLevel, int completed, float cooldown, int nextTemplate, List<CaravanOrderEntry> orders, bool enabled = true)
@@ -148,12 +182,24 @@ namespace TuanTuanTown.EconomyProd
             {
                 foreach (var order in orders)
                 {
-                    if (_active.Count == MaxActiveOrders) break;
+                    bool isSpecial = order != null && !string.IsNullOrEmpty(order.orderId) && order.orderId.StartsWith("event_", StringComparison.Ordinal);
+                    if (!isSpecial && CountRegularOrders() >= MaxActiveOrders) continue;
                     if (!IsValid(order) || _active.Exists(existing => existing.orderId == order.orderId)) continue;
                     _active.Add(order.Copy());
                 }
             }
             FillVacancies();
+        }
+
+        private int CountRegularOrders()
+        {
+            int n = 0;
+            for (int i = 0; i < _active.Count; i++)
+            {
+                var o = _active[i];
+                if (o != null && (string.IsNullOrEmpty(o.orderId) || !o.orderId.StartsWith("event_", StringComparison.Ordinal))) n++;
+            }
+            return n;
         }
 
         internal void PublishUpdated(string reason) => EventBus.Publish(new CaravanOrdersUpdatedEvent(_active.Count, reason));
@@ -168,9 +214,9 @@ namespace TuanTuanTown.EconomyProd
 
         private bool FillVacancies()
         {
-            if (_active.Count >= MaxActiveOrders) return false;
+            if (CountRegularOrders() >= MaxActiveOrders) return false;
             var pool = Templates[_starLevel - 1];
-            while (_active.Count < MaxActiveOrders)
+            while (CountRegularOrders() < MaxActiveOrders)
             {
                 var template = pool[_nextTemplate % pool.Length];
                 _nextTemplate = (_nextTemplate + 1) % pool.Length;

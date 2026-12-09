@@ -68,6 +68,9 @@ Shader "TuanTuanTown/MeadowFoliageInstanced"
             half4 _GlobalTint;
             float4 _GridOrigin;
             half _UseGroundMap;
+            half _TTT_WorldLoopActive;
+            half4 _TTT_DayNightTint;
+            half _TTT_WindBoost;
 
             struct Attributes
             {
@@ -147,9 +150,10 @@ Shader "TuanTuanTown/MeadowFoliageInstanced"
 
                 // Gentle micro wind sway, weighted by the blade height stored in vertex color G.
                 float swayWeight = input.color.g;
-                float t = _Time.y * _WindSpeed;
+                float windMul = _TTT_WorldLoopActive > 0.5h ? max(1.0, (float)_TTT_WindBoost) : 1.0;
+                float t = _Time.y * _WindSpeed * lerp(1.0, 1.85, saturate(windMul - 1.0));
                 float phase = instanceOrigin.x * 0.35 + instanceOrigin.z * 0.27 + instRnd * 6.2831;
-                float2 wind = float2(sin(t + phase), cos(t * 0.83 + phase * 1.3)) * (float)_WindStrength;
+                float2 wind = float2(sin(t + phase), cos(t * 0.83 + phase * 1.3)) * ((float)_WindStrength * windMul);
                 positionWS.xz += wind * swayWeight;
 
                 output.positionCS = TransformWorldToHClip(positionWS);
@@ -194,7 +198,8 @@ Shader "TuanTuanTown/MeadowFoliageInstanced"
                 half3 sunTint = lerp(half3(1.0h, 1.0h, 1.0h), saturate((half3)mainLight.color), 0.35h);
                 half3 litBase = col * sunTint;
                 half shadowTerm = lerp(1.0h, mainLight.shadowAttenuation, _ShadowStrength);
-                half3 litCol = lerp(litBase * _ShadowColor.rgb, litBase, shadowTerm) * _GlobalTint.rgb;
+                half3 worldTint = _TTT_WorldLoopActive > 0.5h ? _TTT_DayNightTint.rgb : half3(1.0h, 1.0h, 1.0h);
+                half3 litCol = lerp(litBase * _ShadowColor.rgb, litBase, shadowTerm) * _GlobalTint.rgb * worldTint;
 
                 // Soft SSAO settle only (no DepthNormals pass here on purpose: avoids high-frequency turf noise).
                 AmbientOcclusionFactor aoFactor = GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(input.positionCS));

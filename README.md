@@ -49,7 +49,8 @@
 | **S6（程序）** | ✅ 已过审合入 `main` | `M6_EconomyProd` 1★ 经济生产链、双轨排班、建造扣费/50% 返还、`ISaveable`、`Test_S6` 与首个可玩切片 `Town_MVP.unity` | Tag [`v0.6.1-review-fixes`](CHANGELOG.md#v061-review-fixes) · 60/60 隔离回归 PASS（100 团子 MVP `350.6 FPS`） |
 | **S6（美术）** | ✅ 已过审合入 `main` | `Art_Pack2` 217 个 FBX（12 座 2★~3★ 去同质化中级建筑×16 变体、12 款新职业配饰、13 款街景小品与灯具，复用共享 3 材质） | Tag [`v0.6.2-art-pack2`](CHANGELOG.md#v062-art-pack2) · 217/217 审计 PASS（0 未共享材质） |
 | **S7** | ✅ 已完成 | `Town_S7`、Pack2 217 FBX、1★→3★ 生产与商队订单、多片区解锁、4 槽原子 JSON 存档 | [14 项 S7 自动验收](ReviewCaptures/S7/S7_Verification_Report.md) · [S7 收尾报告](ReviewCaptures/S7Closeout/S7_Closeout_Report.md) |
-| **S8 ~ S10** | 🚧 规划中 | `M7_WorldLoop` 轻昼夜/3 天气/5 事件/科技树（S8）、`Art_Pack3` + 5★ 摩天轮奇观（S9）、`M8_UI_Audio_Polish` 与 PC `.exe` 打包（S10） | 待推进（详见 [`HANDOFF.md`](HANDOFF.md)） |
+| **S8** | ✅ 已过审合入 `main` | `M7_WorldLoop`（轻昼夜/路灯自发光/跳夜、晴/太阳小雨/顽皮大风、5 个搞笑随机事件、研究院 4 项实用科技树、v2 统一 JSON 存档）、`Test_S8_WorldLoop` 与 `Town_S8` | [12 项 S8 自动验收](ReviewCaptures/S8/S8_Verification_Report.md) · 100 团子 `232.6 FPS` · S1~S8 全量 86/86 PASS |
+| **S9 ~ S10** | 🚧 规划中 | `Art_Pack3` + 5★ 摩天轮奇观与烟花庆典（S9）、`M8_UI_Audio_Polish` 音效 BGM/新手引导与 PC `.exe` 打包（S10） | 待推进（详见 [`HANDOFF.md`](HANDOFF.md)） |
 
 ---
 
@@ -96,7 +97,7 @@
 | `M4_GridBuilding` | `TuanTuanTown.GridBuilding` | `2m/1m` 网格数据、建造预览/旋转/升级/搬迁/拆除、10 式铺路、12 地面刷涂、增量 NavMesh | `Core`、`Unity.AI.Navigation` | ✅ 已过审（S4，S6 接入可选扣费钩子） |
 | `M5_TuanziAI` | `TuanTuanTown.TuanziAI` | 9 态自主 AI、三围阈值与倍率、10 职业/23 配饰衣柜、3D 气泡、双轨劳动力协调器 | `Core`、`TuanziVisual` | ✅ 已过审（S5，S6 接入真面包消耗） |
 | `M6_EconomyProd` | `TuanTuanTown.EconomyProd` | 数据驱动配置、仓库上限、产销周期、建造成本与 50% 返还、招募与 1★ 目标、`ISaveable` | `Core` | ✅ 已过审（S6） |
-| `M7_WorldLoop` | `TuanTuanTown.WorldLoop` | 轻昼夜、治愈天气、随机事件、科技树与 5★ 奇观评定 | 骨架占位 | 🚧 规划中（S8~S9） |
+| `M7_WorldLoop` | `TuanTuanTown.WorldLoop` | 轻昼夜光照/路灯、晴/小雨/大风 3 天气、5 随机事件、研究院 4 项科技树、`ISaveable`（5★ 奇观归 S9） | `Core`、`TuanziVisual`、`TuanziAI`、`EconomyProd` | ✅ S8 已过审（S9 待扩展奇观） |
 | `M8_UI_Audio_Polish` | `TuanTuanTown.UIAudioPolish` | 糖果风全套 UI 皮肤、音效/BGM、新手引导与发布优化 | 骨架占位 | 🚧 规划中（S10） |
 
 ### 自定义 URP Shaders（`Assets/_Project/Art/Shaders/`）
@@ -117,7 +118,7 @@
 2. 在 Project 窗口打开 [`TuanTuanTown/Assets/_Project/Scenes/Town_MVP.unity`](TuanTuanTown/Assets/_Project/Scenes/Town_MVP.unity)（或任意模块沙盒 `Scenes/Tests/Test_S*.unity`）。
 3. 点击顶部 **Play** 按钮即可立即试玩 1★ 小镇完整闭环。
 
-### 已注册场景清单（`EditorBuildSettings` 共 6 个）
+### 已注册场景清单（`EditorBuildSettings` 共 10 个）
 
 | 场景路径 | 用途 | 对应阶段 |
 | --- | --- | --- |
@@ -127,6 +128,10 @@
 | `Assets/_Project/Scenes/Tests/Test_S5_TuanziAI.unity` | 9 态自主 AI、三围摸鱼罢工、10 职业换装与 3D 中文气泡测试 | S5 |
 | `Assets/_Project/Scenes/Tests/Test_S6_EconomyProd.unity` | 不依赖 M4/M5 的 `M6_EconomyProd` 隔离数值、倍率、成本与 `ISaveable` 沙盒 | S6 |
 | `Assets/_Project/Scenes/Town_MVP.unity` | 串联 M1~M6 的首个 1★ 最小可玩小镇 MVP 场景（含顶栏/底栏/排班/招募 HUD） | S6 |
+| `Assets/_Project/Scenes/Tests/Test_S7_Pack2EconomySave.unity` | S7 经济/片区/4 槽原子 JSON 存档隔离沙盒 | S7 |
+| `Assets/_Project/Scenes/Town_S7.unity` | 1★→3★ 完整经营、Pack2 资产与商队订单小镇 | S7 |
+| `Assets/_Project/Scenes/Tests/Test_S8_WorldLoop.unity` | S8 轻昼夜/3 天气/5 随机事件/4 科技树交互测试台与探针沙盒 | S8 |
+| `Assets/_Project/Scenes/Town_S8.unity` | 整合 S7 经营 + S8 世界循环的正式可玩小镇（清爽玩家 HUD + 默认隐藏调试层） | S8 |
 
 ### 实机操作键位表
 
@@ -154,7 +159,9 @@
 | **S2** | `TuanTuanTown/S2/1~2` | **7/7 PASS**（S6 回归只读复测通过） | — | [`S2_Verification_Report.md`](ReviewCaptures/S2/S2_Verification_Report.md) |
 | **S4** | `TuanTuanTown/S4/1~3` | **12/12 PASS**（S6 回归只读复测通过） | — | [`S4_Verification_Report.md`](ReviewCaptures/S4/S4_Verification_Report.md) |
 | **S5** | `TuanTuanTown/S5/1~2` | **12/12 PASS**（S6 回归只读复测通过） | `440.9 FPS`（S5 原测）/ `520.5 FPS`（S6 复测） | [`S5_Verification_Report.md`](ReviewCaptures/S5/S5_Verification_Report.md) |
-| **S6** | `TuanTuanTown/S6/1~2` | **12/12 PASS**（含 `Test_S6` + `Town_MVP` + 6 截图） | `303.4 FPS`（100 团子 + 经济 + MVP HUD） | [`S6_Verification_Report.md`](ReviewCaptures/S6/S6_Verification_Report.md) |
+| **S6** | `TuanTuanTown/S6/1~2` | **12/12 PASS**（S8 回归只读复测通过） | `273.8 FPS`（S8 复测） | [`S6_Verification_Report.md`](ReviewCaptures/S6/S6_Verification_Report.md) |
+| **S7** | `TuanTuanTown/S7/1~2` | **14/14 PASS**（S8 回归只读复测通过） | `362.4 FPS`（S8 复测） | [`S7_Verification_Report.md`](ReviewCaptures/S7/S7_Verification_Report.md) |
+| **S8** | `TuanTuanTown/S8/1~2` | **12/12 PASS**（含 `Test_S8_WorldLoop` + `Town_S8` + 6 截图） | `232.6 FPS`（100 团子 + 荷叶伞 + 黄昏路灯 + 世界循环） | [`S8_Verification_Report.md`](ReviewCaptures/S8/S8_Verification_Report.md) |
 
 > **⚠️ 重要提示**：做回归验证时请勿运行 `TuanTuanTown/S1/1. Build All S1 Assets & Sandbox Scene`（`S1SandboxSetup.BuildAll` 会覆盖 `EditorBuildSettings.scenes`）；请使用只读验证入口（详情见 [`HANDOFF.md`](HANDOFF.md#四自动化验证手册与已知避坑清单)）。
 

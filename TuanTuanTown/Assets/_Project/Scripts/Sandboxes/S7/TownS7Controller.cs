@@ -41,6 +41,8 @@ namespace TuanTuanTown.Sandbox.S7
         public TownWorkforceCoordinator Workforce => workforce;
         public TownEconomyManager Economy => economy;
         public TuanziAIController TuanziPrefab => tuanziPrefab;
+        protected Transform TuanziRootTransform => tuanziRoot;
+        protected CozyUiIconSetSO UiIconSet => uiIcons;
         public IReadOnlyList<TuanziAIController> Tuanzis => workforce.Workers;
         public IReadOnlyList<string> Pack2Props => pack2Props;
         public TownS7Hud Hud => _hud;
@@ -115,7 +117,12 @@ namespace TuanTuanTown.Sandbox.S7
             ResetCamera();
             _hud = gameObject.AddComponent<TownS7Hud>();
             _hud.Build(this, uiIcons);
+            OnAfterInitialized();
         }
+
+        protected virtual void OnAfterInitialized() { }
+
+        protected virtual void OnSimSpeedChanged(float speed) { }
 
         public bool IsScreenPointOverUi(Vector2 screenPosition) => _hud != null && _hud.IsPointOverUi(screenPosition);
 
@@ -135,6 +142,7 @@ namespace TuanTuanTown.Sandbox.S7
                 if (speed != allowed) continue;
                 economy.SimulationSpeedMultiplier = speed;
                 foreach (var resident in Tuanzis) if (resident != null) resident.SimulationSpeedMultiplier = speed;
+                OnSimSpeedChanged(speed);
                 return true;
             }
             return false;
@@ -278,6 +286,7 @@ namespace TuanTuanTown.Sandbox.S7
                 EnterGrabMode();
                 gridBuilding.SelectBuilding(null);
                 foreach (var resident in Tuanzis) if (resident != null) resident.SimulationSpeedMultiplier = SimSpeed;
+                OnSimSpeedChanged(SimSpeed);
                 _hud?.Refresh();
             }
             SlotsChanged?.Invoke();

@@ -9,7 +9,7 @@ namespace TuanTuanTown.Core
 {
     public sealed class TownSaveStorage
     {
-        public const int CurrentSaveVersion = 1;
+        public const int CurrentSaveVersion = 2;
 
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
         private static readonly object FileLock = new object();
@@ -314,6 +314,10 @@ namespace TuanTuanTown.Core
                         WriteFloat(writer, tuanzi.bodyTint.a);
                         writer.Write(tuanzi.hasBodyTint);
                         writer.Write(tuanzi.stateJson ?? string.Empty);
+                    }
+                    if (envelope.saveVersion >= 2)
+                    {
+                        writer.Write(envelope.worldLoopStateJson ?? string.Empty);
                     }
                 }
                 buffer.Position = 0;

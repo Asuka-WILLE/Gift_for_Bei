@@ -47,6 +47,7 @@ Shader "TuanTuanTown/MeadowGridS4"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
@@ -76,6 +77,8 @@ Shader "TuanTuanTown/MeadowGridS4"
             half4 _GlobalTint;
             float4 _GridOrigin; // xy = originXZ (-28,-28), zw = primaryDims (28,28)
             half _UseGroundMap;
+            half _TTT_WorldLoopActive;
+            half4 _TTT_DayNightTint;
 
             struct Attributes
             {
@@ -412,7 +415,21 @@ Shader "TuanTuanTown/MeadowGridS4"
                 half3 sunTint = lerp(half3(1.0h, 1.0h, 1.0h), saturate((half3)mainLight.color), 0.35h);
                 half3 litBase = baseGround * sunTint;
                 half shadowTerm = lerp(1.0h, mainLight.shadowAttenuation, _ShadowStrength);
-                half3 litCol = lerp(litBase * _ShadowColor.rgb, litBase, shadowTerm) * _GlobalTint.rgb;
+                half3 worldTint = _TTT_WorldLoopActive > 0.5h ? _TTT_DayNightTint.rgb : half3(1.0h, 1.0h, 1.0h);
+                half3 litCol = lerp(litBase * _ShadowColor.rgb, litBase, shadowTerm) * _GlobalTint.rgb * worldTint;
+
+                #if defined(_ADDITIONAL_LIGHTS)
+                if (_TTT_WorldLoopActive > 0.5h)
+                {
+                    uint pixelLightCount = GetAdditionalLightsCount();
+                    for (uint lightIndex = 0u; lightIndex < pixelLightCount; ++lightIndex)
+                    {
+                        Light addLight = GetAdditionalLight(lightIndex, input.positionWS);
+                        half addNdl = saturate(dot(half3(0.0h, 1.0h, 0.0h), addLight.direction) * 0.5h + 0.5h);
+                        litCol += baseGround * addLight.color * (addLight.distanceAttenuation * addNdl * 0.72h);
+                    }
+                }
+                #endif
 
                 // Contact SSAO: soft miniature-model grounding around building feet / props.
                 AmbientOcclusionFactor aoFactor = GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(input.positionCS));

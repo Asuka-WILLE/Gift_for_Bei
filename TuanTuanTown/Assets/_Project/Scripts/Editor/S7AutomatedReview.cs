@@ -197,9 +197,9 @@ namespace TuanTuanTown.Editor
             string[] expected = { S1SandboxSetup.S1ScenePath, S2SandboxSetup.S2ScenePath, S4SandboxSetup.S4ScenePath,
                 S5SandboxSetup.S5ScenePath, S6SandboxSetup.S6TestScenePath, S6SandboxSetup.TownMvpScenePath, S7SandboxSetup.TestScenePath, S7SandboxSetup.TownScenePath };
             var scenes = EditorBuildSettings.scenes;
-            Require(scenes.Length == 8 && scenes.All(scene => scene.enabled) && scenes.Select(scene => scene.path).SequenceEqual(expected),
-                "场景列表不是原有 6 项加末尾 S7 两项");
-            return "8 个启用场景，前 6 个及顺序保留，末尾为 Test_S7 和 Town_S7。";
+            Require(scenes.Length >= 8 && scenes.Take(8).All(scene => scene.enabled) && scenes.Take(8).Select(scene => scene.path).SequenceEqual(expected),
+                "场景列表前 8 项顺序或启用状态被破坏");
+            return $"{scenes.Length} 个场景，前 8 个启用场景（S1~S7）顺序完整保留。";
         }
 
         private static string VerifyCatalogs()

@@ -77,14 +77,18 @@ namespace TuanTuanTown.Core
 
             EventBus.Publish(new GameWillSaveEvent());
             var economyInfo = economy as ITownEconomySaveInfo;
+            var worldLoop = TownSaveServiceRegistry.GetSaveable(TownSaveServiceRegistry.WorldLoopKey);
+            string worldLoopJson = worldLoop != null ? worldLoop.CaptureStateJson() : null;
             var envelope = new TownSaveEnvelope
             {
+                saveVersion = worldLoop != null ? TownSaveStorage.CurrentSaveVersion : 1,
                 slotKey = slotKey,
                 slotLabel = string.IsNullOrWhiteSpace(slotLabel) ? (slotKey == QuicksaveSlot ? "快速存档" : slotKey) : slotLabel,
                 savedAtUtc = DateTime.UtcNow.ToString("O"),
                 playTimeSeconds = _previousPlayTime + Mathf.Max(0f, Time.realtimeSinceStartup - _sessionStart),
                 gridStateJson = grid.CaptureStateJson(),
                 economyStateJson = economy.CaptureStateJson(),
+                worldLoopStateJson = worldLoopJson,
                 starLevel = economyInfo?.CurrentStarLevel ?? 1,
                 unlockedZoneTier = TownZoneServiceRegistry.Current?.UnlockedTier ?? 1,
                 buildingCount = TownBuildingRegistry.Buildings.Count,
@@ -124,6 +128,11 @@ namespace TuanTuanTown.Core
                 if (!population.TryRestorePopulation(envelope.tuanzis, envelope.recruitCounter, envelope.simSpeed, out reason))
                     throw new InvalidOperationException($"无法还原人口：{reason}");
                 economy.RestoreStateJson(envelope.economyStateJson);
+                var worldLoop = TownSaveServiceRegistry.GetSaveable(TownSaveServiceRegistry.WorldLoopKey);
+                if (worldLoop != null)
+                {
+                    worldLoop.RestoreStateJson(envelope.worldLoopStateJson);
+                }
                 TownSaveServiceRegistry.Camera?.RestoreCameraPose(envelope.cameraPose);
                 if (economy is ITownEconomySaveInfo economyInfo) economyInfo.SimulationSpeedMultiplier = envelope.simSpeed;
                 _sessionStart = Time.realtimeSinceStartup;

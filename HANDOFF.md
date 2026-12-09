@@ -13,7 +13,7 @@
 
 | 项 | 当前值 | 状态说明 |
 | --- | --- | --- |
-| **本地 `main` 分支** | `c804605` | 已合入 S0 ~ S7；Pack2 217 FBX 已接入（Pack1 + Pack2 合计 445 Prefab，共享 `Palette` / `WindowGlow` / `FairyGlow` 3 材质），S7 4 存档槽原子 JSON 备份/恢复收尾通过 14 项 |
+| **本地 `main` 分支** | S8 合入后最新稳定主干 | 已合入 S0 ~ S8；Pack1 + Pack2 合计 445 Prefab 共享 3 材质（`UnsharedMatCount = 0`），`M7_WorldLoop`（轻昼夜/3 天气/5 事件/4 科技 + v2 兼容 JSON 存档）落地 `Test_S8_WorldLoop` 与 `Town_S8`，S1~S8 全量只读回归 86/86 PASS |
 
 ### 1.2 全量分支与里程碑 Tag 一览
 
@@ -65,7 +65,8 @@
 | `TuanTuanTown.GridBuilding` | `TuanTuanTown.Core`（外部仅 `Unity.AI.Navigation`） | `M1~M3`、`M5~M8` |
 | `TuanTuanTown.TuanziAI` | `TuanTuanTown.Core`、`TuanTuanTown.TuanziVisual` | `M1`、`M3`、`M4`、`M6~M8`、`TMP` |
 | `TuanTuanTown.EconomyProd` | `TuanTuanTown.Core` | `M1~M5`、`M7`、`M8`、`TMP` |
-| `TuanTuanTown.Sandbox.S1~S7` | 仅对应阶段组装所需模块 | 严禁被 `M0~M8` 反向引用 |
+| `TuanTuanTown.WorldLoop` | `TuanTuanTown.Core`、`TuanTuanTown.TuanziVisual`、`TuanTuanTown.TuanziAI`、`TuanTuanTown.EconomyProd` | `M1`、`M3`、`M4`、`M8`、`Sandbox.*` |
+| `TuanTuanTown.Sandbox.S1~S8` | 仅对应阶段组装所需模块 | 严禁被 `M0~M8` 反向引用 |
 
 ### 3.2 `M0_Core` 跨模块契约与服务注册器
 
@@ -78,7 +79,8 @@
   - [`ITownBuilding.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/ITownBuilding.cs) + [`TownBuildingRegistry.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/TownBuildingRegistry.cs)
   - [`IEconomyService.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/IEconomyService.cs)（`TownEconomyServiceRegistry`）
   - [`IWorkforceService.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/IWorkforceService.cs)（`TownWorkforceServiceRegistry`、`ITownWorkerInfo`）
-  - [`ISaveable.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/ISaveable.cs)（统一持久化接口；S7 已在其上收口 4 槽原子 JSON 备份/恢复，`TownEconomyManager` 与 `TownGroundPaintController` 为已有实现）
+  - [`WorldLoopContracts.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/WorldLoopContracts.cs)（`IWorldLoopModifiers`、`TownWorldLoopRegistry`、`WorldWeatherType`、`WorldEventType`、`TownTechId` 与 S8 生命周期事件）
+  - [`ISaveable.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/ISaveable.cs)（统一持久化接口；`TownSaveStorage` 已升级至 `v2` 并通过 `SaveLoadManager` 联动 `M7_WorldLoop`，严格向后兼容 `v1` S7 旧存档）
   - [`TownResourceTypes.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/TownResourceTypes.cs)（`TownResourceType` 与 `ResourceAmount`）
 
 ### 3.3 美术、网格、寻路与交互红线
@@ -104,7 +106,8 @@
 | **S4** | `TuanTuanTown.Editor.S4AutomatedReview.VerifyOnlyFromBatchMode` | 12 项 | [`ReviewCaptures/S4/S4_Verification_Report.md`](ReviewCaptures/S4/S4_Verification_Report.md) |
 | **S5** | `TuanTuanTown.Editor.S5AutomatedReview.VerifyOnlyFromBatchMode` | 12 项 | [`ReviewCaptures/S5/S5_Verification_Report.md`](ReviewCaptures/S5/S5_Verification_Report.md) |
 | **S6** | `TuanTuanTown.Editor.S6AutomatedReview.VerifyOnlyFromBatchMode` | 12 项 | [`ReviewCaptures/S6/S6_Verification_Report.md`](ReviewCaptures/S6/S6_Verification_Report.md) |
-| **S7** | `TuanTuanTown.Editor.S7AutomatedReview.VerifyOnlyFromBatchMode`（菜单 `TuanTuanTown/S7/2. Verify S7 & Capture URP Screenshots`） | 14 项 | [`ReviewCaptures/S7Closeout/S7_Closeout_Report.md`](ReviewCaptures/S7Closeout/S7_Closeout_Report.md) |
+| **S7** | `TuanTuanTown.Editor.S7AutomatedReview.VerifyOnlyFromBatchMode`（菜单 `TuanTuanTown/S7/2. Verify S7 & Capture URP Screenshots`） | 14 项 | [`ReviewCaptures/S7/S7_Verification_Report.md`](ReviewCaptures/S7/S7_Verification_Report.md) / [`S7_Closeout_Report.md`](ReviewCaptures/S7Closeout/S7_Closeout_Report.md) |
+| **S8** | `TuanTuanTown.Editor.S8AutomatedReview.VerifyOnlyFromBatchMode`（菜单 `TuanTuanTown/S8/2. Verify S8 & Capture URP Screenshots`） | 12 项 | [`ReviewCaptures/S8/S8_Verification_Report.md`](ReviewCaptures/S8/S8_Verification_Report.md) |
 
 ### 4.2 已知高危避坑清单（Pitfalls）
 
@@ -128,7 +131,9 @@
 
 - **路线 A（美术线 `Art_Pack2` — ✅ 已完成 `v0.6.2-art-pack2`）**：已完成全部 12 座 2★~3★ 核心建筑（192 FBX，去同质化独立造型）、12 款新职业配饰与 13 款街景小品/灯具（总计 217 FBX，0 未共享材质），已于 S7 接入 Unity 工程（Pack1 + Pack2 合计 445 Prefab，统一共享 3 材质）。
 - **路线 B（`S7` — ✅ 已完成并合入本地 `main` `c804605`）**：Pack2 已接入 Unity（合计 445 Prefab 共享 3 材质），完成 `Town_S7`、4 槽原子 JSON 备份/恢复与 14 项收尾验证；跨进程存档已有日志实证，其余经济/订单/分区项以 [`S7_Closeout_Report.md`](ReviewCaptures/S7Closeout/S7_Closeout_Report.md) 为准。
-- **路线 C（终局线 `S8 ~ S10`）**：`M7_WorldLoop`（轻昼夜、晴/小雨/大风天气、5 个搞笑随机事件、研究院科技树、5★ 摩天轮奇观与烟花庆典）→ `M8_UI_Audio_Polish`（糖果风全套 HUD/图鉴/成就、音效 BGM、3 分钟新手引导、PC `.exe` 打包发布）。
+- **路线 C（终局线 `S8 ~ S10`）**：
+  - **S8（✅ 已完成并合入本地 `main`）**：`M7_WorldLoop` 轻昼夜（路灯与窗户自发光动态点亮/熄灭、1×~5× 倍速与跳过黑夜）、3 种治愈天气（晴天 / 太阳小雨顶荷叶 +50% / 顽皮大风安全打滚 +35%）、5 个温和搞笑随机事件（犯困潮、迷路商队、大胃王日、彩虹丰收节、神秘隐藏团子）、研究院 4 项实用科技树（铺路提速、搬运小推车、早操唤醒广播喇叭、智能自动排班表）、v2 统一 JSON 存档与 S7 旧存档兼容，`Test_S8_WorldLoop` + `Town_S8`，S1~S8 全量只读回归 **86/86 PASS**。
+  - **S9 ~ S10（待推进）**：`Art_Pack3` + 5★ 摩天轮奇观与烟花庆典（S9）→ `M8_UI_Audio_Polish`（音效 BGM、图鉴成就、3 分钟新手引导、PC `.exe` 打包发布，S10）。
 
 ### 5.3 新会话启动 Prompt 模板（可直接复制使用）
 

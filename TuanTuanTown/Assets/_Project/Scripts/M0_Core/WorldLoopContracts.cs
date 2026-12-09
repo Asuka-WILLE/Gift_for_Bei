@@ -1,0 +1,201 @@
+using System;
+using UnityEngine;
+
+namespace TuanTuanTown.Core
+{
+    /// <summary>Three healing weather states managed by M7_WorldLoop.</summary>
+    public enum WorldWeatherType
+    {
+        Sunny = 0,
+        SunShower = 1,
+        PlayfulWind = 2
+    }
+
+    /// <summary>Five gentle comedic random events (zero destructive penalties) managed by M7_WorldLoop.</summary>
+    public enum WorldEventType
+    {
+        None = 0,
+        AfternoonSleepyWave = 1,
+        LostCaravan = 2,
+        BigAppetiteDay = 3,
+        RainbowHarvestFestival = 4,
+        MysteriousVisitor = 5
+    }
+
+    /// <summary>Four practical Research Institute technologies unlocked with Gold + HappyHeart.</summary>
+    public enum TownTechId
+    {
+        PavedRoadBoost = 0,
+        HandcartHaul = 1,
+        WakeupMegaphone = 2,
+        SmartAutoSchedule = 3
+    }
+
+    /// <summary>
+    /// Decoupled read-only modifier bridge exposed by M7_WorldLoop through M0_Core so
+    /// M5_TuanziAI and M6_EconomyProd can react to weather, events, and tech without referencing M7.
+    /// </summary>
+    public interface IWorldLoopModifiers
+    {
+        int DayIndex { get; }
+        float NormalizedTimeOfDay { get; }
+        bool IsNightTime { get; }
+        WorldWeatherType CurrentWeather { get; }
+        WorldEventType ActiveEvent { get; }
+
+        /// <summary>Extra multiplier applied on top of road movement speed (1.0 default, 1.30 with PavedRoadBoost).</summary>
+        float RoadSpeedBonusMultiplier { get; }
+
+        /// <summary>Multiplier applied to Tuanzi satiety drain (1.0 default, 2.0 during BigAppetiteDay).</summary>
+        float SatietyDrainMultiplier { get; }
+
+        /// <summary>Extra work efficiency multiplier when Tuanzi is well-fed (1.0 default, 2.0 during BigAppetiteDay).</summary>
+        float WellFedWorkMultiplier { get; }
+
+        /// <summary>When true (RainbowHarvestFestival), Tuanzi mood is locked at 100.</summary>
+        bool LockMoodFull { get; }
+
+        /// <summary>Returns production speed multiplier for a building from active weather &amp; events.</summary>
+        float GetBuildingProductionSpeedMultiplier(string buildingId);
+
+        /// <summary>Returns per-cycle output quantity multiplier (1.0 default, 2.0 with HandcartHaul).</summary>
+        float GetBuildingOutputQuantityMultiplier(string buildingId);
+
+        /// <summary>Returns true if the specified Research Institute technology has been unlocked.</summary>
+        bool IsTechUnlocked(TownTechId techId);
+    }
+
+    /// <summary>Static locator for the active M7_WorldLoop modifier service.</summary>
+    public static class TownWorldLoopRegistry
+    {
+        public static IWorldLoopModifiers Current { get; private set; }
+
+        public static void Register(IWorldLoopModifiers service)
+        {
+            if (!IsAlive(service)) return;
+            Current = service;
+        }
+
+        public static void Unregister(IWorldLoopModifiers service)
+        {
+            if (ReferenceEquals(Current, service)) Current = null;
+        }
+
+        public static bool IsAlive(IWorldLoopModifiers service)
+        {
+            if (ReferenceEquals(service, null)) return false;
+            return !(service is UnityEngine.Object uo) || uo != null;
+        }
+
+        public static void Clear()
+        {
+            Current = null;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Reset()
+        {
+            Current = null;
+        }
+    }
+
+    // -------------------------------------------------------------------
+    // S8: M7_WorldLoop Decoupled Lifecycle Events
+    // -------------------------------------------------------------------
+
+    public readonly struct DayNightChangedEvent
+    {
+        public readonly int DayIndex;
+        public readonly float NormalizedTime;
+        public readonly bool IsNight;
+        public readonly string PhaseName;
+
+        public DayNightChangedEvent(int dayIndex, float normalizedTime, bool isNight, string phaseName)
+        {
+            DayIndex = dayIndex;
+            NormalizedTime = normalizedTime;
+            IsNight = isNight;
+            PhaseName = phaseName;
+        }
+    }
+
+    public readonly struct WeatherChangedEvent
+    {
+        public readonly WorldWeatherType OldWeather;
+        public readonly WorldWeatherType NewWeather;
+
+        public WeatherChangedEvent(WorldWeatherType oldWeather, WorldWeatherType newWeather)
+        {
+            OldWeather = oldWeather;
+            NewWeather = newWeather;
+        }
+    }
+
+    public readonly struct WorldEventStartedEvent
+    {
+        public readonly WorldEventType EventType;
+        public readonly string Title;
+        public readonly string Description;
+        public readonly float DurationSeconds;
+
+        public WorldEventStartedEvent(WorldEventType eventType, string title, string description, float durationSeconds)
+        {
+            EventType = eventType;
+            Title = title;
+            Description = description;
+            DurationSeconds = durationSeconds;
+        }
+    }
+
+    public readonly struct WorldEventEndedEvent
+    {
+        public readonly WorldEventType EventType;
+        public readonly string Title;
+        public readonly bool CompletedByPlayer;
+        public readonly string Summary;
+
+        public WorldEventEndedEvent(WorldEventType eventType, string title, bool completedByPlayer, string summary)
+        {
+            EventType = eventType;
+            Title = title;
+            CompletedByPlayer = completedByPlayer;
+            Summary = summary;
+        }
+    }
+
+    public readonly struct TechUnlockedEvent
+    {
+        public readonly TownTechId TechId;
+        public readonly string Title;
+
+        public TechUnlockedEvent(TownTechId techId, string title)
+        {
+            TechId = techId;
+            Title = title;
+        }
+    }
+
+    public readonly struct WakeupBroadcastTriggeredEvent
+    {
+        public readonly int WokenCount;
+
+        public WakeupBroadcastTriggeredEvent(int wokenCount)
+        {
+            WokenCount = wokenCount;
+        }
+    }
+
+    public readonly struct MysteriousVisitorRecruitedEvent
+    {
+        public readonly string VisitorName;
+        public readonly string Method;
+        public readonly GameObject ResidentObject;
+
+        public MysteriousVisitorRecruitedEvent(string visitorName, string method, GameObject residentObject)
+        {
+            VisitorName = visitorName;
+            Method = method;
+            ResidentObject = residentObject;
+        }
+    }
+}
