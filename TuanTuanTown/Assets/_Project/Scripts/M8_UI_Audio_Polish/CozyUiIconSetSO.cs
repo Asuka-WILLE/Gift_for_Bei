@@ -1,3 +1,4 @@
+using TMPro;
 using TuanTuanTown.Core;
 using UnityEngine;
 
@@ -44,6 +45,9 @@ namespace TuanTuanTown.UIAudioPolish
         [Header("Font Override (Optional)")]
         [Tooltip("圆润中文字体（TTF/OTF）。留空则使用 CozyUiTheme 的 OS 圆体回退链。")]
         public Font overrideFont;
+
+        [Tooltip("TextMeshPro SDF 字体资源（需先导入 TMP Essentials）。绑定后标签用 SDF 子对象渲染；留空走原生 Text。")]
+        public TMP_FontAsset overrideSdfFont;
 
         [Header("Resource Icons (14 TownResourceType)")]
         public Sprite wood;

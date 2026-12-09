@@ -9,6 +9,7 @@ using TuanTuanTown.GridBuilding;
 using TuanTuanTown.Sandbox.S7;
 using TuanTuanTown.TuanziAI;
 using TuanTuanTown.TuanziVisual;
+using TuanTuanTown.UIAudioPolish;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -117,6 +118,7 @@ namespace TuanTuanTown.Editor
             var root = new GameObject(isolated ? "S7 Isolated Sandbox" : "Town S7 Controller");
             TownS7Controller town = isolated ? root.AddComponent<S7IsolatedSandboxController>() : root.AddComponent<TownS7Controller>();
             town.Configure(grid, cameraController, grabber, workforce, economy, prefab.GetComponent<TuanziAIController>(), residents, jobs, props);
+            town.SetUiIconSet(AssetDatabase.LoadAssetAtPath<CozyUiIconSetSO>(TuanTuanThumbnailBaker.IconSetAssetPath));
             town.ResetCamera();
 
             // The mesh was baked with tier-one volumes. M4 recreates these transient markers when loaded.

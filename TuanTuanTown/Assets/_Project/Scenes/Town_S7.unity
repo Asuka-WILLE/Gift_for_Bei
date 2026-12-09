@@ -920,6 +920,7 @@ MonoBehaviour:
   - E_Prop_CanteenPicnicTable
   - E_Prop_FarmWaterwheel
   - E_Prop_MineCartRail
+  uiIcons: {fileID: 11400000, guid: e6b8abbded10f5e49a543c5028024ab3, type: 2}
 --- !u!4 &60831879
 Transform:
   m_ObjectHideFlags: 0

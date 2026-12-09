@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TMPro;
 using TuanTuanTown.Core;
 using UnityEngine;
 using UnityEngine.UI;
@@ -356,6 +357,22 @@ namespace TuanTuanTown.UIAudioPolish
             return button;
         }
 
+        /// <summary>
+        /// Adds the label renderer: native <see cref="Text"/> when no SDF font is bound,
+        /// otherwise a <see cref="CozySdfLabel"/> that keeps the Text API and renders with TMP.
+        /// </summary>
+        public static Text AddLabelText(GameObject go, CozyUiIconSetSO iconSet)
+        {
+            if (go == null) return null;
+
+            TMP_FontAsset sdfFont = iconSet != null ? iconSet.overrideSdfFont : null;
+            if (sdfFont == null) return go.AddComponent<Text>();
+
+            var label = go.AddComponent<CozySdfLabel>();
+            label.Initialize(sdfFont);
+            return label;
+        }
+
         /// <summary>Auto-sized label (defaults to a 200 x (fontSize + 10) rect).</summary>
         public static Text MakeLabel(
             Transform parent,
@@ -383,7 +400,7 @@ namespace TuanTuanTown.UIAudioPolish
             CozyUiIconSetSO iconSet = null)
         {
             RectTransform rect = CreateRect(parent, name, size);
-            var text = rect.gameObject.AddComponent<Text>();
+            var text = AddLabelText(rect.gameObject, iconSet);
             text.text = content ?? string.Empty;
             text.font = GetCozyFont(iconSet);
             text.fontSize = fontSize;
@@ -1116,6 +1133,126 @@ namespace TuanTuanTown.UIAudioPolish
                     c.Draw(Box(new Vector2(40f, 18f), new Vector2(2.2f, 3.8f), 0.5f), Ink);
                     break;
             }
+        }
+    }
+
+    /// <summary>Text fallback that mirrors its state into a stretched, non-raycast TMP child.</summary>
+    internal sealed class CozySdfLabel : Text
+    {
+        private static readonly TextAlignmentOptions[] TmpAlignments =
+        {
+            TextAlignmentOptions.TopLeft, TextAlignmentOptions.Top, TextAlignmentOptions.TopRight,
+            TextAlignmentOptions.Left, TextAlignmentOptions.Center, TextAlignmentOptions.Right,
+            TextAlignmentOptions.BottomLeft, TextAlignmentOptions.Bottom, TextAlignmentOptions.BottomRight
+        };
+
+        private TMP_FontAsset _sdfFont;
+        private TextMeshProUGUI _tmp;
+
+        internal void Initialize(TMP_FontAsset font)
+        {
+            _sdfFont = font;
+            EnsureTmp();
+            SetVerticesDirty();
+        }
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            Canvas.willRenderCanvases += OnWillRenderCanvases;
+            EnsureTmp();
+            if (_tmp != null) _tmp.enabled = true;
+        }
+
+        protected override void OnDisable()
+        {
+            Canvas.willRenderCanvases -= OnWillRenderCanvases;
+            if (_tmp != null) _tmp.enabled = false;
+            base.OnDisable();
+        }
+
+        protected override void OnDestroy()
+        {
+            Canvas.willRenderCanvases -= OnWillRenderCanvases;
+            if (_tmp != null) Destroy(_tmp.gameObject);
+            _tmp = null;
+            base.OnDestroy();
+        }
+
+        public override void SetVerticesDirty()
+        {
+            base.SetVerticesDirty();
+            SyncTmp();
+        }
+
+        protected override void OnPopulateMesh(VertexHelper vh)
+        {
+            if (_tmp != null && _sdfFont != null)
+            {
+                SyncTmp();
+                vh.Clear();
+                return;
+            }
+
+            base.OnPopulateMesh(vh);
+        }
+
+        private void OnWillRenderCanvases()
+        {
+            if (_tmp != null) SyncTmp();
+        }
+
+        private bool EnsureTmp()
+        {
+            if (_tmp != null) return true;
+            if (_sdfFont == null || Resources.Load<TMP_Settings>("TMP Settings") == null) return false;
+
+            var go = new GameObject("SDF Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(transform, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            rect.localScale = Vector3.one;
+
+            _tmp = go.GetComponent<TextMeshProUGUI>();
+            _tmp.font = _sdfFont;
+            _tmp.raycastTarget = false;
+            SyncTmp();
+            return true;
+        }
+
+        private void SyncTmp()
+        {
+            if (_tmp == null || _sdfFont == null) return;
+            if (_tmp.font != _sdfFont) _tmp.font = _sdfFont;
+            if (_tmp.richText != supportRichText) _tmp.richText = supportRichText;
+
+            string value = text ?? string.Empty;
+            if (_tmp.text != value) _tmp.text = value;
+            if (!Mathf.Approximately(_tmp.fontSize, fontSize)) _tmp.fontSize = fontSize;
+            if (_tmp.color != color) _tmp.color = color;
+
+            int anchor = (int)alignment;
+            TextAlignmentOptions tmpAlignment = anchor >= 0 && anchor < TmpAlignments.Length
+                ? TmpAlignments[anchor]
+                : TextAlignmentOptions.Center;
+            if (_tmp.alignment != tmpAlignment) _tmp.alignment = tmpAlignment;
+
+            bool wrap = horizontalOverflow == HorizontalWrapMode.Wrap;
+            if (_tmp.enableWordWrapping != wrap) _tmp.enableWordWrapping = wrap;
+
+            TextOverflowModes overflow = verticalOverflow == VerticalWrapMode.Truncate
+                ? TextOverflowModes.Truncate
+                : TextOverflowModes.Overflow;
+            if (_tmp.overflowMode != overflow) _tmp.overflowMode = overflow;
+
+            FontStyles style = fontStyle == FontStyle.Bold ? FontStyles.Bold
+                : fontStyle == FontStyle.Italic ? FontStyles.Italic
+                : fontStyle == FontStyle.BoldAndItalic ? FontStyles.Bold | FontStyles.Italic
+                : FontStyles.Normal;
+            if (_tmp.fontStyle != style) _tmp.fontStyle = style;
         }
     }
 }

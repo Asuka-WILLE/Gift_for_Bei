@@ -8,6 +8,7 @@ using TuanTuanTown.GridBuilding;
 using TuanTuanTown.Sandbox.S6;
 using TuanTuanTown.TuanziAI;
 using TuanTuanTown.TuanziVisual;
+using TuanTuanTown.UIAudioPolish;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -324,6 +325,7 @@ namespace TuanTuanTown.Editor
             var mvp = mvpGo.AddComponent<TownMvpController>();
             var tuanziRoot = new GameObject("MVP_Town_Tuanzis").transform;
             mvp.SetSceneReferences(gb, camCtrl, grabber, coordinator, econ, tuanziS5Prefab, tuanziRoot, sun);
+            mvp.SetUiIconSet(AssetDatabase.LoadAssetAtPath<CozyUiIconSetSO>(TuanTuanThumbnailBaker.IconSetAssetPath));
             mvp.PopulateMvpStarterTown(forceRebuildNavImmediate: true);
 
             // Spawn 5 starter Tuanzis (Pop 5 / 5): 4 assigned to core buildings + 1 idle Citizen

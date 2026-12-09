@@ -1,5 +1,5 @@
 ﻿# S6 Automated Verification Report (M6_EconomyProd & Town_MVP)
-- Timestamp: 2026-12-09 12:56:13
+- Timestamp: 2026-12-09 17:47:18
 - Engine: 2022.3.61t15 | Graphics: NVIDIA GeForce RTX 5070 Ti Laptop GPU (Direct3D11)
 
 - [PASS] **M6_EconomyProd Strict .asmdef Isolation**: References ONLY TuanTuanTown.Core (0 forbidden cross-module refs)
@@ -12,7 +12,7 @@
 - [PASS] **Cost-Blocked Build -> 2nd Cottage -> Recruit 6th Tuanzi -> 1★ Goals 4/4 & Rally**: CostBlocked=True, Cottage2=True, PopCap=5->8, Recruited6th=True, Goals=4/4, RallyCooldown=True
 - [PASS] **Upgrade Cost Gating & Demolish 50% Refund + Unassign**: Placed=True, UpgradeBlocked=True, UpgradedLv2=True, DemolishRefundAndUnassign=True
 - [PASS] **Dual-Track Assignment Consistency (Panel + M3 DropZone)**: Panel+=True, M3DropSwitch=True, Panel-=True, PanelReassign=True
-- [PASS] **100-Tuanzi + Economy + URP Stress Benchmark (>= 60 FPS)**: 100 Tuanzis + TownEconomyManager + MVP HUD rendered 60 URP frames at 257.8 FPS
-- [PASS] **All 6 Live URP 1280x720 Screenshots Rendered & Non-Blank**: 6/6 valid: Review_S6_01_TownMVPOverview.png=OK(1088KB), Review_S6_02_ProductionChainActive.png=OK(1088KB), Review_S6_03_DualTrackAssignment.png=OK(1068KB), Review_S6_04_ExpandedTownAndRecruit.png=OK(1126KB), Review_S6_05_TestS6IsolatedSandbox.png=OK(596KB), Review_S6_06_100TuanziStressMVP.png=OK(1191KB)
+- [PASS] **100-Tuanzi + Economy + URP Stress Benchmark (>= 60 FPS)**: 100 Tuanzis + TownEconomyManager + MVP HUD rendered 60 URP frames at 232.6 FPS
+- [PASS] **All 6 Live URP 1280x720 Screenshots Rendered & Non-Blank**: 6/6 valid: Review_S6_01_TownMVPOverview.png=OK(1058KB), Review_S6_02_ProductionChainActive.png=OK(946KB), Review_S6_03_DualTrackAssignment.png=OK(951KB), Review_S6_04_ExpandedTownAndRecruit.png=OK(1022KB), Review_S6_05_TestS6IsolatedSandbox.png=OK(598KB), Review_S6_06_100TuanziStressMVP.png=OK(1164KB)
 
 ## Overall Result: ALL CHECKS PASSED

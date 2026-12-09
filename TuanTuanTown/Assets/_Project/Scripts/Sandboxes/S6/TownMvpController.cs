@@ -7,6 +7,7 @@ using TuanTuanTown.GrabPhysics;
 using TuanTuanTown.GridBuilding;
 using TuanTuanTown.TuanziAI;
 using TuanTuanTown.TuanziVisual;
+using TuanTuanTown.UIAudioPolish;
 using UnityEngine;
 
 namespace TuanTuanTown.Sandbox.S6
@@ -38,6 +39,7 @@ namespace TuanTuanTown.Sandbox.S6
         [SerializeField] private TuanziAIController tuanziPrefab;
         [SerializeField] private Transform tuanziRoot;
         [SerializeField] private Light sunLight;
+        [SerializeField] private CozyUiIconSetSO uiIcons;
         [SerializeField] private List<TuanziAIController> tuanzis = new List<TuanziAIController>();
 
         private TownMvpHud _hud;
@@ -78,6 +80,8 @@ namespace TuanTuanTown.Sandbox.S6
             tuanzis = list ?? new List<TuanziAIController>();
         }
 
+        public void SetUiIconSet(CozyUiIconSetSO icons) => uiIcons = icons;
+
         // ---------------------------------------------------------------------
         // Lifecycle
         // ---------------------------------------------------------------------
@@ -108,7 +112,7 @@ namespace TuanTuanTown.Sandbox.S6
 
         private void Update()
         {
-            if (Input.GetKeyDown(KeyCode.F1) && _hud != null) _hud.ToggleVisible();
+            if (Input.GetKeyDown(KeyCode.F1) || Input.GetKeyDown(KeyCode.BackQuote)) _hud?.ToggleDebugOverlay();
             if (Input.GetKeyDown(KeyCode.H)) ResetCameraHome();
 
             bool buildFree = gridBuilding == null || gridBuilding.CurrentMode == BuildToolMode.None;
@@ -160,7 +164,7 @@ namespace TuanTuanTown.Sandbox.S6
                 _hud = GetComponent<TownMvpHud>();
                 if (_hud == null) _hud = gameObject.AddComponent<TownMvpHud>();
             }
-            _hud.EnsureBuilt(this);
+            _hud.EnsureBuilt(this, uiIcons);
             return _hud;
         }
 

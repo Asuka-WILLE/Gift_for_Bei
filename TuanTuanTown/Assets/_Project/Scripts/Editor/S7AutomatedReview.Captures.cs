@@ -181,7 +181,6 @@ namespace TuanTuanTown.Editor
                 finally { Object.DestroyImmediate(readback); }
             });
             town.Hud.Tick(5f);
-            town.Feedback(true, $"100 只团子 · 60 帧 URP · {fps:F1} FPS");
             town.Hud.Tick(0.06f);
             shot(5, camera);
             Require(fps >= 60.0, $"60 帧 URP 实测 {fps:F1} FPS，低于 60 FPS");

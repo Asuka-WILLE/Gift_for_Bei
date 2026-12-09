@@ -8,6 +8,7 @@ using TuanTuanTown.GrabPhysics;
 using TuanTuanTown.GridBuilding;
 using TuanTuanTown.TuanziAI;
 using TuanTuanTown.TuanziVisual;
+using TuanTuanTown.UIAudioPolish;
 using UnityEngine;
 
 namespace TuanTuanTown.Sandbox.S7
@@ -28,6 +29,7 @@ namespace TuanTuanTown.Sandbox.S7
         [SerializeField] private Transform tuanziRoot;
         [SerializeField] private string[] starterWorkplaces;
         [SerializeField] private string[] pack2Props;
+        [SerializeField] private CozyUiIconSetSO uiIcons;
 
         private bool _initialized;
         private TownSaveStorage _storage;
@@ -63,6 +65,8 @@ namespace TuanTuanTown.Sandbox.S7
 
         protected virtual TownSaveStorage CreateStorage() => new TownSaveStorage(Path.Combine(Application.persistentDataPath, "S7", "Saves"));
 
+        public void SetUiIconSet(CozyUiIconSetSO icons) => uiIcons = icons;
+
         // Start runs after the authored NavMesh and the placed instances have been registered.
         protected void Start() => Initialize();
         protected void OnEnable() => EventBus.Subscribe<GameRestoredEvent>(OnGameRestored);
@@ -71,7 +75,7 @@ namespace TuanTuanTown.Sandbox.S7
 
         protected void Update()
         {
-            if (Input.GetKeyDown(KeyCode.F1)) _hud.SetVisible(!_hud.IsVisible);
+            if (Input.GetKeyDown(KeyCode.F1) || Input.GetKeyDown(KeyCode.BackQuote)) _hud?.ToggleDebugOverlay();
             if (Input.GetKeyDown(KeyCode.H)) ResetCamera();
             UpdateGrabInput();
         }
@@ -110,7 +114,7 @@ namespace TuanTuanTown.Sandbox.S7
             economy.RefreshDerived();
             ResetCamera();
             _hud = gameObject.AddComponent<TownS7Hud>();
-            _hud.Build(this);
+            _hud.Build(this, uiIcons);
         }
 
         public bool IsScreenPointOverUi(Vector2 screenPosition) => _hud != null && _hud.IsPointOverUi(screenPosition);

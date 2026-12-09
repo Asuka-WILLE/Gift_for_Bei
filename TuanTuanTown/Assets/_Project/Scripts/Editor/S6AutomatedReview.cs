@@ -423,7 +423,7 @@ namespace TuanTuanTown.Editor
                 camCtrl.SetYawDegrees(-12f);
                 camCtrl.SnapImmediate();
                 mvp.Hud.Tick(0.15f);
-                CaptureCameraPng(cam, 1280, 720, Path.Combine(outDir, "Review_S6_01_TownMVPOverview.png"));
+                CaptureCameraPng(cam, 1280, 720, Path.Combine(outDir, "Review_S6_01_TownMVPOverview.png"), mvp);
             }
 
             // Check 7: Complete 1★ Production & Consumption Chain + Real Bread & Dry-Ration Fallback
@@ -494,7 +494,7 @@ namespace TuanTuanTown.Editor
                 camCtrl.SetTargetPivot(new Vector3(-4.0f, 0f, -4.0f));
                 camCtrl.SetZoomNormalized(0.75f);
                 camCtrl.SnapImmediate();
-                CaptureCameraPng(camCtrl.ControlledCamera, 1280, 720, Path.Combine(outDir, "Review_S6_02_ProductionChainActive.png"));
+                CaptureCameraPng(camCtrl.ControlledCamera, 1280, 720, Path.Combine(outDir, "Review_S6_02_ProductionChainActive.png"), mvp);
             }
             gb.SelectBuilding(null);
 
@@ -603,7 +603,7 @@ namespace TuanTuanTown.Editor
                 camCtrl.SetTargetPivot(new Vector3(3.0f, 0f, -1.0f));
                 camCtrl.SetZoomNormalized(0.86f);
                 camCtrl.SnapImmediate();
-                CaptureCameraPng(camCtrl.ControlledCamera, 1280, 720, Path.Combine(outDir, "Review_S6_04_ExpandedTownAndRecruit.png"));
+                CaptureCameraPng(camCtrl.ControlledCamera, 1280, 720, Path.Combine(outDir, "Review_S6_04_ExpandedTownAndRecruit.png"), mvp);
             }
             gb.SelectBuilding(null);
 
@@ -720,7 +720,7 @@ namespace TuanTuanTown.Editor
                 camCtrl.SetTargetPivot(bakery.EntranceWorldPosition + new Vector3(0f, 0f, -1.5f));
                 camCtrl.SetZoomNormalized(0.55f);
                 camCtrl.SnapImmediate();
-                CaptureCameraPng(camCtrl.ControlledCamera, 1280, 720, Path.Combine(outDir, "Review_S6_03_DualTrackAssignment.png"));
+                CaptureCameraPng(camCtrl.ControlledCamera, 1280, 720, Path.Combine(outDir, "Review_S6_03_DualTrackAssignment.png"), mvp);
             }
             gb.SelectBuilding(null);
 
@@ -800,11 +800,13 @@ namespace TuanTuanTown.Editor
 
                 mvp.Hud.Refresh();
                 mvp.Hud.Tick(0.05f);
-                CaptureCameraPng(cam, 1280, 720, Path.Combine(outDir, "Review_S6_06_100TuanziStressMVP.png"));
+                CaptureCameraPng(cam, 1280, 720, Path.Combine(outDir, "Review_S6_06_100TuanziStressMVP.png"), mvp);
 
                 var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
                 var prev = cam.targetTexture;
                 cam.targetTexture = rt;
+                mvp.EnsureHud();
+                UnityEngine.Canvas.ForceUpdateCanvases();
                 cam.Render(); // warmup
 
                 var sw = Stopwatch.StartNew();
@@ -818,6 +820,8 @@ namespace TuanTuanTown.Editor
                 sw.Stop();
 
                 cam.targetTexture = prev;
+                mvp.EnsureHud();
+                UnityEngine.Canvas.ForceUpdateCanvases();
                 rt.Release();
                 UnityEngine.Object.DestroyImmediate(rt);
 
@@ -913,25 +917,44 @@ namespace TuanTuanTown.Editor
             EventBus.ClearAll();
         }
 
-        private static void CaptureCameraPng(UnityEngine.Camera cam, int width, int height, string filePath)
+        private static void CaptureCameraPng(UnityEngine.Camera cam, int width, int height, string filePath, TownMvpController mvp = null)
         {
             var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
             var prev = cam.targetTexture;
-            cam.targetTexture = rt;
-            cam.Render();
-
             var prevActive = RenderTexture.active;
-            RenderTexture.active = rt;
-            var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
-            tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
-            tex.Apply();
-            RenderTexture.active = prevActive;
+            Texture2D tex = null;
+            try
+            {
+                cam.targetTexture = rt;
+                if (mvp != null)
+                {
+                    mvp.EnsureHud();
+                    UnityEngine.Canvas.ForceUpdateCanvases();
+                }
+                cam.Render();
 
-            File.WriteAllBytes(filePath, tex.EncodeToPNG());
-            cam.targetTexture = prev;
-            rt.Release();
-            UnityEngine.Object.DestroyImmediate(rt);
-            UnityEngine.Object.DestroyImmediate(tex);
+                RenderTexture.active = rt;
+                tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply();
+                RenderTexture.active = prevActive;
+
+                File.WriteAllBytes(filePath, tex.EncodeToPNG());
+            }
+            finally
+            {
+                RenderTexture.active = prevActive;
+                cam.targetTexture = prev;
+                rt.Release();
+                UnityEngine.Object.DestroyImmediate(rt);
+                if (tex != null) UnityEngine.Object.DestroyImmediate(tex);
+
+                if (mvp != null)
+                {
+                    mvp.EnsureHud();
+                    UnityEngine.Canvas.ForceUpdateCanvases();
+                }
+            }
         }
     }
 }
