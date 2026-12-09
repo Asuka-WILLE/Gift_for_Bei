@@ -1,0 +1,15 @@
+{
+    "name": "TuanTuanTown.Sandbox.S7",
+    "rootNamespace": "TuanTuanTown.Sandbox.S7",
+    "references": [
+        "TuanTuanTown.Core",
+        "TuanTuanTown.Camera",
+        "TuanTuanTown.TuanziVisual",
+        "TuanTuanTown.GrabPhysics",
+        "TuanTuanTown.GridBuilding",
+        "TuanTuanTown.TuanziAI",
+        "TuanTuanTown.EconomyProd",
+        "Unity.AI.Navigation",
+        "UnityEngine.UI"
+    ]
+}

@@ -288,7 +288,8 @@ namespace TuanTuanTown.GridBuilding
 
             if (_activeModelGo != null)
             {
-                Destroy(_activeModelGo);
+                if (Application.isPlaying) Destroy(_activeModelGo);
+                else DestroyImmediate(_activeModelGo);
                 _activeModelGo = null;
             }
 

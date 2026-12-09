@@ -23,6 +23,12 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Project/Scenes/Town_MVP.unity
     guid: cfec6f279e1d7ae4d86efd80162bb3e4
+  - enabled: 1
+    path: Assets/_Project/Scenes/Tests/Test_S7_Pack2EconomySave.unity
+    guid: 596bb3dbae22e19408aefc2c8cd32d53
+  - enabled: 1
+    path: Assets/_Project/Scenes/Town_S7.unity
+    guid: e2ca17103db72724d8f6ea1299affbc4
   m_BuildProfiles: []
   m_configObjects: {}
   m_SlimFeaturesWeixinMiniGame:

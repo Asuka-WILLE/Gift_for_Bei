@@ -1,0 +1,288 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using TuanTuanTown.Camera;
+using TuanTuanTown.Core;
+using TuanTuanTown.EconomyProd;
+using TuanTuanTown.GrabPhysics;
+using TuanTuanTown.GridBuilding;
+using TuanTuanTown.TuanziAI;
+using TuanTuanTown.TuanziVisual;
+using UnityEngine;
+
+namespace TuanTuanTown.Sandbox.S7
+{
+    [DisallowMultipleComponent]
+    public class TownS7Controller : MonoBehaviour
+    {
+        public static IReadOnlyList<string> SlotKeys { get; } = Array.AsReadOnly(new[] { SaveLoadManager.QuicksaveSlot, "slot_1", "slot_2", "slot_3" });
+        public static IReadOnlyList<float> Speeds { get; } = Array.AsReadOnly(new[] { 1f, 2f, 3f, 5f });
+        private static readonly string[] Names = { "糯米", "团仔", "布丁", "泡芙", "奶昔", "麻薯", "豆包", "汤圆", "可可", "桃桃", "芝芝", "栗子" };
+
+        [SerializeField] private GridBuildingController gridBuilding;
+        [SerializeField] private TownCameraController cameraController;
+        [SerializeField] private GodHandGrabber godHand;
+        [SerializeField] private TownWorkforceCoordinator workforce;
+        [SerializeField] private TownEconomyManager economy;
+        [SerializeField] private TuanziAIController tuanziPrefab;
+        [SerializeField] private Transform tuanziRoot;
+        [SerializeField] private string[] starterWorkplaces;
+        [SerializeField] private string[] pack2Props;
+
+        private bool _initialized;
+        private TownSaveStorage _storage;
+        private TownS7Hud _hud;
+
+        public GridBuildingController GridBuilding => gridBuilding;
+        public TownCameraController CameraController => cameraController;
+        public GodHandGrabber GodHand => godHand;
+        public TownWorkforceCoordinator Workforce => workforce;
+        public TownEconomyManager Economy => economy;
+        public TuanziAIController TuanziPrefab => tuanziPrefab;
+        public IReadOnlyList<TuanziAIController> Tuanzis => workforce.Workers;
+        public IReadOnlyList<string> Pack2Props => pack2Props;
+        public TownS7Hud Hud => _hud;
+        public float SimSpeed => economy.SimulationSpeedMultiplier;
+        public TownSaveStorage Storage => _storage ?? (_storage = CreateStorage());
+        public event Action SlotsChanged;
+
+        public void Configure(GridBuildingController grid, TownCameraController camera, GodHandGrabber grabber,
+            TownWorkforceCoordinator coordinator, TownEconomyManager manager, TuanziAIController prefab,
+            Transform root, string[] jobs, string[] props)
+        {
+            gridBuilding = grid;
+            cameraController = camera;
+            godHand = grabber;
+            workforce = coordinator;
+            economy = manager;
+            tuanziPrefab = prefab;
+            tuanziRoot = root;
+            starterWorkplaces = jobs;
+            pack2Props = props;
+        }
+
+        protected virtual TownSaveStorage CreateStorage() => new TownSaveStorage(Path.Combine(Application.persistentDataPath, "S7", "Saves"));
+
+        // Start runs after the authored NavMesh and the placed instances have been registered.
+        protected void Start() => Initialize();
+        protected void OnEnable() => EventBus.Subscribe<GameRestoredEvent>(OnGameRestored);
+        protected void OnDisable() => EventBus.Unsubscribe<GameRestoredEvent>(OnGameRestored);
+        protected virtual void OnDestroy() => EventBus.Unsubscribe<GameRestoredEvent>(OnGameRestored);
+
+        protected void Update()
+        {
+            if (Input.GetKeyDown(KeyCode.F1)) _hud.SetVisible(!_hud.IsVisible);
+            if (Input.GetKeyDown(KeyCode.H)) ResetCamera();
+            UpdateGrabInput();
+        }
+
+        public void Initialize(TownSaveStorage storage = null)
+        {
+            if (storage != null) _storage = storage;
+            if (_initialized) return;
+            _initialized = true;
+            economy.EnsureInitialized();
+            economy.BindEvents();
+            gridBuilding.EnsureInitialized();
+            gridBuilding.EnforceEconomyCosts = true;
+            gridBuilding.PointerOverUIChecker = IsScreenPointOverUi;
+            cameraController.EnsureInitialized();
+            cameraController.AllowResetHotkey = false;
+            cameraController.PointerOverUIChecker = IsScreenPointOverUi;
+            godHand.BindEvents();
+            godHand.PointerOverUIChecker = IsScreenPointOverUi;
+            UpdateGrabInput();
+            if (gridBuilding.NavMeshManager.Surface.navMeshData == null) gridBuilding.NavMeshManager.ForceRebuildImmediate();
+            workforce.BindEvents();
+            workforce.ConfigurePopulationPersistence(tuanziPrefab, tuanziRoot);
+            workforce.SyncAllBuildingsFromRegistry();
+            for (int i = 0; i < tuanziRoot.childCount; i++)
+            {
+                var resident = tuanziRoot.GetChild(i).GetComponent<TuanziAIController>();
+                if (resident == null) continue;
+                resident.EnsureInitialized(workforce.ProfessionCatalog, workforce.NeedsConfig, workforce);
+                resident.BindEvents();
+                if (i >= starterWorkplaces.Length || string.IsNullOrEmpty(starterWorkplaces[i])) continue;
+                var building = workforce.FindNearestBuilding(resident.transform.position, starterWorkplaces[i], null, true);
+                if (TownBuildingRegistry.IsAlive(building)) workforce.AssignWorkerToBuilding(resident, building, announceBubble: false);
+            }
+            EventBus.Subscribe<GameRestoredEvent>(OnGameRestored);
+            economy.RefreshDerived();
+            ResetCamera();
+            _hud = gameObject.AddComponent<TownS7Hud>();
+            _hud.Build(this);
+        }
+
+        public bool IsScreenPointOverUi(Vector2 screenPosition) => _hud != null && _hud.IsPointOverUi(screenPosition);
+
+        public void ResetCamera()
+        {
+            cameraController.ResetToHomeView();
+            cameraController.SetTargetPivot(new Vector3(0f, 0f, -4f));
+            cameraController.SetYawDegrees(-8f);
+            cameraController.SetZoomNormalized(1f);
+            cameraController.SnapImmediate();
+        }
+
+        public bool SetSimSpeed(float speed)
+        {
+            foreach (float allowed in Speeds)
+            {
+                if (speed != allowed) continue;
+                economy.SimulationSpeedMultiplier = speed;
+                foreach (var resident in Tuanzis) if (resident != null) resident.SimulationSpeedMultiplier = speed;
+                return true;
+            }
+            return false;
+        }
+
+        public bool BeginPlaceBuilding(string id)
+        {
+            if (!economy.CanAffordBuild(id, 1, out string message)) return Feedback(false, message);
+            gridBuilding.EnterPlaceBuildingMode(id);
+            UpdateGrabInput();
+            return gridBuilding.ActiveBuildingDef != null && gridBuilding.ActiveBuildingDef.buildingId == id;
+        }
+
+        public void BeginPlaceRoad(string id) { gridBuilding.EnterPlaceRoadMode(id); UpdateGrabInput(); }
+        public void BeginPlaceDecor(string id) { gridBuilding.EnterPlaceDecorMode(id); UpdateGrabInput(); }
+        public void BeginPaintGround(string id) { gridBuilding.EnterPaintGroundMode(id); UpdateGrabInput(); }
+        public void BeginEraseRoad() { gridBuilding.EnterEraseRoadMode(); UpdateGrabInput(); }
+        public void BeginDemolish() { gridBuilding.EnterDemolishMode(); UpdateGrabInput(); }
+        public void EnterGrabMode() { gridBuilding.ExitBuildMode(); UpdateGrabInput(); }
+
+        private void UpdateGrabInput()
+        {
+            bool allow = gridBuilding.CurrentMode == BuildToolMode.None;
+            godHand.InputEnabled = allow;
+            if (gridBuilding.GroundPaintController.ShowBuildGrid == allow) gridBuilding.SetBuildGridVisible(!allow);
+        }
+
+        public void ToggleFreeBuild()
+        {
+            economy.FreeBuildMode = !economy.FreeBuildMode;
+            Feedback(true, economy.FreeBuildMode ? "已开启免费建造" : "已恢复建造费用");
+        }
+
+        public bool TryPromoteStarLevel() => Feedback(economy.TryPromoteStarLevel(out string message), message);
+        public bool TryUnlockNextZone() => Feedback(gridBuilding.TryUnlockNextZone(out string message), message);
+        public bool DeliverOrder(string orderId) => Feedback(economy.TryFulfillOrder(orderId, out _, out string message), message);
+        public bool RefreshOrders() => Feedback(economy.TryRefreshOrders(out string message), message);
+        public bool AutoAssign() => Feedback(economy.TryAutoAssignIdleWorkers(out _, out string message), message);
+        public bool Assign(ITownBuilding b) => Feedback(economy.TryPanelAssignWorker(b, false, out string message), message);
+        public bool Unassign(ITownBuilding b) => Feedback(economy.TryPanelUnassignWorker(b, out string message), message);
+        public bool Rally(ITownBuilding plaza) => Feedback(economy.TryTriggerPlazaRally(plaza, out string message), message);
+        public bool SetVariant(PlacedBuildingInstance b, int variant) => gridBuilding.TrySetBuildingVariant(b, variant);
+        public bool Demolish(PlacedBuildingInstance b) => gridBuilding.TryDemolishBuilding(b);
+        public bool Upgrade(PlacedBuildingInstance b)
+        {
+            if (b == null || !b.IsConstructed || b.CurrentLevel >= 4) return false;
+            return gridBuilding.TryUpgradeBuilding(b, b.CurrentLevel + 1, true);
+        }
+
+        public void Relocate(PlacedBuildingInstance building)
+        {
+            gridBuilding.EnterRelocateMode(building);
+            UpdateGrabInput();
+            Feedback(true, "点击地面搬迁，R 旋转，右键取消");
+        }
+
+        public bool FillJobs(ITownBuilding building)
+        {
+            int count = 0;
+            string message = "岗位已满";
+            while (workforce.GetAssignedWorkerCount(building) < economy.GetMaxWorkers(building) &&
+                economy.TryPanelAssignWorker(building, false, out message)) count++;
+            return count > 0 ? Feedback(true, $"已安排 {count} 位团子") : Feedback(false, message);
+        }
+
+        public bool Recruit(out TuanziAIController spawned, ITownBuilding plaza = null)
+        {
+            spawned = null;
+            if (!TownBuildingRegistry.IsAlive(plaza)) plaza = workforce.FindNearestBuilding(Vector3.zero, "B_TownPlaza", null, true);
+            if (!TownBuildingRegistry.IsAlive(plaza) || plaza.BuildingId != "B_TownPlaza" || !plaza.IsConstructed)
+                return Feedback(false, "需要一座已完工的镇长广场");
+            if (!economy.CanRecruitTuanzi(out string message)) return Feedback(false, message);
+            int index = workforce.RecruitCounter;
+            Vector3 entrance = plaza.EntranceWorldPosition;
+            float angle = index * 2.4f;
+            var desired = entrance + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (1.3f + index % 3 * 0.6f);
+            if (!TuanziAIController.TryFindNearestWalkablePosition(desired, gridBuilding.CurrentWorldMin,
+                gridBuilding.CurrentWorldMax, out Vector3 position, fallbackHint: entrance))
+                return Feedback(false, "广场附近没有可到达的招募落点");
+            if (!economy.TrySpendForRecruit(out message)) return Feedback(false, message);
+
+            spawned = Instantiate(tuanziPrefab, position, Quaternion.Euler(0f, 180f, 0f), tuanziRoot);
+            spawned.EnsureInitialized(workforce.ProfessionCatalog, workforce.NeedsConfig, workforce);
+            string name = Names[index % Names.Length] + (index >= Names.Length ? $"·{index / Names.Length + 1}" : "");
+            spawned.VisualFacade.ConfigureAppearance(name, TuanziExpressionController.TuanziExpression.Happy,
+                (TuanziExpressionController.CandyTintPreset)(index % 6), TuanziVisualFacade.TuanziAnimState.Idle, 0f);
+            spawned.SetPlant((TuanziPlantId)(index % 4));
+            spawned.SimulationSpeedMultiplier = SimSpeed;
+            workforce.RecruitCounter++;
+            economy.RefreshDerived();
+            EventBus.Publish(new EconomyActionFeedbackEvent("新团子报到！", false, position + Vector3.up * 1.6f, true));
+            return Feedback(true, $"欢迎「{name}」加入小镇");
+        }
+
+        public static string SlotLabel(string slot) => slot == SaveLoadManager.QuicksaveSlot ? "快速存档" : $"存档 {slot.Substring(5)}";
+        public bool QuickSave() => Save(SaveLoadManager.QuicksaveSlot);
+        public bool QuickLoad() => Load(SaveLoadManager.QuicksaveSlot);
+
+        public bool Save(string slot)
+        {
+            if (!IsKnownSlot(slot)) return false;
+            bool ok = SaveLoadManager.SaveToSlot(slot, SlotLabel(slot), out string message, Storage);
+            SlotsChanged?.Invoke();
+            return Feedback(ok, message);
+        }
+
+        public bool Load(string slot)
+        {
+            if (!IsKnownSlot(slot)) return false;
+            bool ok = SaveLoadManager.TryLoadFromSlot(slot, out string message, Storage);
+            if (!ok) SlotsChanged?.Invoke();
+            return Feedback(ok, message);
+        }
+
+        public bool Delete(string slot)
+        {
+            if (!IsKnownSlot(slot)) return false;
+            bool ok = Storage.DeleteSlot(slot, out string message);
+            SlotsChanged?.Invoke();
+            return Feedback(ok, ok ? $"已删除「{SlotLabel(slot)}」" : message);
+        }
+
+        public bool RecoverBackup(string slot)
+        {
+            if (!IsKnownSlot(slot)) return false;
+            bool ok = Storage.TryRestoreBackupToPrimary(slot, out string message);
+            SlotsChanged?.Invoke();
+            return Feedback(ok, ok ? $"已恢复「{SlotLabel(slot)}」的备份" : message);
+        }
+
+        private static bool IsKnownSlot(string slot)
+        {
+            foreach (string key in SlotKeys) if (key == slot) return true;
+            return false;
+        }
+
+        private void OnGameRestored(GameRestoredEvent restored)
+        {
+            if (restored.Success)
+            {
+                EnterGrabMode();
+                gridBuilding.SelectBuilding(null);
+                foreach (var resident in Tuanzis) if (resident != null) resident.SimulationSpeedMultiplier = SimSpeed;
+                _hud?.Refresh();
+            }
+            SlotsChanged?.Invoke();
+        }
+
+        public bool Feedback(bool success, string message)
+        {
+            if (!string.IsNullOrEmpty(message)) EventBus.Publish(new EconomyActionFeedbackEvent(message, !success, Vector3.zero, false));
+            return success;
+        }
+    }
+}
