@@ -1,0 +1,398 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0836a16b68e2dde4fb2d102361ed8560, type: 3}
+  m_Name: GridBuildingCatalog_S9
+  m_EditorClassIdentifier: 
+  config: {fileID: 11400000, guid: 0862652b794575f419098b57af34fafa, type: 2}
+  grassTile2mPrefab: {fileID: 9202925835429823423, guid: 1d6826d80148c3241a96c317eb621355, type: 3}
+  buildings:
+  - {fileID: 11400000, guid: b9a2a763b650be84fa49113f5b5d9df5, type: 2}
+  - {fileID: 11400000, guid: ff2dba7c1e81f004f9b2eaeacd02b37c, type: 2}
+  - {fileID: 11400000, guid: 092ace8a79e57dc43a0cfad6ede5f42c, type: 2}
+  - {fileID: 11400000, guid: c1e0ef7163b2ce64f88b9a91c23561a4, type: 2}
+  - {fileID: 11400000, guid: fe9d76c702678c64d94106a9a35a9fb6, type: 2}
+  - {fileID: 11400000, guid: 42df766f195da9f44899e04b84865d42, type: 2}
+  - {fileID: 11400000, guid: 689aa3e003c058345bbb7e13883b34d1, type: 2}
+  - {fileID: 11400000, guid: 0db68df43fdf4bd448ab90a84bd7eb72, type: 2}
+  - {fileID: 11400000, guid: 072b74e2f99f8254b8bcaf2d2afb704a, type: 2}
+  - {fileID: 11400000, guid: 43d96406a86a0d04892aaf976f97969c, type: 2}
+  - {fileID: 11400000, guid: e93991f96eb490b498bcfc978dc79f06, type: 2}
+  - {fileID: 11400000, guid: 70ca9c606c0815b4ea3b852084c3c27b, type: 2}
+  - {fileID: 11400000, guid: 1dc5f415e0a39e743a610ed3c33bcc7d, type: 2}
+  - {fileID: 11400000, guid: acdc22e83b3ba9e4a92128cc9eb6596c, type: 2}
+  - {fileID: 11400000, guid: a8e01ec82819fa2478bce2caae916ca5, type: 2}
+  - {fileID: 11400000, guid: 35b3f976b101e534caeb7e31e1bc6dfd, type: 2}
+  - {fileID: 11400000, guid: fd8f5a5732fe2754bb0f15a1d918308c, type: 2}
+  - {fileID: 11400000, guid: c81a626276d4a904ca16fbdda4f05fc8, type: 2}
+  - {fileID: 11400000, guid: 92758d805a54f46449ab3f4559eebe10, type: 2}
+  - {fileID: 11400000, guid: aaf0884a8151b3f41b23ea171deb6c8b, type: 2}
+  - {fileID: 11400000, guid: 063d5ae58f744b64bb88e19021a2cc3d, type: 2}
+  - {fileID: 11400000, guid: 0cbfc2153252e7a40a91a83ea961a70e, type: 2}
+  roadStyles:
+  - {fileID: 11400000, guid: b51e3b56825bcac42b4adce3f9cd2cd1, type: 2}
+  - {fileID: 11400000, guid: d3c7e1df4816ccd4da2c9d9fb1b06b16, type: 2}
+  - {fileID: 11400000, guid: 66f29efee0a05154eb07811531554ff7, type: 2}
+  - {fileID: 11400000, guid: 2613e7c70be1f104cb3239b9746a365c, type: 2}
+  - {fileID: 11400000, guid: cdd50b03f7f58e446969c446e10095bf, type: 2}
+  - {fileID: 11400000, guid: 344d4f826c6c84f4b9809fda65f8fc45, type: 2}
+  - {fileID: 11400000, guid: a6b5f0fd2b4dd7742902a3f1f892936f, type: 2}
+  - {fileID: 11400000, guid: c1a522cbdd62a9742b9f6aa087d964cb, type: 2}
+  - {fileID: 11400000, guid: c9c176fc7d16c764bbe6cad8468a1889, type: 2}
+  - {fileID: 11400000, guid: a13d43291f0d70b4d8d845c44b3e81f2, type: 2}
+  decorations:
+  - {fileID: 11400000, guid: 111a503796a6de946a6e15d7596334e4, type: 2}
+  - {fileID: 11400000, guid: 2c7cd3752688b4c4f86f67b7e65387b3, type: 2}
+  - {fileID: 11400000, guid: 779ef446bbacee94192418235ce140ce, type: 2}
+  - {fileID: 11400000, guid: 5e2c284c58b2fe14c941558a64bbe605, type: 2}
+  - {fileID: 11400000, guid: 57f2f4d8b35c5924cbefaad7c503c6c6, type: 2}
+  - {fileID: 11400000, guid: e4f11203d7b97a7408d6ca275fb25bd5, type: 2}
+  - {fileID: 11400000, guid: b5565d01bed237946ba35dc30a70ddf6, type: 2}
+  - {fileID: 11400000, guid: 886e692ef84204948bfc17df47deece5, type: 2}
+  - {fileID: 11400000, guid: 3a8d66ac3f63bed4ea50bd2316bff57a, type: 2}
+  - {fileID: 11400000, guid: a30a0ef0a32e9de43beb28bf8143c96e, type: 2}
+  - {fileID: 11400000, guid: 36abebb44182c50428858fdb463bb93f, type: 2}
+  - {fileID: 11400000, guid: 92faf4148bd135a418dc41d4aa592663, type: 2}
+  - {fileID: 11400000, guid: 1851586d42d32ec4f984f698887c9904, type: 2}
+  - {fileID: 11400000, guid: bc20ed0964e9f064fb070f88b7bd6131, type: 2}
+  - {fileID: 11400000, guid: c081e79db18bbef47bae9a9163ae3ea6, type: 2}
+  - {fileID: 11400000, guid: 0fbec4ac308661a4a94680c89ef4a57c, type: 2}
+  - {fileID: 11400000, guid: ec4dcade055916f46a46145fc70af980, type: 2}
+  - {fileID: 11400000, guid: de672d54656c8114bbbdad5956b5ec71, type: 2}
+  - {fileID: 11400000, guid: 1c7ba94a03650f647b142d8d34fbb142, type: 2}
+  - {fileID: 11400000, guid: 7c28aa080e6a0254a82a700d188ca642, type: 2}
+  - {fileID: 11400000, guid: 4d1e3db5aea82264aa4d183e2f29acc8, type: 2}
+  - {fileID: 11400000, guid: c77134049dc877e4e800dc1d3d85831b, type: 2}
+  - {fileID: 11400000, guid: 89819d3510af6f447a5c5653ec149e2b, type: 2}
+  - {fileID: 11400000, guid: 44b1ac647f918f341bc7f3498f38a6a5, type: 2}
+  - {fileID: 11400000, guid: d8316784eef690c4988c92bc8b37b6b4, type: 2}
+  - {fileID: 11400000, guid: 5ab92db2191b28942b294dcce6063dbd, type: 2}
+  - {fileID: 11400000, guid: 54ae1ad7a13feb24ebcf654f512b01fa, type: 2}
+  - {fileID: 11400000, guid: bea793bcb55979146bf9a3d0afa621a5, type: 2}
+  - {fileID: 11400000, guid: 9aa265fd0295edf4ab96c81e7b6cdff8, type: 2}
+  - {fileID: 11400000, guid: f887e4d457fb83947a6c50e251196e09, type: 2}
+  - {fileID: 11400000, guid: 3e791572c2df28e4f8f72d8d0ebaa731, type: 2}
+  - {fileID: 11400000, guid: 9312586ae9f0089488f0ddb38143f794, type: 2}
+  - {fileID: 11400000, guid: bf06a8b31c37d8944a36da937a6f722e, type: 2}
+  - {fileID: 11400000, guid: 16a6235a2788d2047aae48375ffb3150, type: 2}
+  - {fileID: 11400000, guid: 271bc1dc08505d7458df738cb3d99bf4, type: 2}
+  - {fileID: 11400000, guid: 0540a6528951f3648b84fc4e3f27720d, type: 2}
+  - {fileID: 11400000, guid: a2031b8e76d2d6948ac2f15be1299aca, type: 2}
+  - {fileID: 11400000, guid: 3e0befa14c09ab64fb49979f1e2da099, type: 2}
+  - {fileID: 11400000, guid: 476a7a29e5d19504ca1d1b12bb2d0565, type: 2}
+  - {fileID: 11400000, guid: e16583f0273fe3a44928b5505c60e755, type: 2}
+  - {fileID: 11400000, guid: e13ef0ebca4700346bab835aebd95646, type: 2}
+  - {fileID: 11400000, guid: fe69e18955f895b4fb5b83622656995f, type: 2}
+  - {fileID: 11400000, guid: a76159c6c783bdd4890074ea6f9c4be9, type: 2}
+  - {fileID: 11400000, guid: 6822908af19781749a9063db12dafa39, type: 2}
+  - {fileID: 11400000, guid: d9279af69bbd7c345a95b42290d08bd8, type: 2}
+  - {fileID: 11400000, guid: 402c1dc85e6f835439e83dd7d379e109, type: 2}
+  - {fileID: 11400000, guid: 56c15eee6f1962a4db1c1d65f104a94f, type: 2}
+  - {fileID: 11400000, guid: 4a82619b453a5574d8582a379d19c4e1, type: 2}
+  - {fileID: 11400000, guid: 01d0ddd0efef2be4e95c0a0960b20003, type: 2}
+  - {fileID: 11400000, guid: 50b9415ef7621a54a911e767d603a08c, type: 2}
+  - {fileID: 11400000, guid: e01ff552319eaed4683eb2e048ac29d2, type: 2}
+  - {fileID: 11400000, guid: f4805c39ea11f2c4a9d28f62e9ce4dfd, type: 2}
+  - {fileID: 11400000, guid: 6b4c560c27fc2ab4a94452f1d9b14b82, type: 2}
+  - {fileID: 11400000, guid: 937b7e80dceebcf4598387b55475d642, type: 2}
+  - {fileID: 11400000, guid: cfead146fab96ff42b8b0c86c1bcb407, type: 2}
+  - {fileID: 11400000, guid: 6ccbd9d717c306c4abc457619e9c6194, type: 2}
+  - {fileID: 11400000, guid: 965dc61344735f146978101cd54ebedf, type: 2}
+  - {fileID: 11400000, guid: c66ee77ba9e5a4547923b753ef08253f, type: 2}
+  - {fileID: 11400000, guid: 0b45ff03edbd2e14c8f60c9041c632cc, type: 2}
+  - {fileID: 11400000, guid: 82597067190ba824a93acfd20f366e1b, type: 2}
+  - {fileID: 11400000, guid: e77a9c99081fef0499e4c71a7be7efdb, type: 2}
+  - {fileID: 11400000, guid: 17917dcabd0eb9040ae250a481ab04fe, type: 2}
+  - {fileID: 11400000, guid: 9cdafa5ea2606c248a3986da9b0abf2c, type: 2}
+  - {fileID: 11400000, guid: f75c30878682ee24d95c4c77290d4e1a, type: 2}
+  - {fileID: 11400000, guid: f0b05964e4626344b8a777cd5946034d, type: 2}
+  - {fileID: 11400000, guid: 44175ca0809aa994ca14ddb889ce690f, type: 2}
+  - {fileID: 11400000, guid: 5ddb6ad0244a21f48b829adf85c7780e, type: 2}
+  - {fileID: 11400000, guid: 2972bf43f390e0a45a13bdd3500a4d81, type: 2}
+  - {fileID: 11400000, guid: 701d7e84079ada745acbd05acdbd7cc7, type: 2}
+  - {fileID: 11400000, guid: a6fbc03b24995224598cee87ae2a6433, type: 2}
+  - {fileID: 11400000, guid: 49c962b2e434e5b47b7402864c607517, type: 2}
+  - {fileID: 11400000, guid: a48ea689206a7744f8062c7884b9bafc, type: 2}
+  - {fileID: 11400000, guid: a24f4ee7d63f05748bec10a65e536735, type: 2}
+  - {fileID: 11400000, guid: c570360c49f717f489f3814a8328deb5, type: 2}
+  - {fileID: 11400000, guid: 419a2eaa6f688e74a97d5d5533156265, type: 2}
+  - {fileID: 11400000, guid: ac91c4393cace6e40a1d82697273f173, type: 2}
+  - {fileID: 11400000, guid: cb96902ddb7dd194cbf340be68001d89, type: 2}
+  - {fileID: 11400000, guid: 8fe2d3a6b8217d347a420b84aebb49af, type: 2}
+  - {fileID: 11400000, guid: 6593f91741d158d4483a54214fa9d076, type: 2}
+  - {fileID: 11400000, guid: cb419a200d7f7a443ab980e54d7eb005, type: 2}
+  - {fileID: 11400000, guid: 48c8a6b92cc5b9942986475c282dfcf6, type: 2}
+  - {fileID: 11400000, guid: 854fd29a1ccf80f45bdf0f8f5d0d4e74, type: 2}
+  - {fileID: 11400000, guid: b08e07f0d06fa5b46b0db3e4c70119d0, type: 2}
+  - {fileID: 11400000, guid: 46f778bf5e34ae24dbd1cf4722c2686e, type: 2}
+  - {fileID: 11400000, guid: 401d87b6734bdd24dbe67e6b6c739bef, type: 2}
+  - {fileID: 11400000, guid: 1b5a711401174aa48ba3e72db1552def, type: 2}
+  - {fileID: 11400000, guid: 62a29ecc50803074d8abb121e9de275b, type: 2}
+  accessories:
+  - accessoryId: A_Hat_Farmer
+    displayName: "\u519C\u592B\u8349\u5E3D"
+    roleName: Farmer
+    socketType: Head
+    prefab: {fileID: 6674120625110236792, guid: 1cf7671ace78e434a9fc21285edcb2ef, type: 3}
+  - accessoryId: A_Hat_Hardhat
+    displayName: "\u5B89\u5168\u5DE5\u5E3D"
+    roleName: Lumber
+    socketType: Head
+    prefab: {fileID: 3222790208561065936, guid: a400e0415e6623c4bb44c2f94f54a272, type: 3}
+  - accessoryId: A_Hat_Chef
+    displayName: "\u84EC\u677E\u53A8\u5E08\u5E3D"
+    roleName: Chef
+    socketType: Head
+    prefab: {fileID: 8100351149081557973, guid: 07e4e7d153279034384410033d2563ed, type: 3}
+  - accessoryId: A_Hat_Mayor
+    displayName: "\u9547\u957F\u793C\u5E3D"
+    roleName: Mayor
+    socketType: Head
+    prefab: {fileID: 2343384425064765567, guid: 915f17eaa2e5a9848b2e2ab4049041d0, type: 3}
+  - accessoryId: A_Hat_Citizen
+    displayName: "\u5E02\u6C11\u62A5\u7AE5\u5E3D"
+    roleName: Citizen
+    socketType: Head
+    prefab: {fileID: 1719492785096906240, guid: be4c7747b41f9944598493d4f3b72143, type: 3}
+  - accessoryId: A_Hat_Merchant
+    displayName: "\u65C5\u5546\u7FBD\u6BDB\u5E3D"
+    roleName: Merchant
+    socketType: Head
+    prefab: {fileID: 30563053508781088, guid: dcb2c50faeaa97b4ba4cc78fe8366190, type: 3}
+  - accessoryId: A_Hat_Shopper
+    displayName: "\u8349\u8393\u8D1D\u96F7\u5E3D"
+    roleName: Shopper
+    socketType: Head
+    prefab: {fileID: 5584075942912347713, guid: 0d0df5fc1c9e88845be9407aa69dfba5, type: 3}
+  - accessoryId: A_Hat_Gardener
+    displayName: "\u82B1\u5320\u906E\u9633\u5E3D"
+    roleName: Gardener
+    socketType: Head
+    prefab: {fileID: 1352364085847643979, guid: cba62fd0c845126479613e25854b79ed, type: 3}
+  - accessoryId: A_Hat_Miner
+    displayName: "\u77FF\u5DE5\u63A2\u7167\u5E3D"
+    roleName: Miner
+    socketType: Head
+    prefab: {fileID: 7284548822485656469, guid: b3d3ba387caf78248b5cfca36ac492e5, type: 3}
+  - accessoryId: A_Hat_Postman
+    displayName: "\u90AE\u5DEE\u5927\u6A90\u5E3D"
+    roleName: Postman
+    socketType: Head
+    prefab: {fileID: 7212130691441980858, guid: 796df701b3e69a8418ebd9c9604bcffe, type: 3}
+  - accessoryId: A_Prop_Farmer_Wheat
+    displayName: "\u9EC4\u91D1\u9EA6\u7A57"
+    roleName: Farmer
+    socketType: Hand_R
+    prefab: {fileID: 1300868258906284239, guid: 7d4873800a9b62e458ea7f3325d48006, type: 3}
+  - accessoryId: A_Prop_Lumber_Axe
+    displayName: "\u5361\u901A\u5C0F\u6728\u65A7"
+    roleName: Lumber
+    socketType: Hand_R
+    prefab: {fileID: 3555608531287158461, guid: 8f12e9899f3174345a390f99f4ca78f9, type: 3}
+  - accessoryId: A_Prop_Chef_Bread
+    displayName: "\u9999\u70E4\u6CD5\u68CD"
+    roleName: Chef
+    socketType: Hand_R
+    prefab: {fileID: 1064417666781445078, guid: 1e51e2189fe525740bb05501c642256b, type: 3}
+  - accessoryId: A_Prop_Mayor_Bell
+    displayName: "\u9547\u957F\u5C0F\u94DC\u94C3"
+    roleName: Mayor
+    socketType: Hand_R
+    prefab: {fileID: 3807031262214593661, guid: 036bcd1d26ba64c4f91bb79beaf4fd66, type: 3}
+  - accessoryId: A_Prop_Citizen_Mug
+    displayName: "\u65E9\u5B89\u9A6C\u514B\u676F"
+    roleName: Citizen
+    socketType: Hand_R
+    prefab: {fileID: 7493426783789363795, guid: 4838d86789ab311469bc9aed7f0b6507, type: 3}
+  - accessoryId: A_Prop_Merchant_Pack
+    displayName: "\u5546\u65C5\u5927\u80CC\u5305"
+    roleName: Merchant
+    socketType: Back
+    prefab: {fileID: 2856040317398851269, guid: 7fbb364ead2c05545abab59790ab5688, type: 3}
+  - accessoryId: A_Prop_Shopper_Bag
+    displayName: "\u4E70\u83DC\u624B\u63D0\u888B"
+    roleName: Shopper
+    socketType: Hand_R
+    prefab: {fileID: 4413408669021674670, guid: 74fb5867a1fafa541a67a4ef104726a6, type: 3}
+  - accessoryId: A_Prop_Gardener_Can
+    displayName: "\u6D47\u82B1\u5C0F\u6C34\u58F6"
+    roleName: Gardener
+    socketType: Hand_R
+    prefab: {fileID: 4418308912099952393, guid: a74eb714fc879104c8e76a59d5fdf9b7, type: 3}
+  - accessoryId: A_Prop_Miner_Pickaxe
+    displayName: "\u5C0F\u77FF\u9550"
+    roleName: Miner
+    socketType: Hand_R
+    prefab: {fileID: 5481886523752780971, guid: 3168d0c4ebddddf41bab4f76ffc34f5e, type: 3}
+  - accessoryId: A_Prop_Postman_Satchel
+    displayName: "\u90AE\u5DEE\u659C\u630E\u5305"
+    roleName: Postman
+    socketType: Back
+    prefab: {fileID: 1609721667445386904, guid: d66dd1dccf0615c4eb46452f2cb13dc2, type: 3}
+  - accessoryId: A_Plant_Sprout
+    displayName: "\u7ECF\u5178\u5AE9\u82BD"
+    roleName: Plant
+    socketType: Sprout
+    prefab: {fileID: 1915511247464682724, guid: 3ba2c0e8d7824f44182ee4db2073c8af, type: 3}
+  - accessoryId: A_Plant_Clover
+    displayName: "\u5E78\u8FD0\u56DB\u53F6\u8349"
+    roleName: Plant
+    socketType: Sprout
+    prefab: {fileID: 870757249756777879, guid: badde663c22f6214484e11a9e56a7adb, type: 3}
+  - accessoryId: A_Plant_Daisy
+    displayName: "\u5C0F\u96CF\u83CA"
+    roleName: Plant
+    socketType: Sprout
+    prefab: {fileID: 8396808811318908472, guid: 9f1e9792fbf4b0a40bc70c2cd6cc43cb, type: 3}
+  - accessoryId: A_Hat_Scholar
+    displayName: "\u7814\u7A76\u5458\u535A\u58EB\u5E3D"
+    roleName: Scholar
+    socketType: Head
+    prefab: {fileID: 8689527570958198950, guid: fb294101054297048bbfa611225baad4, type: 3}
+  - accessoryId: A_Prop_Scholar_Flask
+    displayName: "\u7814\u7A76\u5458\u70E7\u74F6"
+    roleName: Scholar
+    socketType: Hand_R
+    prefab: {fileID: 3738008829821272081, guid: 790625fccade26a4787ef13eb6fddee8, type: 3}
+  - accessoryId: A_Prop_Scholar_Blueprint
+    displayName: "\u7814\u7A76\u5458\u56FE\u7EB8"
+    roleName: Scholar
+    socketType: Back
+    prefab: {fileID: 6968758341595242852, guid: a485acde921510444895185ca3c2bf63, type: 3}
+  - accessoryId: A_Hat_Cowboy
+    displayName: "\u7267\u573A\u725B\u4ED4\u5E3D"
+    roleName: Cowboy
+    socketType: Head
+    prefab: {fileID: 5770505813464588428, guid: 786f889afb6bde244846929250f2b604, type: 3}
+  - accessoryId: A_Prop_Cowboy_MilkBucket
+    displayName: "\u7267\u573A\u5C0F\u5976\u6876"
+    roleName: Cowboy
+    socketType: Hand_R
+    prefab: {fileID: 5418304878196528084, guid: 82c5dffbff5d06547842d307b60eebf0, type: 3}
+  - accessoryId: A_Hat_Artisan
+    displayName: "\u624B\u4F5C\u8D1D\u96F7\u5E3D"
+    roleName: Artisan
+    socketType: Head
+    prefab: {fileID: 941489873671405101, guid: 848dde463d464ce419586dd868bfaf0a, type: 3}
+  - accessoryId: A_Prop_Artisan_Palette
+    displayName: "\u624B\u4F5C\u8C03\u8272\u76D8"
+    roleName: Artisan
+    socketType: Hand_R
+    prefab: {fileID: 7578633726899278577, guid: f7f5a25ec3f2c344caee5d04284f77cc, type: 3}
+  - accessoryId: A_Hat_Patissier
+    displayName: "\u751C\u70B9\u5E08\u5E3D"
+    roleName: Patissier
+    socketType: Head
+    prefab: {fileID: 7210970544014774270, guid: dde171613835415458e968fbe8d26d16, type: 3}
+  - accessoryId: A_Prop_Patissier_MilkTea
+    displayName: "\u73CD\u73E0\u5976\u8336"
+    roleName: Patissier
+    socketType: Hand_R
+    prefab: {fileID: 9009315616019892432, guid: 4d423e95c5f97eb41a7ed87bffa4a060, type: 3}
+  - accessoryId: A_Hat_Clerk
+    displayName: "\u5E97\u5458\u906E\u9633\u5E3D"
+    roleName: Clerk
+    socketType: Head
+    prefab: {fileID: 3953641933327329382, guid: f04ff74b3dfb6814998854b2494e8bba, type: 3}
+  - accessoryId: A_Prop_Clerk_Tray
+    displayName: "\u5496\u5561\u6258\u76D8"
+    roleName: Clerk
+    socketType: Hand_R
+    prefab: {fileID: 5589901459775101235, guid: 36f7a34c4a8955a48a06a6965e3bbb0f, type: 3}
+  - accessoryId: A_Prop_Clerk_Abacus
+    displayName: "\u5C0F\u5356\u90E8\u7B97\u76D8"
+    roleName: Clerk
+    socketType: Hand_R
+    prefab: {fileID: 3315620471404935951, guid: 18004e7109be45b4c8414de2f1d7d2f7, type: 3}
+  - accessoryId: A_Plant_Mushroom
+    displayName: "\u5934\u9876\u5C0F\u7EA2\u8611\u83C7"
+    roleName: Plant
+    socketType: Sprout
+    prefab: {fileID: 6274273899292850236, guid: dcba5ce392ad7d644a35fefef346c788, type: 3}
+  - accessoryId: A_Plant_Strawberry
+    displayName: "\u5934\u9876\u9C9C\u7EA2\u8349\u8393"
+    roleName: Plant
+    socketType: Sprout
+    prefab: {fileID: 3551517898707904914, guid: 1d9567a3d0214114d99774135b143bf6, type: 3}
+  - accessoryId: A_Plant_Sunflower
+    displayName: "\u5934\u9876\u5411\u65E5\u8475"
+    roleName: Plant
+    socketType: Sprout
+    prefab: {fileID: 3199678060880108651, guid: 4177b1f0a42e62b4c82e8a30111fb7a9, type: 3}
+  - accessoryId: A_Hat_CraftGoggles
+    displayName: "\u5DE5\u827A\u62A4\u76EE\u955C"
+    roleName: CraftMaster
+    socketType: Head
+    prefab: {fileID: 3781236054206252076, guid: 514acd0f9db23aa4db97739e3690bf12, type: 3}
+  - accessoryId: A_Hat_OnsenTowel
+    displayName: "\u6E29\u6CC9\u6298\u53E0\u6BDB\u5DFE"
+    roleName: OnsenGuest
+    socketType: Head
+    prefab: {fileID: 7729627479399179890, guid: 8822da4b0680ba84a8dd6a89ca993fa6, type: 3}
+  - accessoryId: A_Hat_CelebrationCrown
+    displayName: "\u4E94\u661F\u5E86\u5178\u738B\u51A0"
+    roleName: CelebrationStar
+    socketType: Head
+    prefab: {fileID: 1373940867310917210, guid: fdb2b6d44d3892949ab15d508676cab9, type: 3}
+  - accessoryId: A_Prop_FireworkSparkler
+    displayName: "\u661F\u5149\u70DF\u82B1\u68D2"
+    roleName: CraftMaster
+    socketType: Hand_R
+    prefab: {fileID: 9088045796092759835, guid: a0ad1abc8ddc13342919a1f1bcd40954, type: 3}
+  groundMaterials:
+  - shaderIndex: 0
+    groundId: PastelMeadow
+    displayName: "\u6E05\u65B0\u5AE9\u8349\u5730"
+    swatchColor: {r: 0.66, g: 0.87, b: 0.58, a: 1}
+  - shaderIndex: 1
+    groundId: CloverWildflower
+    displayName: "\u4E09\u53F6\u8349\u82B1\u7538"
+    swatchColor: {r: 0.46, g: 0.78, b: 0.45, a: 1}
+  - shaderIndex: 2
+    groundId: SakuraGrass
+    displayName: "\u6A31\u82B1\u98D8\u843D\u8349"
+    swatchColor: {r: 0.95, g: 0.82, b: 0.88, a: 1}
+  - shaderIndex: 3
+    groundId: AutumnGolden
+    displayName: "\u91D1\u79CB\u6696\u9EA6\u8349"
+    swatchColor: {r: 0.91, g: 0.78, b: 0.46, a: 1}
+  - shaderIndex: 4
+    groundId: MossyForest
+    displayName: "\u68EE\u6797\u9752\u82D4\u5730"
+    swatchColor: {r: 0.38, g: 0.62, b: 0.4, a: 1}
+  - shaderIndex: 5
+    groundId: WarmBeachSand
+    displayName: "\u5976\u6CB9\u7EC6\u6C99\u6EE9"
+    swatchColor: {r: 0.96, g: 0.89, b: 0.72, a: 1}
+  - shaderIndex: 6
+    groundId: RichFarmSoil
+    displayName: "\u677E\u8F6F\u8015\u4F5C\u571F"
+    swatchColor: {r: 0.66, g: 0.49, b: 0.34, a: 1}
+  - shaderIndex: 7
+    groundId: SoftDirtPath
+    displayName: "\u4E61\u95F4\u6696\u571F\u5761"
+    swatchColor: {r: 0.81, g: 0.67, b: 0.51, a: 1}
+  - shaderIndex: 8
+    groundId: CreamCourtyard
+    displayName: "\u5976\u6CB9\u5EAD\u9662\u77F3"
+    swatchColor: {r: 0.95, g: 0.92, b: 0.84, a: 1}
+  - shaderIndex: 9
+    groundId: MintCeramicTile
+    displayName: "\u8584\u8377\u7CD6\u74F7\u7816"
+    swatchColor: {r: 0.71, g: 0.92, b: 0.87, a: 1}
+  - shaderIndex: 10
+    groundId: SnowFluffy
+    displayName: "\u7EF5\u7EF5\u521D\u96EA\u5730"
+    swatchColor: {r: 0.92, g: 0.96, b: 1, a: 1}
+  - shaderIndex: 11
+    groundId: ShallowLagoon
+    displayName: "\u6D45\u84DD\u6CE2\u5149\u6C34"
+    swatchColor: {r: 0.48, g: 0.85, b: 0.94, a: 1}

@@ -1,0 +1,1074 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be1b4f37ebf729447b2051170db8155e, type: 3}
+  m_Name: EconomyConfig_S9
+  m_EditorClassIdentifier: 
+  resources:
+  - resource: 0
+    startAmount: 18
+    capacity: 120
+  - resource: 1
+    startAmount: 6
+    capacity: 100
+  - resource: 2
+    startAmount: 6
+    capacity: 80
+  - resource: 3
+    startAmount: 40
+    capacity: 99999
+  - resource: 4
+    startAmount: 8
+    capacity: 120
+  - resource: 5
+    startAmount: 0
+    capacity: 100
+  - resource: 6
+    startAmount: 0
+    capacity: 100
+  - resource: 7
+    startAmount: 0
+    capacity: 80
+  - resource: 8
+    startAmount: 0
+    capacity: 80
+  - resource: 9
+    startAmount: 0
+    capacity: 80
+  - resource: 10
+    startAmount: 0
+    capacity: 80
+  - resource: 11
+    startAmount: 0
+    capacity: 100
+  - resource: 12
+    startAmount: 0
+    capacity: 100
+  - resource: 13
+    startAmount: 0
+    capacity: 99999
+  - resource: 14
+    startAmount: 0
+    capacity: 100
+  - resource: 15
+    startAmount: 0
+    capacity: 100
+  - resource: 16
+    startAmount: 0
+    capacity: 80
+  - resource: 17
+    startAmount: 0
+    capacity: 80
+  - resource: 18
+    startAmount: 0
+    capacity: 80
+  basePopulationCap: 2
+  recruitCosts:
+  - resource: 2
+    amount: 4
+  - resource: 0
+    amount: 5
+  - resource: 3
+    amount: 15
+  rallyCooldownSeconds: 8
+  foodResource: 2
+  foodAmountPerMeal: 1
+  breadSatietyBonus: 65
+  breadMoodBonus: 18
+  buildingRules:
+  - buildingId: B_LumberCamp
+    maxWorkersBase: 3
+    extraWorkersPerLevel: 1
+    buildCost:
+    - resource: 0
+      amount: 10
+    - resource: 3
+      amount: 5
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 1
+    cycleSeconds: 5
+    inputs: []
+    outputs:
+    - resource: 0
+      amount: 3
+    - resource: 3
+      amount: 1
+    advancedRecipeMinStar: 0
+    advancedInputs: []
+    advancedOutputs: []
+    productionPriority: 10
+    isRetailStore: 0
+    unlockStar: 1
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 0
+    populationCapBonusPerExtraLevel: 0
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 0
+      amount: 0
+      satietyGain: 0
+      staminaGain: 0
+      moodGain: 0
+  - buildingId: B_WheatFarm
+    maxWorkersBase: 3
+    extraWorkersPerLevel: 1
+    buildCost:
+    - resource: 0
+      amount: 12
+    - resource: 3
+      amount: 8
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 1
+    cycleSeconds: 5
+    inputs: []
+    outputs:
+    - resource: 1
+      amount: 3
+    - resource: 3
+      amount: 1
+    advancedRecipeMinStar: 0
+    advancedInputs: []
+    advancedOutputs: []
+    productionPriority: 10
+    isRetailStore: 0
+    unlockStar: 1
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 0
+    populationCapBonusPerExtraLevel: 0
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 0
+      amount: 0
+      satietyGain: 0
+      staminaGain: 0
+      moodGain: 0
+  - buildingId: B_CozyBakery
+    maxWorkersBase: 3
+    extraWorkersPerLevel: 1
+    buildCost:
+    - resource: 0
+      amount: 15
+    - resource: 3
+      amount: 12
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 1
+    cycleSeconds: 6
+    inputs:
+    - resource: 1
+      amount: 2
+    outputs:
+    - resource: 2
+      amount: 2
+    - resource: 3
+      amount: 4
+    advancedRecipeMinStar: 0
+    advancedInputs: []
+    advancedOutputs: []
+    productionPriority: 20
+    isRetailStore: 0
+    unlockStar: 1
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 0
+    populationCapBonusPerExtraLevel: 0
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 0
+      amount: 0
+      satietyGain: 0
+      staminaGain: 0
+      moodGain: 0
+  - buildingId: B_MushroomCottage
+    maxWorkersBase: 2
+    extraWorkersPerLevel: 0
+    buildCost:
+    - resource: 0
+      amount: 15
+    - resource: 3
+      amount: 10
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 0
+    cycleSeconds: 5
+    inputs: []
+    outputs: []
+    advancedRecipeMinStar: 0
+    advancedInputs: []
+    advancedOutputs: []
+    productionPriority: 0
+    isRetailStore: 0
+    unlockStar: 1
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 3
+    populationCapBonusPerExtraLevel: 1
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 0
+      amount: 0
+      satietyGain: 0
+      staminaGain: 0
+      moodGain: 0
+  - buildingId: B_TownPlaza
+    maxWorkersBase: 2
+    extraWorkersPerLevel: 0
+    buildCost:
+    - resource: 0
+      amount: 25
+    - resource: 3
+      amount: 25
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 1
+    cycleSeconds: 8
+    inputs: []
+    outputs:
+    - resource: 3
+      amount: 5
+    advancedRecipeMinStar: 0
+    advancedInputs: []
+    advancedOutputs: []
+    productionPriority: 60
+    isRetailStore: 0
+    unlockStar: 1
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 0
+    populationCapBonusPerExtraLevel: 0
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 0
+      amount: 0
+      satietyGain: 0
+      staminaGain: 0
+      moodGain: 0
+  - buildingId: B_StoneQuarry
+    maxWorkersBase: 3
+    extraWorkersPerLevel: 1
+    buildCost:
+    - resource: 0
+      amount: 12
+    - resource: 3
+      amount: 8
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 1
+    cycleSeconds: 5
+    inputs: []
+    outputs:
+    - resource: 4
+      amount: 3
+    - resource: 3
+      amount: 1
+    advancedRecipeMinStar: 0
+    advancedInputs: []
+    advancedOutputs: []
+    productionPriority: 10
+    isRetailStore: 0
+    unlockStar: 1
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 0
+    populationCapBonusPerExtraLevel: 0
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 0
+      amount: 0
+      satietyGain: 0
+      staminaGain: 0
+      moodGain: 0
+  - buildingId: B_TuanziWarehouse
+    maxWorkersBase: 0
+    extraWorkersPerLevel: 0
+    buildCost:
+    - resource: 0
+      amount: 18
+    - resource: 4
+      amount: 10
+    - resource: 3
+      amount: 22
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 0
+    cycleSeconds: 0
+    inputs: []
+    outputs: []
+    advancedRecipeMinStar: 0
+    advancedInputs: []
+    advancedOutputs: []
+    productionPriority: 0
+    isRetailStore: 0
+    unlockStar: 2
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 0
+    populationCapBonusPerExtraLevel: 0
+    warehouseCapacityBonus: 60
+    warehouseCapacityBonusPerExtraLevel: 40
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 0
+      amount: 0
+      satietyGain: 0
+      staminaGain: 0
+      moodGain: 0
+  - buildingId: B_MaterialWorkshop
+    maxWorkersBase: 3
+    extraWorkersPerLevel: 1
+    buildCost:
+    - resource: 0
+      amount: 16
+    - resource: 4
+      amount: 12
+    - resource: 3
+      amount: 25
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 1
+    cycleSeconds: 7
+    inputs:
+    - resource: 0
+      amount: 2
+    - resource: 4
+      amount: 2
+    outputs:
+    - resource: 5
+      amount: 2
+    - resource: 6
+      amount: 2
+    advancedRecipeMinStar: 0
+    advancedInputs: []
+    advancedOutputs: []
+    productionPriority: 20
+    isRetailStore: 0
+    unlockStar: 2
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 0
+    populationCapBonusPerExtraLevel: 0
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 0
+      amount: 0
+      satietyGain: 0
+      staminaGain: 0
+      moodGain: 0
+  - buildingId: B_StrawberryOrchard
+    maxWorkersBase: 3
+    extraWorkersPerLevel: 1
+    buildCost:
+    - resource: 0
+      amount: 16
+    - resource: 4
+      amount: 6
+    - resource: 3
+      amount: 18
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 1
+    cycleSeconds: 6
+    inputs: []
+    outputs:
+    - resource: 7
+      amount: 3
+    advancedRecipeMinStar: 0
+    advancedInputs: []
+    advancedOutputs: []
+    productionPriority: 10
+    isRetailStore: 0
+    unlockStar: 2
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 0
+    populationCapBonusPerExtraLevel: 0
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 0
+      amount: 0
+      satietyGain: 0
+      staminaGain: 0
+      moodGain: 0
+  - buildingId: B_CraftWorkshop
+    maxWorkersBase: 3
+    extraWorkersPerLevel: 1
+    buildCost:
+    - resource: 5
+      amount: 6
+    - resource: 6
+      amount: 4
+    - resource: 3
+      amount: 28
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 1
+    cycleSeconds: 7
+    inputs:
+    - resource: 5
+      amount: 1
+    - resource: 1
+      amount: 1
+    outputs:
+    - resource: 11
+      amount: 2
+    advancedRecipeMinStar: 3
+    advancedInputs:
+    - resource: 11
+      amount: 3
+    - resource: 5
+      amount: 1
+    advancedOutputs:
+    - resource: 12
+      amount: 2
+    productionPriority: 30
+    isRetailStore: 0
+    unlockStar: 2
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 0
+    populationCapBonusPerExtraLevel: 0
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 0
+      amount: 0
+      satietyGain: 0
+      staminaGain: 0
+      moodGain: 0
+  - buildingId: B_ConvenienceStore
+    maxWorkersBase: 2
+    extraWorkersPerLevel: 1
+    buildCost:
+    - resource: 5
+      amount: 5
+    - resource: 6
+      amount: 4
+    - resource: 3
+      amount: 24
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 0
+    cycleSeconds: 6
+    inputs: []
+    outputs: []
+    advancedRecipeMinStar: 0
+    advancedInputs: []
+    advancedOutputs: []
+    productionPriority: 50
+    isRetailStore: 1
+    unlockStar: 2
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 0
+    populationCapBonusPerExtraLevel: 0
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 0
+      amount: 0
+      satietyGain: 0
+      staminaGain: 0
+      moodGain: 0
+  - buildingId: B_CornerCafe
+    maxWorkersBase: 2
+    extraWorkersPerLevel: 1
+    buildCost:
+    - resource: 5
+      amount: 5
+    - resource: 6
+      amount: 4
+    - resource: 3
+      amount: 26
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 1
+    cycleSeconds: 8
+    inputs:
+    - resource: 7
+      amount: 1
+    outputs:
+    - resource: 13
+      amount: 2
+    advancedRecipeMinStar: 0
+    advancedInputs: []
+    advancedOutputs: []
+    productionPriority: 50
+    isRetailStore: 0
+    unlockStar: 2
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 0
+    populationCapBonusPerExtraLevel: 0
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 7
+      amount: 1
+      satietyGain: 0
+      staminaGain: 75
+      moodGain: 45
+  - buildingId: B_ResearchInstitute
+    maxWorkersBase: 0
+    extraWorkersPerLevel: 0
+    buildCost:
+    - resource: 5
+      amount: 8
+    - resource: 6
+      amount: 8
+    - resource: 3
+      amount: 45
+    - resource: 13
+      amount: 5
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 0
+    cycleSeconds: 0
+    inputs: []
+    outputs: []
+    advancedRecipeMinStar: 0
+    advancedInputs: []
+    advancedOutputs: []
+    productionPriority: 0
+    isRetailStore: 0
+    unlockStar: 2
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 0
+    populationCapBonusPerExtraLevel: 0
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 0
+      amount: 0
+      satietyGain: 0
+      staminaGain: 0
+      moodGain: 0
+  - buildingId: B_DairyRanch
+    maxWorkersBase: 3
+    extraWorkersPerLevel: 1
+    buildCost:
+    - resource: 5
+      amount: 8
+    - resource: 6
+      amount: 6
+    - resource: 3
+      amount: 38
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 1
+    cycleSeconds: 6
+    inputs: []
+    outputs:
+    - resource: 8
+      amount: 3
+    advancedRecipeMinStar: 0
+    advancedInputs: []
+    advancedOutputs: []
+    productionPriority: 10
+    isRetailStore: 0
+    unlockStar: 3
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 0
+    populationCapBonusPerExtraLevel: 0
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 0
+      amount: 0
+      satietyGain: 0
+      staminaGain: 0
+      moodGain: 0
+  - buildingId: B_MilkTeaShop
+    maxWorkersBase: 3
+    extraWorkersPerLevel: 1
+    buildCost:
+    - resource: 5
+      amount: 8
+    - resource: 6
+      amount: 6
+    - resource: 3
+      amount: 42
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 1
+    cycleSeconds: 8
+    inputs:
+    - resource: 7
+      amount: 2
+    - resource: 8
+      amount: 1
+    - resource: 2
+      amount: 1
+    outputs:
+    - resource: 9
+      amount: 2
+    advancedRecipeMinStar: 4
+    advancedInputs:
+    - resource: 7
+      amount: 2
+    - resource: 8
+      amount: 2
+    - resource: 2
+      amount: 1
+    advancedOutputs:
+    - resource: 17
+      amount: 2
+    productionPriority: 30
+    isRetailStore: 0
+    unlockStar: 3
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 0
+    populationCapBonusPerExtraLevel: 0
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 9
+      amount: 1
+      satietyGain: 48
+      staminaGain: 0
+      moodGain: 35
+  - buildingId: B_WarmCanteen
+    maxWorkersBase: 3
+    extraWorkersPerLevel: 1
+    buildCost:
+    - resource: 5
+      amount: 10
+    - resource: 6
+      amount: 8
+    - resource: 3
+      amount: 48
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 1
+    cycleSeconds: 8
+    inputs:
+    - resource: 2
+      amount: 2
+    - resource: 8
+      amount: 1
+    - resource: 7
+      amount: 1
+    outputs:
+    - resource: 10
+      amount: 3
+    advancedRecipeMinStar: 4
+    advancedInputs:
+    - resource: 10
+      amount: 2
+    - resource: 7
+      amount: 1
+    - resource: 8
+      amount: 1
+    advancedOutputs:
+    - resource: 18
+      amount: 2
+    productionPriority: 30
+    isRetailStore: 0
+    unlockStar: 3
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 0
+    populationCapBonusPerExtraLevel: 0
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 10
+      amount: 1
+      satietyGain: 85
+      staminaGain: 38
+      moodGain: 42
+  - buildingId: B_CreamApartment
+    maxWorkersBase: 0
+    extraWorkersPerLevel: 0
+    buildCost:
+    - resource: 5
+      amount: 12
+    - resource: 6
+      amount: 12
+    - resource: 3
+      amount: 55
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 0
+    cycleSeconds: 0
+    inputs: []
+    outputs: []
+    advancedRecipeMinStar: 0
+    advancedInputs: []
+    advancedOutputs: []
+    productionPriority: 0
+    isRetailStore: 0
+    unlockStar: 3
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 8
+    populationCapBonusPerExtraLevel: 2
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0.4
+    moodWakeBonus: 0
+    careService:
+      resource: 0
+      amount: 0
+      satietyGain: 0
+      staminaGain: 0
+      moodGain: 0
+  - buildingId: B_GardenVilla
+    maxWorkersBase: 0
+    extraWorkersPerLevel: 0
+    buildCost:
+    - resource: 5
+      amount: 16
+    - resource: 6
+      amount: 14
+    - resource: 14
+      amount: 4
+    - resource: 3
+      amount: 90
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 0
+    cycleSeconds: 0
+    inputs: []
+    outputs: []
+    advancedRecipeMinStar: 0
+    advancedInputs: []
+    advancedOutputs: []
+    productionPriority: 0
+    isRetailStore: 0
+    unlockStar: 4
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 12
+    populationCapBonusPerExtraLevel: 3
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0.55
+    moodWakeBonus: 38
+    careService:
+      resource: 0
+      amount: 0
+      satietyGain: 0
+      staminaGain: 0
+      moodGain: 0
+  - buildingId: B_FineCraftFactory
+    maxWorkersBase: 3
+    extraWorkersPerLevel: 1
+    buildCost:
+    - resource: 5
+      amount: 14
+    - resource: 6
+      amount: 14
+    - resource: 3
+      amount: 80
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 1
+    cycleSeconds: 8
+    inputs:
+    - resource: 5
+      amount: 2
+    - resource: 6
+      amount: 2
+    outputs:
+    - resource: 14
+      amount: 2
+    - resource: 15
+      amount: 2
+    - resource: 16
+      amount: 1
+    advancedRecipeMinStar: 4
+    advancedInputs:
+    - resource: 5
+      amount: 2
+    - resource: 6
+      amount: 2
+    - resource: 11
+      amount: 1
+    advancedOutputs:
+    - resource: 14
+      amount: 3
+    - resource: 15
+      amount: 3
+    - resource: 16
+      amount: 2
+    productionPriority: 35
+    isRetailStore: 0
+    unlockStar: 4
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 0
+    populationCapBonusPerExtraLevel: 0
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 0
+      amount: 0
+      satietyGain: 0
+      staminaGain: 0
+      moodGain: 0
+  - buildingId: B_OnsenBathhouse
+    maxWorkersBase: 2
+    extraWorkersPerLevel: 1
+    buildCost:
+    - resource: 5
+      amount: 14
+    - resource: 6
+      amount: 12
+    - resource: 4
+      amount: 10
+    - resource: 3
+      amount: 85
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 1
+    cycleSeconds: 9
+    inputs: []
+    outputs:
+    - resource: 13
+      amount: 4
+    - resource: 3
+      amount: 8
+    advancedRecipeMinStar: 0
+    advancedInputs: []
+    advancedOutputs: []
+    productionPriority: 55
+    isRetailStore: 0
+    unlockStar: 4
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 0
+    populationCapBonusPerExtraLevel: 0
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 0
+      amount: 0
+      satietyGain: 0
+      staminaGain: 0
+      moodGain: 0
+  - buildingId: B_ClawArcade
+    maxWorkersBase: 2
+    extraWorkersPerLevel: 1
+    buildCost:
+    - resource: 5
+      amount: 12
+    - resource: 6
+      amount: 10
+    - resource: 14
+      amount: 4
+    - resource: 3
+      amount: 95
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 1
+    cycleSeconds: 7
+    inputs: []
+    outputs:
+    - resource: 3
+      amount: 16
+    - resource: 13
+      amount: 6
+    advancedRecipeMinStar: 4
+    advancedInputs:
+    - resource: 12
+      amount: 1
+    advancedOutputs:
+    - resource: 3
+      amount: 28
+    - resource: 13
+      amount: 10
+    productionPriority: 55
+    isRetailStore: 0
+    unlockStar: 4
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 0
+    populationCapBonusPerExtraLevel: 0
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 0
+      amount: 0
+      satietyGain: 0
+      staminaGain: 0
+      moodGain: 0
+  - buildingId: B_DreamFerrisWheel
+    maxWorkersBase: 0
+    extraWorkersPerLevel: 0
+    buildCost:
+    - resource: 5
+      amount: 20
+    - resource: 6
+      amount: 20
+    - resource: 14
+      amount: 6
+    - resource: 15
+      amount: 6
+    - resource: 3
+      amount: 150
+    upgradeCostMultiplier: 1.5
+    refundFraction: 0.5
+    hasRecipe: 0
+    cycleSeconds: 0
+    inputs: []
+    outputs: []
+    advancedRecipeMinStar: 0
+    advancedInputs: []
+    advancedOutputs: []
+    productionPriority: 0
+    isRetailStore: 0
+    unlockStar: 4
+    levelSpeedBonusPerLevel: 0.35
+    populationCapBonus: 0
+    populationCapBonusPerExtraLevel: 0
+    warehouseCapacityBonus: 0
+    warehouseCapacityBonusPerExtraLevel: 0
+    staminaRecoveryBonus: 0
+    moodWakeBonus: 0
+    careService:
+      resource: 0
+      amount: 0
+      satietyGain: 0
+      staminaGain: 0
+      moodGain: 0
+  enableMultiStarProgression: 1
+  maxStarLevel: 5
+  star1Goals:
+    targetCottages: 2
+    requireCoreProdChain: 1
+    targetPopulation: 6
+    targetBreadProduced: 6
+  star2Goals:
+    targetPopulation: 8
+    targetOrdersCompleted: 2
+    targetHeartsProduced: 10
+  star3Goals:
+    targetPopulation: 12
+    targetOrdersCompleted: 5
+    targetHeartsProduced: 30
+  star4Goals:
+    targetPopulation: 20
+    targetOrdersCompleted: 8
+    targetHeartsProduced: 60
+    requireWonderCompleted: 1
+  retailItems:
+  - resource: 18
+    reserveAmount: 2
+    goldPerUnit: 22
+    heartPerUnit: 5
+  - resource: 17
+    reserveAmount: 2
+    goldPerUnit: 18
+    heartPerUnit: 4
+  - resource: 16
+    reserveAmount: 4
+    goldPerUnit: 20
+    heartPerUnit: 4
+  - resource: 15
+    reserveAmount: 4
+    goldPerUnit: 15
+    heartPerUnit: 3
+  - resource: 14
+    reserveAmount: 4
+    goldPerUnit: 15
+    heartPerUnit: 3
+  - resource: 12
+    reserveAmount: 0
+    goldPerUnit: 12
+    heartPerUnit: 3
+  - resource: 11
+    reserveAmount: 3
+    goldPerUnit: 7
+    heartPerUnit: 2
+  - resource: 9
+    reserveAmount: 2
+    goldPerUnit: 9
+    heartPerUnit: 2
+  - resource: 7
+    reserveAmount: 3
+    goldPerUnit: 3
+    heartPerUnit: 1
+  - resource: 2
+    reserveAmount: 6
+    goldPerUnit: 4
+    heartPerUnit: 1
+  - resource: 5
+    reserveAmount: 2
+    goldPerUnit: 4
+    heartPerUnit: 1
+  zoneUnlockRules:
+  - tier: 1
+    zoneName: "1\u2605 \u4E2D\u592E\u8349\u5730\u6838\u5FC3\u533A"
+    requiredStar: 1
+    unlockCost: []
+  - tier: 2
+    zoneName: "2\u2605 \u6CB3\u7554\u80A5\u6C83\u519C\u533A"
+    requiredStar: 2
+    unlockCost:
+    - resource: 0
+      amount: 24
+    - resource: 4
+      amount: 12
+    - resource: 3
+      amount: 60
+  - tier: 3
+    zoneName: "3\u2605 \u6797\u95F4\u77FF\u5C71\u5DE5\u574A\u533A"
+    requiredStar: 3
+    unlockCost:
+    - resource: 5
+      amount: 18
+    - resource: 6
+      amount: 14
+    - resource: 3
+      amount: 120
+  - tier: 4
+    zoneName: "4\u2605~5\u2605 \u5546\u4E1A\u8857\u4E0E\u5947\u89C2\u9AD8\u5730"
+    requiredStar: 4
+    unlockCost:
+    - resource: 5
+      amount: 24
+    - resource: 6
+      amount: 20
+    - resource: 3
+      amount: 180
+    - resource: 13
+      amount: 20

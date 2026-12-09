@@ -16,7 +16,7 @@ namespace TuanTuanTown.GridBuilding
         private bool UsesZones => ZoneConfig != null && ZoneConfig.HasZoneTiers;
         public int UnlockedZoneTier { get; private set; } = 1;
         public int UnlockedTier => UnlockedZoneTier;
-        public int MaxTier => UsesZones ? Mathf.Min(3, ZoneConfig.zoneTiers.Length) : 1;
+        public int MaxTier => UsesZones ? ZoneConfig.zoneTiers.Length : 1;
         public Vector2 CurrentWorldMin => PrimaryCornerToWorld(_grid.UnlockedPrimaryRect.min);
         public Vector2 CurrentWorldMax => PrimaryCornerToWorld(_grid.UnlockedPrimaryRect.max);
 
@@ -39,6 +39,7 @@ namespace TuanTuanTown.GridBuilding
             TownZoneServiceRegistry.Unregister(this);
             TownSaveServiceRegistry.Unregister(this);
             EventBus.Unsubscribe<GameWillRestoreEvent>(OnGameWillRestore);
+            EventBus.Unsubscribe<WonderVisualSyncRequestEvent>(OnWonderVisualSyncRequested);
         }
 
         public string GetZoneDisplayName(int tier)
@@ -170,37 +171,76 @@ namespace TuanTuanTown.GridBuilding
 
         private byte[] RemapLegacyZoneSave(GridSavePayload payload, byte[] cells)
         {
-            if (!UsesZones || payload.unlockedZoneTier > 0 || cells == null) return cells;
-            RectInt core = _grid.UnlockedPrimaryRect;
-            if (cells.Length != core.width * core.height || core.position == Vector2Int.zero) return cells;
+            if (!UsesZones || cells == null) return cells;
 
-            // Early S7 catalogs used the 28x28 S4 grid centered at the same world position.
-            var expanded = new byte[_grid.PrimaryWidth * _grid.PrimaryHeight];
-            for (int row = 0; row < core.height; row++)
-                Array.Copy(cells, row * core.width, expanded, (row + core.y) * _grid.PrimaryWidth + core.x, core.width);
+            int curW = _grid.PrimaryWidth;
+            int curH = _grid.PrimaryHeight;
+            int curLen = curW * curH;
+            if (cells.Length == curLen) return cells;
 
-            if (payload.buildings != null)
+            int oldW = 0;
+            int oldH = 0;
+            int offsetX = 0;
+            int offsetZ = 0;
+
+            if (payload.unlockedZoneTier <= 0 && cells.Length == _grid.UnlockedPrimaryRect.width * _grid.UnlockedPrimaryRect.height)
             {
-                foreach (var building in payload.buildings)
-                {
-                    building.px += core.x;
-                    building.pz += core.y;
-                }
+                // Early S4/S6/early-S7 28x28 grid centered at world origin
+                RectInt core = _grid.UnlockedPrimaryRect;
+                oldW = core.width;
+                oldH = core.height;
+                offsetX = core.x;
+                offsetZ = core.y;
             }
-            if (payload.roads != null)
+            else if (cells.Length == 56 * 44 && curW >= 56 && curH >= 44)
             {
-                foreach (var road in payload.roads)
-                {
-                    road.px += core.x;
-                    road.pz += core.y;
-                }
+                // P0-01: Formal S7/S8 56x44 grid (origin -56,-44) loaded into S9 68x56 grid (origin -68,-56) -> (+6, +6) main cells
+                oldW = 56;
+                oldH = 44;
+                offsetX = (curW - oldW) / 2;
+                offsetZ = (curH - oldH) / 2;
             }
-            if (payload.decorations != null)
+            else if (cells.Length == 28 * 28 && curW >= 28 && curH >= 28)
             {
-                foreach (var decor in payload.decorations)
+                oldW = 28;
+                oldH = 28;
+                offsetX = (curW - oldW) / 2;
+                offsetZ = (curH - oldH) / 2;
+            }
+            else
+            {
+                return cells;
+            }
+
+            var expanded = new byte[curLen];
+            for (int row = 0; row < oldH; row++)
+                Array.Copy(cells, row * oldW, expanded, (row + offsetZ) * curW + offsetX, oldW);
+
+            if (offsetX != 0 || offsetZ != 0)
+            {
+                if (payload.buildings != null)
                 {
-                    decor.sx += core.x * GridConstants.SubCellsPerPrimary;
-                    decor.sz += core.y * GridConstants.SubCellsPerPrimary;
+                    foreach (var building in payload.buildings)
+                    {
+                        building.px += offsetX;
+                        building.pz += offsetZ;
+                    }
+                }
+                if (payload.roads != null)
+                {
+                    foreach (var road in payload.roads)
+                    {
+                        road.px += offsetX;
+                        road.pz += offsetZ;
+                    }
+                }
+                if (payload.decorations != null)
+                {
+                    foreach (var decor in payload.decorations)
+                    {
+                        decor.sx += offsetX * GridConstants.SubCellsPerPrimary;
+                        decor.sz += offsetZ * GridConstants.SubCellsPerPrimary;
+                    }
                 }
             }
             return expanded;

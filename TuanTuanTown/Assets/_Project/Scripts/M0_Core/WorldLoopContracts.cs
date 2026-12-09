@@ -198,4 +198,129 @@ namespace TuanTuanTown.Core
             ResidentObject = residentObject;
         }
     }
+
+    // -------------------------------------------------------------------
+    // S9: 5★ Wonder, Fireworks Celebration, Camera Orbit & Endless Sandbox
+    // -------------------------------------------------------------------
+
+    public interface ITownWonderService
+    {
+        int WonderStage { get; }
+        bool IsWonderPlaced { get; }
+        bool IsWonderComplete { get; }
+        bool IsCelebrationActive { get; }
+        bool HasGraduated { get; }
+        bool IsEndlessSandbox { get; }
+        int CelebrationCount { get; }
+        Vector3 WonderWorldCenter { get; }
+    }
+
+    public static class TownWonderServiceRegistry
+    {
+        public static ITownWonderService Current { get; private set; }
+
+        public static void Register(ITownWonderService service)
+        {
+            if (!IsAlive(service)) return;
+            Current = service;
+        }
+
+        public static void Unregister(ITownWonderService service)
+        {
+            if (ReferenceEquals(Current, service)) Current = null;
+        }
+
+        public static bool IsAlive(ITownWonderService service)
+        {
+            if (ReferenceEquals(service, null)) return false;
+            return !(service is UnityEngine.Object uo) || uo != null;
+        }
+
+        public static void Clear() => Current = null;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Reset() => Current = null;
+    }
+
+    public readonly struct WonderStageAdvancedEvent
+    {
+        public readonly int OldStage;
+        public readonly int NewStage;
+        public readonly Vector3 WonderCenter;
+        public readonly bool IsComplete;
+
+        public WonderStageAdvancedEvent(int oldStage, int newStage, Vector3 wonderCenter, bool isComplete)
+        {
+            OldStage = oldStage;
+            NewStage = newStage;
+            WonderCenter = wonderCenter;
+            IsComplete = isComplete;
+        }
+    }
+
+    public readonly struct WonderVisualSyncRequestEvent
+    {
+        public readonly int TargetStage;
+        public readonly bool PlayBounce;
+        public readonly int BuildingInstanceId;
+
+        public WonderVisualSyncRequestEvent(int targetStage, bool playBounce = true, int buildingInstanceId = 0)
+        {
+            TargetStage = targetStage;
+            PlayBounce = playBounce;
+            BuildingInstanceId = buildingInstanceId;
+        }
+    }
+
+    public readonly struct FireworksCelebrationStartedEvent
+    {
+        public readonly Vector3 WonderCenter;
+        public readonly bool IsFirstGraduation;
+
+        public FireworksCelebrationStartedEvent(Vector3 wonderCenter, bool isFirstGraduation)
+        {
+            WonderCenter = wonderCenter;
+            IsFirstGraduation = isFirstGraduation;
+        }
+    }
+
+    public readonly struct FireworksCelebrationEndedEvent
+    {
+        public readonly bool ShowGraduationCard;
+        public readonly bool EndlessSandboxActive;
+
+        public FireworksCelebrationEndedEvent(bool showGraduationCard, bool endlessSandboxActive)
+        {
+            ShowGraduationCard = showGraduationCard;
+            EndlessSandboxActive = endlessSandboxActive;
+        }
+    }
+
+    public readonly struct EndlessSandboxEnteredEvent
+    {
+        public readonly int StarLevel;
+
+        public EndlessSandboxEnteredEvent(int starLevel)
+        {
+            StarLevel = starLevel;
+        }
+    }
+
+    public readonly struct CameraCinematicOrbitRequestEvent
+    {
+        public readonly bool Active;
+        public readonly Vector3 Pivot;
+        public readonly float Distance;
+        public readonly float Pitch;
+        public readonly float AngularSpeedDegPerSec;
+
+        public CameraCinematicOrbitRequestEvent(bool active, Vector3 pivot, float distance = 26f, float pitch = 24f, float angularSpeedDegPerSec = 18f)
+        {
+            Active = active;
+            Pivot = pivot;
+            Distance = distance;
+            Pitch = pitch;
+            AngularSpeedDegPerSec = angularSpeedDegPerSec;
+        }
+    }
 }

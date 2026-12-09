@@ -13,7 +13,7 @@ namespace TuanTuanTown.WorldLoop
     /// with strict v2 validation and clean v1 (S7) backward compatibility.
     /// </summary>
     [DisallowMultipleComponent]
-    public class WorldLoopManager : MonoBehaviour, IWorldLoopModifiers, ISaveable
+    public class WorldLoopManager : MonoBehaviour, IWorldLoopModifiers, ISaveable, ISaveableValidator
     {
         [Serializable]
         private sealed class WorldLoopSavePayload
@@ -281,21 +281,16 @@ namespace TuanTuanTown.WorldLoop
             return JsonUtility.ToJson(payload);
         }
 
-        public void RestoreStateJson(string json)
+        public void ValidateStateJson(string json)
         {
-            if (!_initialized) EnsureInitialized();
+            if (json == null) return; // v1 legacy reset
+            ParseAndValidatePayload(json);
+        }
 
-            // Explicit v1 legacy migration signal (SaveLoadManager passes null for saveVersion == 1)
-            if (json == null)
-            {
-                ResetToDefaults();
-                return;
-            }
-
+        private static WorldLoopSavePayload ParseAndValidatePayload(string json)
+        {
             if (string.IsNullOrWhiteSpace(json))
-            {
                 throw new InvalidOperationException("世界循环存档数据为空。");
-            }
 
             WorldLoopSavePayload payload;
             try
@@ -308,11 +303,8 @@ namespace TuanTuanTown.WorldLoop
             }
 
             if (payload == null)
-            {
                 throw new InvalidOperationException("世界循环存档内容为空对象。");
-            }
 
-            // P1-01: Validate enum ranges & finite floats strictly before applying
             if (payload.dayIndex < 1 || !IsFinite(payload.normalizedTime) || !IsFinite(payload.weatherTimeRemaining) ||
                 !IsFinite(payload.eventTimeRemaining) || !IsFinite(payload.wakeupCooldownRemaining) ||
                 !Enum.IsDefined(typeof(WorldWeatherType), payload.currentWeather) ||
@@ -329,6 +321,21 @@ namespace TuanTuanTown.WorldLoop
                         throw new InvalidOperationException($"世界循环存档包含未知科技 ID: {payload.unlockedTechs[i]}");
                 }
             }
+            return payload;
+        }
+
+        public void RestoreStateJson(string json)
+        {
+            if (!_initialized) EnsureInitialized();
+
+            // Explicit v1 legacy migration signal (SaveLoadManager passes null for saveVersion == 1)
+            if (json == null)
+            {
+                ResetToDefaults();
+                return;
+            }
+
+            WorldLoopSavePayload payload = ParseAndValidatePayload(json);
 
             dayNight.SetTimeOfDay(payload.normalizedTime, payload.dayIndex, publishEvent: true);
             weather.RestoreWeatherState((WorldWeatherType)payload.currentWeather, payload.weatherTimeRemaining, payload.windGustTimer);

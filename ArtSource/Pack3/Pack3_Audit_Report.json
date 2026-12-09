@@ -1,0 +1,141 @@
+{
+  "buildings": {
+    "B_GardenVilla": {
+      "grid": "4x4",
+      "variants": 16,
+      "max_size_m": [
+        7.86,
+        7.86,
+        8.34
+      ],
+      "tris_range": [
+        12292,
+        20606
+      ]
+    },
+    "B_FineCraftFactory": {
+      "grid": "4x4",
+      "variants": 16,
+      "max_size_m": [
+        7.86,
+        7.86,
+        7.2
+      ],
+      "tris_range": [
+        7376,
+        13604
+      ]
+    },
+    "B_OnsenBathhouse": {
+      "grid": "5x4",
+      "variants": 16,
+      "max_size_m": [
+        9.86,
+        7.86,
+        6.8
+      ],
+      "tris_range": [
+        9880,
+        14594
+      ]
+    },
+    "B_ClawArcade": {
+      "grid": "4x4",
+      "variants": 16,
+      "max_size_m": [
+        7.86,
+        7.86,
+        7.15
+      ],
+      "tris_range": [
+        9360,
+        20120
+      ]
+    },
+    "B_DreamFerrisWheel": {
+      "grid": "8x8",
+      "variants": 16,
+      "max_size_m": [
+        15.4,
+        15.4,
+        15.06
+      ],
+      "tris_range": [
+        5072,
+        44054
+      ]
+    }
+  },
+  "accessories": {
+    "A_Plant_Mushroom": {
+      "tris": 1388,
+      "mats": [
+        "M_Pack1_FairyGlow",
+        "M_Pack1_Palette",
+        "M_Pack1_WindowGlow"
+      ]
+    },
+    "A_Plant_Strawberry": {
+      "tris": 2092,
+      "mats": [
+        "M_Pack1_FairyGlow",
+        "M_Pack1_Palette",
+        "M_Pack1_WindowGlow"
+      ]
+    },
+    "A_Plant_Sunflower": {
+      "tris": 2076,
+      "mats": [
+        "M_Pack1_FairyGlow",
+        "M_Pack1_Palette",
+        "M_Pack1_WindowGlow"
+      ]
+    },
+    "A_Hat_CraftGoggles": {
+      "tris": 2318,
+      "mats": [
+        "M_Pack1_FairyGlow",
+        "M_Pack1_Palette",
+        "M_Pack1_WindowGlow"
+      ]
+    },
+    "A_Hat_OnsenTowel": {
+      "tris": 792,
+      "mats": [
+        "M_Pack1_FairyGlow",
+        "M_Pack1_Palette",
+        "M_Pack1_WindowGlow"
+      ]
+    },
+    "A_Hat_CelebrationCrown": {
+      "tris": 3322,
+      "mats": [
+        "M_Pack1_FairyGlow",
+        "M_Pack1_Palette",
+        "M_Pack1_WindowGlow"
+      ]
+    },
+    "A_Prop_FireworkSparkler": {
+      "tris": 848,
+      "mats": [
+        "M_Pack1_FairyGlow",
+        "M_Pack1_Palette",
+        "M_Pack1_WindowGlow"
+      ]
+    }
+  },
+  "summary": {
+    "total_buildings": 5,
+    "total_building_fbxs": 80,
+    "total_accessories_fbxs": 7,
+    "total_fbxs_on_disk": 87,
+    "unshared_material_count": 0,
+    "allowed_shared_materials": [
+      "M_Pack1_FairyGlow",
+      "M_Pack1_Palette",
+      "M_Pack1_WindowGlow"
+    ],
+    "errors_count": 0,
+    "errors": []
+  }
+}

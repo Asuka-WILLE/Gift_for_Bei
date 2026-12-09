@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TuanTuanTown.Core;
 using TuanTuanTown.TuanziVisual;
 using UnityEngine;
@@ -114,6 +115,37 @@ namespace TuanTuanTown.TuanziAI
         private float _windTumbleBaseYaw;
         private Vector3 _windTumbleGroundPos;
 
+        // S9: Open-Air Onsen Bathhouse soaking & 5★ Celebration cheering state
+        private static readonly Vector3[] OnsenLocalSeats =
+        {
+            new Vector3(1.55f, 0.22f, -1.05f),
+            new Vector3(3.05f, 0.22f, -1.05f),
+            new Vector3(1.55f, 0.22f,  0.35f),
+            new Vector3(3.05f, 0.22f,  0.35f)
+        };
+        private static readonly Dictionary<int, TuanziAIController[]> OnsenSeatOccupancy = new Dictionary<int, TuanziAIController[]>();
+
+        private ITownBuilding _onsenBuilding;
+        private int _onsenSeatIndex = -1;
+        private float _onsenSoakTimer;
+        private TuanziProfessionId _preOnsenProfession;
+        private string _preOnsenBuildingId;
+        private bool _hasPreOnsenProfession;
+
+        private float _celebrationCheerTimer;
+        private Vector3 _celebrationFaceTarget;
+        private float _celebrationBaseY;
+        private bool _celebrationEquippedCrown;
+        private TuanziProfessionId _preCelebrationProfession;
+        private string _preCelebrationBuildingId;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticOnsenOccupancy() => OnsenSeatOccupancy.Clear();
+
+        public bool IsSoakingInOnsen => _onsenBuilding != null && _onsenSeatIndex >= 0;
+        public bool IsCelebrationCheering => _celebrationCheerTimer > 0f;
+        public ITownBuilding ActiveOnsenBuilding => _onsenBuilding;
+
         // Public API properties
         public TuanziAIState CurrentState => _state;
         public TuanziProfessionId CurrentProfession => _wardrobe != null ? _wardrobe.CurrentProfession : initialProfession;
@@ -141,7 +173,7 @@ namespace TuanTuanTown.TuanziAI
         public GameObject GameObject => gameObject;
         public string ProfessionId => CurrentProfession.ToString();
         public string AIStateName => _state.ToString();
-        public bool IsActivelyWorking => _state == TuanziAIState.Working && !IsWindTumbling;
+        public bool IsActivelyWorking => _state == TuanziAIState.Working && !IsWindTumbling && !IsSoakingInOnsen && !IsCelebrationCheering;
         public bool IsWindTumbling => _windTumbleTimer > 0f;
         /// <summary>True for unrecruited S8 Mysterious Visitors so workforce/population/save strictly exclude them.</summary>
         public bool IsTemporaryVisitor { get; set; }
@@ -226,6 +258,7 @@ namespace TuanTuanTown.TuanziAI
 
         private void OnDisable()
         {
+            ReleaseOnsenSeatOnly();
             UnbindEvents();
             ReleaseReservedWorkSlot();
             if (coordinator != null)
@@ -236,6 +269,7 @@ namespace TuanTuanTown.TuanziAI
 
         private void OnDestroy()
         {
+            ReleaseOnsenSeatOnly();
             UnbindEvents();
             ReleaseReservedWorkSlot();
             if (coordinator != null)
@@ -690,6 +724,292 @@ namespace TuanTuanTown.TuanziAI
             if (!string.IsNullOrEmpty(text)) ShowQuipInternal(text, icon, tone);
         }
 
+        // ---------------------------------------------------------------------
+        // S9: Open-Air Onsen Bathhouse Soaking & 5★ Fireworks Celebration Cheer
+        // ---------------------------------------------------------------------
+
+        public static int GetOnsenBatherCount(ITownBuilding onsen)
+        {
+            if (!TownBuildingRegistry.IsAlive(onsen)) return 0;
+            if (!OnsenSeatOccupancy.TryGetValue(onsen.InstanceId, out var seats) || seats == null) return 0;
+            int n = 0;
+            for (int i = 0; i < seats.Length; i++)
+            {
+                if (seats[i] != null && seats[i].IsSoakingInOnsen) n++;
+                else seats[i] = null;
+            }
+            return n;
+        }
+
+        public static bool HasFreeOnsenSeat(ITownBuilding onsen) => GetOnsenBatherCount(onsen) < OnsenLocalSeats.Length;
+
+        /// <summary>Enters an open-air Onsen hot-spring bath seat directly (or via SeekRest arrival).</summary>
+        public bool TryEnterOnsenSoak(ITownBuilding onsen, bool showQuip = true)
+        {
+            EnsureInitialized();
+            if (_state == TuanziAIState.GrabbedInterrupted || !IsBuildingOperational(onsen) || onsen.BuildingId != "B_OnsenBathhouse")
+                return false;
+            if (IsSoakingInOnsen && ReferenceEquals(_onsenBuilding, onsen)) return true;
+            if (IsSoakingInOnsen) EndOnsenSoak(snapToNav: false);
+            if (_windTumbleTimer > 0f) EndWindTumble(snapToNav: false);
+            if (_celebrationCheerTimer > 0f) EndCelebrationCheer(restorePose: false);
+
+            if (!OnsenSeatOccupancy.TryGetValue(onsen.InstanceId, out var seats) || seats == null)
+            {
+                seats = new TuanziAIController[OnsenLocalSeats.Length];
+                OnsenSeatOccupancy[onsen.InstanceId] = seats;
+            }
+
+            int chosen = -1;
+            for (int i = 0; i < seats.Length; i++)
+            {
+                if (seats[i] == null || !seats[i].IsSoakingInOnsen || seats[i] == this)
+                {
+                    chosen = i;
+                    break;
+                }
+            }
+            if (chosen < 0) return false;
+
+            seats[chosen] = this;
+            _onsenBuilding = onsen;
+            _onsenSeatIndex = chosen;
+            _onsenSoakTimer = 0f;
+            _lastSafePosition = onsen.EntranceWorldPosition;
+
+            if (!_hasPreOnsenProfession)
+            {
+                _preOnsenProfession = CurrentProfession;
+                _preOnsenBuildingId = TownBuildingRegistry.IsAlive(_assignedBuilding) ? _assignedBuilding.BuildingId : null;
+                _hasPreOnsenProfession = true;
+            }
+
+            if (_agent != null && _agent.enabled)
+            {
+                if (_agent.isOnNavMesh)
+                {
+                    _agent.ResetPath();
+                    _agent.isStopped = true;
+                }
+                _agent.updatePosition = false;
+                _agent.updateRotation = false;
+            }
+
+            Transform bt = onsen.GameObject != null ? onsen.GameObject.transform : null;
+            Vector3 seatWorld = bt != null
+                ? bt.TransformPoint(OnsenLocalSeats[chosen])
+                : onsen.WorldCenter + OnsenLocalSeats[chosen];
+            transform.position = seatWorld;
+            // Face gently toward front of bathhouse (-Z local = smiling toward camera!)
+            Vector3 lookForward = bt != null ? -bt.forward : Vector3.back;
+            lookForward.y = 0f;
+            if (lookForward.sqrMagnitude > 0.001f)
+            {
+                float yawJitter = (chosen % 2 == 0) ? -14f : 14f;
+                transform.rotation = Quaternion.LookRotation(lookForward.normalized, Vector3.up) * Quaternion.Euler(0f, yawJitter, 0f);
+            }
+
+            if (_wardrobe != null)
+            {
+                _wardrobe.EquipProfession(TuanziProfessionId.OnsenGuest, "B_OnsenBathhouse", forceRefresh: false);
+            }
+            if (_facade != null)
+            {
+                _facade.ExpressionController?.SetExpression(TuanziExpressionController.TuanziExpression.Happy);
+                ForcePlayAnimatorImmediate(TuanziVisualFacade.TuanziAnimState.Idle);
+            }
+            if (showQuip)
+            {
+                ShowQuipInternal("泡露天温泉太舒服啦~ (^▽^)", BubbleIcon.Sparkle, BubbleTone.Happy, durationOverride: 3.4f);
+            }
+            return true;
+        }
+
+        /// <summary>Cleanly exits the Onsen pool onto walkable NavMesh and restores previous profession attire.</summary>
+        public void EndOnsenSoak(bool snapToNav = true)
+        {
+            ITownBuilding oldOnsen = _onsenBuilding;
+            ReleaseOnsenSeatOnly();
+            _onsenSoakTimer = 0f;
+
+            if (_hasPreOnsenProfession)
+            {
+                if (_wardrobe != null)
+                {
+                    _wardrobe.EquipProfession(_preOnsenProfession, _preOnsenBuildingId, forceRefresh: false);
+                }
+                _hasPreOnsenProfession = false;
+            }
+
+            if (snapToNav)
+            {
+                Vector3 exitTarget = TownBuildingRegistry.IsAlive(oldOnsen) ? oldOnsen.EntranceWorldPosition : _lastSafePosition;
+                exitTarget.y = 0f;
+                if (TryFindNearestWalkablePosition(exitTarget, BoundsMin, BoundsMax, out Vector3 safePos, _lastSafePosition))
+                {
+                    exitTarget = safePos;
+                }
+                else
+                {
+                    exitTarget = ClampToPlayableXZ(exitTarget, BoundsMin, BoundsMax);
+                }
+                transform.position = exitTarget;
+                _lastSafePosition = exitTarget;
+                _prevFramePos = exitTarget;
+                if (_agent != null)
+                {
+                    if (!_agent.enabled) _agent.enabled = true;
+                    if (_agent.isOnNavMesh)
+                    {
+                        _agent.Warp(exitTarget);
+                        _agent.ResetPath();
+                        _agent.isStopped = false;
+                    }
+                    else
+                    {
+                        _agent.nextPosition = exitTarget;
+                    }
+                    _agent.updatePosition = true;
+                    _agent.updateRotation = true;
+                }
+                if (_state != TuanziAIState.GrabbedInterrupted)
+                {
+                    ApplyAgentModeForState(_state);
+                    RefreshExpressionAndAnim(_state, forceImmediate: true);
+                }
+            }
+        }
+
+        private void ReleaseOnsenSeatOnly()
+        {
+            if (_onsenBuilding != null && _onsenSeatIndex >= 0 &&
+                OnsenSeatOccupancy.TryGetValue(_onsenBuilding.InstanceId, out var seats) &&
+                seats != null && _onsenSeatIndex < seats.Length && seats[_onsenSeatIndex] == this)
+            {
+                seats[_onsenSeatIndex] = null;
+            }
+            _onsenBuilding = null;
+            _onsenSeatIndex = -1;
+        }
+
+        private void StepOnsenSoak(float dt, float simDt)
+        {
+            if (!IsBuildingOperational(_onsenBuilding))
+            {
+                EndOnsenSoak(snapToNav: true);
+                EnterState(TuanziAIState.Idle, "OnsenRemoved");
+                return;
+            }
+
+            _onsenSoakTimer += simDt;
+            CurrentSpeed = 0f;
+            IsOnRoad = false;
+
+            Transform bt = _onsenBuilding.GameObject != null ? _onsenBuilding.GameObject.transform : null;
+            Vector3 baseSeat = bt != null
+                ? bt.TransformPoint(OnsenLocalSeats[_onsenSeatIndex])
+                : _onsenBuilding.WorldCenter + OnsenLocalSeats[_onsenSeatIndex];
+            float bob = Mathf.Sin((_onsenSoakTimer + _onsenSeatIndex * 0.8f) * 2.6f) * 0.024f;
+            transform.position = baseSeat + Vector3.up * bob;
+
+            // Rapidly restore BOTH Mood (+28/s) and Stamina (+24/s) while beaming (^▽^)
+            needs.mood += 28f * simDt;
+            needs.stamina += 24f * simDt;
+            needs.ClampAll();
+
+            if (_facade != null && _facade.ExpressionController != null)
+            {
+                _facade.ExpressionController.SetExpression(TuanziExpressionController.TuanziExpression.Happy);
+            }
+
+            if (_onsenSoakTimer >= 3.5f && needs.stamina >= 92f && needs.mood >= 92f)
+            {
+                EndOnsenSoak(snapToNav: true);
+                FinishRestAndResume("泡完温泉元气满满! (^▽^)");
+            }
+        }
+
+        /// <summary>Triggers joyful cheering facing the 5★ Wonder during the Fireworks Celebration.</summary>
+        public void TriggerCelebrationCheer(Vector3 faceTarget, float duration = 8f, bool equipCrown = false, string customQuip = null)
+        {
+            EnsureInitialized();
+            if (_state == TuanziAIState.GrabbedInterrupted) return;
+            if (IsSoakingInOnsen) EndOnsenSoak(snapToNav: true);
+            if (_windTumbleTimer > 0f) EndWindTumble(snapToNav: true);
+
+            _celebrationFaceTarget = faceTarget;
+            _celebrationCheerTimer = Mathf.Clamp(duration, 1.5f, 30f);
+            _celebrationBaseY = transform.position.y;
+            needs.mood = 100f;
+            needs.ClampAll();
+
+            if (equipCrown && !_celebrationEquippedCrown && _wardrobe != null)
+            {
+                _preCelebrationProfession = CurrentProfession;
+                _preCelebrationBuildingId = TownBuildingRegistry.IsAlive(_assignedBuilding) ? _assignedBuilding.BuildingId : null;
+                _wardrobe.EquipProfession(TuanziProfessionId.CelebrationStar, "B_DreamFerrisWheel", forceRefresh: false);
+                _celebrationEquippedCrown = true;
+            }
+
+            if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
+            {
+                _agent.ResetPath();
+                _agent.isStopped = true;
+            }
+            FacePositionXZ(faceTarget, 0f);
+            if (_facade != null)
+            {
+                _facade.ExpressionController?.SetExpression(TuanziExpressionController.TuanziExpression.Happy);
+                ForcePlayAnimatorImmediate(TuanziVisualFacade.TuanziAnimState.Idle);
+            }
+            if (!string.IsNullOrEmpty(customQuip))
+            {
+                ShowQuipInternal(customQuip, BubbleIcon.Sparkle, BubbleTone.Happy, durationOverride: 3.5f);
+            }
+        }
+
+        public void EndCelebrationCheer(bool restorePose = true)
+        {
+            if (_celebrationCheerTimer <= 0f && !_celebrationEquippedCrown) return;
+            _celebrationCheerTimer = 0f;
+            if (_celebrationEquippedCrown)
+            {
+                if (_wardrobe != null) _wardrobe.EquipProfession(_preCelebrationProfession, _preCelebrationBuildingId, forceRefresh: false);
+                _celebrationEquippedCrown = false;
+            }
+            if (restorePose)
+            {
+                Vector3 p = transform.position;
+                p.y = _celebrationBaseY;
+                transform.position = p;
+                if (_state != TuanziAIState.GrabbedInterrupted)
+                {
+                    ApplyAgentModeForState(_state);
+                    RefreshExpressionAndAnim(_state, forceImmediate: true);
+                }
+            }
+        }
+
+        private void StepCelebrationCheer(float dt)
+        {
+            _celebrationCheerTimer = Mathf.Max(0f, _celebrationCheerTimer - dt);
+            CurrentSpeed = 0f;
+            needs.mood = 100f;
+            FacePositionXZ(_celebrationFaceTarget, dt);
+            float hop = Mathf.Abs(Mathf.Sin((_celebrationCheerTimer + (GetInstanceID() & 7) * 0.35f) * 6.5f)) * 0.16f;
+            Vector3 p = transform.position;
+            p.y = _celebrationBaseY + hop;
+            transform.position = p;
+            if (_facade != null && _facade.ExpressionController != null)
+            {
+                _facade.ExpressionController.SetExpression(TuanziExpressionController.TuanziExpression.Happy);
+            }
+            if (_celebrationCheerTimer <= 0f)
+            {
+                EndCelebrationCheer(restorePose: true);
+            }
+        }
+
         private static IWorldLoopModifiers GetWorldLoopModifiers()
         {
             var wl = TownWorldLoopRegistry.Current;
@@ -831,6 +1151,23 @@ namespace TuanTuanTown.TuanziAI
                     remainingStep -= sub;
                 }
                 if (worldLoop != null && worldLoop.LockMoodFull) needs.mood = 100f;
+                needs.ClampAll();
+                _prevFramePos = transform.position;
+                return;
+            }
+
+            if (IsSoakingInOnsen)
+            {
+                StepOnsenSoak(dt, simDt);
+                if (worldLoop != null && worldLoop.LockMoodFull) needs.mood = 100f;
+                needs.ClampAll();
+                _prevFramePos = transform.position;
+                return;
+            }
+
+            if (_celebrationCheerTimer > 0f)
+            {
+                StepCelebrationCheer(dt);
                 needs.ClampAll();
                 _prevFramePos = transform.position;
                 return;
@@ -1072,6 +1409,10 @@ namespace TuanTuanTown.TuanziAI
         private TuanziSavePayload CaptureSavePayload()
         {
             EnsureInitialized();
+            Vector3 savePos = IsSoakingInOnsen ? _lastSafePosition : transform.position;
+            TuanziProfessionId saveProf = _hasPreOnsenProfession
+                ? _preOnsenProfession
+                : (_celebrationEquippedCrown ? _preCelebrationProfession : CurrentProfession);
             return new TuanziSavePayload
             {
                 persistentId = PersistentId,
@@ -1079,9 +1420,9 @@ namespace TuanTuanTown.TuanziAI
                 displayName = DisplayName,
                 bodyTint = BodyTint,
                 hasBodyTint = _facade?.ExpressionController != null,
-                position = transform.position,
+                position = savePos,
                 yaw = transform.eulerAngles.y,
-                professionId = (int)CurrentProfession,
+                professionId = (int)saveProf,
                 plantId = (int)CurrentPlant,
                 satiety = needs.satiety,
                 stamina = needs.stamina,
@@ -1104,6 +1445,9 @@ namespace TuanTuanTown.TuanziAI
         internal void RestoreSavePayload(TuanziSavePayload payload)
         {
             EnsureInitialized();
+            if (_windTumbleTimer > 0f) EndWindTumble(snapToNav: false);
+            if (IsSoakingInOnsen) EndOnsenSoak(snapToNav: false);
+            if (_celebrationCheerTimer > 0f || _celebrationEquippedCrown) EndCelebrationCheer(restorePose: false);
             _isRestoringState = true;
             try
             {
@@ -1487,6 +1831,18 @@ namespace TuanTuanTown.TuanziAI
                 return;
             }
 
+            if (_targetNeedBuilding.BuildingId == "B_OnsenBathhouse")
+            {
+                if (TryEnterOnsenSoak(_targetNeedBuilding, showQuip: true))
+                {
+                    return;
+                }
+                _targetNeedBuilding = FindRestBuilding(allowCafe: true, allowOnsen: false);
+                _needActionArrived = false;
+                if (!IsBuildingOperational(_targetNeedBuilding)) EnterState(TuanziAIState.SlackSleep, "OnsenFullFallback");
+                return;
+            }
+
             bool isPlaza = _targetNeedBuilding.BuildingId == "B_TownPlaza";
             if (isPlaza)
             {
@@ -1504,13 +1860,24 @@ namespace TuanTuanTown.TuanziAI
             {
                 float cottageLevelBonus = 1f + 0.15f * Mathf.Max(0, _targetNeedBuilding.Level - 1);
                 float residenceBonus = hasEconomy ? econ.GetResidenceStaminaBonusMultiplier(_targetNeedBuilding) : 1f;
+                float villaMoodBonus = hasEconomy ? econ.GetResidenceMoodBonus(_targetNeedBuilding) : 0f;
+                float moodRateMul = villaMoodBonus > 0f ? 2.2f : 1f;
                 needs.stamina += CottageRestStaminaPerSec * cottageLevelBonus * residenceBonus * simDt;
-                needs.mood += CottageRestMoodPerSec * simDt;
+                needs.mood += CottageRestMoodPerSec * moodRateMul * simDt;
                 needs.ClampAll();
 
                 if (needs.stamina >= RestTargetStamina && !needs.IsPouting(needsConfig))
                 {
-                    FinishRestAndResume("睡醒啦! 精神百倍!");
+                    if (villaMoodBonus > 0f)
+                    {
+                        needs.mood += villaMoodBonus;
+                        needs.ClampAll();
+                        FinishRestAndResume("在花园别墅睡得好香，心情满分! (^▽^)");
+                    }
+                    else
+                    {
+                        FinishRestAndResume("睡醒啦! 精神百倍!");
+                    }
                 }
             }
         }
@@ -1723,19 +2090,49 @@ namespace TuanTuanTown.TuanziAI
             return nearestStocked ?? nearest;
         }
 
-        private ITownBuilding FindRestBuilding(bool allowCafe = true)
+        private ITownBuilding FindRestBuilding(bool allowCafe = true, bool allowOnsen = true)
         {
             var cottage = FindNearestBuildingSafe("B_MushroomCottage", TownBuildingRole.Residence);
             var econ = TownEconomyServiceRegistry.Current;
             if (!TownEconomyServiceRegistry.IsAlive(econ) || !econ.MultiStarProgressionEnabled) return cottage;
 
+            if (allowOnsen)
+            {
+                var onsen = FindAvailableOnsen();
+                if (IsBuildingOperational(onsen)) return onsen;
+            }
             var cafe = allowCafe ? FindAvailableCafe() : null;
             if (IsBuildingOperational(cafe)) return cafe;
+
+            var villa = FindNearestBuildingSafe("B_GardenVilla", TownBuildingRole.Residence);
             var apartment = FindNearestBuildingSafe("B_CreamApartment", TownBuildingRole.Residence);
-            if (!IsBuildingOperational(apartment)) return cottage;
-            if (!IsBuildingOperational(cottage)) return apartment;
-            return XZDistance(transform.position, apartment.EntranceWorldPosition) <= XZDistance(transform.position, cottage.EntranceWorldPosition)
-                ? apartment : cottage;
+            ITownBuilding best = cottage;
+            if (IsBuildingOperational(apartment) &&
+                (!IsBuildingOperational(best) || XZDistance(transform.position, apartment.EntranceWorldPosition) < XZDistance(transform.position, best.EntranceWorldPosition)))
+            {
+                best = apartment;
+            }
+            if (IsBuildingOperational(villa) &&
+                (!IsBuildingOperational(best) || XZDistance(transform.position, villa.EntranceWorldPosition) <= XZDistance(transform.position, best.EntranceWorldPosition) + 8f))
+            {
+                best = villa;
+            }
+            return best;
+        }
+
+        private ITownBuilding FindAvailableOnsen()
+        {
+            ITownBuilding nearest = null;
+            float nearestDistance = float.MaxValue;
+            foreach (var building in TownBuildingRegistry.Buildings)
+            {
+                if (!IsBuildingOperational(building) || building.BuildingId != "B_OnsenBathhouse" || !HasFreeOnsenSeat(building)) continue;
+                float distance = XZDistance(transform.position, building.EntranceWorldPosition);
+                if (distance >= nearestDistance) continue;
+                nearest = building;
+                nearestDistance = distance;
+            }
+            return nearest;
         }
 
         private ITownBuilding FindAvailableCafe()
@@ -1881,6 +2278,8 @@ namespace TuanTuanTown.TuanziAI
             if (e.TuanziObject != gameObject) return;
             EnsureInitialized();
             if (_windTumbleTimer > 0f) EndWindTumble(snapToNav: false);
+            if (IsSoakingInOnsen) EndOnsenSoak(snapToNav: false);
+            if (_celebrationCheerTimer > 0f) EndCelebrationCheer(restorePose: false);
 
             WasInterruptedFromSlack = (_state == TuanziAIState.SlackSleep);
             _pendingDropBuilding = null;
@@ -1928,7 +2327,7 @@ namespace TuanTuanTown.TuanziAI
                 bool pouting = needs.IsPouting(needsConfig);
                 bool isHungryAtFood = needs.IsHungry(needsConfig) && (multiStar ? IsFoodBuilding(buildingId) : buildingId == "B_CozyBakery");
                 bool isCareAtRest = (tired || pouting) && (buildingId == "B_MushroomCottage" ||
-                    (multiStar && (buildingId == "B_CreamApartment" || buildingId == "B_CornerCafe")));
+                    (multiStar && (buildingId == "B_CreamApartment" || buildingId == "B_GardenVilla" || buildingId == "B_CornerCafe" || buildingId == "B_OnsenBathhouse")));
                 bool isCheerAtPlaza = buildingId == "B_TownPlaza" && (pouting || (multiStar && tired));
 
                 if (isHungryAtFood || isCareAtRest || isCheerAtPlaza)

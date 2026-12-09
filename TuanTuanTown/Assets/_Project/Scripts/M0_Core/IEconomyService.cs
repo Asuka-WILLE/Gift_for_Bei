@@ -32,6 +32,7 @@ namespace TuanTuanTown.Core
             out string feedbackMessage);
 
         bool MultiStarProgressionEnabled { get; }
+        int MaxStarLevel { get; }
         bool CanConsumeCareAtBuilding(ITownBuilding careBuilding);
         bool TryConsumeCareAtBuilding(
             GameObject tuanziObject,
@@ -43,6 +44,7 @@ namespace TuanTuanTown.Core
             out int consumedAmount,
             out string feedbackMessage);
         float GetResidenceStaminaBonusMultiplier(ITownBuilding residenceBuilding);
+        float GetResidenceMoodBonus(ITownBuilding residenceBuilding);
 
         bool CanRecruitTuanzi(out string reason);
         bool TrySpendForRecruit(out string reason);

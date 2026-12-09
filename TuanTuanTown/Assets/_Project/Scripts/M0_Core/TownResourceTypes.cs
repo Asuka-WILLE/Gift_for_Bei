@@ -18,7 +18,12 @@ namespace TuanTuanTown.Core
         WarmMeal = 10,
         CraftGoods = 11,
         BlindBox = 12,
-        HappyHeart = 13
+        HappyHeart = 13,
+        StainedGlass = 14,
+        FineComponent = 15,
+        FireworkPack = 16,
+        CreamCake = 17,
+        DeluxeBento = 18
     }
 
     /// <summary>Serializable (resource, amount) pair used for costs, recipes, and refunds.</summary>
@@ -52,6 +57,11 @@ namespace TuanTuanTown.Core
                 case TownResourceType.CraftGoods: return "手作饰品";
                 case TownResourceType.BlindBox: return "团子盲盒";
                 case TownResourceType.HappyHeart: return "快乐爱心";
+                case TownResourceType.StainedGlass: return "彩绘玻璃";
+                case TownResourceType.FineComponent: return "精致构件";
+                case TownResourceType.FireworkPack: return "庆典烟花包";
+                case TownResourceType.CreamCake: return "招牌奶油蛋糕";
+                case TownResourceType.DeluxeBento: return "豪华大福便当";
                 default: return type.ToString();
             }
         }

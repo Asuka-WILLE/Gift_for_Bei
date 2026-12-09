@@ -4,7 +4,26 @@
 
 ---
 
-## [Unreleased] — S8 轻昼夜、治愈天气、搞笑随机事件与研究院科技树
+## [Unreleased] — S9 4★~5★ 高级建筑 `Art_Pack3`、终局摩天轮奇观、烟花庆典与无尽沙盒
+
+### Added
+- **`Art_Pack3` 3D 资产（87 Prefab，严格复用 3 共享 GPU-Instanced 材质）**：
+  - 新增 5 座 4★~5★ 核心建筑：`B_GardenVilla`（花园别墅 `4×4`）、`B_FineCraftFactory`（精致工艺厂 `4×4`）、`B_OnsenBathhouse`（露天温泉汤屋 `5×4`，含 4 个泡汤点位）、`B_ClawArcade`（抓娃娃游乐厅 `4×4`）及 5★ 终局奇观 `B_DreamFerrisWheel`（团团梦想摩天轮 & 庆典钟楼，3 阶段建造模型 + `WheelRotor` 独立旋转轮盘与 12 只保持竖直的彩色座舱）。
+  - 补齐 6 种头顶植物（嫩芽/四叶草/雏菊/蘑菇/草莓/向日葵）与 4★~5★/隐藏装扮（护目镜、温泉毛巾+柚子、庆典王冠，合计 18 职业装扮）。
+- **4★~5★ 经济、片区 4、露天温泉、终局奇观、烟花庆典与无尽沙盒**：
+  - 扩展 `TownResourceTypes` / `EconomyConfig_S9`（彩绘玻璃、精致构件、庆典烟花包、招牌奶油蛋糕、豪华大福便当）与 4★~5★ 片区 4（`136×112m`）增量 NavMesh 解锁。
+  - 新增 [`WonderAndCelebrationController.cs`](TuanTuanTown/Assets/_Project/Scripts/M7_WorldLoop/WonderAndCelebrationController.cs) 与 [`WonderFireworksVfx.cs`](TuanTuanTown/Assets/_Project/Scripts/M7_WorldLoop/WonderFireworksVfx.cs)：3 阶段奇观建造、平滑旋转摩天轮、全镇烟花庆典过场（夜景切换 + 多彩烟花 + 镜头环绕 + 全镇欢呼 `(^▽^)` + 5★ 毕业贺卡）及无缝切换无尽沙盒模式。
+  - 升级 JSON 存档至 `v3`（含 `wonderStateJson` SHA-256 校验、`ISaveableValidator` 读档前预校验与读档失败全内存原子回滚，并支持真实 `Town_S8` `56×44` → `Town_S9` `68×56` 跨代无缝坐标迁移）。
+  - 新增 [`Test_S9_WonderAndPack3.unity`](TuanTuanTown/Assets/_Project/Scenes/Tests/Test_S9_WonderAndPack3.unity)、[`Town_S9.unity`](TuanTuanTown/Assets/_Project/Scenes/Town_S9.unity)、[`S9AssetImporter.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S9AssetImporter.cs)、[`S9SandboxSetup.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S9SandboxSetup.cs) 与 [`S9AutomatedReview.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S9AutomatedReview.cs)。
+
+### Verified
+- **只读代码审计与 P0/P1 加固**：通过 `pi-agent`（`codex/gpt-6.2-sol` high）只读审计并修复全部 P0/P1 问题（真实 S7/S8 `56×44`→S9 `68×56` 跨代坐标与地表迁移、读档前预校验保护进行中庆典、商队补位循环上界与特殊订单隔离、奇观单实例与按实际阶段造价退款、庆典天气/镜头/VFX 幂等还原、无尽沙盒前置毕业校验）。
+- **S9 自动化验收（12/12 PASS，0 Error）**：[`S9_Verification_Report.md`](ReviewCaptures/S9/S9_Verification_Report.md) — Pack1(228)+Pack2(217)+Pack3(87)=532 Prefab 严格共享 3 材质（`UnsharedMatCount = 0`），产出 7 张 1280×720 URP 实机截图，100 团子 + Pack3 + 旋转摩天轮 + 温泉蒸汽压力渲染 `298.8 FPS`。
+- **S1 ~ S9 全量只读回归（98/98 PASS，0 Error）**：`S1` 17/17、`S2` 7/7、`S4` 12/12、`S5` 12/12、`S6` 12/12、`S7` 14/14、`S8` 12/12、`S9` 12/12。
+
+---
+
+## [S8] — S8 轻昼夜、治愈天气、搞笑随机事件与研究院科技树
 
 ### Added
 - **`M0_Core` 世界循环契约与向后兼容 v2 JSON 存档**：

@@ -124,6 +124,7 @@ namespace TuanTuanTown.GridBuilding
             {
                 TownSaveServiceRegistry.Register(this);
                 EventBus.Subscribe<GameWillRestoreEvent>(OnGameWillRestore);
+                EventBus.Subscribe<WonderVisualSyncRequestEvent>(OnWonderVisualSyncRequested);
             }
             bool createdGrid = _grid == null;
             if (createdGrid)
@@ -468,6 +469,23 @@ namespace TuanTuanTown.GridBuilding
             {
                 failReason = PlacementFailReason.MissingCatalog;
                 return false;
+            }
+
+            // P1-01: Enforce singleton Wonder building per town to prevent split/conflicting Wonder state
+            if (def.buildingId == "B_DreamFerrisWheel")
+            {
+                foreach (var existing in _buildings.Values)
+                {
+                    if (existing != null && existing.BuildingId == "B_DreamFerrisWheel")
+                    {
+                        failReason = PlacementFailReason.Occupied;
+                        if (!_isRestoringState)
+                        {
+                            EventBus.Publish(new EconomyActionFeedbackEvent("每座小镇只能建造一座「团团梦想摩天轮」奇观！", true, Vector3.zero, false));
+                        }
+                        return false;
+                    }
+                }
             }
 
             int normRot = GridMath.NormalizeRotationSteps(rotationSteps);
@@ -1413,12 +1431,22 @@ namespace TuanTuanTown.GridBuilding
             foreach (var b in buildings)
                 _nextInstanceId = Mathf.Max(_nextInstanceId, b.instanceId + 1);
             foreach (var r in payload.roads ?? new List<RoadSaveItem>())
-                TryPaintRoad(new Vector2Int(r.px, r.pz), r.styleId, out _);
+            {
+                if (!TryPaintRoad(new Vector2Int(r.px, r.pz), r.styleId, out var roadFail))
+                    throw new InvalidOperationException($"存档道路还原失败 ({r.styleId} @ {r.px},{r.pz}: {roadFail})。");
+            }
             foreach (var b in buildings)
-                TryPlaceBuildingInternal(b.id, b.lv, b.variant, new Vector2Int(b.px, b.pz), b.rot,
-                    startUnderConstruction: b.constructionDuration > 0f && b.constructionProgress < 1f, out _, out _, b);
+            {
+                if (!TryPlaceBuildingInternal(b.id, b.lv, b.variant, new Vector2Int(b.px, b.pz), b.rot,
+                    startUnderConstruction: b.constructionDuration > 0f && b.constructionProgress < 1f, out _, out var bldFail, b))
+                {
+                    throw new InvalidOperationException($"存档建筑还原失败 ({b.id} @ {b.px},{b.pz}: {bldFail})。");
+                }
+            }
             foreach (var d in payload.decorations ?? new List<DecorSaveItem>())
+            {
                 TryPlaceDecor(d.id, new Vector2Int(d.sx, d.sz), d.rot, out _, out _);
+            }
 
             navMeshManager.ForceRebuildImmediate();
             if (meadowFoliage != null) meadowFoliage.MarkDirty();
@@ -1426,5 +1454,23 @@ namespace TuanTuanTown.GridBuilding
         }
 
         private void OnGameWillRestore(GameWillRestoreEvent evt) => ExitBuildMode();
+
+        private void OnWonderVisualSyncRequested(WonderVisualSyncRequestEvent evt)
+        {
+            int targetLevel = Mathf.Clamp(evt.TargetStage, 1, 4);
+            var cfg = catalog != null ? catalog.config : null;
+            foreach (var b in _buildings.Values)
+            {
+                if (b == null || b.BuildingId != "B_DreamFerrisWheel") continue;
+                if (evt.BuildingInstanceId > 0 && b.InstanceId != evt.BuildingInstanceId) continue;
+                int desiredLevel = Mathf.Max(targetLevel, b.CurrentLevel >= 4 ? 4 : targetLevel);
+                if (b.CurrentLevel != desiredLevel || !b.IsConstructed)
+                {
+                    b.SetLevelAndVariant(desiredLevel, b.CurrentVariant, withConstructionFence: false, cfg);
+                    if (!evt.PlayBounce && b.transform.Find("VisualRoot") is Transform vr)
+                        vr.localScale = Vector3.one;
+                }
+            }
+        }
     }
 }

@@ -1,0 +1,95 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c983b2e330e94c947b146d5b17319eb9, type: 3}
+  m_Name: BuildingDef_B_OnsenBathhouse
+  m_EditorClassIdentifier: 
+  buildingId: B_OnsenBathhouse
+  displayName: "\u9732\u5929\u6E29\u6CC9\u6C64\u5C4B"
+  category: 5
+  unlockStar: 4
+  primaryFootprint: {x: 5, y: 4}
+  visualHeightEstimate: 6.2
+  navObstacleMargin: 0.34
+  dropZoneLocalOffset: {x: 0, y: 0, z: -4.65}
+  dropZoneRadius: 1.25
+  dropZoneRingMaxDiameter: 1.15
+  meshYawOffset: 180
+  levels:
+  - level: 1
+    buildDurationSeconds: 1.25
+    woodCost: 14
+    stoneCost: 10
+    variants:
+    - variant: 0
+      variantDisplayName: "\u6867\u6728\u6A31\u82B1\u6C64\u5C4B"
+      prefab: {fileID: 1753666745179064785, guid: f711a9a5e6ea5a94daefeeb486c096bd, type: 3}
+    - variant: 1
+      variantDisplayName: "\u7EA2\u53F6\u79CB\u67AB\u6E29\u6CC9"
+      prefab: {fileID: 5317719755737042540, guid: 7e2048265ad3a854984a24a1551d736a, type: 3}
+    - variant: 2
+      variantDisplayName: "\u7FE0\u7AF9\u6E05\u96FE\u6C64\u6C60"
+      prefab: {fileID: 3272704153512356694, guid: 239d3a478cd4a40459cb1e5edbf5a77a, type: 3}
+    - variant: 3
+      variantDisplayName: "\u661F\u591C\u677F\u5CA9\u6E29\u6CC9"
+      prefab: {fileID: 2514797361916705388, guid: bb0cbab5bfa251a4aa88da4e273643e4, type: 3}
+  - level: 2
+    buildDurationSeconds: 1.5
+    woodCost: 28
+    stoneCost: 20
+    variants:
+    - variant: 0
+      variantDisplayName: "\u6867\u6728\u6A31\u82B1\u6C64\u5C4B"
+      prefab: {fileID: 7812764653940988915, guid: 5f830ea22f062c445bae4d22cc0d6129, type: 3}
+    - variant: 1
+      variantDisplayName: "\u7EA2\u53F6\u79CB\u67AB\u6E29\u6CC9"
+      prefab: {fileID: 3927962803221754622, guid: 2fb90f03e63bb8f4b925989d7b2d1112, type: 3}
+    - variant: 2
+      variantDisplayName: "\u7FE0\u7AF9\u6E05\u96FE\u6C64\u6C60"
+      prefab: {fileID: 1307652887344896153, guid: 5f8d32e0272c6554790a34b895ad3ac3, type: 3}
+    - variant: 3
+      variantDisplayName: "\u661F\u591C\u677F\u5CA9\u6E29\u6CC9"
+      prefab: {fileID: 3065603873811298703, guid: 116dd3dce6c016743875728812b384a8, type: 3}
+  - level: 3
+    buildDurationSeconds: 1.75
+    woodCost: 42
+    stoneCost: 30
+    variants:
+    - variant: 0
+      variantDisplayName: "\u6867\u6728\u6A31\u82B1\u6C64\u5C4B"
+      prefab: {fileID: 8606836759474797254, guid: ae36eab501d7e644dbb64bd612eeaa00, type: 3}
+    - variant: 1
+      variantDisplayName: "\u7EA2\u53F6\u79CB\u67AB\u6E29\u6CC9"
+      prefab: {fileID: 6769383591829007490, guid: 51ad34ada0ff2434d8ef29bbfb6ac809, type: 3}
+    - variant: 2
+      variantDisplayName: "\u7FE0\u7AF9\u6E05\u96FE\u6C64\u6C60"
+      prefab: {fileID: 1482029963857178144, guid: a2b00977373be3246833c9f70b481c99, type: 3}
+    - variant: 3
+      variantDisplayName: "\u661F\u591C\u677F\u5CA9\u6E29\u6CC9"
+      prefab: {fileID: 395140444748235020, guid: c82f75276c95852449710598fc806891, type: 3}
+  - level: 4
+    buildDurationSeconds: 2
+    woodCost: 56
+    stoneCost: 40
+    variants:
+    - variant: 0
+      variantDisplayName: "\u6867\u6728\u6A31\u82B1\u6C64\u5C4B"
+      prefab: {fileID: 2370424602414922269, guid: de8d23d982c29c44387a6bdf16803cb9, type: 3}
+    - variant: 1
+      variantDisplayName: "\u7EA2\u53F6\u79CB\u67AB\u6E29\u6CC9"
+      prefab: {fileID: 4820085342410751969, guid: ec811805ea6e6094496b3a389da4f955, type: 3}
+    - variant: 2
+      variantDisplayName: "\u7FE0\u7AF9\u6E05\u96FE\u6C64\u6C60"
+      prefab: {fileID: 8198902788220921502, guid: c593f616e555b554981a533a5cbe9837, type: 3}
+    - variant: 3
+      variantDisplayName: "\u661F\u591C\u677F\u5CA9\u6E29\u6CC9"
+      prefab: {fileID: 66740126421210678, guid: 964caa4c8fa8e1444b16602b8ed983aa, type: 3}
+  thumbnail: {fileID: 21300000, guid: 5d3170ffd73baa146964812dba7c7ac8, type: 3}

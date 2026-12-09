@@ -1,0 +1,95 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c983b2e330e94c947b146d5b17319eb9, type: 3}
+  m_Name: BuildingDef_B_ClawArcade
+  m_EditorClassIdentifier: 
+  buildingId: B_ClawArcade
+  displayName: "\u6293\u5A03\u5A03\u6E38\u4E50\u5385"
+  category: 5
+  unlockStar: 4
+  primaryFootprint: {x: 4, y: 4}
+  visualHeightEstimate: 7.5
+  navObstacleMargin: 0.34
+  dropZoneLocalOffset: {x: 0, y: 0, z: -4.65}
+  dropZoneRadius: 1.25
+  dropZoneRingMaxDiameter: 1.15
+  meshYawOffset: 180
+  levels:
+  - level: 1
+    buildDurationSeconds: 1.25
+    woodCost: 14
+    stoneCost: 10
+    variants:
+    - variant: 0
+      variantDisplayName: "\u7C89\u7CD6\u661F\u68A6\u7535\u73A9"
+      prefab: {fileID: 5435011742514925244, guid: 5f102086f253e5f4b9e175d7d912b3a8, type: 3}
+    - variant: 1
+      variantDisplayName: "\u8584\u8377\u590D\u53E4\u6E38\u4E50\u5385"
+      prefab: {fileID: 1925853985489663464, guid: 8185b6843338e7d428c76cd2c2f1b3de, type: 3}
+    - variant: 2
+      variantDisplayName: "\u7D2B\u68A6\u6293\u5A03\u5BAB\u6BBF"
+      prefab: {fileID: 708036267500493611, guid: 95c7dfbdd56d6df428c9fca7d65af18c, type: 3}
+    - variant: 3
+      variantDisplayName: "\u8702\u871C\u5609\u5E74\u534E\u5385"
+      prefab: {fileID: 4622825466352411350, guid: b7b9039e186397844bdbeca8ed16dfa7, type: 3}
+  - level: 2
+    buildDurationSeconds: 1.5
+    woodCost: 28
+    stoneCost: 20
+    variants:
+    - variant: 0
+      variantDisplayName: "\u7C89\u7CD6\u661F\u68A6\u7535\u73A9"
+      prefab: {fileID: 219083421508334674, guid: 7e84de6229096ee4184ba3d830c1bee6, type: 3}
+    - variant: 1
+      variantDisplayName: "\u8584\u8377\u590D\u53E4\u6E38\u4E50\u5385"
+      prefab: {fileID: 1545946711924541998, guid: eb88dec2ad8551546b3a05ab17c0f732, type: 3}
+    - variant: 2
+      variantDisplayName: "\u7D2B\u68A6\u6293\u5A03\u5BAB\u6BBF"
+      prefab: {fileID: 8363871147989393293, guid: 1810f779462a5c94abc34c5327159376, type: 3}
+    - variant: 3
+      variantDisplayName: "\u8702\u871C\u5609\u5E74\u534E\u5385"
+      prefab: {fileID: 1647719449560841683, guid: 34418cf8651350c47bfa6294980c5c00, type: 3}
+  - level: 3
+    buildDurationSeconds: 1.75
+    woodCost: 42
+    stoneCost: 30
+    variants:
+    - variant: 0
+      variantDisplayName: "\u7C89\u7CD6\u661F\u68A6\u7535\u73A9"
+      prefab: {fileID: 4580320911407171066, guid: 4387e7e516afda24fb623619c7fb3902, type: 3}
+    - variant: 1
+      variantDisplayName: "\u8584\u8377\u590D\u53E4\u6E38\u4E50\u5385"
+      prefab: {fileID: 1224799316232849086, guid: 450718592be828d4eaa8edac15c173bc, type: 3}
+    - variant: 2
+      variantDisplayName: "\u7D2B\u68A6\u6293\u5A03\u5BAB\u6BBF"
+      prefab: {fileID: 1887677144787205297, guid: 28c30f6b2c9697d4f954a40535c763dc, type: 3}
+    - variant: 3
+      variantDisplayName: "\u8702\u871C\u5609\u5E74\u534E\u5385"
+      prefab: {fileID: 8056541017672148365, guid: 44021293a44eb48498dcdee4902848d0, type: 3}
+  - level: 4
+    buildDurationSeconds: 2
+    woodCost: 56
+    stoneCost: 40
+    variants:
+    - variant: 0
+      variantDisplayName: "\u7C89\u7CD6\u661F\u68A6\u7535\u73A9"
+      prefab: {fileID: 2737111148103202291, guid: 21222c8a1639325458abf4d8052b250f, type: 3}
+    - variant: 1
+      variantDisplayName: "\u8584\u8377\u590D\u53E4\u6E38\u4E50\u5385"
+      prefab: {fileID: 8564927854560081681, guid: a7c253ca6497fe34a896cd2a6995a897, type: 3}
+    - variant: 2
+      variantDisplayName: "\u7D2B\u68A6\u6293\u5A03\u5BAB\u6BBF"
+      prefab: {fileID: 8757844228756128518, guid: d897d57b68c8dd74199c5fc17052a924, type: 3}
+    - variant: 3
+      variantDisplayName: "\u8702\u871C\u5609\u5E74\u534E\u5385"
+      prefab: {fileID: 7778265101382272862, guid: a6ffd10a829297245b31efc209e262a7, type: 3}
+  thumbnail: {fileID: 21300000, guid: 57c988e57271a0e4c8697a756b3295d7, type: 3}

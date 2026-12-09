@@ -67,6 +67,7 @@ namespace TuanTuanTown.Core
         public string gridStateJson;
         public string economyStateJson;
         public string worldLoopStateJson;
+        public string wonderStateJson;
         public List<TownTuanziSaveRecord> tuanzis = new List<TownTuanziSaveRecord>();
         public string payloadHash;
     }
@@ -112,11 +113,21 @@ namespace TuanTuanTown.Core
         float SimulationSpeedMultiplier { get; set; }
     }
 
+    /// <summary>
+    /// Optional pre-validation contract implemented by ISaveable services so SaveLoadManager
+    /// rejects malformed payloads BEFORE mutating any live scene state (preserving running cutscenes/animations).
+    /// </summary>
+    public interface ISaveableValidator
+    {
+        void ValidateStateJson(string json);
+    }
+
     public static class TownSaveServiceRegistry
     {
         public const string GridKey = "M4_GridBuilding";
         public const string EconomyKey = "M6_EconomyProd";
         public const string WorldLoopKey = "M7_WorldLoop";
+        public const string WonderKey = "M7_WonderFireworks";
 
         private static readonly Dictionary<string, ISaveable> Saveables = new Dictionary<string, ISaveable>(StringComparer.Ordinal);
         private static ITownPopulationSaveBridge _population;

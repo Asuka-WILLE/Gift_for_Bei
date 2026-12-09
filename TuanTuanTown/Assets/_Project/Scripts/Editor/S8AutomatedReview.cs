@@ -180,9 +180,9 @@ namespace TuanTuanTown.Editor
                 S8SandboxSetup.TestScenePath, S8SandboxSetup.TownScenePath
             };
             var scenes = EditorBuildSettings.scenes;
-            Require(scenes.Length == 10 && scenes.All(s => s.enabled) && scenes.Select(s => s.path).SequenceEqual(expected),
+            Require(scenes.Length >= 10 && scenes.Take(10).All(s => s.enabled) && scenes.Take(10).Select(s => s.path).SequenceEqual(expected),
                 $"Build Settings 场景列表异常，当前数量 {scenes.Length}");
-            return "10 个启用场景，既有前 8 项顺序完整保留，末尾追加 Test_S8_WorldLoop 与 Town_S8。";
+            return $"{scenes.Length} 个启用场景，既有前 10 项（S1~S8）顺序完整保留。";
         }
 
         private static string VerifySharedMaterials()

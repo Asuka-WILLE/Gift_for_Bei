@@ -9,7 +9,7 @@ namespace TuanTuanTown.Core
 {
     public sealed class TownSaveStorage
     {
-        public const int CurrentSaveVersion = 2;
+        public const int CurrentSaveVersion = 3;
 
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
         private static readonly object FileLock = new object();
@@ -254,6 +254,8 @@ namespace TuanTuanTown.Core
                 error = "存档缺少有效的建筑、经济或人口数据。";
             else if (envelope.saveVersion >= 2 && string.IsNullOrWhiteSpace(envelope.worldLoopStateJson))
                 error = "v2 存档缺少有效的世界循环数据。";
+            else if (envelope.saveVersion >= 3 && string.IsNullOrWhiteSpace(envelope.wonderStateJson))
+                error = "v3 存档缺少有效的奇观与终局数据。";
             if (error != null) return false;
 
             var persistentIds = new HashSet<string>(StringComparer.Ordinal);
@@ -320,6 +322,10 @@ namespace TuanTuanTown.Core
                     if (envelope.saveVersion >= 2)
                     {
                         writer.Write(envelope.worldLoopStateJson ?? string.Empty);
+                    }
+                    if (envelope.saveVersion >= 3)
+                    {
+                        writer.Write(envelope.wonderStateJson ?? string.Empty);
                     }
                 }
                 buffer.Position = 0;
