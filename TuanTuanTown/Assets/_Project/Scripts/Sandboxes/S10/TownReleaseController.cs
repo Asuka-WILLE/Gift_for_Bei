@@ -525,6 +525,11 @@ namespace TuanTuanTown.Sandbox.S10
                 return;
             }
 
+            if (Hud != null && Hud.CloseAllLeftDrawers())
+            {
+                return;
+            }
+
             if (GridBuilding != null && GridBuilding.CurrentMode != BuildToolMode.None)
             {
                 EnterGrabMode();

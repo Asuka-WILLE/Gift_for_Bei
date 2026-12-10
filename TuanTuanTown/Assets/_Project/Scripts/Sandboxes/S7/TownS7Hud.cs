@@ -24,7 +24,7 @@ namespace TuanTuanTown.Sandbox.S7
     /// </summary>
     public sealed partial class TownS7Hud : MonoBehaviour
     {
-        public enum Panel { Warehouse, Milestones, Orders, Overview, Saves, Inspector, Sandbox }
+        public enum Panel { Warehouse, Milestones, Orders, Overview, Saves, Load, Inspector, Sandbox }
 
         private static readonly Vector2 TopLeft = new Vector2(0f, 1f);
         private static readonly Vector2 TopRight = new Vector2(1f, 1f);
@@ -95,7 +95,10 @@ namespace TuanTuanTown.Sandbox.S7
         private static readonly string[] DecorChipLabels = { "全部", "街景小品" };
         private static readonly string[] BrushChipLabels = { "1 格", "2 格", "3 格" };
         private static readonly string[] NoChipLabels = Array.Empty<string>();
-        private static readonly Panel[] LeftPanels = { Panel.Warehouse, Panel.Orders, Panel.Overview, Panel.Sandbox };
+        private static readonly Panel[] LeftPanels =
+        {
+            Panel.Warehouse, Panel.Milestones, Panel.Orders, Panel.Overview, Panel.Saves, Panel.Load, Panel.Sandbox
+        };
 
         private static readonly TownResourceType[][] ResourceTypes =
         {
@@ -242,10 +245,10 @@ namespace TuanTuanTown.Sandbox.S7
             BuildTopBar();
             BuildChoices();
             BuildBottomBar();
-            // Keep feedback below the drawer and modal siblings built after this layer.
+            // Keep world floating income pills below open drawers & modals, and screen toasts below modals.
+            _feedbackLayer = CozyHudWidgets.CreateRect(_root, "Feedback", TopLeft, TopLeft, Vector2.zero, Vector2.zero);
             _toastLayer = CozyHudWidgets.CreateStretched(_root, "ScreenToasts");
             BuildPanels();
-            _feedbackLayer = CozyHudWidgets.CreateRect(_root, "Feedback", TopLeft, TopLeft, Vector2.zero, Vector2.zero);
             BuildTooltip();
             BuildSystemMenu();
             BuildDebugOverlay();
@@ -890,6 +893,7 @@ namespace TuanTuanTown.Sandbox.S7
             if (_canvas == null) return;
             if (Screen.width != _screenWidth || Screen.height != _screenHeight) UpdateCanvasMatch();
             AnimateBuildBar(delta);
+            AnimateLeftDrawers(delta);
 
             _statsSeconds += delta;
             _hudClock += delta;

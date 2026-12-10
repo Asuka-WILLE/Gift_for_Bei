@@ -723,7 +723,21 @@ namespace TuanTuanTown.Editor
             modal.SetOpen(false);
             Require(!modal.IsOpen && Mathf.Approximately(Time.timeScale, 1f), "关闭暂停面板后未恢复 Time.timeScale = 1");
 
-            return "暂停与设置面板（5 通道 AudioMixer 滑块、PlayerPrefs 持久化、分辨率/全屏/最高帧率切换、自动存档开关与定时落盘、Time.timeScale 暂停与恢复）全部通过。";
+            // Verify separated Save & Load panels on left edge both contain Delete buttons and switch cleanly
+            town.Hud.SetPanelOpen(TownS7Hud.Panel.Saves, true);
+            var savePanel = town.Hud.GetPanel(TownS7Hud.Panel.Saves);
+            Require(savePanel != null && savePanel.gameObject.activeInHierarchy &&
+                    savePanel.GetComponentsInChildren<Button>(true).Any(b => b.name == "删除"),
+                "独立的保存游戏面板未正常显示或缺少删除按键");
+
+            town.Hud.SetPanelOpen(TownS7Hud.Panel.Load, true);
+            var loadPanel = town.Hud.GetPanel(TownS7Hud.Panel.Load);
+            Require(loadPanel != null && loadPanel.gameObject.activeInHierarchy && !savePanel.gameObject.activeInHierarchy &&
+                    loadPanel.GetComponentsInChildren<Button>(true).Any(b => b.name == "删除"),
+                "独立的读取存档面板未正常显示、未互斥关闭保存面板或缺少删除按键");
+            town.Hud.CloseAllLeftDrawers();
+
+            return "暂停与设置面板（竖排操作菜单、独立保存/读取存档面板含删除按键、5 通道 AudioMixer 滑块、分辨率/全屏/最高帧率、自动存档、Time.timeScale 暂停与恢复）全部通过。";
         }
 
         // -------------------------------------------------------------------

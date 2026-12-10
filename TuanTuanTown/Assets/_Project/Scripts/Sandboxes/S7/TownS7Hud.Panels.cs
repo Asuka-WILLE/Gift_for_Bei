@@ -34,6 +34,8 @@ namespace TuanTuanTown.Sandbox.S7
         private readonly OrderCard[] _orderCards = new OrderCard[CaravanOrderManager.MaxActiveOrders];
         private readonly RosterRow[] _rosterRows = new RosterRow[OverviewPageSize];
         private readonly SaveCard[] _saveCards = new SaveCard[4];
+        private readonly SaveCard[] _loadCards = new SaveCard[4];
+        private readonly Dictionary<Panel, LeftDrawerSlide> _leftDrawerSlides = new Dictionary<Panel, LeftDrawerSlide>();
         private readonly Button[] _variants = new Button[4];
         private Text _ordersSummary, _overviewSummary, _overviewPager, _inspectTitle, _inspectStatus, _inspectJobs, _inspectCosts;
         private Text _milestoneStar, _milestoneProgress, _promoteHint, _zoneTitle, _zoneStatus, _zoneRequirements, _zoneHint, _zonesComplete;
@@ -82,11 +84,23 @@ namespace TuanTuanTown.Sandbox.S7
         {
             public Image Background;
             public Text Details;
-            public Button Load, Delete, Recover;
+            public Button Primary, Delete, Recover;
+        }
+
+        private sealed class LeftDrawerSlide
+        {
+            public RectTransform Rect;
+            public float TargetX;
+            public float TargetY;
+            public float HiddenX;
+            public float CurrentX;
+            public float Velocity;
+            public bool TargetOpen;
+            public bool Animating;
         }
 
         // ---------------------------------------------------------------------------------------
-        // Drawer shell
+        // Drawer shell & left-edge jelly spring animation
         // ---------------------------------------------------------------------------------------
 
         private RectTransform Drawer(Panel panel, string title, Vector2 anchor, float x, int width, int height)
@@ -96,36 +110,89 @@ namespace TuanTuanTown.Sandbox.S7
             CozyHudWidgets.RibbonHeader(root, title, width - 20f, 32f,
                 () => SetPanelOpen(panel, false), _iconSet);
             root.gameObject.SetActive(false);
+            if (anchor == TopLeft) RegisterLeftDrawerSlide(panel, root, x, -PanelTop, width);
             return root;
         }
 
-        private bool IsOpen(Panel panel) => _panels.TryGetValue(panel, out var rect) && rect.gameObject.activeSelf;
+        private void RegisterLeftDrawerSlide(Panel panel, RectTransform root, float targetX, float targetY, float width)
+        {
+            _leftDrawerSlides[panel] = new LeftDrawerSlide
+            {
+                Rect = root,
+                TargetX = targetX,
+                TargetY = targetY,
+                HiddenX = -(width + 36f),
+                CurrentX = -(width + 36f),
+                Velocity = 0f,
+                TargetOpen = false,
+                Animating = false
+            };
+        }
+
+        private bool IsOpen(Panel panel)
+        {
+            if (_leftDrawerSlides.TryGetValue(panel, out var slide))
+                return slide.TargetOpen && slide.Rect != null && slide.Rect.gameObject.activeSelf;
+            return _panels.TryGetValue(panel, out var rect) && rect.gameObject.activeSelf;
+        }
 
         public void SetPanelOpen(Panel panel, bool open)
         {
             if (!_panels.TryGetValue(panel, out var root)) return;
             if (open)
             {
-                if (panel == Panel.Warehouse || panel == Panel.Orders || panel == Panel.Overview || panel == Panel.Sandbox)
+                bool isLeftPanel = Array.IndexOf(LeftPanels, panel) >= 0;
+                if (isLeftPanel)
                 {
                     foreach (Panel other in LeftPanels)
                     {
-                        if (other != panel && _panels.TryGetValue(other, out var rect)) rect.gameObject.SetActive(false);
+                        if (other != panel && IsOpen(other)) CloseDrawerInternal(other);
                     }
-                }
-
-                if (panel == Panel.Saves || panel == Panel.Milestones)
-                {
-                    var other = panel == Panel.Saves ? Panel.Milestones : Panel.Saves;
-                    if (_panels.TryGetValue(other, out var rect)) rect.gameObject.SetActive(false);
                 }
 
                 CloseSystemMenu();
             }
 
             if (panel == Panel.Inspector) _inspectorDismissed = !open;
-            root.gameObject.SetActive(open);
-            if (panel == Panel.Saves)
+
+            if (_leftDrawerSlides.TryGetValue(panel, out var slide))
+            {
+                slide.TargetOpen = open;
+                if (open)
+                {
+                    root.gameObject.SetActive(true);
+                    root.SetAsLastSibling();
+                    if (Application.isPlaying)
+                    {
+                        if (!slide.Animating || slide.CurrentX < slide.HiddenX + 20f)
+                        {
+                            slide.CurrentX = slide.HiddenX;
+                            slide.Velocity = 0f;
+                        }
+                        slide.Animating = true;
+                        root.anchoredPosition = new Vector2(slide.CurrentX, slide.TargetY);
+                        root.localScale = new Vector3(1.06f, 0.94f, 1f);
+                    }
+                    else
+                    {
+                        slide.CurrentX = slide.TargetX;
+                        slide.Velocity = 0f;
+                        slide.Animating = false;
+                        root.anchoredPosition = new Vector2(slide.TargetX, slide.TargetY);
+                        root.localScale = Vector3.one;
+                    }
+                }
+                else
+                {
+                    CloseDrawerInternal(panel);
+                }
+            }
+            else
+            {
+                root.gameObject.SetActive(open);
+            }
+
+            if (panel == Panel.Saves || panel == Panel.Load)
             {
                 _deletePending = null;
                 if (open) RefreshSlots();
@@ -135,6 +202,105 @@ namespace TuanTuanTown.Sandbox.S7
             Refresh();
         }
 
+        public bool CloseAllLeftDrawers()
+        {
+            bool any = false;
+            foreach (Panel p in LeftPanels)
+            {
+                if (IsOpen(p))
+                {
+                    CloseDrawerInternal(p);
+                    any = true;
+                }
+            }
+            if (any) Refresh();
+            return any;
+        }
+
+        private void CloseDrawerInternal(Panel panel)
+        {
+            if (!_panels.TryGetValue(panel, out var root)) return;
+            if (_leftDrawerSlides.TryGetValue(panel, out var slide))
+            {
+                slide.TargetOpen = false;
+                if (Application.isPlaying && root.gameObject.activeSelf)
+                {
+                    slide.Animating = true;
+                }
+                else
+                {
+                    slide.Animating = false;
+                    slide.CurrentX = slide.HiddenX;
+                    slide.Velocity = 0f;
+                    root.anchoredPosition = new Vector2(slide.HiddenX, slide.TargetY);
+                    root.localScale = Vector3.one;
+                    root.gameObject.SetActive(false);
+                }
+            }
+            else
+            {
+                root.gameObject.SetActive(false);
+            }
+        }
+
+        private void AnimateLeftDrawers(float delta)
+        {
+            if (_leftDrawerSlides.Count == 0) return;
+            float dt = Mathf.Clamp(delta, 0f, 0.05f);
+            if (dt <= 0f) return;
+
+            // Under-damped horizontal jelly spring: brisk pop out from left edge with playful overshoot & squash-stretch!
+            const float openStiffness = 285f;
+            const float openDamping = 19.5f;
+            const float closeSpeed = 1850f;
+
+            foreach (var kv in _leftDrawerSlides)
+            {
+                var s = kv.Value;
+                if (!s.Animating || s.Rect == null) continue;
+
+                if (s.TargetOpen)
+                {
+                    float displacement = s.TargetX - s.CurrentX;
+                    float accel = displacement * openStiffness - s.Velocity * openDamping;
+                    s.Velocity += accel * dt;
+                    s.CurrentX += s.Velocity * dt;
+
+                    // Subtle jelly horizontal stretch while flying in, gentle squash during overshoot rebound
+                    float velNorm = Mathf.Clamp(s.Velocity / 2600f, -0.14f, 0.14f);
+                    float overshoot = Mathf.Clamp((s.CurrentX - s.TargetX) / 260f, -0.05f, 0.05f);
+                    float stretchX = Mathf.Clamp(velNorm - overshoot * 0.4f, -0.06f, 0.07f);
+                    s.Rect.anchoredPosition = new Vector2(s.CurrentX, s.TargetY);
+                    s.Rect.localScale = new Vector3(1f + stretchX, 1f - stretchX * 0.65f, 1f);
+
+                    if (Mathf.Abs(s.TargetX - s.CurrentX) < 0.35f && Mathf.Abs(s.Velocity) < 8f)
+                    {
+                        s.CurrentX = s.TargetX;
+                        s.Velocity = 0f;
+                        s.Animating = false;
+                        s.Rect.anchoredPosition = new Vector2(s.TargetX, s.TargetY);
+                        s.Rect.localScale = Vector3.one;
+                    }
+                }
+                else
+                {
+                    s.CurrentX = Mathf.MoveTowards(s.CurrentX, s.HiddenX, closeSpeed * dt);
+                    float ratio = Mathf.InverseLerp(s.TargetX, s.HiddenX, s.CurrentX);
+                    s.Rect.anchoredPosition = new Vector2(s.CurrentX, s.TargetY);
+                    s.Rect.localScale = new Vector3(1f + ratio * 0.05f, 1f - ratio * 0.04f, 1f);
+
+                    if (s.CurrentX <= s.HiddenX + 0.5f)
+                    {
+                        s.CurrentX = s.HiddenX;
+                        s.Velocity = 0f;
+                        s.Animating = false;
+                        s.Rect.localScale = Vector3.one;
+                        s.Rect.gameObject.SetActive(false);
+                    }
+                }
+            }
+        }
+
         private void BuildPanels()
         {
             BuildWarehouse();
@@ -142,6 +308,7 @@ namespace TuanTuanTown.Sandbox.S7
             BuildOrders();
             BuildOverview();
             BuildSaves();
+            BuildLoad();
             BuildInspector();
             if (_town is S7IsolatedSandboxController sandbox)
             {
@@ -172,8 +339,9 @@ namespace TuanTuanTown.Sandbox.S7
 
         private void BuildMilestones()
         {
-            RectTransform root = Block(_root, "星级与片区条件", TopRight, TopRight, new Vector2(-92f, -68f), new Vector2(432f, 482f));
+            RectTransform root = Block(_root, "星级与片区条件", TopLeft, TopLeft, new Vector2(14f, -68f), new Vector2(432f, 482f));
             _panels[Panel.Milestones] = root;
+            RegisterLeftDrawerSlide(Panel.Milestones, root, 14f, -68f, 432f);
 
             RectTransform summary = CardBox(root, "星级概览", 14f, 14f, MilestoneCardWidth, 44f, MilestoneCream).rectTransform;
             Image starBadge = Pill(summary, "当前星级", 10f, 9f, 74f, 26f, Honey, false);
@@ -305,20 +473,38 @@ namespace TuanTuanTown.Sandbox.S7
 
         private void BuildSaves()
         {
-            RectTransform root = Drawer(Panel.Saves, "存档管理", TopRight, -349f, 333, 446);
+            RectTransform root = Drawer(Panel.Saves, "保存游戏", TopLeft, 16f, 348, 452);
             for (int i = 0; i < _saveCards.Length; i++)
             {
                 string slot = TownS7Controller.SlotKeys[i];
                 var card = new SaveCard();
-                card.Background = CardBox(root, slot, 11f, 48f + 99f * i, 311f, 92f, i % 2 == 0 ? Card : Cream);
+                card.Background = CardBox(root, "Save_" + slot, 12f, 48f + 99f * i, 324f, 92f, i % 2 == 0 ? Card : Cream);
                 RectTransform cardRect = (RectTransform)card.Background.transform;
-                Label(cardRect, "槽位名", TownS7Controller.SlotLabel(slot), 9f, 2f, 123f, 25f, 15, Ink, TextAnchor.MiddleLeft, true);
-                card.Details = Label(cardRect, "详情", string.Empty, 9f, 25f, 293f, 30f, 12, Subtle, wrap: true);
-                PillButton(cardRect, "保存", "保存", 9f, 55f, 61f, 29f, () => _town.Save(slot), 12);
-                card.Load = PillButton(cardRect, "读取", "读取", 74f, 55f, 61f, 29f, () => _town.Load(slot), 12);
-                card.Delete = PillButton(cardRect, "删除", "删除", 139f, 55f, 71f, 29f, () => ConfirmDelete(slot), 12);
-                card.Recover = PillButton(cardRect, "恢复备份", "恢复备份", 214f, 55f, 88f, 29f, () => _town.RecoverBackup(slot), 12);
+                Label(cardRect, "槽位名", TownS7Controller.SlotLabel(slot), 10f, 3f, 160f, 24f, 15, Ink, TextAnchor.MiddleLeft, true);
+                card.Details = Label(cardRect, "详情", string.Empty, 10f, 26f, 304f, 26f, 12, Subtle, wrap: true);
+                card.Primary = PillButton(cardRect, "保存到此槽", "保存到此槽", 10f, 55f, 206f, 29f, () => _town.Save(slot), 13, CozyUiTheme.PositiveGreen);
+                var saveLbl = card.Primary.GetComponentInChildren<Text>();
+                if (saveLbl != null) saveLbl.color = Color.white;
+                card.Delete = PillButton(cardRect, "删除", "删除", 224f, 55f, 90f, 29f, () => ConfirmDelete(slot), 12);
                 _saveCards[i] = card;
+            }
+        }
+
+        private void BuildLoad()
+        {
+            RectTransform root = Drawer(Panel.Load, "读取存档", TopLeft, 16f, 348, 452);
+            for (int i = 0; i < _loadCards.Length; i++)
+            {
+                string slot = TownS7Controller.SlotKeys[i];
+                var card = new SaveCard();
+                card.Background = CardBox(root, "Load_" + slot, 12f, 48f + 99f * i, 324f, 92f, i % 2 == 0 ? Card : Cream);
+                RectTransform cardRect = (RectTransform)card.Background.transform;
+                Label(cardRect, "槽位名", TownS7Controller.SlotLabel(slot), 10f, 3f, 160f, 24f, 15, Ink, TextAnchor.MiddleLeft, true);
+                card.Details = Label(cardRect, "详情", string.Empty, 10f, 26f, 304f, 26f, 12, Subtle, wrap: true);
+                card.Primary = PillButton(cardRect, "读取存档", "读取存档", 10f, 55f, 126f, 29f, () => _town.Load(slot), 13, CozyUiTheme.AccentSky);
+                card.Delete = PillButton(cardRect, "删除", "删除", 144f, 55f, 76f, 29f, () => ConfirmDelete(slot), 12);
+                card.Recover = PillButton(cardRect, "恢复备份", "恢复备份", 226f, 55f, 88f, 29f, () => _town.RecoverBackup(slot), 12);
+                _loadCards[i] = card;
             }
         }
 
@@ -461,12 +647,19 @@ namespace TuanTuanTown.Sandbox.S7
             CozyHudWidgets.CircleIconButton(headerRect, "关闭", CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.Close),
                 TopLeft, TopLeft, new Vector2(240f, -3f), 28f, ToggleSystemMenu, _iconSet, Cream);
 
-            CozyHudWidgets.IconPillButton(_systemMenu, "存档管理", "进入存档管理", CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.SaveDisk),
-                TopLeft, TopLeft, new Vector2(12f, -48f), new Vector2(256f, 32f),
+            CozyHudWidgets.IconPillButton(_systemMenu, "保存游戏", "保存游戏", CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.SaveDisk),
+                TopLeft, TopLeft, new Vector2(12f, -48f), new Vector2(124f, 32f),
                 Act(() =>
                 {
                     CloseSystemMenu();
                     SetPanelOpen(Panel.Saves, true);
+                }), _iconSet, 13);
+            CozyHudWidgets.IconPillButton(_systemMenu, "读取存档", "读取存档", CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.SaveDisk),
+                TopLeft, TopLeft, new Vector2(144f, -48f), new Vector2(124f, 32f),
+                Act(() =>
+                {
+                    CloseSystemMenu();
+                    SetPanelOpen(Panel.Load, true);
                 }), _iconSet, 13);
 
             Label(_systemMenu, "音量标签", "音量", 14f, 90f, 40f, 24f, 13, Ink);
@@ -502,8 +695,9 @@ namespace TuanTuanTown.Sandbox.S7
             bool open = !_systemMenu.gameObject.activeSelf;
             if (open)
             {
-                if (_panels.TryGetValue(Panel.Saves, out var saves)) saves.gameObject.SetActive(false);
-                if (_panels.TryGetValue(Panel.Milestones, out var goals)) goals.gameObject.SetActive(false);
+                CloseDrawerInternal(Panel.Saves);
+                CloseDrawerInternal(Panel.Load);
+                CloseDrawerInternal(Panel.Milestones);
             }
 
             _systemMenu.gameObject.SetActive(open);
@@ -565,6 +759,7 @@ namespace TuanTuanTown.Sandbox.S7
             if (IsOpen(Panel.Milestones)) RefreshMilestones();
             if (IsOpen(Panel.Orders)) RefreshOrders();
             if (IsOpen(Panel.Overview)) RefreshOverview();
+            if (IsOpen(Panel.Saves) || IsOpen(Panel.Load)) RefreshSlots();
             RefreshInspector();
         }
 
@@ -750,22 +945,52 @@ namespace TuanTuanTown.Sandbox.S7
 
         private void RefreshSlots()
         {
-            if (!IsOpen(Panel.Saves)) return;
-            for (int i = 0; i < _saveCards.Length; i++)
+            bool saveOpen = IsOpen(Panel.Saves);
+            bool loadOpen = IsOpen(Panel.Load);
+            if (!saveOpen && !loadOpen) return;
+
+            for (int i = 0; i < TownS7Controller.SlotKeys.Count; i++)
             {
                 string key = TownS7Controller.SlotKeys[i];
                 var info = _town.Storage.InspectSlot(key);
-                var card = _saveCards[i];
+                bool hasBak = _town.Storage.HasBackup(key);
                 string time = DateTimeOffset.TryParse(info.savedAtUtc, out var savedAt) ? savedAt.ToLocalTime().ToString("MM-dd HH:mm") : "时间未知";
-                card.Details.text = !info.exists ? "空槽" : info.isCorrupted ? "存档损坏 · 可尝试恢复备份" :
+                string detailText = !info.exists ? "空槽" : info.isCorrupted ? "存档损坏 · 可尝试恢复备份" :
                     $"{time}  ·  {info.starLevel}★ / 片区 {info.unlockedZoneTier}  ·  {info.buildingCount} 栋 / {info.populationCount} 人";
-                card.Details.color = info.isCorrupted ? SoftRed : Subtle;
-                card.Background.color = info.exists ? (i % 2 == 0 ? Card : Cream) : EmptySlot;
-                card.Load.interactable = info.exists && !info.isCorrupted;
-                card.Recover.interactable = _town.Storage.HasBackup(key);
-                card.Delete.interactable = info.exists || card.Recover.interactable;
-                card.Delete.GetComponentInChildren<Text>().text = _deletePending == key ? "确认删除" : "删除";
-                CozyHudWidgets.SetButtonTint(card.Delete, _deletePending == key ? Honey : Card);
+                Color detailColor = info.isCorrupted ? SoftRed : Subtle;
+                Color bgColor = info.exists ? (i % 2 == 0 ? Card : Cream) : EmptySlot;
+                bool pendingDel = _deletePending == key;
+
+                if (saveOpen && i < _saveCards.Length && _saveCards[i] != null)
+                {
+                    var card = _saveCards[i];
+                    card.Details.text = detailText;
+                    card.Details.color = detailColor;
+                    card.Background.color = bgColor;
+                    card.Primary.GetComponentInChildren<Text>().text = info.exists ? "覆盖保存" : "保存到此槽";
+                    card.Delete.interactable = info.exists || hasBak;
+                    card.Delete.GetComponentInChildren<Text>().text = pendingDel ? "确认删除" : "删除";
+                    CozyHudWidgets.SetButtonTint(card.Delete, pendingDel ? SoftRed : Card);
+                }
+
+                if (loadOpen && i < _loadCards.Length && _loadCards[i] != null)
+                {
+                    var card = _loadCards[i];
+                    card.Details.text = detailText;
+                    card.Details.color = detailColor;
+                    card.Background.color = bgColor;
+                    bool canLoad = info.exists && !info.isCorrupted;
+                    card.Primary.interactable = canLoad;
+                    CozyHudWidgets.SetButtonTint(card.Primary, canLoad ? CozyUiTheme.AccentSky : Card);
+                    card.Delete.interactable = info.exists || hasBak;
+                    card.Delete.GetComponentInChildren<Text>().text = pendingDel ? "确认删除" : "删除";
+                    CozyHudWidgets.SetButtonTint(card.Delete, pendingDel ? SoftRed : Card);
+                    if (card.Recover != null)
+                    {
+                        card.Recover.gameObject.SetActive(hasBak);
+                        card.Recover.interactable = hasBak;
+                    }
+                }
             }
         }
 
@@ -774,7 +999,7 @@ namespace TuanTuanTown.Sandbox.S7
             var building = _town.GridBuilding.SelectedBuilding;
             if (_inspected != building) _inspectorDismissed = false;
             _inspected = building;
-            bool visible = building != null && !_inspectorDismissed && !IsOpen(Panel.Saves) && !IsOpen(Panel.Milestones) && !IsSystemMenuOpen;
+            bool visible = building != null && !_inspectorDismissed && !IsOpen(Panel.Saves) && !IsOpen(Panel.Load) && !IsOpen(Panel.Milestones) && !IsSystemMenuOpen;
             _panels[Panel.Inspector].gameObject.SetActive(visible);
             if (!visible) return;
             var economy = _town.Economy;

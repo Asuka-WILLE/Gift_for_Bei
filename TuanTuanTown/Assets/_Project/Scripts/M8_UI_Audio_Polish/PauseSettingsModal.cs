@@ -19,6 +19,7 @@ namespace TuanTuanTown.UIAudioPolish
         private CozyUiIconSetSO _iconSet;
         private bool _isInGame;
         private Action _onOpenSaves;
+        private Action _onOpenLoadSaves;
         private Action _onReturnMainMenu;
         private Action _onQuitGame;
         private Action _onRestartTutorial;
@@ -52,7 +53,8 @@ namespace TuanTuanTown.UIAudioPolish
             Action onReturnMainMenu = null,
             Action onQuitGame = null,
             Action onRestartTutorial = null,
-            Func<string> getAutoSaveStatus = null)
+            Func<string> getAutoSaveStatus = null,
+            Action onOpenLoadSaves = null)
         {
             if (_built || canvasRoot == null) return;
             _built = true;
@@ -60,6 +62,7 @@ namespace TuanTuanTown.UIAudioPolish
             _iconSet = iconSet;
             _isInGame = isInGame;
             _onOpenSaves = onOpenSaves;
+            _onOpenLoadSaves = onOpenLoadSaves ?? onOpenSaves;
             _onReturnMainMenu = onReturnMainMenu;
             _onQuitGame = onQuitGame;
             _onRestartTutorial = onRestartTutorial;
@@ -72,9 +75,9 @@ namespace TuanTuanTown.UIAudioPolish
             _scrimRoot = CozyHudWidgets.ModalScrim(canvasRoot, "S10_PauseSettingsScrim");
             registerBlocker?.Invoke(_scrimRoot);
 
-            const float width = 516f;
-            const float sectionWidth = width - 28f;
-            float height = isInGame ? 612f : 516f;
+            float width = isInGame ? 706f : 516f;
+            const float sectionWidth = 488f;
+            float height = isInGame ? 480f : 516f;
             Image dialog = CozyHudWidgets.Panel(_scrimRoot, "S10_PauseSettingsDialog", Center, Center,
                 Vector2.zero, new Vector2(width, height));
             _dialogRoot = dialog.rectTransform;
@@ -138,18 +141,38 @@ namespace TuanTuanTown.UIAudioPolish
 
             if (isInGame)
             {
-                MakeBtn(_dialogRoot, "ResumeBtn", "继续游玩", 14f, 474f, 238f, 50f, () => SetOpen(false), CozyUiTheme.PositiveGreen, 16);
-                MakeBtn(_dialogRoot, "SavesBtn", "4 槽存档 / 读档", 264f, 474f, 238f, 50f, () =>
+                // Right column: clean vertical stack of game actions with Save & Load cleanly separated!
+                const float colX = 514f;
+                const float colW = 178f;
+                var menuCard = CozyHudWidgets.Card(_dialogRoot, "PauseActionColumn", TopLeft, TopLeft,
+                    new Vector2(colX, -62f), new Vector2(colW, 400f), CozyUiTheme.CardCream).rectTransform;
+                CozyHudWidgets.Label(menuCard, "ActionSec", "菜单操作", TopLeft, TopLeft, new Vector2(12f, -7f),
+                    new Vector2(colW - 24f, 24f), 15, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleCenter, true, _iconSet);
+
+                const float btnX = 12f;
+                const float btnW = colW - 24f;
+                const float btnH = 54f;
+                MakeBtn(menuCard, "ResumeBtn", "继续游玩", btnX, 38f, btnW, btnH, () => SetOpen(false), CozyUiTheme.PositiveGreen, 16, Color.white);
+                MakeBtn(menuCard, "SaveGameBtn", "保存游戏", btnX, 104f, btnW, btnH, () =>
                 {
                     SetOpen(false);
                     _onOpenSaves?.Invoke();
-                }, CozyUiTheme.HighlightHoney, 16);
-                MakeBtn(_dialogRoot, "MainMenuBtn", "返回主菜单", 14f, 536f, 238f, 50f, () =>
+                }, CozyUiTheme.HighlightHoney, 15);
+                MakeBtn(menuCard, "LoadGameBtn", "读取存档", btnX, 170f, btnW, btnH, () =>
+                {
+                    SetOpen(false);
+                    _onOpenLoadSaves?.Invoke();
+                }, CozyUiTheme.AccentSky, 15);
+
+                CozyHudWidgets.Card(menuCard, "ActionDivider", TopLeft, TopLeft,
+                    new Vector2(18f, -242f), new Vector2(colW - 36f, 2f), CozyUiTheme.PillDivider, false, false);
+
+                MakeBtn(menuCard, "MainMenuBtn", "返回主菜单", btnX, 260f, btnW, btnH, () =>
                 {
                     SetOpen(false);
                     _onReturnMainMenu?.Invoke();
                 }, CozyUiTheme.HeaderText, 15);
-                MakeBtn(_dialogRoot, "QuitBtn", "退出游戏", 264f, 536f, 238f, 50f, () =>
+                MakeBtn(menuCard, "QuitBtn", "退出游戏", btnX, 326f, btnW, btnH, () =>
                 {
                     SetOpen(false);
                     _onQuitGame?.Invoke();
@@ -366,13 +389,13 @@ namespace TuanTuanTown.UIAudioPolish
             if (text != null) text.text = $"{Mathf.RoundToInt(value * 100f)}%";
         }
 
-        private Button MakeBtn(Transform parent, string name, string label, float x, float y, float w, float h, Action onClick, Color tint, int fontSize)
+        private Button MakeBtn(Transform parent, string name, string label, float x, float y, float w, float h, Action onClick, Color tint, int fontSize, Color? textColor = null)
         {
             Image surface = CozyHudWidgets.Sliced(parent, name, CozyUiTheme.GetJellyRoundedSprite(12), TopLeft, TopLeft,
                 new Vector2(x, -y), new Vector2(w, h), tint, false, true);
             Button btn = CozyHudWidgets.AttachButton(surface.rectTransform, onClick, tint);
             CozyHudWidgets.Label(surface.rectTransform, "Label", label, Center, Center, Vector2.up,
-                new Vector2(w - 8f, h), fontSize, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
+                new Vector2(w - 8f, h), fontSize, textColor ?? CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
             return btn;
         }
     }

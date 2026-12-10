@@ -85,7 +85,8 @@ namespace TuanTuanTown.Sandbox.S10
                 onReturnMainMenu: _town.ReturnToMainMenu,
                 onQuitGame: _town.QuitGame,
                 onRestartTutorial: () => _town.Progression?.RestartTutorial(),
-                getAutoSaveStatus: _town.GetAutoSaveStatusText);
+                getAutoSaveStatus: _town.GetAutoSaveStatusText,
+                onOpenLoadSaves: () => _baseHud.SetPanelOpen(TownS7Hud.Panel.Load, true));
 
             // Wire top-right Gear icon in TownS7Hud to open our full S10 Pause & Settings modal!
             _baseHud.OnGearClickedOverride = () =>
@@ -181,7 +182,7 @@ namespace TuanTuanTown.Sandbox.S10
         private void BuildPolishActionPill()
         {
             Image panel = CozyHudWidgets.Panel(_root, "S10_PolishActionPill", TopRight, TopRight,
-                new Vector2(-14f, -72f), new Vector2(76f, 168f), CozyUiTheme.PanelCream, true, true);
+                new Vector2(-14f, -72f), new Vector2(76f, 208f), CozyUiTheme.PanelCream, true, true);
             _actionPill = panel.rectTransform;
             _baseHud.RegisterExternalBlocker(_actionPill);
 
@@ -217,6 +218,12 @@ namespace TuanTuanTown.Sandbox.S10
                 CloseNonModalS10Panels();
                 _baseHud.SetPanelOpen(TownS7Hud.Panel.Saves, true);
             }, CozyUiTheme.FromHex("#DCF3E4"));
+
+            MakeActionBtn("LoadBtn", "读档", 167f, () =>
+            {
+                CloseNonModalS10Panels();
+                _baseHud.SetPanelOpen(TownS7Hud.Panel.Load, true);
+            }, CozyUiTheme.FromHex("#E6F1FD"));
         }
 
         private void OnCameraFollowStarted(CameraFollowStartedEvent evt)
