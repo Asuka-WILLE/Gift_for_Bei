@@ -1,5 +1,5 @@
 ﻿# S4 Automated Verification Report (M4_GridBuilding)
-- Timestamp: 2026-12-10 10:14:47
+- Timestamp: 2026-12-10 11:57:16
 - Engine: 2022.3.61t15 | Graphics: NVIDIA GeForce RTX 5070 Ti Laptop GPU (Direct3D11)
 
 - [PASS] **M4_GridBuilding Strict Decoupling**: References ONLY Core + Unity.AI.Navigation (0 forbidden cross-module refs)
@@ -13,6 +13,6 @@
 - [PASS] **10-Style Road 4-Neighbor Bitmask Auto-Tiling (16/16 Masks)**: Masks=16/16, Styles=10/10, MultiJunctions=True, T&Straight=True, EraseRefresh=True
 - [PASS] **12 Non-Road Ground Materials, Multi-Brush Painting & Save/Load**: GroundStyles=12/12, Brush1x1=True, Brush3x3=True, FillAll=True, SaveRestore=True
 - [PASS] **20 Town Animals (6 Birds + 6 Pets + 8 Farm/Wild) & 4 Habitat Props**: Birds=6/6, Pets=6/6, FarmWild=8/8, Habitats=4/4
-- [PASS] **Incremental NavMesh Update & 1.0m Tuanzi Road Detour (Zero Wall Clip)**: Carved=True, PathComplete=True, ZeroWallClip=True, RoadDetourMaxZ=6.7m, RelocateReopen=True, DemolishReopen=True, LastBake=4.4ms
+- [PASS] **Incremental NavMesh Update & 1.0m Tuanzi Road Detour (Zero Wall Clip)**: Carved=True, PathComplete=True, ZeroWallClip=True, RoadDetourMaxZ=6.7m, RelocateReopen=True, DemolishReopen=True, LastBake=4.6ms
 
 ## Overall Result: ALL CHECKS PASSED

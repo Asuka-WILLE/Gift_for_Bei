@@ -487,7 +487,7 @@ namespace TuanTuanTown.GridBuilding
                 {
                     plan.PlaceAtCenter("E_Prop_RanchFence", westCorner, 1, nearbyRadius: 3f);
                     if (building.BuildingId != LumberCamp)
-                        plan.PlaceAtCenter("E_Prop_FarmWaterwheel", eastCorner, rotation, nearbyRadius: 3f);
+                        plan.PlaceAtCenter("E_Prop_FarmWaterwheel", eastCorner, rotation, nearbyRadius: 5f);
                 }
             }
         }
@@ -701,12 +701,18 @@ namespace TuanTuanTown.GridBuilding
         private static UrbanPlanAuditReport PopulateStarter(GridBuildingController grid, RectInt bounds, Vector2Int shift)
         {
             Vector2Int Cell(int x, int z) => new Vector2Int(x, z) + shift;
-            void Ground(string id, int x, int z, int width, int height) =>
-                grid.TryFillGroundRect(Cell(x, z), new Vector2Int(width, height), id);
+            bool allPlaced = true;
+            void Ground(string id, int x, int z, int width, int height)
+            {
+                var origin = Cell(x, z);
+                var size = new Vector2Int(width, height);
+                allPlaced &= TownGridData.ContainsRect(bounds, origin, size) && grid.TryFillGroundRect(origin, size, id);
+            }
             void Road(int x, int z, string style)
             {
+                var cell = Cell(x, z);
                 string available = FindRoadStyle(grid.Catalog, style, Cobble);
-                if (available != null) grid.TryPaintRoad(Cell(x, z), available, out _);
+                allPlaced &= bounds.Contains(cell) && available != null && grid.TryPaintRoad(cell, available, out _);
             }
             void Horizontal(int start, int end, int z, string style)
             {
@@ -719,21 +725,25 @@ namespace TuanTuanTown.GridBuilding
 
             var buildings = new (string id, int x, int z, int level, int variant, int rotation)[]
             {
-                (Plaza, 26, 29, 1, 0, 0),
-                ("B_MushroomCottage", 19, 26, 2, 0, 0),
-                ("B_ResearchInstitute", 19, 31, 2, 1, 0),
-                ("B_CozyBakery", 34, 25, 1, 0, 0),
+                (Plaza, 26, 26, 1, 0, 0),
+                ("B_MushroomCottage", 21, 23, 2, 0, 0),
+                ("B_MushroomCottage", 22, 27, 1, 1, 0),
+                ("B_MushroomCottage", 17, 19, 1, 2, 2),
+                ("B_ResearchInstitute", 17, 23, 2, 1, 3),
+                ("B_CozyBakery", 32, 24, 1, 0, 0),
+                ("B_CornerCafe", 35, 28, 1, 0, 0),
+                ("B_ConvenienceStore", 34, 19, 1, 0, 2),
                 ("B_WheatFarm", 19, 15, 1, 0, 2),
                 (LumberCamp, 25, 15, 1, 0, 2),
-                ("B_StoneQuarry", 34, 15, 1, 0, 2)
+                ("B_StoneQuarry", 32, 15, 1, 0, 2)
             };
             var existingBuildings = GetBuildings(grid);
-            bool allPlaced = true;
             foreach (var b in buildings)
             {
                 var origin = Cell(b.x, b.z);
                 var def = grid.Catalog.FindBuilding(b.id);
-                if (def == null || !TownGridData.ContainsRect(bounds, origin, GridMath.GetRotatedSize(def.primaryFootprint, b.rotation)))
+                if (def == null || def.GetPrefab(b.level, b.variant) == null ||
+                    !TownGridData.ContainsRect(bounds, origin, GridMath.GetRotatedSize(def.primaryFootprint, b.rotation)))
                 {
                     allPlaced = false;
                     continue;
@@ -743,47 +753,64 @@ namespace TuanTuanTown.GridBuilding
                 if (!grid.TryPlaceBuilding(b.id, b.level, b.variant, origin, b.rotation, false, out _, out _)) allPlaced = false;
             }
 
-            Ground("CreamCourtyard", 23, 27, 11, 7);
-            Ground("SakuraGrass", 18, 26, 2, 2);
-            Ground("SakuraGrass", 22, 32, 2, 2);
-            Ground("RichFarmSoil", 18, 14, 6, 6);
+            Ground("CreamCourtyard", 24, 25, 9, 6);
+            Ground("SakuraGrass", 17, 23, 8, 7);
+            Ground("MintCeramicTile", 30, 27, 3, 3);
+            Ground("RichFarmSoil", 17, 14, 7, 5);
             Ground("MossyForest", 24, 14, 5, 5);
-            Ground("SoftDirtPath", 33, 14, 5, 5);
+            Ground("SoftDirtPath", 31, 14, 6, 5);
 
+            // A cross-town avenue joins the civic court and the other three districts.
             Horizontal(17, 38, 22, Brick);
-            Vertical(28, 15, 21, Stepping);
-            Vertical(28, 23, 25, Brick);
-            Vertical(28, 26, 27, Cream);
-            Horizontal(22, 34, 28, Cream);
-            Vertical(17, 23, 29, Cobble);
-            Horizontal(17, 23, 24, Cobble);
-            Horizontal(17, 21, 29, Cobble);
-            Vertical(20, 25, 25, Cobble);
-            Vertical(21, 30, 30, Cobble);
-            Vertical(35, 23, 24, Brick);
-            Horizontal(20, 36, 19, Stepping);
+            Vertical(20, 23, 26, Cobble);
+            Horizontal(21, 24, 26, Cobble);
+            Vertical(28, 23, 24, Cream);
+            Horizontal(26, 31, 25, Cream);
+            Vertical(38, 23, 26, Brick);
+            Horizontal(32, 38, 27, Brick);
+            Road(33, 23, Brick);
+            Vertical(28, 20, 21, Stepping);
+            Horizontal(20, 33, 19, Stepping);
             Road(26, 18, Stepping);
-            Road(35, 18, Stepping);
-            ConnectRoads(grid, bounds, Cobble);
+            Road(33, 18, Stepping);
 
+            // Reserve park, market and farm lots before street furniture and greenery.
             var plan = new DecorationPlan(grid, bounds);
-            var archRoad = Cell(28, 24);
-            if (grid.GetRoadAt(archRoad) != null)
+            void Accent(string id, float x, float z, int rotation = 0, bool overRoad = false)
             {
-                Vector2 archCenter = archRoad * SubCells + Vector2Int.one;
-                plan.PlaceAtCenter("E_Lamp_FestivalArch", archCenter, 0, nearbyRadius: 2f, overRoad: true);
+                Vector2 center = (new Vector2(x, z) + (Vector2)shift) * SubCells + Vector2.one;
+                var def = grid.Catalog.FindDecoration(id);
+                if (def == null)
+                {
+                    allPlaced = false;
+                    return;
+                }
+                var sub = SnapSubOrigin(center, GridMath.GetRotatedSize(def.subFootprint, rotation));
+                allPlaced &= plan.Decors.Exists(d => d.Definition == def && d.SubOrigin == sub && d.RotationSteps == rotation) ||
+                    plan.TryPlace(def, sub, rotation, overRoad);
             }
-            PlaceStreetlamps(grid, bounds, 6);
 
-            // Reserve these spots before planting the outer verges.
-            plan = new DecorationPlan(grid, bounds);
-            void Accent(string id, int x, int z, int rotation = 0) =>
-                plan.PlaceAtCenter(id, Cell(x, z) * SubCells + Vector2Int.one, rotation, nearbyRadius: 2f);
-            Accent("E_Prop_CafeUmbrellaSet", 37, 25);
-            Accent("N_Pet_Corgi", 23, 26);
-            Accent("N_Pet_OrangeCat", 33, 26);
+            Accent("E_Prop_WishingWell", 24.5f, 25);
+            Accent("E_Terrain_LilyPond", 30, 26.5f);
+            Accent("E_Prop_GardenGazebo", 30.5f, 29);
+            Accent("E_Prop_CafeUmbrellaSet", 33.5f, 28.5f);
+            Accent("E_Prop_CandyKiosk", 35.5f, 25);
+            Accent("E_Prop_BazaarStall", 36.5f, 23.5f);
+            Accent("E_Prop_MarketCart", 37.5f, 19.5f);
+            Accent("E_Prop_DessertSignboard", 37, 21);
+            Accent("E_Prop_ChickenCoop", 17, 17);
+            Accent("E_Prop_RanchFence", 18, 15, 1);
+            Accent("E_Prop_FarmWaterwheel", 23.5f, 16);
+            Accent("E_Prop_OreCrateCart", 35.5f, 16);
+            Accent("N_Pet_Corgi", 24, 24);
+            Accent("N_Pet_OrangeCat", 34, 29.5f);
+            Accent("N_Pet_Shiba", 36, 18);
+            Accent("N_Pet_LopBunny", 24.5f, 30.5f);
             Accent("N_Farm_Hen", 18, 17);
-            Accent("N_Farm_Chick", 18, 16);
+            Accent("N_Farm_Chick", 17, 16);
+            Accent("N_Farm_FluffySheep", 23.5f, 18);
+            Accent("E_Lamp_FestivalArch", 28, 24, overRoad: true);
+            PlaceStreetlamps(grid, bounds, 6);
             BeautifyDistricts(grid, bounds);
 
             var report = Audit(grid);

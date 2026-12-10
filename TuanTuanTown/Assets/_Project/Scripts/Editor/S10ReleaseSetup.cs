@@ -433,22 +433,24 @@ namespace TuanTuanTown.Editor
 
         private static void PopulateReleaseStarter(GridBuildingController grid)
         {
-            TownUrbanPlanner.PopulatePlannedStarterTown(grid, 6, 6);
+            var report = TownUrbanPlanner.PopulatePlannedStarterTown(grid, 6, 6);
+            if (!report.Passed || report.TotalBuildings != 11)
+                throw new InvalidOperationException($"开局城镇需要 11 栋接路建筑。{report.SummaryText}");
         }
 
         private static string[] SpawnReleaseResidents(GridBuildingController grid, GameObject prefab, Transform root)
         {
-            string[] names = { "木工芽芽", "麦田笨笨", "烘焙糖糖", "采石团团", "镇民糯米", "镇民布丁" };
-            string[] jobs = { "B_LumberCamp", "B_WheatFarm", "B_CozyBakery", "B_StoneQuarry", "", "" };
-            var buildings = grid.GetAllBuildings().ToDictionary(building => building.BuildingId);
+            string[] names = { "木工芽芽", "麦田笨笨", "烘焙糖糖", "采石团团", "咖啡奶泡", "店员豆包", "镇民糯米", "镇民布丁" };
+            string[] jobs = { "B_LumberCamp", "B_WheatFarm", "B_CozyBakery", "B_StoneQuarry", "B_CornerCafe", "B_ConvenienceStore", "", "" };
+            var buildings = grid.GetAllBuildings().ToLookup(building => building.BuildingId);
             for (int i = 0; i < names.Length; i++)
             {
                 bool hasJob = !string.IsNullOrEmpty(jobs[i]);
                 string landmarkId = hasJob ? jobs[i] : "B_TownPlaza";
-                var landmark = buildings[landmarkId];
+                var landmark = buildings[landmarkId].Single();
                 Vector2Int doorCell = TownUrbanPlanner.GetFrontDoorPrimaryCell(landmark);
                 Vector3 desired = grid.Grid.GetPrimaryFootprintWorldCenter(doorCell, Vector2Int.one);
-                if (!hasJob) desired += landmark.transform.right * (i == 4 ? -0.85f : 0.85f);
+                if (!hasJob) desired += landmark.transform.right * (i == jobs.Length - 2 ? -0.85f : 0.85f);
                 if (!TuanziAIController.TryFindNearestWalkablePosition(desired, grid.CurrentWorldMin, grid.CurrentWorldMax, out var safe) ||
                     (safe - desired).sqrMagnitude > GridConstants.PrimaryCellSize * GridConstants.PrimaryCellSize)
                     throw new InvalidOperationException($"No nearby NavMesh spawn for {names[i]} at {landmarkId} ({desired}).");

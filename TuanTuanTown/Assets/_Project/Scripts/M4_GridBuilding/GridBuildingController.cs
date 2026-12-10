@@ -52,13 +52,14 @@ namespace TuanTuanTown.GridBuilding
         private PlacedBuildingInstance _selectedBuilding;
         private PlacedBuildingInstance _relocatingBuilding;
 
-        // Input tracking (avoids hijacking camera right-drag pan or UI clicks)
+        // Input tracking (keeps clicks distinct from camera drags)
+        private const float ClickTravelThresholdSquared = 6f * 6f;
+        private Vector2? _selectionDownPos;
         private bool _isPaintingRoads;
         private Vector2Int _lastPaintedRoadCell = new Vector2Int(int.MinValue, int.MinValue);
         private bool _isPaintingGround;
         private Vector2Int _lastPaintedGroundCell = new Vector2Int(int.MinValue, int.MinValue);
-        private Vector3 _rightDownPos;
-        private bool _rightMouseTracking;
+        private Vector2? _rightDownPos;
         private bool _gridVisibilitySynced;
 
         public Func<Vector2, bool> PointerOverUIChecker { get; set; }
@@ -981,11 +982,17 @@ namespace TuanTuanTown.GridBuilding
         // -------------------------------------------------------------------
         private void Update()
         {
-            if (!Application.isPlaying || !InputEnabled) return;
+            if (!Application.isPlaying || !InputEnabled)
+            {
+                _selectionDownPos = null;
+                _rightDownPos = null;
+                return;
+            }
             EnsureInitialized();
 
             if (AllowEscapeHandling && Input.GetKeyDown(KeyCode.Escape))
             {
+                _selectionDownPos = null;
                 if (_mode != BuildToolMode.None) ExitBuildMode();
                 else SelectBuilding(null);
                 return;
@@ -997,7 +1004,15 @@ namespace TuanTuanTown.GridBuilding
                 RotatePreview90();
             }
 
-            HandleShortRightClickCancel();
+            HandleShortRightClickCancel(overUi);
+
+            if (_mode == BuildToolMode.None)
+            {
+                if (previewController != null) previewController.Hide();
+                UpdateIdleSelectionClick(overUi);
+                return;
+            }
+            _selectionDownPos = null;
 
             if (!overUi && IsEditingMode(_mode) && TryGetMouseGroundPoint(out Vector3 cursorGroundPoint))
             {
@@ -1044,11 +1059,6 @@ namespace TuanTuanTown.GridBuilding
                     break;
                 case BuildToolMode.PaintGround:
                     UpdatePaintGroundPreviewAndDrag(groundPoint);
-                    break;
-                case BuildToolMode.None:
-                default:
-                    if (previewController != null) previewController.Hide();
-                    UpdateIdleSelectionClick();
                     break;
             }
         }
@@ -1302,10 +1312,29 @@ namespace TuanTuanTown.GridBuilding
             }
         }
 
-        private void UpdateIdleSelectionClick()
+        private void UpdateIdleSelectionClick(bool overUi)
         {
-            if (!Input.GetMouseButtonDown(0) || raycastCamera == null) return;
-            Ray ray = raycastCamera.ScreenPointToRay(Input.mousePosition);
+            Vector2 mousePos = Input.mousePosition;
+            if (Input.GetMouseButtonDown(0))
+            {
+                _selectionDownPos = null;
+                if (overUi || raycastCamera == null) return;
+                Ray downRay = raycastCamera.ScreenPointToRay(mousePos);
+                if (Physics.Raycast(downRay, out RaycastHit downHit, 250f) &&
+                    downHit.collider.GetComponentInParent<ICameraFollowTarget>() != null) return;
+                _selectionDownPos = mousePos;
+            }
+
+            if (!_selectionDownPos.HasValue) return;
+            if ((mousePos - _selectionDownPos.Value).sqrMagnitude > ClickTravelThresholdSquared)
+                _selectionDownPos = null;
+            if (!Input.GetMouseButtonUp(0)) return;
+
+            bool select = _selectionDownPos.HasValue && !overUi && raycastCamera != null;
+            _selectionDownPos = null;
+            if (!select) return;
+
+            Ray ray = raycastCamera.ScreenPointToRay(mousePos);
             if (Physics.Raycast(ray, out RaycastHit hit, 250f))
             {
                 var b = hit.collider.GetComponentInParent<PlacedBuildingInstance>();
@@ -1323,26 +1352,20 @@ namespace TuanTuanTown.GridBuilding
             SelectBuilding(null);
         }
 
-        private void HandleShortRightClickCancel()
+        private void HandleShortRightClickCancel(bool overUi)
         {
+            Vector2 mousePos = Input.mousePosition;
             if (Input.GetMouseButtonDown(1))
-            {
-                if (IsPointerOverUi())
-                {
-                    _rightMouseTracking = false;
-                    return;
-                }
-                _rightMouseTracking = true;
-                _rightDownPos = Input.mousePosition;
-            }
-            else if (Input.GetMouseButtonUp(1) && _rightMouseTracking)
-            {
-                _rightMouseTracking = false;
-                if (_mode != BuildToolMode.None && Vector3.Distance(_rightDownPos, Input.mousePosition) < 6f)
-                {
-                    ExitBuildMode();
-                }
-            }
+                _rightDownPos = overUi ? (Vector2?)null : mousePos;
+
+            if (!_rightDownPos.HasValue) return;
+            if ((mousePos - _rightDownPos.Value).sqrMagnitude >= ClickTravelThresholdSquared)
+                _rightDownPos = null;
+            if (!Input.GetMouseButtonUp(1)) return;
+
+            bool cancel = _rightDownPos.HasValue && !overUi && _mode != BuildToolMode.None;
+            _rightDownPos = null;
+            if (cancel) ExitBuildMode();
         }
 
         private bool IsPointerOverUi()

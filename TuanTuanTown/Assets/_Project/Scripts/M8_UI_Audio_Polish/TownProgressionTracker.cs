@@ -396,7 +396,7 @@ namespace TuanTuanTown.UIAudioPolish
         {
             switch (stepIndex)
             {
-                case 0: return "按 WASD / 右键拖拽平移小镇，或滚动鼠标滚轮拉近欣赏圆滚滚的团子吧~";
+                case 0: return "按住鼠标左键拖拽或按 WASD 平移小镇，滚动鼠标滚轮拉近欣赏圆滚滚的团子吧~";
                 case 1: return "用鼠标左键拎起任意一只团子，轻轻甩手抛出看它 Q 弹落地！";
                 case 2: return "在底部建造栏挑选一座建筑摆到空地上，或点击已有建筑进行升级。";
                 case 3: return "把团子扔进建筑光圈上岗，或点顶部「排班 / 仓库」统筹小镇物资。";

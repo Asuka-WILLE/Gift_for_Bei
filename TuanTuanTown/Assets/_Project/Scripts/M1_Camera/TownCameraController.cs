@@ -44,14 +44,20 @@ namespace TuanTuanTown.Camera
         private float _savedDioramaYaw;
 
         // Drag pan state
+        private const float PanDragThresholdSquared = 6f * 6f;
+        private const float PanGlideDamping = 10f;
         private bool _isGroundDragging;
-        private Vector3 _dragOriginWorld;
-        private bool _isOrbitDragging;
-        private Vector3 _lastMousePos;
+        private bool _leftPanPending;
+        private bool _isLeftGroundDragging;
+        private Vector2 _leftPanDownPos;
+        private Vector2 _lastPanMousePos;
+        private Vector3 _panVelocity;
+        private int _orbitButton = -1;
+        private Vector2 _lastOrbitMousePos;
 
         // Double-click detection
         private float _lastLeftClickTime = -10f;
-        private Vector3 _lastLeftClickPos;
+        private Vector2 _lastLeftClickPos;
 
         private bool _initialized;
         private bool _eventsBound;
@@ -78,8 +84,11 @@ namespace TuanTuanTown.Camera
         public float CurrentFov => _currentFov;
         public bool InputEnabled { get; set; } = true;
         public Func<Vector2, bool> PointerOverUIChecker { get; set; }
+        public Func<Vector2, bool> LeftDragPanBlocker { get; set; }
+        public bool IsLeftPanDragging => _isLeftGroundDragging;
         public bool AllowResetHotkey { get; set; } = true;
         public bool AllowEscapeStopFollow { get; set; } = true;
+        public bool AllowDoubleClickFollow { get; set; } = true;
 
         private float MinDistance => config != null ? config.minDistance : 4.5f;
         private float MaxDistance => _maxDistanceOverride > 0f ? Mathf.Max(MinDistance, _maxDistanceOverride) : (config != null ? config.maxDistance : 26f);
@@ -118,6 +127,7 @@ namespace TuanTuanTown.Camera
 
         private void OnDisable()
         {
+            ClearMouseGestures();
             if (_isCinematicOrbit)
             {
                 _isCinematicOrbit = false;
@@ -180,7 +190,7 @@ namespace TuanTuanTown.Camera
         private void ApplyZoneBounds(Vector2 min, Vector2 max, int tier)
         {
             Vector2 inset = Vector2.Min(Vector2.one * 2f, (max - min) * 0.5f);
-            SetBounds(min + inset, max - inset, 42f + (tier - 1) * 12f);
+            SetBounds(min + inset, max - inset, 58f + (tier - 1) * 14f);
         }
 
         public void EnsureInitialized()
@@ -226,28 +236,26 @@ namespace TuanTuanTown.Camera
 
             if (InputEnabled && !_isCinematicOrbit)
             {
-                HandleDoubleClickFollow();
-                HandleKeyboardInput();
-                HandleMouseInput();
+                float dt = Time.unscaledDeltaTime;
+                bool keyboardPanning = HandleKeyboardInput(dt);
+                HandleMouseInput(dt, keyboardPanning);
+            }
+            else
+            {
+                ClearMouseGestures();
             }
 
             UpdateTargetValues();
             ApplySmoothTransform(Time.unscaledDeltaTime);
         }
 
-        private void HandleDoubleClickFollow()
+        private void HandleDoubleClickFollow(Vector2 mousePos)
         {
-            if (!Input.GetMouseButtonDown(0)) return;
+            if (!AllowDoubleClickFollow) return;
 
             float now = Time.unscaledTime;
-            Vector3 mousePos = Input.mousePosition;
-            if (PointerOverUIChecker != null && PointerOverUIChecker(mousePos))
-            {
-                _lastLeftClickTime = float.NegativeInfinity;
-                return;
-            }
             bool isDoubleClick = (now - _lastLeftClickTime) <= DoubleClickMaxInterval &&
-                                 Vector3.Distance(mousePos, _lastLeftClickPos) <= DoubleClickMaxPixelDrift;
+                                 Vector2.Distance(mousePos, _lastLeftClickPos) <= DoubleClickMaxPixelDrift;
 
             _lastLeftClickTime = now;
             _lastLeftClickPos = mousePos;
@@ -265,10 +273,8 @@ namespace TuanTuanTown.Camera
             }
         }
 
-        private void HandleKeyboardInput()
+        private bool HandleKeyboardInput(float dt)
         {
-            float dt = Time.unscaledDeltaTime;
-
             // Pan input (WASD + Arrow Keys)
             float h = 0f;
             float v = 0f;
@@ -277,7 +283,8 @@ namespace TuanTuanTown.Camera
             if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) v += 1f;
             if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) v -= 1f;
 
-            if (Mathf.Abs(h) > 0.01f || Mathf.Abs(v) > 0.01f)
+            bool keyboardPanning = Mathf.Abs(h) > 0.01f || Mathf.Abs(v) > 0.01f;
+            if (keyboardPanning)
             {
                 if (IsFollowing) StopFollow();
 
@@ -311,11 +318,13 @@ namespace TuanTuanTown.Camera
             {
                 ResetToHomeView();
             }
+            return keyboardPanning;
         }
 
-        private void HandleMouseInput()
+        private void HandleMouseInput(float dt, bool keyboardPanning)
         {
-            bool overUi = PointerOverUIChecker != null && PointerOverUIChecker(Input.mousePosition);
+            Vector2 mousePos = Input.mousePosition;
+            bool overUi = PointerOverUIChecker?.Invoke(mousePos) == true;
 
             // Scroll wheel zoom (blocked when hovering scrollable UI panels)
             float scroll = Input.mouseScrollDelta.y;
@@ -332,58 +341,117 @@ namespace TuanTuanTown.Camera
             }
 
             bool altHeld = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+            bool leftDown = Input.GetMouseButtonDown(0);
             bool rightDown = Input.GetMouseButtonDown(1);
-            bool rightHeld = Input.GetMouseButton(1);
-            bool rightUp = Input.GetMouseButtonUp(1);
             bool middleDown = Input.GetMouseButtonDown(2);
-            bool middleHeld = Input.GetMouseButton(2);
-            bool middleUp = Input.GetMouseButtonUp(2);
+            if (leftDown || rightDown || middleDown || keyboardPanning) _panVelocity = Vector3.zero;
 
-            // Angle Orbit mode: Middle-Mouse Drag (always) OR Alt + Right Drag OR Right Drag in Follow Mode
-            bool wantOrbitStart = !overUi && (middleDown || (rightDown && (altHeld || IsFollowing)));
-            bool wantPanStart = !overUi && rightDown && !altHeld && !IsFollowing;
+            if (_orbitButton >= 0 && !Input.GetMouseButton(_orbitButton)) _orbitButton = -1;
+            if (!Input.GetMouseButton(1)) _isGroundDragging = false;
 
-            if (wantOrbitStart)
+            if (!overUi && (middleDown || rightDown))
             {
-                _isOrbitDragging = true;
-                _isGroundDragging = false;
-                _lastMousePos = Input.mousePosition;
+                bool orbit = middleDown || altHeld || IsFollowing;
+                _orbitButton = orbit ? (middleDown ? 2 : 1) : -1;
+                _isGroundDragging = !orbit;
+                _leftPanPending = false;
+                _isLeftGroundDragging = false;
+                _lastOrbitMousePos = mousePos;
+                _lastPanMousePos = mousePos;
+                _lastLeftClickTime = float.NegativeInfinity;
             }
-            else if (wantPanStart)
+
+            if (leftDown)
             {
-                if (IsFollowing) StopFollow();
-                if (TryRaycastGround(Input.mousePosition, out Vector3 worldPt))
+                bool canStart = !overUi && _orbitButton < 0 && !_isGroundDragging;
+                if (canStart) HandleDoubleClickFollow(mousePos);
+                else _lastLeftClickTime = float.NegativeInfinity;
+                _leftPanPending = canStart && LeftDragPanBlocker?.Invoke(mousePos) != true;
+                if (_leftPanPending)
                 {
-                    _isGroundDragging = true;
-                    _isOrbitDragging = false;
-                    _dragOriginWorld = worldPt;
+                    _leftPanDownPos = mousePos;
+                    _lastPanMousePos = mousePos;
                 }
             }
 
-            if (rightUp || middleUp)
+            if (_leftPanPending || _isLeftGroundDragging)
             {
-                if (!rightHeld && !middleHeld)
+                if (LeftDragPanBlocker?.Invoke(mousePos) == true)
                 {
-                    _isGroundDragging = false;
-                    _isOrbitDragging = false;
+                    _leftPanPending = false;
+                    _isLeftGroundDragging = false;
+                    _panVelocity = Vector3.zero;
+                }
+                else if (!Input.GetMouseButton(0))
+                {
+                    _leftPanPending = false;
+                    _isLeftGroundDragging = false;
+                }
+                else if (_leftPanPending && (mousePos - _leftPanDownPos).sqrMagnitude > PanDragThresholdSquared)
+                {
+                    _leftPanPending = false;
+                    _isLeftGroundDragging = true;
+                    _lastLeftClickTime = float.NegativeInfinity;
+                    if (IsFollowing) StopFollow();
                 }
             }
 
-            if (_isOrbitDragging && (middleHeld || rightHeld))
+            if (_orbitButton >= 0)
             {
-                Vector3 delta = Input.mousePosition - _lastMousePos;
-                _lastMousePos = Input.mousePosition;
+                Vector2 delta = mousePos - _lastOrbitMousePos;
+                _lastOrbitMousePos = mousePos;
                 AdjustAngle(delta.x * MouseOrbitSensitivity, -delta.y * MousePitchSensitivity);
             }
-            else if (_isGroundDragging && rightHeld)
+            else if (_isGroundDragging || _isLeftGroundDragging)
             {
-                if (TryRaycastGround(Input.mousePosition, out Vector3 currentWorld))
-                {
-                    Vector3 worldDelta = _dragOriginWorld - currentWorld;
-                    worldDelta.y = 0f;
-                    _targetPivot = ClampPivot(_targetPivot + worldDelta);
-                }
+                PanFromMouseDelta(mousePos, dt);
+                if (keyboardPanning || leftDown || rightDown || middleDown) _panVelocity = Vector3.zero;
             }
+            else if (!IsFollowing && _panVelocity.sqrMagnitude > 0.01f)
+            {
+                float decay = Mathf.Exp(-PanGlideDamping * dt);
+                Vector3 desired = _targetPivot + _panVelocity * ((1f - decay) / PanGlideDamping);
+                _targetPivot = ClampPivot(desired);
+                _panVelocity *= decay;
+                if (_targetPivot.x != desired.x) _panVelocity.x = 0f;
+                if (_targetPivot.z != desired.z) _panVelocity.z = 0f;
+            }
+            else
+            {
+                _panVelocity = Vector3.zero;
+            }
+        }
+
+        private void PanFromMouseDelta(Vector2 mousePos, float dt)
+        {
+            Vector3 appliedDelta = Vector3.zero;
+            // Both rays use the camera pose from before this frame's smoothing step.
+            if (TryRaycastGround(_lastPanMousePos, out Vector3 prevWorld) && TryRaycastGround(mousePos, out Vector3 curWorld))
+            {
+                Vector3 worldDelta = prevWorld - curWorld;
+                worldDelta.y = 0f;
+                worldDelta = Vector3.ClampMagnitude(worldDelta, Mathf.Max(1f, _currentDistance * 0.2f));
+                Vector3 nextPivot = ClampPivot(_targetPivot + worldDelta);
+                appliedDelta = nextPivot - _targetPivot;
+                _targetPivot = nextPivot;
+            }
+            _lastPanMousePos = mousePos;
+
+            if (dt > 0f)
+            {
+                Vector3 sampleVelocity = Vector3.ClampMagnitude(appliedDelta / dt, 40f);
+                _panVelocity = Vector3.Lerp(_panVelocity, sampleVelocity, 1f - Mathf.Exp(-20f * dt));
+            }
+        }
+
+        private void ClearMouseGestures()
+        {
+            _isGroundDragging = false;
+            _leftPanPending = false;
+            _isLeftGroundDragging = false;
+            _orbitButton = -1;
+            _panVelocity = Vector3.zero;
+            _lastLeftClickTime = float.NegativeInfinity;
         }
 
         private void UpdateTargetValues()
@@ -452,9 +520,7 @@ namespace TuanTuanTown.Camera
         {
             _isCinematicOrbit = false;
             StopFollow();
-            _isGroundDragging = false;
-            _isOrbitDragging = false;
-            _lastLeftClickTime = float.NegativeInfinity;
+            ClearMouseGestures();
         }
 
         private void OnCinematicOrbitRequested(CameraCinematicOrbitRequestEvent evt)
@@ -465,8 +531,7 @@ namespace TuanTuanTown.Camera
                 if (!_isCinematicOrbit)
                 {
                     StopFollow();
-                    _isGroundDragging = false;
-                    _isOrbitDragging = false;
+                    ClearMouseGestures();
                     _preCinematicPose = CaptureCameraPose();
                 }
                 _isCinematicOrbit = true;
@@ -587,6 +652,7 @@ namespace TuanTuanTown.Camera
                 _savedDioramaYaw = _targetYaw;
             }
 
+            ClearMouseGestures();
             _followTarget = target;
             _targetDistance = FollowDistance;
             _followPitchOverride = FollowPitch;
@@ -621,6 +687,7 @@ namespace TuanTuanTown.Camera
         {
             EnsureInitialized();
             if (IsFollowing) StopFollow();
+            ClearMouseGestures();
 
             _targetPivot = ClampPivot(Vector3.zero);
             _targetDistance = Mathf.Clamp(

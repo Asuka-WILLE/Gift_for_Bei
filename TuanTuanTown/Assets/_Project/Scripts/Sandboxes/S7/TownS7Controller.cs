@@ -104,6 +104,8 @@ namespace TuanTuanTown.Sandbox.S7
             cameraController.EnsureInitialized();
             cameraController.AllowResetHotkey = false;
             cameraController.PointerOverUIChecker = IsScreenPointOverUi;
+            cameraController.LeftDragPanBlocker = _ => gridBuilding.CurrentMode != BuildToolMode.None ||
+                godHand.IsGrabbing || godHand.HasPendingTarget;
             godHand.BindEvents();
             godHand.PointerOverUIChecker = IsScreenPointOverUi;
             UpdateGrabInput();
@@ -138,9 +140,9 @@ namespace TuanTuanTown.Sandbox.S7
         public void ResetCamera()
         {
             cameraController.ResetToHomeView();
-            cameraController.SetTargetPivot(new Vector3(0f, 0f, -4f));
+            cameraController.SetTargetPivot(new Vector3(0f, 0f, -1.0f));
             cameraController.SetYawDegrees(-8f);
-            cameraController.SetZoomNormalized(1f);
+            cameraController.SetZoomNormalized(0.86f);
             cameraController.SnapImmediate();
         }
 
@@ -176,6 +178,7 @@ namespace TuanTuanTown.Sandbox.S7
         {
             bool allow = gridBuilding.CurrentMode == BuildToolMode.None;
             godHand.InputEnabled = allow;
+            cameraController.AllowDoubleClickFollow = allow;
             if (gridBuilding.GroundPaintController.ShowBuildGrid == allow) gridBuilding.SetBuildGridVisible(!allow);
         }
 

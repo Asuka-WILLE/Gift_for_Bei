@@ -51,6 +51,14 @@ namespace TuanTuanTown.Sandbox.S7
         private const float PagerLabelWidth = 22f;
         private const float StatsMinSeconds = 5f;
         private const float StatsWindowSeconds = 30f;
+        private const float ToastTop = 70f;
+        private const float ToastMaxWidth = 480f;
+        private const float ToastInset = 18f;
+        private const float ToastGap = 6f;
+        private const float ToastDrawerGap = 8f;
+        private const int ToastFontSize = 14;
+        private const int MinToastFontSize = 11;
+        private const int MaxScreenToasts = 2;
 
         private static Color Cream => CozyUiTheme.PanelCream;
         private static Color Card => CozyUiTheme.CardCream;
@@ -108,7 +116,8 @@ namespace TuanTuanTown.Sandbox.S7
 
         private TownS7Controller _town;
         private CozyUiIconSetSO _iconSet;
-        private RectTransform _root, _feedbackLayer;
+        private RectTransform _root, _feedbackLayer, _toastLayer;
+        private AchievementToastBanner _achievementToast;
         private Canvas _canvas;
         private CanvasScaler _scaler;
         private UnityEngine.Camera _worldCamera;
@@ -163,8 +172,9 @@ namespace TuanTuanTown.Sandbox.S7
         {
             public RectTransform Rect;
             public Text Label;
+            public ILayoutElement TextMetrics;
             public Vector3? Position;
-            public float Age;
+            public float Age, WidthLimit;
         }
 
         public Canvas Canvas => _canvas;
@@ -208,6 +218,8 @@ namespace TuanTuanTown.Sandbox.S7
             BuildTopBar();
             BuildChoices();
             BuildBottomBar();
+            // Keep feedback below the drawer and modal siblings built after this layer.
+            _toastLayer = CozyHudWidgets.CreateStretched(_root, "ScreenToasts");
             BuildPanels();
             _feedbackLayer = CozyHudWidgets.CreateRect(_root, "Feedback", TopLeft, TopLeft, Vector2.zero, Vector2.zero);
             BuildTooltip();
@@ -858,38 +870,23 @@ namespace TuanTuanTown.Sandbox.S7
             _statsSeconds += delta;
             if (_statsSeconds >= StatsWindowSeconds) ResetResourceStats();
 
-            for (int i = _notices.Count - 1, toast = 0; i >= 0; i--)
+            for (int i = _notices.Count - 1; i >= 0; i--)
             {
                 var notice = _notices[i];
                 notice.Age += delta;
                 if (notice.Age > (notice.Position.HasValue ? 2.3f : 4f))
                 {
-                    _blockers.Remove(notice.Rect);
-                    notice.Rect.gameObject.SetActive(false);
-                    if (Application.isPlaying) Destroy(notice.Rect.gameObject);
-                    else DestroyImmediate(notice.Rect.gameObject);
-                    _notices.RemoveAt(i);
+                    RemoveNoticeAt(i);
                     continue;
                 }
 
-                var rect = notice.Rect;
                 if (notice.Position.HasValue)
                 {
                     var cam = _canvas.worldCamera;
                     Vector3 screen = _worldCamera.WorldToScreenPoint(notice.Position.Value + Vector3.up * notice.Age * 0.55f);
                     notice.Label.enabled = screen.z > 0;
                     RectTransformUtility.ScreenPointToLocalPointInRectangle(_feedbackLayer, screen, cam, out Vector2 point);
-                    rect.anchoredPosition = point - new Vector2(95, 0);
-                }
-                else
-                {
-                    float x = 16f;
-                    foreach (var left in LeftPanels)
-                    {
-                        if (IsOpen(left)) x += _panels[left].rect.width + 10f;
-                    }
-
-                    rect.anchoredPosition = new Vector2(x, -150f - 34f * toast++);
+                    notice.Rect.anchoredPosition = point - new Vector2(95, 0);
                 }
             }
 
@@ -907,6 +904,7 @@ namespace TuanTuanTown.Sandbox.S7
 
             _untilRefresh -= delta;
             if (_untilRefresh <= 0f) Refresh();
+            else LayoutToasts();
         }
 
         public void Refresh()
@@ -945,6 +943,7 @@ namespace TuanTuanTown.Sandbox.S7
             RefreshBuildBar();
             RefreshPanels();
             RefreshSystemMenu();
+            LayoutToasts();
         }
 
         private void ResetResourceStats()
@@ -1002,32 +1001,130 @@ namespace TuanTuanTown.Sandbox.S7
         private void AddNotice(string value, bool warning, Vector3? position)
         {
             if (string.IsNullOrEmpty(value)) return;
+            int limit = position.HasValue ? 12 : MaxScreenToasts;
             int count = 0;
             for (int i = _notices.Count - 1; i >= 0; i--)
             {
                 if (_notices[i].Position.HasValue != position.HasValue) continue;
-                if (++count >= (position.HasValue ? 12 : 3)) _notices[i].Age = 10f;
+                if (++count >= limit) RemoveNoticeAt(i);
             }
 
-            Text label;
-            RectTransform rect;
+            var notice = new Notice { Position = position };
             if (position.HasValue)
             {
-                label = Label(_feedbackLayer, "浮动提示", value, 0f, 0f, 190f, 27f, 14, warning ? SoftRed : Ink, TextAnchor.MiddleCenter, true);
-                label.gameObject.AddComponent<Outline>().effectColor = Cream;
-                rect = label.rectTransform;
+                notice.Label = Label(_feedbackLayer, "浮动提示", value, 0f, 0f, 190f, 27f, 14,
+                    warning ? SoftRed : Ink, TextAnchor.MiddleCenter, true);
+                notice.Label.gameObject.AddComponent<Outline>().effectColor = Cream;
+                notice.Rect = notice.Label.rectTransform;
             }
             else
             {
-                Image card = CozyHudWidgets.Card(_feedbackLayer, "提示", TopLeft, TopLeft, new Vector2(16f, -150f),
-                    new Vector2(442f, 30f), warning ? NoticeWarning : Cream, true, true);
-                rect = (RectTransform)card.transform;
-                _blockers.Add(rect);
-                label = Label(rect, "提示文本", value, 7f, 0f, 428f, 30f, 14, warning ? SoftRed : Ink, TextAnchor.MiddleCenter, true);
+                notice.Rect = CozyHudWidgets.Card(_toastLayer, "提示", TopCenter, TopCenter, new Vector2(0f, -ToastTop),
+                    new Vector2(ToastMaxWidth, 36f), warning ? NoticeWarning : MilestoneCream, true, false).rectTransform;
+                notice.Label = Label(notice.Rect, "提示文本", value, ToastInset, 4f, ToastMaxWidth - 2f * ToastInset, 28f,
+                    ToastFontSize, warning ? Cocoa : Ink, TextAnchor.MiddleCenter, true, wrap: true);
+
+                // SDF labels render through a child layout element with their own font metrics.
+                notice.TextMetrics = notice.Label;
+                foreach (Transform child in notice.Label.transform)
+                {
+                    if (!child.TryGetComponent(out ILayoutElement metrics)) continue;
+                    notice.TextMetrics = metrics;
+                    break;
+                }
             }
 
-            SetLayerRecursively(rect, _root.gameObject.layer);
-            _notices.Add(new Notice { Rect = rect, Label = label, Position = position });
+            SetLayerRecursively(notice.Rect, _root.gameObject.layer);
+            _notices.Add(notice);
+            if (!position.HasValue) LayoutToasts();
+        }
+
+        private void RemoveNoticeAt(int index)
+        {
+            var rect = _notices[index].Rect;
+            _notices.RemoveAt(index);
+            rect.gameObject.SetActive(false);
+            if (Application.isPlaying) Destroy(rect.gameObject);
+            else DestroyImmediate(rect.gameObject);
+        }
+
+        private void LayoutToasts()
+        {
+            if (_toastLayer == null) return;
+            float top = 0f;
+            float widthLimit = 0f, left = 0f, right = 0f;
+            for (int i = _notices.Count - 1; i >= 0; i--)
+            {
+                Notice toast = _notices[i];
+                if (toast.Position.HasValue) continue;
+                if (top == 0f)
+                {
+                    top = ToastTop;
+                    if (_achievementToast == null) TryGetComponent(out _achievementToast);
+                    if (_achievementToast != null && _achievementToast.IsShowing)
+                    {
+                        RectTransform banner = _achievementToast.BannerRoot;
+                        top = Mathf.Max(top, -banner.anchoredPosition.y + banner.rect.height + ToastGap);
+                    }
+
+                    float halfWidth = _root.rect.width * 0.5f;
+                    left = -halfWidth + ToastDrawerGap;
+                    right = halfWidth - ToastDrawerGap;
+                    foreach (var blocker in _blockers)
+                    {
+                        if (blocker == null || !blocker.gameObject.activeInHierarchy || blocker.anchorMin != blocker.anchorMax) continue;
+                        if (blocker.anchorMin != TopLeft && blocker.anchorMin != TopRight) continue;
+                        float blockerBottom = -blocker.anchoredPosition.y - blocker.rect.yMin;
+                        if (blockerBottom <= top) continue;
+
+                        float blockerX = blocker.anchoredPosition.x;
+                        if (blocker.anchorMin == TopLeft)
+                            left = Mathf.Max(left, -halfWidth + blockerX + blocker.rect.xMax + ToastDrawerGap);
+                        else
+                            right = Mathf.Min(right, halfWidth + blockerX + blocker.rect.xMin - ToastDrawerGap);
+                    }
+
+                    // Keep the center when there is room for two readable lines at the reference width.
+                    float centeredWidth = 2f * Mathf.Min(-left, right);
+                    widthLimit = Mathf.Min(ToastMaxWidth, centeredWidth >= 216f ? centeredWidth : right - left);
+                }
+
+                bool hasRoom = widthLimit >= 88f;
+                toast.Rect.gameObject.SetActive(hasRoom);
+                if (!hasRoom) continue;
+                if (!Mathf.Approximately(toast.WidthLimit, widthLimit)) ResizeToast(toast, widthLimit);
+                float halfToast = toast.Rect.rect.width * 0.5f;
+                float x = Mathf.Clamp(0f, left + halfToast, right - halfToast);
+                toast.Rect.anchoredPosition = new Vector2(x, -top);
+                top += toast.Rect.rect.height + ToastGap;
+            }
+        }
+
+        private static void ResizeToast(Notice toast, float widthLimit)
+        {
+            const float paddingY = 4f;
+            const float singleHeight = 36f;
+            const float doubleHeight = 52f;
+            Text label = toast.Label;
+            RectTransform textRect = label.rectTransform;
+            label.fontSize = ToastFontSize;
+            float requiredWidth = Mathf.Ceil(toast.TextMetrics.preferredWidth) + 2f * ToastInset;
+            float width = Mathf.Min(widthLimit, Mathf.Max(88f, requiredWidth));
+            textRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width - 2f * ToastInset);
+            textRect.ForceUpdateRectTransforms();
+            float textHeight = toast.TextMetrics.preferredHeight;
+            while (textHeight > doubleHeight - 2f * paddingY && label.fontSize > MinToastFontSize)
+            {
+                label.fontSize--;
+                textHeight = toast.TextMetrics.preferredHeight;
+            }
+
+            bool multiline = requiredWidth > width || label.text.IndexOf('\n') >= 0;
+            float height = multiline ? doubleHeight : singleHeight;
+            height = Mathf.Max(height, Mathf.Ceil(textHeight) + 2f * paddingY);
+            toast.Rect.sizeDelta = new Vector2(width, height);
+            textRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height - 2f * paddingY);
+            toast.WidthLimit = widthLimit;
         }
 
         // ---------------------------------------------------------------------------------------

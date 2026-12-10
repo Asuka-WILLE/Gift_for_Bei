@@ -15,12 +15,12 @@ MonoBehaviour:
   dioramaFov: 35
   followFov: 33
   minDistance: 5
-  maxDistance: 42
-  defaultDistance: 20.5
+  maxDistance: 58
+  defaultDistance: 46
   zoomInPitch: 30
-  zoomOutPitch: 52
+  zoomOutPitch: 58
   minManualPitch: 18
-  maxManualPitch: 68
+  maxManualPitch: 74
   defaultYaw: -10
   scrollZoomSensitivity: 5.5
   keyboardPanSpeed: 16
@@ -36,7 +36,7 @@ MonoBehaviour:
   followRaycastMask:
     serializedVersion: 2
     m_Bits: 4294967295
-  positionDamping: 10
+  positionDamping: 14
   zoomDamping: 11
   rotationDamping: 12
   fovDamping: 9

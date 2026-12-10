@@ -37,6 +37,7 @@ namespace TuanTuanTown.Editor
 
         private const int CaptureWidth = 1280;
         private const int CaptureHeight = 720;
+        private const string MilestonesShot = "Review_S10_08_Milestones_Panel.png";
 
         private static readonly string[] Shots =
         {
@@ -98,14 +99,15 @@ namespace TuanTuanTown.Editor
                 }
             }
 
-            void Shot(int index, UnityEngine.Camera camera)
+            void CaptureShot(string file, UnityEngine.Camera camera)
             {
-                string file = Shots[index];
                 float coverage = Capture(camera, Path.Combine(output, file));
                 Require(coverage > 0f, $"UI 层透明或缺失：{file}");
                 uiCoverageByShot.Add(file, coverage);
                 generated.Add(file);
             }
+
+            void Shot(int index, UnityEngine.Camera camera) => CaptureShot(Shots[index], camera);
 
             Application.logMessageReceived += CountError;
             try
@@ -115,7 +117,8 @@ namespace TuanTuanTown.Editor
                 Check("532 Prefab 共享 3 材质合批红线与默认值约束", VerifyMaterialsAndInvariants);
                 Check("音频导入优化、AudioMixer 5 分组路由与昼夜 BGM/天气/SFX 事件联动", VerifyAudioSystemAndMixer);
                 Check("主菜单 MainMenu.unity 3D 微缩舞台、存档检测与零报错渲染", () => VerifyMainMenuStage(temp, Shot));
-                Check("Town_Release 开局城市规划、清爽 HUD 与 3 分钟 5 步交互式新手引导", () => VerifyTutorialAndCleanHud(temp, Shot));
+                Check("Town_Release 开局城市规划、清爽 HUD 与 3 分钟 5 步交互式新手引导", () =>
+                    VerifyTutorialAndCleanHud(temp, Shot, camera => CaptureShot(MilestonesShot, camera)));
                 Check("团子换装起名面板（自定义起名 / 6 头顶植物 / 6 糖果染色 / 近景跟拍）", () => VerifyTuanziCustomization(temp, Shot));
                 Check("小镇图鉴（6 大类）与 12 项治愈成就墙及解锁弹窗", () => VerifyEncyclopediaAndAchievements(temp, Shot));
                 Check("纯净拍照隐藏 UI 模式（H 键隐藏 HUD + 洁净 PNG 保存 Screenshots/）", () =>
@@ -158,6 +161,7 @@ namespace TuanTuanTown.Editor
                 {
                     report.AppendLine($"- [{Shots[i]}]({Shots[i]})");
                 }
+                if (generated.Contains(MilestonesShot)) report.AppendLine($"- [{MilestonesShot}]({MilestonesShot})");
                 File.WriteAllText(Path.Combine(output, "S10_Verification_Report.md"), report.ToString(), new UTF8Encoding(false));
             }
 
@@ -369,7 +373,7 @@ namespace TuanTuanTown.Editor
         // 6: Town_Release Clean HUD & 5-Step Interactive Tutorial
         // -------------------------------------------------------------------
 
-        private static string VerifyTutorialAndCleanHud(string temp, Action<int, UnityEngine.Camera> shot)
+        private static string VerifyTutorialAndCleanHud(string temp, Action<int, UnityEngine.Camera> shot, Action<UnityEngine.Camera> milestonesShot)
         {
             string saveDir = Path.Combine(temp, "Tutorial");
             TownSessionLaunchRequest.RequestNewGame(saveDir);
@@ -425,7 +429,68 @@ namespace TuanTuanTown.Editor
             EventBus.Publish(new HudPanelOpenedEvent("Milestones"));
             Require(town.Progression.IsTutorialCompleted && !town.S10Hud.TutorialController.IsVisible, "步骤 5 完成后未自动关闭并记录引导完成");
 
-            return $"Town_Release 开局规划 · {planMetrics}。清爽 HUD（DevDebugOverlay 默认隐藏、GraphicRaycaster + 零穿透）及 5 步交互式新手引导全流程验证通过。";
+            VerifyMilestonesAndWeatherToast(town, cam, milestonesShot);
+            return $"Town_Release 开局规划 · {planMetrics}。清爽 HUD（DevDebugOverlay 默认隐藏、GraphicRaycaster + 零穿透）及 5 步交互式新手引导全流程验证通过。目标面板与大风提示无重叠，已补抓 Shot 08。";
+        }
+
+        private static void VerifyMilestonesAndWeatherToast(TownReleaseController town, UnityEngine.Camera camera, Action<UnityEngine.Camera> shot)
+        {
+            const TownS7Hud.Panel panel = TownS7Hud.Panel.Milestones;
+            var hud = town.Hud;
+            var weather = town.WorldLoop.Weather;
+            WorldWeatherType previousWeather = weather.CurrentWeather;
+            float remaining = weather.WeatherRemainingSeconds;
+            float gustTimer = weather.WindGustTimerRemaining;
+            var achievementBanner = town.S10Hud.AchievementToast.BannerRoot;
+            bool achievementWasVisible = achievementBanner.gameObject.activeSelf;
+
+            hud.SetPanelOpen(panel, true);
+            try
+            {
+                if (previousWeather == WorldWeatherType.PlayfulWind)
+                    weather.SetWeather(WorldWeatherType.Sunny, durationOverride: 90f, announce: false);
+                weather.SetWeather(WorldWeatherType.PlayfulWind, durationOverride: 90f);
+                // Keep this capture focused on the system toast, even when first-time wind unlocks an achievement.
+                achievementBanner.gameObject.SetActive(false);
+                Canvas.ForceUpdateCanvases();
+                hud.Tick(0f);
+                Canvas.ForceUpdateCanvases();
+
+                RectTransform milestones = hud.GetPanel(panel);
+                string windSummary = WeatherController.GetWeatherEffectSummary(WorldWeatherType.PlayfulWind);
+                Text label = hud.RootRect.Find("ScreenToasts").GetComponentsInChildren<Text>()
+                    .FirstOrDefault(text => text.text.Contains(windSummary));
+                Require(milestones.gameObject.activeInHierarchy && label != null, "目标面板或顽皮大风提示未显示");
+                RectTransform toast = (RectTransform)label.transform.parent;
+                Require(label.horizontalOverflow == HorizontalWrapMode.Wrap && toast.anchorMin == new Vector2(0.5f, 1f) &&
+                        Mathf.Abs(toast.anchoredPosition.x) < 0.1f && Mathf.Approximately(toast.anchoredPosition.y, -70f),
+                    "大风提示应在顶部居中并自动换行");
+                Require(!GetRectInHud(milestones, hud.RootRect).Overlaps(GetRectInHud(toast, hud.RootRect)), "目标面板与大风提示重叠");
+                var sdf = label.GetComponentInChildren<TMPro.TMP_Text>();
+                if (sdf != null)
+                {
+                    sdf.ForceMeshUpdate(ignoreActiveState: true);
+                    Require(!sdf.isTextTruncated, "大风提示文本被裁剪");
+                }
+
+                shot(camera);
+            }
+            finally
+            {
+                hud.SetPanelOpen(panel, false);
+                weather.RestoreWeatherState(previousWeather, remaining, gustTimer);
+                achievementBanner.gameObject.SetActive(achievementWasVisible);
+                hud.Tick(5f);
+            }
+        }
+
+        private static Rect GetRectInHud(RectTransform rect, RectTransform hudRoot)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            Vector3 min = hudRoot.InverseTransformPoint(corners[0]);
+            Vector3 max = hudRoot.InverseTransformPoint(corners[2]);
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
         }
 
         // -------------------------------------------------------------------

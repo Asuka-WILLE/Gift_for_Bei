@@ -50,6 +50,7 @@ namespace TuanTuanTown.GrabPhysics
         private bool _publishedGrabbingState;
 
         public bool IsGrabbing => _grabbedTarget != null;
+        public bool HasPendingTarget => _pendingTarget != null;
         public TuanziGrabbable GrabbedTarget => _grabbedTarget;
         public IGrabDropZone HoveredZone => GrabDropZoneRegistry.IsAlive(_hoveredZone) ? _hoveredZone : null;
         public Vector3 PredictedLandingPosition => _predictedLandingPos;
