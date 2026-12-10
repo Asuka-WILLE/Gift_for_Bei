@@ -4,6 +4,115 @@
 
 ---
 
+## [v1.0.8] — 暂停菜单竖排操作栏、存/读档分离与左侧果冻弹出抽屉（2026-12-11）
+
+### Changed
+- **暂停与设置弹窗改为左右双栏与竖排操作区**（[`PauseSettingsModal.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/PauseSettingsModal.cs)）：左侧保留音频、画面与窗口、自动存档三张设置卡片；右侧新增「菜单操作」竖向果冻按钮栏，依次排列 `继续游玩`、`保存游戏`、`读取存档`、分割线、`返回主菜单`、`退出游戏`。
+- **存档管理彻底拆分为「保存游戏」与「读取存档」两套独立面板**（[`TownS7Hud.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S7/TownS7Hud.cs) / [`TownS7Hud.Panels.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S7/TownS7Hud.Panels.cs) / [`TownS10HudOverlay.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S10/TownS10HudOverlay.cs)）：
+  - **保存游戏（`Panel.Saves`）**：槽位卡片仅展示 `保存到此槽 / 覆盖保存` 与 `删除`；
+  - **读取存档（`Panel.Load`）**：槽位卡片展示 `读取存档`、`删除`（存在备份时展示 `恢复备份`）；
+  - 两个界面均保留二次点击 `确认删除` 防误删保护；右侧快捷栏同步拆分为 `换装 / 图鉴 / 拍照 / 存档 / 读档` 五键。
+- **左侧抽屉横向果冻弹性滑出动画**（[`TownS7Hud.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S7/TownS7Hud.cs) / [`TownReleaseController.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S10/TownReleaseController.cs)）：`仓库 / 目标 / 订单 / 排班 / 保存游戏 / 读取存档 / 沙盒` 全部统一锚定左侧，打开与关闭时从屏幕左边缘以欠阻尼果冻弹簧动画滑入/收回并伴随轻微横向挤压形变，支持 `Esc` 一键收起。
+
+### Fixed
+- **收益飘字遮挡面板问题**：将浮动反馈层 `_feedbackLayer` 移至抽屉面板层之下，收益飘字不再压在已打开的存/读档或经营面板之上。
+
+### Verified
+- `S7_Verify` 通过，`S10_BuildAndVerify` **12/12 PASS（0 Error）**，100 团子压测 **271.2 FPS**，Win64 独立包重打包并通过 8s 无报错实机冒烟。
+
+---
+
+## [v1.0.7] — 小团子对话气泡字号放大与宽度自适应（2026-12-10）
+
+### Fixed
+- **气泡文字比例失衡修复**（[`TuanziMoodBubble3D.cs`](TuanTuanTown/Assets/_Project/Scripts/M5_TuanziAI/TuanziMoodBubble3D.cs)）：将气泡内文字放大约 2.2 倍（`BubbleFontSize = 56`，`TextCharacterSize = 0.037f`），并实现 `ApplyDynamicBubbleLayout` 动态测宽与 SDF `_Aspect` 宽长比拟合，使不同长度的对话文案都能紧凑居中填满胶囊气泡。
+
+### Verified
+- `S5` / `S10` 自动化截图复检与 Win64 独立包实机冒烟通过。
+
+---
+
+## [v1.0.6] — 最高帧率上限调节、不穿模气泡与治愈系收益胶囊飘字（2026-12-10）
+
+### Added
+- **最高帧率上限设置**（[`TownAudioSettings.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/TownAudioSettings.cs) / [`PauseSettingsModal.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/PauseSettingsModal.cs)）：在设置面板「画面与窗口」新增帧率上限切换（`30 / 60 / 90 / 120 FPS / 无限制`，默认 `60 FPS`），启动场景前自动应用并持久化至 `PlayerPrefs`。
+
+### Changed
+- **小团子 3D 对话气泡防穿模与远景缩放**（[`TuanziMoodBubble3D.cs`](TuanTuanTown/Assets/_Project/Scripts/M5_TuanziAI/TuanziMoodBubble3D.cs)）：抬高锚点并沿相机平面向上/向前偏移，消除任意视角下气泡与团子帽子/头顶植物穿模；根据相机距离平滑放大（近景 `1.0×` 至俯瞰最高 `2.75×`）。
+- **低频聚合「图标 + 数值」治愈收益飘字**（[`TownS7Hud.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S7/TownS7Hud.cs)）：移除杂乱重复的褐色纯文字刷屏，改为按建筑 5 秒聚合 + 0.55 秒合批的奶油圆角胶囊（清晰资源图标 + 彩色加号数值），采用分辨率无关的 `WorldToViewportPoint` 投影、屏幕边缘防裁切与防重叠错位排布。
+
+### Verified
+- `S10_BuildAndVerify` **12/12 PASS**，Win64 独立包实机冒烟通过。
+
+---
+
+## [v1.0.5] — 设置面板新增可配置自动存档（2026-12-10）
+
+### Added
+- **自动存档开关与时间间隔配置**（[`TownAudioSettings.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/TownAudioSettings.cs) / [`PauseSettingsModal.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/PauseSettingsModal.cs) / [`TownReleaseController.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S10/TownReleaseController.cs)）：
+  - 支持开启/关闭自动存档（默认开启）与调节间隔（`1 / 3 / 5 / 10 分钟`，默认 `3 分钟`），并展示当前状态提示；
+  - 自动存档固定写入独立快速存档槽 `quicksave`，绝不覆盖玩家手动存档槽 `slot_1 ~ slot_3`；
+  - 在暂停、拍照、建造放置或抓取团子期间自动顺延触发，避免打断游玩节奏或写入半成品状态。
+
+### Verified
+- `S10_BuildAndVerify` 自动存档定时触发与持久化校验通过。
+
+---
+
+## [v1.0.4] — 欢快主菜单配乐 & 每次新游戏随机生成地图（2026-12-10）
+
+### Added
+- **过程化随机地图与城镇生成器**（[`TownUrbanPlanner.RandomMap.cs`](TuanTuanTown/Assets/_Project/Scripts/M4_GridBuilding/TownUrbanPlanner.RandomMap.cs) / [`PolishContracts.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/PolishContracts.cs) / [`MainMenuController.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S10/MainMenuController.cs) / [`TownReleaseController.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S10/TownReleaseController.cs)）：
+  - 内置 5 套全图生态地貌（`樱花暖春岛`、`金秋麦浪谷`、`碧水湖畔湾`、`森语青苔林`、`初雪奶油镇`）× 3 种城镇规划格局（`十字花街型`、`环城广场型`、`滨水双街型`）× 8 向对称变换与地块/变体随机排布；
+  - 每次点击「新游戏」自动抽取全新种子生成不重样的初始小镇，保持 11 栋建筑 100% 门前道路连通，并支持存档/读档精确还原。
+
+### Changed
+- **主菜单配乐焕新**（[`bgm_main_menu.wav`](TuanTuanTown/Assets/_Project/Audio/BGM/bgm_main_menu.wav)）：更换为更欢快明朗的 *Happy Adventure* 主题配乐。
+
+### Verified
+- `S10AutomatedReview` 双随机种子对比断言（布局差异校验 + 11/11 门前接路 + 存档精确还原）全部 PASS。
+
+---
+
+## [v1.0.3] — 独立游戏级配乐、4 层生态自然环境音与 23 条 Foley 拟音重构（2026-12-10）
+
+### Changed
+- **33 轨母带级 WAV 音频资产全面重构**（`Assets/_Project/Audio/` + [`TownAudioBankSO.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/TownAudioBankSO.cs) / [`TownAudioController.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/TownAudioController.cs) / [`S10AudioSetup.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S10AudioSetup.cs)）：
+  - **昼夜多轨无缝循环 BGM**（Streaming Stereo Vorbis）：白天 3 曲轮播（*Caketown* / *Cozy Puzzle* / *Town Theme RPG*）、夜晚 2 曲摇篮曲轮播（*Music Box Theme* / *Happy Lullaby*），昼夜切换等功率平滑交叉淡化；
+  - **4 层立体生态自然环境音**（CompressedInMemory Stereo）：白昼鸟鸣、夜间虫鸣、柔和雨声、微风与玻璃风铃随昼夜与天气动态混音；
+  - **23 条高频 Foley / UI 拟音**（DecompressOnLoad Mono）：引入随机音色变体防听觉疲劳，以及铺路/摆装饰时的 C 大调五声音阶连击递增音高。
+
+### Verified
+- `S10_BuildAndVerify` 33 轨音频全量加载与 `AudioMixer` 路由校验 PASS。
+
+---
+
+## [v1.0.2] — 文明 6 式左键平滑运镜、更高默认视角、11 栋初始小镇与卡片式目标面板（2026-12-10）
+
+### Changed
+- **相机视角与操控手感升级**：抬升默认地图俯瞰角度，将地图平移改为文明 6 式左键平滑拖动（带惯性阻尼），解决原先视角过低与右键移动生硬不顺手的问题。
+- **初始小镇内容扩充**：新局初始小镇由稀疏建筑扩充为 11 栋错落有致的生活/生产建筑、完整步道网络与等距街灯景观。
+- **目标与星级面板卡片化重构**：拆分为清晰的已完成 / 待完成状态卡片与可视化进度条，彻底解决原先纯文本堆砌杂乱难读的问题。
+
+### Verified
+- `S1 ~ S10` 回归与 `Review_S10_08_Milestones_Panel.png` 视觉验收 PASS。
+
+---
+
+## [v1.0.1] — 治愈风 UI 全面焕新、HarmonyOS 字体、独立 UI Overlay 相机与规则驱动城市规划（2026-12-10）
+
+### Added
+- **规则驱动城镇规划器**（[`TownUrbanPlanner.cs`](TuanTuanTown/Assets/_Project/Scripts/M4_GridBuilding/TownUrbanPlanner.cs)）：依据城市规划原则自动生成主干道、建筑门前衔接步道、等距路灯、绿化围合与广场小品，彻底消除建筑与道路错位脱节。
+- **HarmonyOS Sans SC TMP SDF 字体与独立 URP UI Overlay 相机**（[`CozyUiFontSetup.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/CozyUiFontSetup.cs) / [`CozyUiTheme.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/CozyUiTheme.cs)）：大幅提升全界面中文清晰度与圆润治愈质感，UI 不再受主相机后处理与景深影响。
+
+### Changed
+- **欢迎界面与局内 HUD 全面重构**（[`MainMenuController.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S10/MainMenuController.cs) / [`TownS7Hud.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S7/TownS7Hud.cs) / [`CozyHudWidgets.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/CozyHudWidgets.cs)）：重做配色、圆角卡片、层级留白与顶部/底部功能胶囊布局，彻底告别初版拥挤感。
+
+### Verified
+- `S1 ~ S10` 自动化验收通过，产出更新后的全套实机对比截图。
+
+---
+
 ## [v1.0.0 — S10] — 最终发售里程碑：`M8_UI_Audio_Polish`、AudioMixer 混音、主菜单/换装/图鉴成就/拍照/引导与 Windows 64 位独立 `.exe`（2026-12-10）
 
 ### Added
