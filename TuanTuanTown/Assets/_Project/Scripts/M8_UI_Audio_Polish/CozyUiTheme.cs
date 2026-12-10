@@ -25,39 +25,27 @@ namespace TuanTuanTown.UIAudioPolish
         // 1. Palette (design sheet hex values)
         // ---------------------------------------------------------------------------------------
 
-        /// <summary>Main panel fill #FAF4E6 @ 97% alpha.</summary>
-        public static readonly Color PanelCream = FromHex("#FAF4E6", 0.97f);
-        /// <summary>Card / secondary fill #F3E8D2.</summary>
-        public static readonly Color CardCream = FromHex("#F3E8D2");
-        /// <summary>Card hover fill #F9F0DF.</summary>
-        public static readonly Color CardHover = FromHex("#F9F0DF");
-        /// <summary>Soft wood border #A6815B.</summary>
-        public static readonly Color BorderWood = FromHex("#A6815B");
-        /// <summary>Header band / title background #7A5638.</summary>
-        public static readonly Color HeaderCocoa = FromHex("#7A5638");
-        /// <summary>Header title text #FAF4E6 (opaque).</summary>
-        public static readonly Color HeaderText = FromHex("#FAF4E6");
-        /// <summary>Primary ink text #4A3728.</summary>
-        public static readonly Color InkText = FromHex("#4A3728");
-        /// <summary>Secondary / subtle text #846D58.</summary>
-        public static readonly Color SubtleText = FromHex("#846D58");
-        /// <summary>Highlight (selection / primary button) #EBA946.</summary>
-        public static readonly Color HighlightHoney = FromHex("#EBA946");
-        /// <summary>Highlight border #D98D26.</summary>
-        public static readonly Color HighlightBorder = FromHex("#D98D26");
-        /// <summary>Positive / confirm #5EA364.</summary>
-        public static readonly Color PositiveGreen = FromHex("#5EA364");
-        /// <summary>Warning / danger #D96B5C.</summary>
-        public static readonly Color WarningCoral = FromHex("#D96B5C");
-        /// <summary>Soft drop shadow #4A3728 @ 18% alpha.</summary>
-        public static readonly Color ShadowBrown = FromHex("#4A3728", 0.18f);
-        /// <summary>Divider line inside pills #DDD0B8.</summary>
-        public static readonly Color PillDivider = FromHex("#DDD0B8");
+        public static readonly Color PanelCream = FromHex("#FFFDF8", 0.97f);
+        public static readonly Color CardCream = FromHex("#FFF5E6");
+        public static readonly Color CardHover = FromHex("#FFFBF2");
+        public static readonly Color BorderWood = FromHex("#E2CBB0");
+        public static readonly Color HeaderCocoa = FromHex("#7E5438");
+        public static readonly Color HeaderRibbon = FromHex("#FFEBC7");
+        public static readonly Color HeaderText = FromHex("#FFFDF8");
+        public static readonly Color InkText = FromHex("#4B3324");
+        public static readonly Color SubtleText = FromHex("#8A705B");
+        public static readonly Color HighlightHoney = FromHex("#FFB74D");
+        public static readonly Color HighlightBorder = FromHex("#E38D1E");
+        public static readonly Color PositiveGreen = FromHex("#5AC485");
+        public static readonly Color WarningCoral = FromHex("#F1786A");
+        public static readonly Color AccentSakura = FromHex("#FF90AE");
+        public static readonly Color AccentSky = FromHex("#6DC3F5");
+        public static readonly Color SoftRecess = FromHex("#F3E7D4");
+        public static readonly Color ScrimWarm = FromHex("#3A271B", 0.44f);
+        public static readonly Color ShadowBrown = FromHex("#573D2A", 0.16f);
+        public static readonly Color PillDivider = FromHex("#E8D8C2");
 
-        /// <summary>
-        /// Converts an sRGB design-sheet hex color into the value that must be assigned to Unity
-        /// graphics so the on-screen pixel matches the design 1:1 (Linear color space aware).
-        /// </summary>
+        /// <summary>Returns the sRGB vertex tint. The Canvas handles the color-space conversion.</summary>
         public static Color FromHex(string hex, float alpha = 1f)
         {
             Color color = Color.white;
@@ -66,143 +54,126 @@ namespace TuanTuanTown.UIAudioPolish
                 color = parsed;
             }
 
-            if (QualitySettings.activeColorSpace == ColorSpace.Linear)
-            {
-                color = color.linear;
-            }
-
             color.a = alpha;
             return color;
         }
 
-        // ---------------------------------------------------------------------------------------
-        // 2. Runtime SDF 9-slice sprites (lazy + cached, no AssetDatabase)
-        // ---------------------------------------------------------------------------------------
-
-        private const int SliceSize = 64;
+        private const int SliceSize = 128;
+        private const int SamplesPerAxis = 2;
 
         private static Sprite _roundedPanelBordered;
         private static Sprite _roundedCard;
         private static Sprite _circleBadge;
         private static Sprite _roundedOutlineFrame;
-
-        /// <summary>
-        /// 64x64 white rounded panel (radius 14) with a 2px neutral warm-wood border, 9-slice (16/16/16/16).
-        /// Tint it with <see cref="PanelCream"/> for the signature cream panel + soft wood outline.
-        /// </summary>
-        public static Sprite RoundedPanelBordered =>
-            _roundedPanelBordered != null
-                ? _roundedPanelBordered
-                : (_roundedPanelBordered = BuildSlicedSprite(
-                    "Cozy_RoundedPanelBordered", 14f, 2f, new Color(0.76f, 0.72f, 0.67f, 1f), false, new Vector4(16f, 16f, 16f, 16f)));
-
-        /// <summary>
-        /// 64x64 white rounded card (radius 11) with a 1.5px very light border, 9-slice (16/16/16/16).
-        /// </summary>
-        public static Sprite RoundedCard =>
-            _roundedCard != null
-                ? _roundedCard
-                : (_roundedCard = BuildSlicedSprite(
-                    "Cozy_RoundedCard", 11f, 1.5f, new Color(0.86f, 0.82f, 0.77f, 1f), false, new Vector4(16f, 16f, 16f, 16f)));
-
-        /// <summary>
-        /// 64x64 pure circle / capsule sprite (radius 31) with a (31,31,31,31) 9-slice border:
-        /// 1:1 gives a round icon button, stretched it becomes a full-capsule pill.
-        /// </summary>
-        public static Sprite CircleBadge =>
-            _circleBadge != null
-                ? _circleBadge
-                : (_circleBadge = BuildSlicedSprite(
-                    "Cozy_CircleBadge", 31f, 0f, Color.white, false, new Vector4(31f, 31f, 31f, 31f)));
-
-        /// <summary>
-        /// 64x64 transparent rounded frame (radius 12) with a 2.5px solid white border, 9-slice (16/16/16/16).
-        /// Tint it with <see cref="HighlightHoney"/> for the selected build-card highlight.
-        /// </summary>
-        public static Sprite RoundedOutlineFrame =>
-            _roundedOutlineFrame != null
-                ? _roundedOutlineFrame
-                : (_roundedOutlineFrame = BuildSlicedSprite(
-                    "Cozy_RoundedOutlineFrame", 12f, 2.5f, Color.white, true, new Vector4(16f, 16f, 16f, 16f)));
-
-        private static Sprite BuildSlicedSprite(string name, float radius, float bandPx, Color bandColor, bool frameOnly, Vector4 border)
-        {
-            return BuildSlicedSprite(name, SliceSize, radius, bandPx, bandColor, frameOnly, border);
-        }
-
-        private static Sprite BuildSlicedSprite(string name, int size, float radius, float bandPx, Color bandColor, bool frameOnly, Vector4 border)
-        {
-            var pixels = new Color32[size * size];
-            var center = new Vector2(size * 0.5f, size * 0.5f);
-            var half = new Vector2(size * 0.5f, size * 0.5f);
-
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    var p = new Vector2(x + 0.5f, y + 0.5f);
-                    float d = SdRoundBox(p, center, half, radius);
-                    float outer = Mathf.Clamp01(0.5f - d); // anti-aliased coverage of the whole rounded shape
-
-                    Color rgb;
-                    float a;
-                    if (frameOnly)
-                    {
-                        // Transparent inside, solid band along the edge. RGB stays white everywhere so
-                        // bilinear filtering never bleeds a dark fringe into the transparent area.
-                        float inner = Mathf.Clamp01(0.5f + (d + bandPx));
-                        a = outer * inner;
-                        rgb = bandColor;
-                    }
-                    else
-                    {
-                        float t = Mathf.Clamp01(0.5f - (d + bandPx)); // 0 = band, 1 = interior
-                        rgb = Color.Lerp(bandColor, Color.white, t);
-                        a = outer;
-                    }
-
-                    pixels[y * size + x] = new Color32(
-                        (byte)Mathf.RoundToInt(Mathf.Clamp01(rgb.r) * 255f),
-                        (byte)Mathf.RoundToInt(Mathf.Clamp01(rgb.g) * 255f),
-                        (byte)Mathf.RoundToInt(Mathf.Clamp01(rgb.b) * 255f),
-                        (byte)Mathf.RoundToInt(a * 255f));
-                }
-            }
-
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
-            {
-                name = name + "_Tex",
-                filterMode = FilterMode.Bilinear,
-                wrapMode = TextureWrapMode.Clamp,
-                hideFlags = HideFlags.DontSave
-            };
-            tex.SetPixels32(pixels);
-            tex.Apply(false, false);
-
-            var sprite = Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border);
-            sprite.name = name;
-            sprite.hideFlags = HideFlags.DontSave;
-            return sprite;
-        }
-
         private static readonly Dictionary<int, Sprite> CapsuleSprites = new Dictionary<int, Sprite>();
+        private static readonly Dictionary<int, Sprite> JellySprites = new Dictionary<int, Sprite>();
 
-        /// <summary>
-        /// Capsule / pill sprite whose 9-slice border is exactly half of its height, so the two ends stay
-        /// perfect half circles at any width (Unity scales slice borders down when a rect is smaller than the
-        /// combined borders, which would squash the caps of the fixed 64px <see cref="CircleBadge"/>).
-        /// Cached per requested height.
-        /// </summary>
+        public static Sprite RoundedPanelBordered =>
+            _roundedPanelBordered != null ? _roundedPanelBordered :
+                (_roundedPanelBordered = BuildSlicedSprite("Cozy_RoundedPanelBordered", SliceSize, 26f, 30f, 2f, BorderWood, 4f));
+
+        public static Sprite RoundedCard =>
+            _roundedCard != null ? _roundedCard :
+                (_roundedCard = BuildSlicedSprite("Cozy_RoundedCard", SliceSize, 18f, 24f, 1.5f, PillDivider, 2.5f));
+
+        public static Sprite CircleBadge =>
+            _circleBadge != null ? _circleBadge :
+                (_circleBadge = BuildSlicedSprite("Cozy_CircleBadge", 64, 31f, 31f, 0f, Color.white, 0f));
+
+        public static Sprite RoundedOutlineFrame =>
+            _roundedOutlineFrame != null ? _roundedOutlineFrame :
+                (_roundedOutlineFrame = BuildSlicedSprite("Cozy_RoundedOutlineFrame", SliceSize, 18f, 24f, 3.5f, Color.white, 0f, frameOnly: true));
+
+        /// <summary>Returns a capsule sliced at half its height to keep the end caps round.</summary>
         public static Sprite GetCapsuleSprite(float height)
         {
             int size = Mathf.Clamp(Mathf.RoundToInt(height), 8, 256);
             if (CapsuleSprites.TryGetValue(size, out Sprite cached) && cached != null) return cached;
 
             float radius = size * 0.5f;
-            Sprite sprite = BuildSlicedSprite(
-                "Cozy_Capsule_" + size, size, radius, 1.5f, new Color(0.86f, 0.82f, 0.77f, 1f), false,
-                new Vector4(radius, radius, radius, radius));
+            Sprite sprite = BuildSlicedSprite("Cozy_Capsule_" + size, size, radius, radius, 1.5f, BorderWood, 3f, jelly: true);
             CapsuleSprites[size] = sprite;
+            return sprite;
+        }
+
+        /// <summary>Returns a tintable rounded button surface with a soft highlight and a raised face.</summary>
+        public static Sprite GetJellyRoundedSprite(int radius = 16)
+        {
+            radius = Mathf.Clamp(radius, 2, 60);
+            if (JellySprites.TryGetValue(radius, out Sprite cached) && cached != null) return cached;
+
+            Sprite sprite = BuildSlicedSprite("Cozy_JellyRounded_" + radius, SliceSize, radius, radius + 4f,
+                1.5f, BorderWood, 3f, jelly: true);
+            JellySprites[radius] = sprite;
+            return sprite;
+        }
+
+        private static Sprite BuildSlicedSprite(string name, int size, float radius, float slice, float bandPx,
+            Color bandColor, float lipPx, bool jelly = false, bool frameOnly = false)
+        {
+            var pixels = new Color32[size * size];
+            var half = Vector2.one * (size * 0.5f);
+            float aaWidth = 0.5f / SamplesPerAxis;
+            const float sampleCount = SamplesPerAxis * SamplesPerAxis;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    Color sum = Color.clear;
+                    for (int sy = 0; sy < SamplesPerAxis; sy++)
+                    {
+                        for (int sx = 0; sx < SamplesPerAxis; sx++)
+                        {
+                            var p = new Vector2(x + (sx + 0.5f) / SamplesPerAxis, y + (sy + 0.5f) / SamplesPerAxis);
+                            float d = SdRoundBox(p, half, half, radius);
+                            float coverage = Mathf.Clamp01((aaWidth - d) / (2f * aaWidth));
+                            float inside = -d;
+                            if (frameOnly)
+                            {
+                                float edge = Mathf.Clamp01((bandPx + aaWidth - inside) / (2f * aaWidth));
+                                float glow = 0.3f * (1f - Mathf.SmoothStep(0f, 1f, (inside - bandPx) / 2f));
+                                coverage *= Mathf.Max(edge, glow);
+                                sum += new Color(coverage, coverage, coverage, coverage);
+                                continue;
+                            }
+
+                            float topDepth = size - p.y;
+                            float edgeLight = (1f - Mathf.SmoothStep(0f, 1f, topDepth / (radius + 2f))) *
+                                              (1f - Mathf.SmoothStep(0f, 1f, (inside - bandPx) / 2.5f));
+                            // Keep the rounded rectangle's vertical gradient inside its top slice.
+                            float highlightDepth = jelly ? Mathf.Min(size * 0.32f, slice) : 0f;
+                            float jellyLight = jelly ? 1f - Mathf.SmoothStep(0f, 1f, topDepth / highlightDepth) : 0f;
+                            float face = jelly ? 0.91f * (1f + jellyLight * 0.10f) : 1f;
+                            float border = Mathf.Clamp01((bandPx + aaWidth - inside) / (2f * aaWidth));
+                            Color tint = Color.Lerp(Color.white * face, bandColor, border * (jelly ? 0.65f : 1f));
+                            tint = Color.Lerp(tint, Color.white, edgeLight * 0.40f);
+                            float lip = 1f - Mathf.SmoothStep(0f, 1f, (p.y - lipPx + 1f) / 1.5f);
+                            tint *= 1f - lip * (jelly ? 0.14f : 0.11f);
+                            sum += new Color(tint.r * coverage, tint.g * coverage, tint.b * coverage, coverage);
+                        }
+                    }
+
+                    pixels[y * size + x] = sum.a > 0f
+                        ? new Color(sum.r / sum.a, sum.g / sum.a, sum.b / sum.a, sum.a / sampleCount)
+                        : new Color(1f, 1f, 1f, 0f);
+                }
+            }
+
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = name + "_Tex",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.DontSave
+            };
+            texture.SetPixels32(pixels);
+            texture.Apply(false, false);
+
+            var sprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f),
+                100f, 0, SpriteMeshType.FullRect, new Vector4(slice, slice, slice, slice));
+            sprite.name = name;
+            sprite.hideFlags = HideFlags.DontSave;
             return sprite;
         }
 
@@ -213,7 +184,7 @@ namespace TuanTuanTown.UIAudioPolish
         /// <summary>Soft rounded OS font fallback chain (used when no override font is bound).</summary>
         public static readonly string[] FallbackFontNames =
         {
-            "YouYuan", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Arial"
+            "HarmonyOS Sans SC", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", "Arial"
         };
 
         private static Font _osFont;
@@ -278,7 +249,7 @@ namespace TuanTuanTown.UIAudioPolish
             return img;
         }
 
-        /// <summary>Transparent honey frame used as the selected build-card highlight (no fill, 2.5px border).</summary>
+        /// <summary>Transparent honey frame used as the selected build-card highlight.</summary>
         public static Image MakeHighlightFrame(Transform parent, string name, Vector2 size, Color? tint = null)
         {
             return CreateSlicedImage(parent, name, size, RoundedOutlineFrame, tint ?? HighlightHoney, false);
@@ -298,7 +269,7 @@ namespace TuanTuanTown.UIAudioPolish
         {
             RectTransform rect = CreateRect(parent, name, size);
             var img = rect.gameObject.AddComponent<Image>();
-            img.sprite = RoundedCard;
+            img.sprite = GetJellyRoundedSprite();
             img.type = Image.Type.Sliced;
             img.color = Color.white;
 
@@ -369,7 +340,7 @@ namespace TuanTuanTown.UIAudioPolish
             if (sdfFont == null) return go.AddComponent<Text>();
 
             var label = go.AddComponent<CozySdfLabel>();
-            label.Initialize(sdfFont);
+            label.Initialize(sdfFont, iconSet.overrideBoldSdfFont);
             return label;
         }
 
@@ -483,6 +454,11 @@ namespace TuanTuanTown.UIAudioPolish
         }
 
         private static readonly Dictionary<int, Sprite> FallbackSprites = new Dictionary<int, Sprite>();
+        private static Sprite _starMask;
+
+        internal static Sprite StarMask => _starMask != null ? _starMask :
+            (_starMask = BuildFallbackIcon("CozyStarMask", canvas =>
+                canvas.Draw(Star(new Vector2(32f, 33f), 24f, 10.5f, 5, -90f), Color.white)));
 
         /// <summary>Procedural SDF fallback icon for a resource type (cached).</summary>
         public static Sprite GetFallbackResourceIcon(TownResourceType type)
@@ -1166,6 +1142,10 @@ namespace TuanTuanTown.UIAudioPolish
                     c.Erase(Circle(new Vector2(49f, 16f), 6f));
                     break;
 
+                case CozyUiIconId.Check:
+                    c.Draw(Polyline(3.8f, new Vector2(12f, 33f), new Vector2(26f, 47f), new Vector2(52f, 18f)), Ink);
+                    break;
+
                 case CozyUiIconId.SaveDisk:
                     c.Draw(Box(new Vector2(32f, 33f), new Vector2(21f, 20f), 4f), SaveBlue, Ink, 1.8f);
                     c.Draw(Box(new Vector2(32f, 44f), new Vector2(14f, 8f), 2f), Cream, Ink, 1.3f);
@@ -1187,13 +1167,27 @@ namespace TuanTuanTown.UIAudioPolish
         };
 
         private TMP_FontAsset _sdfFont;
+        private TMP_FontAsset _boldSdfFont;
         private TextMeshProUGUI _tmp;
+        private Material _outlineMaterial;
+        private Color _outlineColor;
+        private float _outlineThickness;
 
-        internal void Initialize(TMP_FontAsset font)
+        internal void Initialize(TMP_FontAsset font, TMP_FontAsset boldFont)
         {
             _sdfFont = font;
+            _boldSdfFont = boldFont;
             EnsureTmp();
             SetVerticesDirty();
+        }
+
+        internal bool SetSoftOutline(Color outlineColor, float thickness)
+        {
+            if (!EnsureTmp()) return false;
+            _outlineColor = outlineColor;
+            _outlineThickness = Mathf.Max(0f, thickness);
+            ApplyOutline(_tmp.font);
+            return true;
         }
 
         protected override void OnEnable()
@@ -1214,7 +1208,8 @@ namespace TuanTuanTown.UIAudioPolish
         protected override void OnDestroy()
         {
             Canvas.willRenderCanvases -= OnWillRenderCanvases;
-            if (_tmp != null) Destroy(_tmp.gameObject);
+            ReleaseOutlineMaterial();
+            if (_tmp != null && Application.isPlaying) Destroy(_tmp.gameObject);
             _tmp = null;
             base.OnDestroy();
         }
@@ -1266,7 +1261,13 @@ namespace TuanTuanTown.UIAudioPolish
         private void SyncTmp()
         {
             if (_tmp == null || _sdfFont == null) return;
-            if (_tmp.font != _sdfFont) _tmp.font = _sdfFont;
+            bool bold = fontStyle == FontStyle.Bold || fontStyle == FontStyle.BoldAndItalic;
+            TMP_FontAsset fontAsset = bold && _boldSdfFont != null ? _boldSdfFont : _sdfFont;
+            if (_tmp.font != fontAsset)
+            {
+                _tmp.font = fontAsset;
+                ApplyOutline(fontAsset);
+            }
             if (_tmp.richText != supportRichText) _tmp.richText = supportRichText;
 
             string value = text ?? string.Empty;
@@ -1288,11 +1289,41 @@ namespace TuanTuanTown.UIAudioPolish
                 : TextOverflowModes.Overflow;
             if (_tmp.overflowMode != overflow) _tmp.overflowMode = overflow;
 
-            FontStyles style = fontStyle == FontStyle.Bold ? FontStyles.Bold
-                : fontStyle == FontStyle.Italic ? FontStyles.Italic
-                : fontStyle == FontStyle.BoldAndItalic ? FontStyles.Bold | FontStyles.Italic
-                : FontStyles.Normal;
+            FontStyles style = fontStyle == FontStyle.Italic || fontStyle == FontStyle.BoldAndItalic
+                ? FontStyles.Italic : FontStyles.Normal;
             if (_tmp.fontStyle != style) _tmp.fontStyle = style;
+        }
+
+        private void ApplyOutline(TMP_FontAsset fontAsset)
+        {
+            ReleaseOutlineMaterial();
+            if (_outlineThickness <= 0f || !fontAsset.material.HasProperty(ShaderUtilities.ID_OutlineWidth))
+            {
+                _tmp.fontSharedMaterial = fontAsset.material;
+                return;
+            }
+
+            _outlineMaterial = new Material(fontAsset.material) { hideFlags = HideFlags.DontSave };
+            _outlineMaterial.SetColor(ShaderUtilities.ID_OutlineColor, _outlineColor);
+            _outlineMaterial.SetFloat(ShaderUtilities.ID_OutlineWidth, Mathf.Min(0.3f, _outlineThickness / 10f));
+            _outlineMaterial.EnableKeyword("OUTLINE_ON");
+            if (_outlineMaterial.HasProperty(ShaderUtilities.ID_UnderlayColor))
+            {
+                _outlineMaterial.SetColor(ShaderUtilities.ID_UnderlayColor, CozyUiTheme.ShadowBrown);
+                _outlineMaterial.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -0.25f);
+                _outlineMaterial.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.22f);
+                _outlineMaterial.EnableKeyword("UNDERLAY_ON");
+            }
+            _tmp.fontSharedMaterial = _outlineMaterial;
+            _tmp.UpdateMeshPadding();
+        }
+
+        private void ReleaseOutlineMaterial()
+        {
+            if (_outlineMaterial == null) return;
+            if (Application.isPlaying) Destroy(_outlineMaterial);
+            else DestroyImmediate(_outlineMaterial);
+            _outlineMaterial = null;
         }
     }
 }

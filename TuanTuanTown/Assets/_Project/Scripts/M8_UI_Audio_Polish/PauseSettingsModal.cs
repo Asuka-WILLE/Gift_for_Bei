@@ -62,104 +62,84 @@ namespace TuanTuanTown.UIAudioPolish
             _resIndex = TownAudioSettings.FindNearestResolutionPresetIndex();
             _pendingFullscreen = Screen.fullScreen;
 
-            // Warm cocoa translucent scrim covering screen (blocks clicks behind modal!)
-            _scrimRoot = CozyHudWidgets.CreateStretched(canvasRoot, "S10_PauseSettingsScrim");
-            var scrimImg = _scrimRoot.gameObject.AddComponent<Image>();
-            scrimImg.color = CozyUiTheme.FromHex("#3B2A1E", isInGame ? 0.44f : 0.36f);
-            scrimImg.raycastTarget = true;
+            _scrimRoot = CozyHudWidgets.ModalScrim(canvasRoot, "S10_PauseSettingsScrim");
             registerBlocker?.Invoke(_scrimRoot);
 
-            float width = 460f;
-            float height = isInGame ? 474f : 382f;
+            const float width = 516f;
+            const float sectionWidth = width - 28f;
+            float height = isInGame ? 506f : 412f;
             Image dialog = CozyHudWidgets.Panel(_scrimRoot, "S10_PauseSettingsDialog", Center, Center,
-                new Vector2(0f, isInGame ? 16f : 0f), new Vector2(width, height), CozyUiTheme.PanelCream, true, true);
-            _dialogRoot = (RectTransform)dialog.transform;
+                Vector2.zero, new Vector2(width, height));
+            _dialogRoot = dialog.rectTransform;
+            CozyHudWidgets.RibbonHeader(_dialogRoot, isInGame ? "暂停与游戏设置" : "游戏设置", width - 20f, 42f,
+                () => SetOpen(false), _iconSet);
 
-            Image header = CozyHudWidgets.Card(_dialogRoot, "Header", TopLeft, TopLeft,
-                new Vector2(8f, -8f), new Vector2(width - 16f, 40f), CozyUiTheme.HeaderCocoa, false, false);
-            CozyHudWidgets.Label((RectTransform)header.transform, "Title", isInGame ? "暂停与游戏设置" : "游戏设置",
-                TopLeft, TopLeft, new Vector2(14f, 0f), new Vector2(width - 68f, 40f), 16, CozyUiTheme.HeaderText,
-                TextAnchor.MiddleLeft, true, _iconSet);
-            CozyHudWidgets.CircleIconButton((RectTransform)header.transform, "Close",
-                CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.Close),
-                TopLeft, TopLeft, new Vector2(width - 52f, -5f), 30f, () => SetOpen(false), _iconSet, CozyUiTheme.PanelCream);
+            var audioCard = CozyHudWidgets.Card(_dialogRoot, "AudioCard", TopLeft, TopLeft,
+                new Vector2(14f, -62f), new Vector2(sectionWidth, 176f)).rectTransform;
+            CozyHudWidgets.Label(audioCard, "AudioSec", "音频", TopLeft, TopLeft, new Vector2(14f, -7f),
+                new Vector2(158f, 26f), 15, CozyUiTheme.HeaderCocoa, bold: true, iconSet: _iconSet);
+            CozyHudWidgets.IconPillButton(audioCard, "TestSfxBtn", "试听音效", null, TopLeft, TopLeft,
+                new Vector2(sectionWidth - 116f, -7f), new Vector2(102f, 26f),
+                () => _audio?.PlaySfx(_audio.AudioBank?.sfxCoinChime, 0.9f, 0f, 0.03f),
+                _iconSet, 13, CozyUiTheme.PositiveGreen);
 
-            float y = 58f;
-            CozyHudWidgets.Label(_dialogRoot, "AudioSec", "音频混音器设置 (AudioMixer)", TopLeft, TopLeft,
-                new Vector2(18f, -y), new Vector2(300f, 22f), 13, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleLeft, true, _iconSet);
-            MakeBtn(_dialogRoot, "TestSfxBtn", "试听音效", width - 108f, y - 2f, 90f, 24f,
-                () => _audio?.PlaySfx(_audio.AudioBank?.sfxCoinChime, 0.9f, 0f, 0.03f), CozyUiTheme.CardCream, 11);
+            BuildVolRow(audioCard, "主音量", 34f, _audio != null ? _audio.MasterVolume : TownAudioSettings.MasterVolume,
+                v => { if (_audio != null) _audio.SetMasterVolume(v); else TownAudioSettings.MasterVolume = v; },
+                CozyUiTheme.HighlightHoney, out _masterSlider, out _masterVal);
+            BuildVolRow(audioCard, "昼夜音乐", 60f, _audio != null ? _audio.BgmVolume : TownAudioSettings.BgmVolume,
+                v => { if (_audio != null) _audio.SetBgmVolume(v); else TownAudioSettings.BgmVolume = v; },
+                CozyUiTheme.AccentSky, out _bgmSlider, out _bgmVal);
+            BuildVolRow(audioCard, "互动音效", 86f, _audio != null ? _audio.SfxVolume : TownAudioSettings.SfxVolume,
+                v => { if (_audio != null) _audio.SetSfxVolume(v); else TownAudioSettings.SfxVolume = v; },
+                CozyUiTheme.AccentSakura, out _sfxSlider, out _sfxVal);
+            BuildVolRow(audioCard, "天气环境", 112f, _audio != null ? _audio.AmbienceVolume : TownAudioSettings.AmbienceVolume,
+                v => { if (_audio != null) _audio.SetAmbienceVolume(v); else TownAudioSettings.AmbienceVolume = v; },
+                CozyUiTheme.PositiveGreen, out _ambSlider, out _ambVal);
+            BuildVolRow(audioCard, "界面点击", 138f, _audio != null ? _audio.UiVolume : TownAudioSettings.UiVolume,
+                v => { if (_audio != null) _audio.SetUiVolume(v); else TownAudioSettings.UiVolume = v; },
+                CozyUiTheme.HighlightHoney, out _uiSlider, out _uiVal);
 
-            y += 28f;
-            BuildVolRow("主音量", y, _audio != null ? _audio.MasterVolume : TownAudioSettings.MasterVolume,
-                v => { _audio?.SetMasterVolume(v); Refresh(); }, out _masterSlider, out _masterVal);
-            y += 32f;
-            BuildVolRow("昼夜音乐", y, _audio != null ? _audio.BgmVolume : TownAudioSettings.BgmVolume,
-                v => { _audio?.SetBgmVolume(v); Refresh(); }, out _bgmSlider, out _bgmVal);
-            y += 32f;
-            BuildVolRow("互动音效", y, _audio != null ? _audio.SfxVolume : TownAudioSettings.SfxVolume,
-                v => { _audio?.SetSfxVolume(v); Refresh(); }, out _sfxSlider, out _sfxVal);
-            y += 32f;
-            BuildVolRow("天气环境", y, _audio != null ? _audio.AmbienceVolume : TownAudioSettings.AmbienceVolume,
-                v => { _audio?.SetAmbienceVolume(v); Refresh(); }, out _ambSlider, out _ambVal);
-            y += 32f;
-            BuildVolRow("界面点击", y, _audio != null ? _audio.UiVolume : TownAudioSettings.UiVolume,
-                v => { _audio?.SetUiVolume(v); Refresh(); }, out _uiSlider, out _uiVal);
-
-            y += 40f;
-            CozyHudWidgets.Label(_dialogRoot, "DisplaySec", "画面与窗口设置", TopLeft, TopLeft,
-                new Vector2(18f, -y), new Vector2(300f, 22f), 13, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleLeft, true, _iconSet);
-
-            y += 28f;
-            CozyHudWidgets.Label(_dialogRoot, "ResLbl", "分辨率", TopLeft, TopLeft, new Vector2(18f, -y), new Vector2(64f, 26f), 13, CozyUiTheme.InkText, TextAnchor.MiddleLeft, true, _iconSet);
-            CozyHudWidgets.CircleGlyphButton(_dialogRoot, "ResPrev", "‹", TopLeft, TopLeft, new Vector2(96f, -y), 26f, () => CycleResolution(-1), _iconSet);
-            _resText = CozyHudWidgets.Label(_dialogRoot, "ResVal", "1280 × 720", TopLeft, TopLeft, new Vector2(126f, -y), new Vector2(126f, 26f), 13, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
-            CozyHudWidgets.CircleGlyphButton(_dialogRoot, "ResNext", "›", TopLeft, TopLeft, new Vector2(256f, -y), 26f, () => CycleResolution(1), _iconSet);
-
-            _fullscreenBtn = MakeBtn(_dialogRoot, "FullscreenBtn", "窗口模式", 296f, y, 146f, 28f, ToggleFullscreen, CozyUiTheme.CardCream, 12);
-
-            y += 36f;
-            CozyHudWidgets.Label(_dialogRoot, "QualLbl", "画质档", TopLeft, TopLeft, new Vector2(18f, -y), new Vector2(64f, 26f), 13, CozyUiTheme.InkText, TextAnchor.MiddleLeft, true, _iconSet);
-            CozyHudWidgets.CircleGlyphButton(_dialogRoot, "QualPrev", "‹", TopLeft, TopLeft, new Vector2(96f, -y), 26f, () => CycleQuality(-1), _iconSet);
-            _qualityText = CozyHudWidgets.Label(_dialogRoot, "QualVal", "高画质", TopLeft, TopLeft, new Vector2(126f, -y), new Vector2(126f, 26f), 12, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
-            CozyHudWidgets.CircleGlyphButton(_dialogRoot, "QualNext", "›", TopLeft, TopLeft, new Vector2(256f, -y), 26f, () => CycleQuality(1), _iconSet);
+            var displayCard = CozyHudWidgets.Card(_dialogRoot, "DisplayCard", TopLeft, TopLeft,
+                new Vector2(14f, -248f), new Vector2(sectionWidth, 110f)).rectTransform;
+            CozyHudWidgets.Label(displayCard, "DisplaySec", "画面与窗口", TopLeft, TopLeft, new Vector2(14f, -6f),
+                new Vector2(158f, 26f), 15, CozyUiTheme.HeaderCocoa, bold: true, iconSet: _iconSet);
+            _resText = BuildStepper(displayCard, "Res", "分辨率", 34f, CycleResolution);
+            _qualityText = BuildStepper(displayCard, "Qual", "画质档", 70f, CycleQuality);
+            _fullscreenBtn = MakeBtn(displayCard, "FullscreenBtn", "显示：窗口", 252f, 34f, 222f, 28f,
+                ToggleFullscreen, CozyUiTheme.HeaderText, 13);
 
             if (isInGame)
             {
                 if (_onRestartTutorial != null)
                 {
-                    MakeBtn(_dialogRoot, "RestartTutBtn", "重看新手引导", 296f, y, 146f, 28f, () =>
+                    MakeBtn(displayCard, "RestartTutBtn", "重看新手引导", 252f, 70f, 222f, 28f, () =>
                     {
                         SetOpen(false);
-                        _onRestartTutorial?.Invoke();
-                    }, CozyUiTheme.CardCream, 12);
+                        _onRestartTutorial();
+                    }, CozyUiTheme.HeaderText, 13);
                 }
 
-                y += 46f;
-                MakeBtn(_dialogRoot, "ResumeBtn", "继续游玩小镇", 18f, y, 206f, 38f, () => SetOpen(false), CozyUiTheme.PositiveGreen, 14, CozyUiTheme.HeaderText);
-                MakeBtn(_dialogRoot, "SavesBtn", "4 槽存档 / 读档", 236f, y, 206f, 38f, () =>
+                MakeBtn(_dialogRoot, "ResumeBtn", "继续游玩", 14f, 374f, 238f, 50f, () => SetOpen(false), CozyUiTheme.PositiveGreen, 16);
+                MakeBtn(_dialogRoot, "SavesBtn", "4 槽存档 / 读档", 264f, 374f, 238f, 50f, () =>
                 {
                     SetOpen(false);
                     _onOpenSaves?.Invoke();
-                }, CozyUiTheme.HighlightHoney, 14, CozyUiTheme.InkText);
-
-                y += 48f;
-                MakeBtn(_dialogRoot, "MainMenuBtn", "返回主菜单", 18f, y, 206f, 36f, () =>
+                }, CozyUiTheme.HighlightHoney, 16);
+                MakeBtn(_dialogRoot, "MainMenuBtn", "返回主菜单", 14f, 436f, 238f, 50f, () =>
                 {
                     SetOpen(false);
                     _onReturnMainMenu?.Invoke();
-                }, CozyUiTheme.CardCream, 13, CozyUiTheme.InkText);
-                MakeBtn(_dialogRoot, "QuitBtn", "退出游戏", 236f, y, 206f, 36f, () =>
+                }, CozyUiTheme.HeaderText, 15);
+                MakeBtn(_dialogRoot, "QuitBtn", "退出游戏", 264f, 436f, 238f, 50f, () =>
                 {
                     SetOpen(false);
                     _onQuitGame?.Invoke();
-                }, CozyUiTheme.FromHex("#F0C8BC"), 13, CozyUiTheme.InkText);
+                }, Color.Lerp(CozyUiTheme.WarningCoral, CozyUiTheme.HeaderText, 0.35f), 15);
             }
             else
             {
-                y += 48f;
-                MakeBtn(_dialogRoot, "CloseSettingsBtn", "保存并返回", (width - 180f) * 0.5f, y, 180f, 38f,
-                    () => SetOpen(false), CozyUiTheme.HighlightHoney, 14, CozyUiTheme.InkText);
+                MakeBtn(_dialogRoot, "CloseSettingsBtn", "保存并返回", (width - 208f) * 0.5f, 368f, 208f, 34f,
+                    () => SetOpen(false), CozyUiTheme.HighlightHoney, 14);
             }
 
             _scrimRoot.gameObject.SetActive(false);
@@ -234,14 +214,32 @@ namespace TuanTuanTown.UIAudioPolish
             }
         }
 
-        private void BuildVolRow(string label, float y, float initial, Action<float> onChanged, out Slider slider, out Text valText)
+        private void BuildVolRow(Transform parent, string label, float y, float initial, Action<float> onChanged,
+            Color fillTint, out Slider slider, out Text valText)
         {
-            CozyHudWidgets.Label(_dialogRoot, "Lbl_" + label, label, TopLeft, TopLeft,
-                new Vector2(18f, -y), new Vector2(72f, 24f), 13, CozyUiTheme.InkText, TextAnchor.MiddleLeft, true, _iconSet);
-            slider = CozyHudWidgets.CreateSlider(_dialogRoot, "Slider_" + label, TopLeft, TopLeft,
-                new Vector2(96f, -(y + 5f)), new Vector2(284f, 14f), initial, onChanged, CozyUiTheme.HighlightHoney);
-            valText = CozyHudWidgets.Label(_dialogRoot, "Val_" + label, $"{Mathf.RoundToInt(initial * 100f)}%", TopLeft, TopLeft,
-                new Vector2(388f, -y), new Vector2(54f, 24f), 12, CozyUiTheme.SubtleText, TextAnchor.MiddleRight, true, _iconSet);
+            CozyHudWidgets.Label(parent, "Lbl_" + label, label, TopLeft, TopLeft, new Vector2(14f, -y),
+                new Vector2(72f, 24f), 13, CozyUiTheme.InkText, bold: true, iconSet: _iconSet);
+            slider = CozyHudWidgets.CreateSlider(parent, "Slider_" + label, TopLeft, TopLeft,
+                new Vector2(90f, -(y + 4f)), new Vector2(310f, 16f), initial,
+                v => { onChanged(v); Refresh(); }, fillTint);
+            Image valuePill = CozyHudWidgets.Pill(parent, "ValuePill_" + label, TopLeft, TopLeft,
+                new Vector2(418f, -y), new Vector2(56f, 24f), CozyUiTheme.HeaderText);
+            valText = CozyHudWidgets.Label(valuePill.rectTransform, "Val_" + label, $"{Mathf.RoundToInt(initial * 100f)}%",
+                Center, Center, Vector2.zero, new Vector2(56f, 24f), 13, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
+        }
+
+        private Text BuildStepper(Transform parent, string key, string label, float y, Action<int> onCycle)
+        {
+            CozyHudWidgets.Label(parent, key + "Lbl", label, TopLeft, TopLeft, new Vector2(14f, -y),
+                new Vector2(52f, 28f), 13, CozyUiTheme.InkText, bold: true, iconSet: _iconSet);
+            CozyHudWidgets.Pill(parent, key + "Track", TopLeft, TopLeft, new Vector2(70f, -y),
+                new Vector2(168f, 28f), CozyUiTheme.SoftRecess);
+            CozyHudWidgets.CircleGlyphButton(parent, key + "Prev", "‹", TopLeft, TopLeft,
+                new Vector2(71f, -(y + 1f)), 26f, () => onCycle(-1), _iconSet, CozyUiTheme.HeaderText);
+            CozyHudWidgets.CircleGlyphButton(parent, key + "Next", "›", TopLeft, TopLeft,
+                new Vector2(211f, -(y + 1f)), 26f, () => onCycle(1), _iconSet, CozyUiTheme.HeaderText);
+            return CozyHudWidgets.Label(parent, key + "Val", "", TopLeft, TopLeft, new Vector2(98f, -y),
+                new Vector2(112f, 28f), 13, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
         }
 
         private void CycleResolution(int delta)
@@ -284,13 +282,13 @@ namespace TuanTuanTown.UIAudioPolish
             if (text != null) text.text = $"{Mathf.RoundToInt(value * 100f)}%";
         }
 
-        private Button MakeBtn(Transform parent, string name, string label, float x, float y, float w, float h, Action onClick, Color tint, int fontSize, Color? textColor = null)
+        private Button MakeBtn(Transform parent, string name, string label, float x, float y, float w, float h, Action onClick, Color tint, int fontSize)
         {
-            Image pill = CozyHudWidgets.Pill(parent, name, TopLeft, TopLeft, new Vector2(x, -y), new Vector2(w, h), tint, false, true);
-            var rect = (RectTransform)pill.transform;
-            Button btn = CozyHudWidgets.AttachButton(rect, onClick, tint);
-            CozyHudWidgets.Label(rect, "Label", label, TopLeft, TopLeft, new Vector2(4f, 0f), new Vector2(w - 8f, h),
-                fontSize, textColor ?? CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
+            Image surface = CozyHudWidgets.Sliced(parent, name, CozyUiTheme.GetJellyRoundedSprite(12), TopLeft, TopLeft,
+                new Vector2(x, -y), new Vector2(w, h), tint, false, true);
+            Button btn = CozyHudWidgets.AttachButton(surface.rectTransform, onClick, tint);
+            CozyHudWidgets.Label(surface.rectTransform, "Label", label, Center, Center, Vector2.up,
+                new Vector2(w - 8f, h), fontSize, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
             return btn;
         }
     }

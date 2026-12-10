@@ -58,7 +58,7 @@ namespace TuanTuanTown.Sandbox.S10
         private Button _followBtn;
         private Text _followBtnLabel;
         private readonly Button[] _plantButtons = new Button[PlantChoices.Length];
-        private readonly Button[] _tintButtons = new Button[TintChoices.Length];
+        private readonly Image[] _tintRings = new Image[TintChoices.Length];
         private int _randomCursor;
         private bool _built;
 
@@ -74,22 +74,14 @@ namespace TuanTuanTown.Sandbox.S10
             _town = town;
             _iconSet = iconSet;
 
-            const float width = 326f;
-            const float height = 436f;
+            const float width = 318f;
+            const float height = 432f;
             Image panel = CozyHudWidgets.Panel(canvasRoot, "S10_TuanziCustomizePanel", TopRight, TopRight,
-                new Vector2(-16f, -110f), new Vector2(width, height), CozyUiTheme.PanelCream, true, true);
-            _root = (RectTransform)panel.transform;
+                new Vector2(-98f, -72f), new Vector2(width, height), CozyUiTheme.PanelCream, true, true);
+            _root = panel.rectTransform;
             registerBlocker?.Invoke(_root);
 
-            // Header
-            Image header = CozyHudWidgets.Card(_root, "Header", TopLeft, TopLeft,
-                new Vector2(6f, -6f), new Vector2(width - 12f, 34f), CozyUiTheme.HeaderCocoa, false, false);
-            CozyHudWidgets.Label((RectTransform)header.transform, "Title", "团子换装与起名屋", TopLeft, TopLeft,
-                new Vector2(12f, 0f), new Vector2(width - 54f, 34f), 14, CozyUiTheme.FromHex("#FFE89A"),
-                TextAnchor.MiddleLeft, true, _iconSet);
-            CozyHudWidgets.CircleIconButton((RectTransform)header.transform, "Close",
-                CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.Close),
-                TopLeft, TopLeft, new Vector2(width - 42f, -3f), 28f, () => SetOpen(false), _iconSet, CozyUiTheme.PanelCream);
+            CozyHudWidgets.RibbonHeader(_root, "团子换装与起名屋", width - 20f, 32f, () => SetOpen(false), _iconSet);
 
             // Resident selector row
             CozyHudWidgets.CircleGlyphButton(_root, "PrevTuanzi", "‹", TopLeft, TopLeft, new Vector2(12f, -48f), 28f, () => CycleResident(-1), _iconSet);
@@ -108,12 +100,12 @@ namespace TuanTuanTown.Sandbox.S10
                 new Vector2(12f, -120f), new Vector2(width - 24f, 20f), 12, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleLeft, true, _iconSet);
 
             Image inputBg = CozyHudWidgets.Card(_root, "NameInputBg", TopLeft, TopLeft,
-                new Vector2(12f, -144f), new Vector2(174f, 32f), CozyUiTheme.FromHex("#FFFFFF"), false, true);
+                new Vector2(12f, -144f), new Vector2(166f, 32f), CozyUiTheme.FromHex("#FFFFFF"), false, true);
             var inputRect = (RectTransform)inputBg.transform;
             Text placeholder = CozyHudWidgets.Label(inputRect, "Placeholder", "输入新名字…", TopLeft, TopLeft,
-                new Vector2(8f, 0f), new Vector2(158f, 32f), 13, CozyUiTheme.SubtleText, TextAnchor.MiddleLeft, false, _iconSet);
+                new Vector2(8f, 0f), new Vector2(150f, 32f), 13, CozyUiTheme.SubtleText, TextAnchor.MiddleLeft, false, _iconSet);
             Text inputText = CozyHudWidgets.Label(inputRect, "Text", "", TopLeft, TopLeft,
-                new Vector2(8f, 0f), new Vector2(158f, 32f), 13, CozyUiTheme.InkText, TextAnchor.MiddleLeft, true, _iconSet);
+                new Vector2(8f, 0f), new Vector2(150f, 32f), 13, CozyUiTheme.InkText, TextAnchor.MiddleLeft, true, _iconSet);
             inputText.supportRichText = false;
             _nameInput = inputRect.gameObject.AddComponent<InputField>();
             _nameInput.targetGraphic = inputBg;
@@ -124,8 +116,8 @@ namespace TuanTuanTown.Sandbox.S10
             _nameInput.selectionColor = CozyUiTheme.FromHex("#EBA946", 0.35f);
             _nameInput.onEndEdit.AddListener(val => ApplyCustomName(val));
 
-            MakePillBtn(_root, "ApplyNameBtn", "改名", 192f, 144f, 54f, 32f, () => ApplyCustomName(_nameInput.text), CozyUiTheme.HighlightHoney);
-            MakePillBtn(_root, "RandNameBtn", "随机萌名", 250f, 144f, 64f, 32f, ApplyRandomName, CozyUiTheme.CardCream);
+            MakePillBtn(_root, "ApplyNameBtn", "改名", 184f, 144f, 54f, 32f, () => ApplyCustomName(_nameInput.text), CozyUiTheme.HighlightHoney);
+            MakePillBtn(_root, "RandNameBtn", "随机萌名", 242f, 144f, 64f, 32f, ApplyRandomName, CozyUiTheme.CardCream);
 
             // 6 Head Plants section
             CozyHudWidgets.Label(_root, "PlantSec", "头顶植物更换（6 种精选）", TopLeft, TopLeft,
@@ -135,7 +127,7 @@ namespace TuanTuanTown.Sandbox.S10
             {
                 int col = i % 3;
                 int row = i / 3;
-                float x = 12f + col * 102f;
+                float x = 12f + col * 100f;
                 float y = 210f + row * 34f;
                 TuanziPlantId plantId = PlantChoices[i].id;
                 _plantButtons[i] = MakePillBtn(_root, "Plant_" + plantId, PlantChoices[i].label, x, y, 96f, 28f,
@@ -150,12 +142,20 @@ namespace TuanTuanTown.Sandbox.S10
             {
                 int col = i % 3;
                 int row = i / 3;
-                float x = 12f + col * 102f;
+                float x = 12f + col * 100f;
                 float y = 308f + row * 36f;
                 var preset = TintChoices[i].preset;
-                Color swatch = TuanziExpressionController.GetPresetColor(preset);
-                _tintButtons[i] = MakePillBtn(_root, "Tint_" + preset, TintChoices[i].label, x, y, 96f, 30f,
-                    () => ApplyCandyTint(preset), swatch);
+                Button button = CozyHudWidgets.IconPillButton(_root, "Tint_" + preset, string.Empty, null,
+                    TopLeft, TopLeft, new Vector2(x, -y), new Vector2(90f, 30f), () => ApplyCandyTint(preset), _iconSet);
+                var rect = (RectTransform)button.transform;
+                Text label = button.GetComponentInChildren<Text>();
+                label.rectTransform.anchoredPosition = new Vector2(28f, 0f);
+                label.rectTransform.sizeDelta = new Vector2(58f, 30f);
+                label.fontSize = 10;
+                label.text = TintChoices[i].label;
+                _tintRings[i] = CozyHudWidgets.Circle(rect, "SwatchBorder", TopLeft, TopLeft, new Vector2(5f, -4f), 22f, CozyUiTheme.PillDivider);
+                CozyHudWidgets.Circle(_tintRings[i].rectTransform, "Swatch", CozyHudWidgets.Center, CozyHudWidgets.Center,
+                    Vector2.zero, 16f, TuanziExpressionController.GetPresetColor(preset));
             }
 
             // Bottom Follow toggle button
@@ -261,9 +261,7 @@ namespace TuanTuanTown.Sandbox.S10
             int activeTint = FindNearestTintPresetIndex(_target.BodyTint);
             for (int i = 0; i < TintChoices.Length; i++)
             {
-                Color baseSwatch = TuanziExpressionController.GetPresetColor(TintChoices[i].preset);
-                Color tint = i == activeTint ? Color.Lerp(baseSwatch, CozyUiTheme.HighlightHoney, 0.42f) : baseSwatch;
-                CozyHudWidgets.SetButtonTint(_tintButtons[i], tint);
+                _tintRings[i].color = i == activeTint ? CozyUiTheme.HeaderCocoa : CozyUiTheme.PillDivider;
             }
 
             if (_followBtn != null && _followBtnLabel != null)

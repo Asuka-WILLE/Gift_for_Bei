@@ -35,6 +35,9 @@ namespace TuanTuanTown.Editor
             public string[] precompiledReferences;
         }
 
+        private const int CaptureWidth = 1280;
+        private const int CaptureHeight = 720;
+
         private static readonly string[] Shots =
         {
             "Review_S10_01_MainMenu_3DStage.png",
@@ -59,9 +62,10 @@ namespace TuanTuanTown.Editor
             report.AppendLine("- **渲染配置**：URP 实机 1280×720（MSAA 4x / SSAO / Post-Processing），存档与拍照输出隔离写入临时目录。");
             report.AppendLine();
 
-            int failures = 0, errors = 0;
+            int failures = 0, errors = 0, missingGlyphWarnings = 0;
             var previousScene = EditorSceneManager.GetSceneManagerSetup();
             var generated = new HashSet<string>();
+            var uiCoverageByShot = new Dictionary<string, float>();
 
             // Preserve developer PlayerPrefs audio settings across automated test mutations
             float prevMaster = TownAudioSettings.MasterVolume;
@@ -74,6 +78,8 @@ namespace TuanTuanTown.Editor
             void CountError(string message, string stack, LogType type)
             {
                 if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert) errors++;
+                if (type == LogType.Warning && message.Contains("The character with Unicode value") && message.Contains("was not found"))
+                    missingGlyphWarnings++;
             }
 
             void Check(string name, Func<string> run)
@@ -94,8 +100,11 @@ namespace TuanTuanTown.Editor
 
             void Shot(int index, UnityEngine.Camera camera)
             {
-                Capture(camera, Path.Combine(output, Shots[index]));
-                generated.Add(Shots[index]);
+                string file = Shots[index];
+                float coverage = Capture(camera, Path.Combine(output, file));
+                Require(coverage > 0f, $"UI 层透明或缺失：{file}");
+                uiCoverageByShot.Add(file, coverage);
+                generated.Add(file);
             }
 
             Application.logMessageReceived += CountError;
@@ -106,13 +115,19 @@ namespace TuanTuanTown.Editor
                 Check("532 Prefab 共享 3 材质合批红线与默认值约束", VerifyMaterialsAndInvariants);
                 Check("音频导入优化、AudioMixer 5 分组路由与昼夜 BGM/天气/SFX 事件联动", VerifyAudioSystemAndMixer);
                 Check("主菜单 MainMenu.unity 3D 微缩舞台、存档检测与零报错渲染", () => VerifyMainMenuStage(temp, Shot));
-                Check("Town_Release 正式小镇清爽 HUD 与 3 分钟 5 步交互式新手引导", () => VerifyTutorialAndCleanHud(temp, Shot));
+                Check("Town_Release 开局城市规划、清爽 HUD 与 3 分钟 5 步交互式新手引导", () => VerifyTutorialAndCleanHud(temp, Shot));
                 Check("团子换装起名面板（自定义起名 / 6 头顶植物 / 6 糖果染色 / 近景跟拍）", () => VerifyTuanziCustomization(temp, Shot));
                 Check("小镇图鉴（6 大类）与 12 项治愈成就墙及解锁弹窗", () => VerifyEncyclopediaAndAchievements(temp, Shot));
-                Check("纯净拍照隐藏 UI 模式（H 键隐藏 HUD + 洁净 PNG 保存 Screenshots/）", () => VerifyPurePhotoMode(temp, Shot));
+                Check("纯净拍照隐藏 UI 模式（H 键隐藏 HUD + 洁净 PNG 保存 Screenshots/）", () =>
+                {
+                    string detail = VerifyPurePhotoMode(temp, Path.Combine(output, Shots[4]));
+                    generated.Add(Shots[4]);
+                    return detail;
+                });
                 Check("暂停与设置面板（5 通道 AudioMixer 滑块、暂停时间与 -6dB 闪避恢复）", () => VerifyPauseSettingsModal(temp, Shot));
                 Check("JSON v4 存档、v1/v2/v3 全版本兼容、换装成就持久化与原子回滚", () => VerifySaveV4AndCompatibility(temp));
-                Check("100 团子 + 全套音频 + 完整 UI 压力帧率（≥ 60 FPS）与 7 张实机截图完整性", () => VerifyStress100AndShots(temp, output, generated, Shot));
+                Check("100 团子 + 全套音频 + 完整 UI 压力帧率（≥ 60 FPS）与 7 张实机截图完整性", () =>
+                    VerifyStress100AndShots(temp, output, generated, uiCoverageByShot, Shot));
             }
             finally
             {
@@ -136,8 +151,8 @@ namespace TuanTuanTown.Editor
                 if (Directory.Exists(temp)) Directory.Delete(temp, true);
                 Application.logMessageReceived -= CountError;
 
-                bool success = failures == 0 && errors == 0;
-                report.AppendLine($"\n## {(success ? "ALL CHECKS PASSED" : "REWORK REQUIRED")}\n\n- 失败项 `{failures}`，Unity Error / Exception / Assert `{errors}`。");
+                bool success = failures == 0 && errors == 0 && missingGlyphWarnings == 0;
+                report.AppendLine($"\n## {(success ? "ALL CHECKS PASSED" : "REWORK REQUIRED")}\n\n- 失败项 `{failures}`，Unity Error / Exception / Assert `{errors}`，缺字警告 `{missingGlyphWarnings}`。");
                 report.AppendLine("\n## 实机截图清单\n");
                 for (int i = 0; i < Shots.Length; i++)
                 {
@@ -146,7 +161,8 @@ namespace TuanTuanTown.Editor
                 File.WriteAllText(Path.Combine(output, "S10_Verification_Report.md"), report.ToString(), new UTF8Encoding(false));
             }
 
-            Require(failures == 0 && errors == 0, $"S10 验收失败项 {failures}，Unity Error / Exception / Assert {errors}");
+            Require(failures == 0 && errors == 0 && missingGlyphWarnings == 0,
+                $"S10 验收失败项 {failures}，Unity Error / Exception / Assert {errors}，缺字警告 {missingGlyphWarnings}");
             Debug.Log("[S10Review] ALL CHECKS PASSED · 0 Error");
         }
 
@@ -329,8 +345,9 @@ namespace TuanTuanTown.Editor
             Require(menu.AudioController != null && menu.AudioController.AreAllSourcesRoutedToMixerGroups(), "MainMenu 音频未正确路由至 AudioMixer");
             Require(menu.LatestValidSlotKey == "slot_1", $"主菜单未能检测到最新存档 slot_1，实际={menu.LatestValidSlotKey}");
 
-            var cam = Object.FindObjectOfType<UnityEngine.Camera>();
+            var cam = UnityEngine.Camera.main ?? Object.FindObjectOfType<UnityEngine.Camera>();
             Require(cam != null && Object.FindObjectsOfType<AudioListener>().Length == 1, "MainMenu 应恰有 1 个 Main Camera 与 1 个 AudioListener");
+            VerifyUiCameraStack(cam, menu.MenuCanvas);
 
             Canvas.ForceUpdateCanvases();
             shot(0, cam);
@@ -354,9 +371,16 @@ namespace TuanTuanTown.Editor
 
         private static string VerifyTutorialAndCleanHud(string temp, Action<int, UnityEngine.Camera> shot)
         {
-            var town = OpenReleaseTown(Path.Combine(temp, "Tutorial"));
+            string saveDir = Path.Combine(temp, "Tutorial");
+            TownSessionLaunchRequest.RequestNewGame(saveDir);
+            var town = OpenReleaseTown(saveDir);
             town.S10Hud.ClearFadeImmediate();
 
+            var planAudit = town.GridBuilding.AuditUrbanPlan();
+            string planMetrics = $"门前接路 {planAudit.BuildingsWithFrontDoorRoad}/{planAudit.TotalBuildings}（{planAudit.FrontDoorRoadRatio:P1}），" +
+                $"路网连通={planAudit.RoadNetworkConnected}，路灯总数={planAudit.TotalStreetlamps}，挡门路灯={planAudit.LampsBlockingFrontDoor}";
+            Require(planAudit.Passed && planAudit.FrontDoorRoadRatio >= 0.999f && planAudit.RoadNetworkConnected &&
+                    planAudit.LampsBlockingFrontDoor == 0 && planAudit.TotalStreetlamps >= 6, $"开局规划审计失败 · {planMetrics}");
             Require(town.Hud.Canvas.GetComponent<GraphicRaycaster>() != null, "Town_Release HUD 缺少 GraphicRaycaster");
             Require(town.Hud.DebugOverlayRect != null && !town.Hud.DebugOverlayRect.gameObject.activeInHierarchy, "DevDebugOverlay 必须默认隐藏");
             Require(town.S10Hud.ActionPill != null && town.S10Hud.ActionPill.gameObject.activeInHierarchy, "缺少 S10_PolishActionPill");
@@ -366,6 +390,8 @@ namespace TuanTuanTown.Editor
             // Verify zero click-through on S10 Action Pill & Tutorial Card (using true RectTransform world center)
             Canvas.ForceUpdateCanvases();
             var cam = town.CameraController.ControlledCamera;
+            VerifyUiCameraStack(cam, town.Hud.Canvas);
+            VerifyUiCameraStack(cam, town.PhotoMode.ControlBar.GetComponentInParent<Canvas>(true));
             Vector2 pillPt = GetRectCenterScreenPoint(town.S10Hud.ActionPill, cam);
             Vector2 tutPt = GetRectCenterScreenPoint(town.S10Hud.TutorialController.CardRoot, cam);
             Require(town.IsScreenPointOverReleaseUi(pillPt) && town.IsScreenPointOverReleaseUi(tutPt),
@@ -399,7 +425,7 @@ namespace TuanTuanTown.Editor
             EventBus.Publish(new HudPanelOpenedEvent("Milestones"));
             Require(town.Progression.IsTutorialCompleted && !town.S10Hud.TutorialController.IsVisible, "步骤 5 完成后未自动关闭并记录引导完成");
 
-            return "Town_Release 清爽玩家 HUD（DevDebugOverlay 默认隐藏、GraphicRaycaster + 零穿透）及 5 步交互式新手引导全流程验证通过。";
+            return $"Town_Release 开局规划 · {planMetrics}。清爽 HUD（DevDebugOverlay 默认隐藏、GraphicRaycaster + 零穿透）及 5 步交互式新手引导全流程验证通过。";
         }
 
         // -------------------------------------------------------------------
@@ -492,7 +518,7 @@ namespace TuanTuanTown.Editor
         // 9: Pure Photo Mode (H Key Hide HUD + Clean PNG Export)
         // -------------------------------------------------------------------
 
-        private static string VerifyPurePhotoMode(string temp, Action<int, UnityEngine.Camera> shot)
+        private static string VerifyPurePhotoMode(string temp, string shot05Path)
         {
             var town = OpenReleaseTown(Path.Combine(temp, "PhotoMode"));
             town.S10Hud.ClearFadeImmediate();
@@ -511,13 +537,10 @@ namespace TuanTuanTown.Editor
             Require(town.Progression.IsAchievementUnlocked("photographer"), "拍照后未解锁「微缩摄影师」成就");
 
             // Copy the genuine exported clean PNG directly as Shot 05 so we visually verify the exact player output!
-            string shot05Path = Path.Combine(Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "ReviewCaptures", "S10")), Shots[4]);
             File.Copy(savedPath, shot05Path, overwrite: true);
             // Also verify exiting photo mode restores HUD cleanly!
             town.PhotoMode.ExitPhotoMode();
             Require(!town.PhotoMode.IsPhotoModeActive && town.Hud.IsVisible, "退出拍照模式后未能恢复 HUD");
-
-            // Mark shot 4 as generated by passing via our own verification check
             return $"纯净拍照模式一键隐藏全部 HUD、同步导出 1280×720 无 UI 洁净 PNG（{new FileInfo(savedPath).Length / 1024} KB）、解锁摄影师成就并无损恢复 HUD。";
         }
 
@@ -659,11 +682,9 @@ namespace TuanTuanTown.Editor
         // 12: 100 Tuanzi + Full Audio + Full Release UI Stress (>= 60 FPS) & 7 Shots
         // -------------------------------------------------------------------
 
-        private static string VerifyStress100AndShots(string temp, string output, HashSet<string> generated, Action<int, UnityEngine.Camera> shot)
+        private static string VerifyStress100AndShots(string temp, string output, HashSet<string> generated,
+            Dictionary<string, float> uiCoverageByShot, Action<int, UnityEngine.Camera> shot)
         {
-            // Shot 05 was copied directly from PhotoMode export; register it in generated!
-            if (File.Exists(Path.Combine(output, Shots[4]))) generated.Add(Shots[4]);
-
             var town = OpenReleaseTown(Path.Combine(temp, "Stress100"));
             town.S10Hud.ClearFadeImmediate();
             town.Progression.SkipTutorial();
@@ -698,13 +719,15 @@ namespace TuanTuanTown.Editor
             town.S10Hud.Refresh();
             Canvas.ForceUpdateCanvases();
 
-            var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
-            rt.Create();
+            var rt = CreateCaptureTarget();
+            var request = new RenderPipeline.StandardRequest { destination = rt };
             RenderTexture prevTarget = cam.targetTexture;
-            cam.targetTexture = rt;
+            RenderTexture prevActive = RenderTexture.active;
             try
             {
-                for (int w = 0; w < 6; w++) cam.Render(); // warm-up
+                rt.Create();
+                // URP's standard request submits the whole camera stack for each timed frame.
+                for (int w = 0; w < 6; w++) RenderPipeline.SubmitRenderRequest(cam, request);
                 var sw = Stopwatch.StartNew();
                 const int frames = 45;
                 for (int f = 0; f < frames; f++)
@@ -712,14 +735,14 @@ namespace TuanTuanTown.Editor
                     town.AudioController.StepAudio(0.016f);
                     town.WorldLoop.StepSimulation(0.016f);
                     town.Wonder.StepSimulation(0.016f);
-                    cam.Render();
+                    RenderPipeline.SubmitRenderRequest(cam, request);
                 }
                 sw.Stop();
                 double fps = frames / Math.Max(sw.Elapsed.TotalSeconds, 0.001);
-                Require(fps >= 60.0, $"100 团子 + 全套音频 + 完整 UI 压力帧率低于 60 FPS: {fps:F1} FPS");
 
-                cam.targetTexture = prevTarget;
                 shot(6, cam);
+                float menuCoverage = RequireUiCoverage(Shots[0]);
+                float hudCoverage = RequireUiCoverage(Shots[1]);
 
                 // Verify all 7 screenshots on disk
                 foreach (string file in Shots)
@@ -729,7 +752,8 @@ namespace TuanTuanTown.Editor
                     var tex = new Texture2D(2, 2);
                     try
                     {
-                        Require(tex.LoadImage(File.ReadAllBytes(full)) && tex.width == 1280 && tex.height == 720, $"截图尺寸异常：{file}");
+                        Require(tex.LoadImage(File.ReadAllBytes(full)) && tex.width == CaptureWidth && tex.height == CaptureHeight,
+                            $"截图尺寸异常：{file}");
                         var px = tex.GetPixels32();
                         int bright = px.Count(p => p.r + p.g + p.b > 30);
                         Require(bright > px.Length / 10, $"截图过暗或为空：{file}");
@@ -737,13 +761,23 @@ namespace TuanTuanTown.Editor
                     finally { Object.DestroyImmediate(tex); }
                 }
 
-                return $"100 只团子（含 18 职业 / 6 头顶植物 / 6 糖果染色 + 全套 AudioMixer 音频 + 完整 Release UI + URP SSAO/Bloom）实机 1280×720 压力渲染 {fps:F1} FPS（≥ 60 FPS）；全部 7 张 1280×720 截图像素有效。";
+                Require(fps >= 60.0, $"100 团子 + 全套音频 + 完整 UI 压力帧率低于 60 FPS: {fps:F1} FPS");
+                return $"100 只团子（含 18 职业 / 6 头顶植物 / 6 糖果染色 + 全套 AudioMixer 音频 + 完整 Release UI + URP SSAO/Bloom）实机 1280×720 压力渲染 {fps:F1} FPS（≥ 60 FPS）；全部 7 张 1280×720 截图像素有效，Shot 01 主菜单 UI 覆盖率 {menuCoverage:P1}，Shot 02 HUD 覆盖率 {hudCoverage:P1}。";
             }
             finally
             {
                 cam.targetTexture = prevTarget;
+                RenderTexture.active = prevActive;
                 rt.Release();
                 Object.DestroyImmediate(rt);
+            }
+
+            float RequireUiCoverage(string file)
+            {
+                uiCoverageByShot.TryGetValue(file, out float coverage);
+                Require(coverage > 0.03f && coverage < 0.55f,
+                    $"UI 像素覆盖率异常：{file} 为 {coverage:P1}，要求 > 3% 且 < 55%。");
+                return coverage;
             }
         }
 
@@ -782,31 +816,151 @@ namespace TuanTuanTown.Editor
             }
         }
 
-        private static void Capture(UnityEngine.Camera camera, string outputPath)
+        private static RenderTexture CreateCaptureTarget() =>
+            new RenderTexture(CaptureWidth, CaptureHeight, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+
+        private static float Capture(UnityEngine.Camera camera, string outputPath)
         {
-            var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
-            rt.Create();
+            var overlay = camera.transform.Find("UI Overlay Camera")?.GetComponent<UnityEngine.Camera>();
+            bool captureUi = overlay != null && overlay.isActiveAndEnabled;
+            var stack = captureUi ? camera.GetUniversalAdditionalCameraData().cameraStack : null;
+            int overlayIndex = stack?.IndexOf(overlay) ?? -1;
+            float prevOverlayAspect = captureUi ? overlay.aspect : 0f;
             RenderTexture prevTarget = camera.targetTexture;
             RenderTexture prevActive = RenderTexture.active;
-            Texture2D tex = null;
+            var rtBase = CreateCaptureTarget();
+            Texture2D texBase = null;
             try
             {
-                camera.targetTexture = rt;
+                // Keep the scene pass free of UI even when the editor renders the camera stack.
+                if (overlayIndex >= 0) stack.RemoveAt(overlayIndex);
+                rtBase.Create();
+                camera.targetTexture = rtBase;
                 camera.Render();
-                RenderTexture.active = rt;
-                tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
-                tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
-                tex.Apply();
-                File.WriteAllBytes(outputPath, tex.EncodeToPNG());
+                RenderTexture.active = rtBase;
+                texBase = new Texture2D(CaptureWidth, CaptureHeight, TextureFormat.RGBA32, false, linear: !rtBase.sRGB);
+                texBase.ReadPixels(new Rect(0, 0, CaptureWidth, CaptureHeight), 0, 0);
+
+                camera.targetTexture = prevTarget;
+                float coverage = captureUi ? CaptureUi(overlay, texBase, rtBase.sRGB) : 0f;
+                texBase.Apply();
+                File.WriteAllBytes(outputPath, texBase.EncodeToPNG());
+                return coverage;
             }
             finally
             {
                 camera.targetTexture = prevTarget;
+                if (captureUi) overlay.aspect = prevOverlayAspect;
+                if (overlayIndex >= 0) stack.Insert(overlayIndex, overlay);
                 RenderTexture.active = prevActive;
-                rt.Release();
-                Object.DestroyImmediate(rt);
-                if (tex != null) Object.DestroyImmediate(tex);
+                rtBase.Release();
+                Object.DestroyImmediate(rtBase);
+                if (texBase != null) Object.DestroyImmediate(texBase);
             }
+        }
+
+        private static float CaptureUi(UnityEngine.Camera overlay, Texture2D texBase, bool sRgb)
+        {
+            var data = overlay.GetUniversalAdditionalCameraData();
+            Require(!data.renderPostProcessing, "UI Overlay Camera 必须关闭后处理");
+            var prevRenderType = data.renderType;
+            var prevClearFlags = overlay.clearFlags;
+            var prevBackground = overlay.backgroundColor;
+            RenderTexture prevTarget = overlay.targetTexture;
+            RenderTexture prevActive = RenderTexture.active;
+            var rtUi = CreateCaptureTarget();
+            Texture2D texUi = null;
+            try
+            {
+                rtUi.Create();
+                data.renderType = CameraRenderType.Base;
+                overlay.clearFlags = CameraClearFlags.SolidColor;
+                overlay.backgroundColor = Color.clear;
+                overlay.targetTexture = rtUi;
+                overlay.aspect = (float)CaptureWidth / CaptureHeight;
+                Canvas.ForceUpdateCanvases();
+                overlay.Render();
+
+                RenderTexture.active = rtUi;
+                texUi = new Texture2D(CaptureWidth, CaptureHeight, TextureFormat.RGBA32, false, linear: !rtUi.sRGB);
+                texUi.ReadPixels(new Rect(0, 0, CaptureWidth, CaptureHeight), 0, 0);
+                return CompositeUi(texBase, texUi, sRgb);
+            }
+            finally
+            {
+                overlay.targetTexture = prevTarget;
+                overlay.backgroundColor = prevBackground;
+                overlay.clearFlags = prevClearFlags;
+                data.renderType = prevRenderType;
+                RenderTexture.active = prevActive;
+                rtUi.Release();
+                Object.DestroyImmediate(rtUi);
+                if (texUi != null) Object.DestroyImmediate(texUi);
+            }
+        }
+
+        private static float CompositeUi(Texture2D texBase, Texture2D texUi, bool sRgb)
+        {
+            // Read the stored RGBA32 bytes directly. sRGB encodes RGB, and alpha stays linear.
+            var scenePixels = texBase.GetPixelData<Color32>(0);
+            var uiPixels = texUi.GetPixelData<Color32>(0);
+            int visible = 0;
+            for (int i = 0; i < uiPixels.Length; i++)
+            {
+                Color32 scene = scenePixels[i];
+                Color32 ui = uiPixels[i];
+                if (ui.a > 0)
+                {
+                    visible++;
+                    if (ui.a == 255)
+                    {
+                        scene = ui;
+                    }
+                    else
+                    {
+                        // UI/Default and TMP store premultiplied RGB over transparent black.
+                        float sceneWeight = 1f - ui.a / 255f;
+                        scene.r = BlendChannel(scene.r, ui.r, sceneWeight, sRgb);
+                        scene.g = BlendChannel(scene.g, ui.g, sceneWeight, sRgb);
+                        scene.b = BlendChannel(scene.b, ui.b, sceneWeight, sRgb);
+                    }
+                }
+                scene.a = 255;
+                scenePixels[i] = scene;
+            }
+            return (float)visible / uiPixels.Length;
+        }
+
+        private static byte BlendChannel(byte scene, byte ui, float sceneWeight, bool sRgb)
+        {
+            float sceneValue = scene / 255f;
+            float uiValue = ui / 255f;
+            if (sRgb)
+            {
+                sceneValue = Mathf.GammaToLinearSpace(sceneValue);
+                uiValue = Mathf.GammaToLinearSpace(uiValue);
+            }
+            float blended = Mathf.Clamp01(uiValue + sceneValue * sceneWeight);
+            return (byte)Mathf.RoundToInt(255f * (sRgb ? Mathf.LinearToGammaSpace(blended) : blended));
+        }
+
+        private static void VerifyUiCameraStack(UnityEngine.Camera main, Canvas canvas)
+        {
+            const int uiLayer = 5;
+            const int uiMask = 1 << uiLayer;
+            var overlay = main.transform.Find("UI Overlay Camera")?.GetComponent<UnityEngine.Camera>();
+            Require(overlay != null, "Main Camera 缺少 UI Overlay Camera");
+            var data = overlay.GetUniversalAdditionalCameraData();
+            Require(main.GetUniversalAdditionalCameraData().cameraStack.Contains(overlay) && data.renderType == CameraRenderType.Overlay &&
+                    !data.renderPostProcessing && data.antialiasing == AntialiasingMode.None, "UI 相机堆栈或后处理配置异常");
+            Require((main.cullingMask & uiMask) == 0 && overlay.cullingMask == uiMask && overlay.GetComponent<AudioListener>() == null &&
+                    overlay.transform.localPosition == Vector3.zero && overlay.transform.localRotation == Quaternion.identity &&
+                    Mathf.Approximately(overlay.fieldOfView, main.fieldOfView) && Mathf.Approximately(overlay.nearClipPlane, 0.2f) &&
+                    Mathf.Approximately(overlay.farClipPlane, 10f), "UI 相机投影、层或 AudioListener 配置异常");
+            Require(canvas != null && canvas.worldCamera == overlay && canvas.renderMode == RenderMode.ScreenSpaceCamera &&
+                    Mathf.Approximately(canvas.planeDistance, 1f) && canvas.GetComponent<GraphicRaycaster>() != null &&
+                    canvas.GetComponentsInChildren<Transform>(true).All(child => child.gameObject.layer == uiLayer),
+                "Canvas 子树未完整绑定到独立 UI 相机或缺少 GraphicRaycaster");
         }
 
         private static Vector2 GetRectCenterScreenPoint(RectTransform rect, UnityEngine.Camera cam)

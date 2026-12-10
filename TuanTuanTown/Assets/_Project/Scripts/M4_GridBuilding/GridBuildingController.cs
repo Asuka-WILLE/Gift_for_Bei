@@ -46,6 +46,9 @@ namespace TuanTuanTown.GridBuilding
         private GroundMaterialEntry _activeGroundMaterial;
         private int _groundBrushSize = 1;
         private int _previewRotationSteps;
+        private Vector2Int? _lastBuildingPreviewCell;
+        private int _urbanPlanDepth;
+        private bool _urbanPlanNavMeshDirty;
         private PlacedBuildingInstance _selectedBuilding;
         private PlacedBuildingInstance _relocatingBuilding;
 
@@ -61,6 +64,7 @@ namespace TuanTuanTown.GridBuilding
         public Func<Vector2, bool> PointerOverUIChecker { get; set; }
         public bool InputEnabled { get; set; } = true;
         public bool AllowEscapeHandling { get; set; } = true;
+        public bool AutoOrientBuildingToRoad { get; set; } = true;
 
         /// <summary>When true (and an IEconomyService is registered and not in free-build mode), build/upgrade/demolish go through M6 economy costs.</summary>
         public bool EnforceEconomyCosts { get; set; } = false;
@@ -278,6 +282,7 @@ namespace TuanTuanTown.GridBuilding
             SelectBuilding(null);
             _mode = BuildToolMode.PlaceBuilding;
             _activeBuildingDef = def;
+            _lastBuildingPreviewCell = null;
             _activePlaceLevel = Mathf.Clamp(level, 1, 4);
             _activePlaceVariant = Mathf.Clamp(variant, 0, 3);
             PublishModeChanged();
@@ -392,6 +397,12 @@ namespace TuanTuanTown.GridBuilding
                 return;
             }
             _previewRotationSteps = GridMath.NormalizeRotationSteps(_previewRotationSteps + 1);
+            if (_mode == BuildToolMode.PlaceBuilding && _activeBuildingDef != null && _grid != null &&
+                TryGetMouseGroundPoint(out var groundPoint))
+            {
+                var rotSize = GridMath.GetRotatedSize(_activeBuildingDef.primaryFootprint, _previewRotationSteps);
+                _lastBuildingPreviewCell = _grid.WorldToPrimaryOriginForCenter(groundPoint, rotSize);
+            }
         }
 
         private void CancelActiveRelocation()
@@ -434,6 +445,38 @@ namespace TuanTuanTown.GridBuilding
         {
             if (groundPaintController == null) return;
             groundPaintController.SetGridVisible(IsEditingMode(_mode));
+        }
+
+        public int RunAutoConnectFrontDoorRoads() => TownUrbanPlanner.AutoConnectFrontDoorRoads(this);
+
+        public int RunAutoEquidistantStreetlamps(int subCellInterval = 6) =>
+            TownUrbanPlanner.AutoPlaceEquidistantStreetlamps(this, subCellInterval);
+
+        public int RunAutoBeautifyDistricts() => TownUrbanPlanner.AutoBeautifyDistricts(this);
+
+        public UrbanPlanAuditReport AuditUrbanPlan() => TownUrbanPlanner.Audit(this);
+
+        internal T ApplyUrbanPlan<T>(Func<T> apply)
+        {
+            _urbanPlanDepth++;
+            try
+            {
+                return apply();
+            }
+            finally
+            {
+                if (--_urbanPlanDepth == 0 && _urbanPlanNavMeshDirty)
+                {
+                    _urbanPlanNavMeshDirty = false;
+                    navMeshManager?.RequestIncrementalUpdate();
+                }
+            }
+        }
+
+        private void RequestPlacementNavMeshUpdate()
+        {
+            if (_urbanPlanDepth > 0) _urbanPlanNavMeshDirty = true;
+            else navMeshManager?.RequestIncrementalUpdate();
         }
 
         // -------------------------------------------------------------------
@@ -523,7 +566,7 @@ namespace TuanTuanTown.GridBuilding
 
             _buildings[id] = placed;
             _grid.OccupyPrimary(primaryOrigin, rotSize, GridOccupantKind.Building, id);
-            navMeshManager.RequestIncrementalUpdate();
+            RequestPlacementNavMeshUpdate();
 
             EventBus.Publish(new BuildingPlacedEvent(go, def.buildingId, placed.CurrentLevel, placed.CurrentVariant, primaryOrigin, normRot));
             return true;
@@ -657,7 +700,7 @@ namespace TuanTuanTown.GridBuilding
             }
 
             RefreshRoadAndNeighbors(primaryCell);
-            navMeshManager.RequestIncrementalUpdate();
+            RequestPlacementNavMeshUpdate();
             EventBus.Publish(new RoadNetworkChangedEvent(primaryCell, style.styleId, true));
             failReason = PlacementFailReason.None;
             return true;
@@ -716,9 +759,9 @@ namespace TuanTuanTown.GridBuilding
             _decorations[id] = placed;
             _grid.OccupySubRect(subOrigin, rotSubSize, GridOccupantKind.Decor, id, asRoadOverlay: def.allowOverRoad);
 
-            if (def.blocksNavigation)
+            if (def.blocksNavigation || _urbanPlanDepth > 0)
             {
-                navMeshManager.RequestIncrementalUpdate();
+                RequestPlacementNavMeshUpdate();
             }
 
             EventBus.Publish(new DecorChangedEvent(go, def.decorId, subOrigin, true));
@@ -948,14 +991,14 @@ namespace TuanTuanTown.GridBuilding
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.R))
+            bool overUi = IsPointerOverUi();
+            if (Input.GetKeyDown(KeyCode.R) && !overUi)
             {
                 RotatePreview90();
             }
 
             HandleShortRightClickCancel();
 
-            bool overUi = IsPointerOverUi();
             if (!overUi && IsEditingMode(_mode) && TryGetMouseGroundPoint(out Vector3 cursorGroundPoint))
             {
                 // Radial build-grid halo follows the mouse (keeps the last valid point when over UI).
@@ -1013,8 +1056,19 @@ namespace TuanTuanTown.GridBuilding
         private void UpdatePlaceBuildingPreviewAndClick(Vector3 groundPoint)
         {
             if (_activeBuildingDef == null) { previewController.Hide(); return; }
-            Vector2Int rotSize = GridMath.GetRotatedSize(_activeBuildingDef.primaryFootprint, _previewRotationSteps);
+            var footprint = _activeBuildingDef.primaryFootprint;
+            Vector2Int rotSize = GridMath.GetRotatedSize(footprint, _previewRotationSteps);
             Vector2Int origin = _grid.WorldToPrimaryOriginForCenter(groundPoint, rotSize);
+            if (AutoOrientBuildingToRoad && _lastBuildingPreviewCell != origin)
+            {
+                var evenOrigin = _grid.WorldToPrimaryOriginForCenter(groundPoint, footprint);
+                var oddOrigin = _grid.WorldToPrimaryOriginForCenter(groundPoint, GridMath.GetRotatedSize(footprint, 1));
+                _previewRotationSteps = TownUrbanPlanner.ChooseBestRotationFacingRoad(
+                    this, _activeBuildingDef, evenOrigin, oddOrigin, _previewRotationSteps);
+                rotSize = GridMath.GetRotatedSize(footprint, _previewRotationSteps);
+                origin = _previewRotationSteps % 2 == 0 ? evenOrigin : oddOrigin;
+            }
+            _lastBuildingPreviewCell = origin;
             Vector3 center = _grid.GetPrimaryFootprintWorldCenter(origin, rotSize);
             bool valid = _grid.CanPlaceBuilding(origin, rotSize, 0, out var failReason);
             bool canAfford = true;

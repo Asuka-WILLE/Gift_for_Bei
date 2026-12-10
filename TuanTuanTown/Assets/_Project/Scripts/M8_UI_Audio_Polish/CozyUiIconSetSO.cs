@@ -25,7 +25,8 @@ namespace TuanTuanTown.UIAudioPolish
         DecorTab = 12,
         GroundTab = 13,
         ToolTab = 14,
-        SaveDisk = 15
+        SaveDisk = 15,
+        Check = 16
     }
 
     /// <summary>
@@ -48,6 +49,9 @@ namespace TuanTuanTown.UIAudioPolish
 
         [Tooltip("TextMeshPro SDF 字体资源（需先导入 TMP Essentials）。绑定后标签用 SDF 子对象渲染；留空走原生 Text。")]
         public TMP_FontAsset overrideSdfFont;
+
+        [Tooltip("可选的真实粗体 SDF 字体，用于标题和粗体标签。")]
+        public TMP_FontAsset overrideBoldSdfFont;
 
         [Header("Resource Icons (14 TownResourceType)")]
         public Sprite wood;

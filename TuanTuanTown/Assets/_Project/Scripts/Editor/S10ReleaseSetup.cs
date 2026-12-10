@@ -37,6 +37,7 @@ namespace TuanTuanTown.Editor
         {
             S10AudioSetup.SetupAudioAssets();
             S10BuildPipeline.EnsureAlwaysIncludedShaders();
+            CozyUiFontSetup.BakeCozyFont();
 
             var pack2 = S7SandboxSetup.Asset<GridBuildingCatalogSO>(S7SandboxSetup.Pack2CatalogPath);
             var props = pack2.decorations.Select(d => d.decorId).ToArray();
@@ -83,10 +84,11 @@ namespace TuanTuanTown.Editor
             var cam = cameraGo.GetComponent<UnityEngine.Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.81f, 0.91f, 0.98f);
-            cam.fieldOfView = 35f;
+            cam.fieldOfView = 38f;
             cam.nearClipPlane = 0.2f;
             cam.farClipPlane = 200f;
             cam.GetUniversalAdditionalCameraData().antialiasing = AntialiasingMode.None;
+            AddUiOverlayCamera(cam);
 
             CozyDioramaLightingSetup.ApplyToScene(
                 sun,
@@ -100,6 +102,7 @@ namespace TuanTuanTown.Editor
                 placePerimeterNature: true);
 
             var stageRoot = new GameObject("MiniatureStage").transform;
+            BuildStagePaving(catalog, stageRoot);
 
             // Hero Centerpiece: Stage 3 Dream Ferris Wheel (rotating live on title screen!)
             GameObject wheelPrefab = catalog.FindBuilding("B_DreamFerrisWheel").GetPrefab(3, 0);
@@ -109,21 +112,14 @@ namespace TuanTuanTown.Editor
                 .FirstOrDefault(t => t.name.StartsWith("WheelRotor", StringComparison.Ordinal));
 
             // Cozy surrounding hero buildings
-            SpawnStageBuilding(catalog, "B_TownPlaza", 2, 0, new Vector3(4.5f, 0f, -1.5f), 0f, stageRoot);
-            SpawnStageBuilding(catalog, "B_MushroomCottage", 3, 0, new Vector3(-3.8f, 0f, 2.0f), 18f, stageRoot);
-            SpawnStageBuilding(catalog, "B_CozyBakery", 3, 1, new Vector3(12.2f, 0f, 1.2f), -16f, stageRoot);
-            SpawnStageBuilding(catalog, "B_CornerCafe", 3, 0, new Vector3(11.6f, 0f, -6.5f), -32f, stageRoot);
-            SpawnStageBuilding(catalog, "B_OnsenBathhouse", 4, 0, new Vector3(-5.2f, 0f, 10.5f), 22f, stageRoot);
+            SpawnStageBuilding(catalog, "B_TownPlaza", 2, 0, new Vector3(-4.8f, 0f, 1.8f), -18f, stageRoot);
+            SpawnStageBuilding(catalog, "B_MushroomCottage", 3, 0, new Vector3(-7.4f, 0f, -4.2f), -64f, stageRoot);
+            SpawnStageBuilding(catalog, "B_CozyBakery", 3, 1, new Vector3(12.5f, 0f, 2.4f), 0f, stageRoot);
+            SpawnStageBuilding(catalog, "B_CornerCafe", 3, 0, new Vector3(12.7f, 0f, -6.5f), 90f, stageRoot);
+            SpawnStageBuilding(catalog, "B_OnsenBathhouse", 4, 0, new Vector3(-8.5f, 0f, 10.8f), -20f, stageRoot);
 
-            // Trees, streetlamps, and cute pets around the plaza
-            SpawnStageDecor(catalog, "E_Tree_SakuraBloom", new Vector3(-1.5f, 0f, -6.2f), 20f, stageRoot);
-            SpawnStageDecor(catalog, "E_Tree_SakuraBloom", new Vector3(13.8f, 0f, 7.6f), -35f, stageRoot);
-            SpawnStageDecor(catalog, "E_Tree_RoundOak", new Vector3(-8.5f, 0f, -3.5f), 10f, stageRoot);
-            SpawnStageDecor(catalog, "E_Lamp_BoutiquePost", new Vector3(0.5f, 0f, -3.5f), 0f, stageRoot);
-            SpawnStageDecor(catalog, "E_Lamp_BoutiquePost", new Vector3(8.5f, 0f, -3.5f), 0f, stageRoot);
-            SpawnStageDecor(catalog, "E_Prop_ParkBench", new Vector3(4.5f, 0f, -5.8f), 0f, stageRoot);
-            SpawnStageDecor(catalog, "N_Pet_Corgi", new Vector3(6.2f, 0f, -4.6f), 210f, stageRoot);
-            SpawnStageDecor(catalog, "N_Pet_OrangeCat", new Vector3(2.4f, 0f, -4.9f), 150f, stageRoot);
+            DressStagePlaza(catalog, stageRoot);
+            PlantStageGrove(catalog, stageRoot);
 
             // 6 lively showcase Tuanzis (using Tuanzi_Base visual prefab — no NavMeshAgent needed on menu stage!)
             var tuanziPrefab = S7SandboxSetup.Asset<GameObject>(S1SandboxSetup.PrefabPath);
@@ -131,12 +127,12 @@ namespace TuanTuanTown.Editor
             var stageTuanzis = new List<Transform>();
             Vector3[] tPos =
             {
-                new Vector3(2.0f, 0f, -3.2f),
-                new Vector3(3.6f, 0f, -4.0f),
-                new Vector3(5.2f, 0f, -3.6f),
-                new Vector3(7.0f, 0f, -3.0f),
-                new Vector3(1.2f, 0f, 2.2f),
-                new Vector3(8.2f, 0f, 2.5f)
+                new Vector3(1.4f, 0.03f, -3.6f),
+                new Vector3(3.5f, 0.03f, -4.8f),
+                new Vector3(5.3f, 0.03f, -4.4f),
+                new Vector3(7.6f, 0.03f, -3.3f),
+                new Vector3(2.8f, 0.03f, -0.9f),
+                new Vector3(6.4f, 0.03f, 0.5f)
             };
             TuanziPlantId[] tPlants =
             {
@@ -263,6 +259,7 @@ namespace TuanTuanTown.Editor
             town.ConfigureAudioBank(audioBank);
             town.SetUiIconSet(iconSet);
             town.ResetCamera();
+            AddUiOverlayCamera(camera);
 
             foreach (Transform child in grid.transform.Cast<Transform>().ToArray())
             {
@@ -278,6 +275,123 @@ namespace TuanTuanTown.Editor
         // -------------------------------------------------------------------
         // Helpers
         // -------------------------------------------------------------------
+
+        private static void AddUiOverlayCamera(UnityEngine.Camera camera)
+        {
+            const int uiMask = 1 << 5;
+            var overlayObject = new GameObject("UI Overlay Camera", typeof(UnityEngine.Camera), typeof(UniversalAdditionalCameraData));
+            overlayObject.transform.SetParent(camera.transform, false);
+            overlayObject.transform.localPosition = Vector3.zero;
+            overlayObject.transform.localRotation = Quaternion.identity;
+
+            var overlay = overlayObject.GetComponent<UnityEngine.Camera>();
+            overlay.fieldOfView = camera.fieldOfView;
+            overlay.nearClipPlane = 0.2f;
+            overlay.farClipPlane = 10f;
+            overlay.cullingMask = uiMask;
+            var overlayData = overlay.GetUniversalAdditionalCameraData();
+            overlayData.renderType = CameraRenderType.Overlay;
+            overlayData.renderShadows = false;
+            overlayData.renderPostProcessing = false;
+            overlayData.antialiasing = AntialiasingMode.None;
+            camera.GetUniversalAdditionalCameraData().cameraStack.Add(overlay);
+            camera.cullingMask &= ~uiMask;
+        }
+
+        private static void BuildStagePaving(GridBuildingCatalogSO catalog, Transform stageRoot)
+        {
+            var paving = new GameObject("Plaza Paving").transform;
+            paving.SetParent(stageRoot, false);
+            var cream = catalog.FindRoadStyle("CreamPlaza");
+            var brick = catalog.FindRoadStyle("WarmBrick");
+            var stone = catalog.FindRoadStyle("SteppingStone");
+            var tiles = new Dictionary<Vector2Int, RoadStyleDefinitionSO>();
+
+            for (int z = 1; z <= 3; z++)
+                for (int x = -2; x <= 2; x++) tiles.Add(new Vector2Int(x, z), cream);
+            for (int z = 4; z <= 6; z++)
+                for (int x = -1; x <= 1; x++) tiles.Add(new Vector2Int(x, z), cream);
+            for (int z = -4; z <= 0; z++) tiles.Add(new Vector2Int(0, z), brick);
+            for (int x = 1; x <= 3; x++) tiles.Add(new Vector2Int(x, 0), brick);
+            tiles.Add(new Vector2Int(3, -1), stone);
+            tiles.Add(new Vector2Int(3, 2), brick);
+            tiles.Add(new Vector2Int(4, 2), stone);
+            tiles.Add(new Vector2Int(-3, 1), stone);
+            tiles.Add(new Vector2Int(-4, 1), stone);
+            tiles.Add(new Vector2Int(-4, 2), stone);
+            tiles.Add(new Vector2Int(-4, 0), stone);
+            tiles.Add(new Vector2Int(-5, 0), stone);
+            for (int x = -5; x <= -2; x++) tiles.Add(new Vector2Int(x, 4), stone);
+            tiles.Add(new Vector2Int(-5, 5), stone);
+            tiles.Add(new Vector2Int(-5, 6), stone);
+
+            var origin = new Vector3(4.5f, 0.015f, -5.5f);
+            foreach (var tile in tiles)
+            {
+                Vector2Int cell = tile.Key;
+                var mask = RoadNeighborMask.None;
+                if (tiles.ContainsKey(cell + Vector2Int.up)) mask |= RoadNeighborMask.North;
+                if (tiles.ContainsKey(cell + Vector2Int.right)) mask |= RoadNeighborMask.East;
+                if (tiles.ContainsKey(cell + Vector2Int.down)) mask |= RoadNeighborMask.South;
+                if (tiles.ContainsKey(cell + Vector2Int.left)) mask |= RoadNeighborMask.West;
+                var match = RoadAutoTiler.Resolve(mask, catalog.config);
+                var prefab = tile.Value.GetPrefab(match.Shape);
+                var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, paving);
+                Vector3 position = origin + GridConstants.PrimaryCellSize * new Vector3(cell.x, 0f, cell.y);
+                instance.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, match.YawDegrees, 0f));
+            }
+        }
+
+        private static void DressStagePlaza(GridBuildingCatalogSO catalog, Transform stageRoot)
+        {
+            SpawnStageDecor(catalog, "E_Lamp_FestivalArch", new Vector3(4.5f, 0f, -7.7f), 0f, stageRoot);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float lampX = 4.5f + side * 5.15f;
+                SpawnStageDecor(catalog, "E_Lamp_BoutiquePost", new Vector3(lampX, 0f, -5.2f), 0f, stageRoot);
+                SpawnStageDecor(catalog, "E_Lamp_BoutiquePost", new Vector3(lampX, 0f, 0.8f), 0f, stageRoot);
+                SpawnStageDecor(catalog, "E_Prop_ParkBench", new Vector3(4.5f + side * 2.8f, 0f, 1.8f), side * 90f, stageRoot);
+                SpawnStageDecor(catalog, "E_Flower_StonePlanter", new Vector3(lampX, 0f, -2.2f), 0f, stageRoot);
+            }
+            SpawnStageDecor(catalog, "E_Prop_CafeUmbrellaSet", new Vector3(11.5f, 0f, -4.1f), -24f, stageRoot);
+            SpawnStageDecor(catalog, "N_Pet_Corgi", new Vector3(7.6f, 0f, -5.5f), 210f, stageRoot);
+            SpawnStageDecor(catalog, "N_Pet_OrangeCat", new Vector3(0.3f, 0f, -5.7f), 150f, stageRoot);
+        }
+
+        private static void PlantStageGrove(GridBuildingCatalogSO catalog, Transform stageRoot)
+        {
+            var grove = new GameObject("Storybook Grove").transform;
+            grove.SetParent(stageRoot, false);
+            Vector3[] clusters =
+            {
+                new Vector3(-21f, 0f, -1f), new Vector3(-21f, 0f, 7f), new Vector3(-18f, 0f, 15f),
+                new Vector3(-14f, 0f, 22f), new Vector3(-7f, 0f, 25f), new Vector3(0f, 0f, 27f),
+                new Vector3(7f, 0f, 26f), new Vector3(14f, 0f, 25f), new Vector3(21f, 0f, 23f),
+                new Vector3(26f, 0f, 16f), new Vector3(27f, 0f, 8f), new Vector3(26f, 0f, -1f)
+            };
+            for (int i = 0; i < clusters.Length; i++)
+            {
+                Vector3 center = clusters[i];
+                float yaw = i * 32f;
+                SpawnStageDecor(catalog, "E_Tree_SakuraBloom", center + new Vector3(-2.2f, 0f, -1.0f), yaw, grove);
+                SpawnStageDecor(catalog, "E_Tree_RoundOak", center + new Vector3(2.4f, 0f, 0.8f), yaw + 30f, grove);
+                SpawnStageDecor(catalog, "E_Tree_PineTall", center + new Vector3(0.2f, 0f, 3.7f), yaw + 54f, grove);
+                SpawnStageDecor(catalog, "E_Bush_TrimmedHedge", center + new Vector3(0.3f, 0f, -2.6f), yaw, grove);
+            }
+
+            // Stagger the two northern groves behind the stage canopy.
+            SpawnStageDecor(catalog, "E_Tree_RoundOak", new Vector3(-23.5f, 0f, 25.5f), 65f, grove);
+            SpawnStageDecor(catalog, "E_Tree_SakuraBloom", new Vector3(-19.5f, 0f, 28.7f), 105f, grove);
+            SpawnStageDecor(catalog, "E_Tree_PineTall", new Vector3(-13f, 0f, 30f), 154f, grove);
+            SpawnStageDecor(catalog, "E_Tree_RoundOak", new Vector3(13.5f, 0f, 30f), 235f, grove);
+            SpawnStageDecor(catalog, "E_Tree_SakuraBloom", new Vector3(18.5f, 0f, 29f), 64f, grove);
+            SpawnStageDecor(catalog, "E_Tree_PineTall", new Vector3(24.8f, 0f, 27f), 302f, grove);
+            SpawnStageDecor(catalog, "E_Tree_RoundOak", new Vector3(29f, 0f, 22f), 32f, grove);
+            SpawnStageDecor(catalog, "E_Tree_RoundOak", new Vector3(16.2f, 0f, 22.4f), 112f, grove);
+            SpawnStageDecor(catalog, "E_Tree_SakuraBloom", new Vector3(20.6f, 0f, 24.25f), 148f, grove);
+            SpawnStageDecor(catalog, "E_Tree_PineTall", new Vector3(22.7f, 0f, 29f), 196f, grove);
+            SpawnStageDecor(catalog, "E_Tree_SakuraBloom", new Vector3(27.8f, 0f, 25f), 252f, grove);
+        }
 
         private static void SpawnStageBuilding(GridBuildingCatalogSO catalog, string id, int level, int variant, Vector3 pos, float yaw, Transform parent)
         {
@@ -319,58 +433,25 @@ namespace TuanTuanTown.Editor
 
         private static void PopulateReleaseStarter(GridBuildingController grid)
         {
-            const int dx = 6;
-            const int dz = 6;
-
-            grid.TryFillGroundRect(new Vector2Int(24 + dx, 19 + dz), new Vector2Int(11, 9), "CreamCourtyard");
-            grid.TryFillGroundRect(new Vector2Int(18 + dx, 14 + dz), new Vector2Int(6, 6), "RichFarmSoil");
-            grid.TryFillGroundRect(new Vector2Int(25 + dx, 13 + dz), new Vector2Int(5, 6), "MossyForest");
-            grid.TryFillGroundRect(new Vector2Int(32 + dx, 14 + dz), new Vector2Int(5, 5), "SoftDirtPath");
-
-            S7SandboxSetup.Place(grid, "B_MushroomCottage", 20 + dx, 22 + dz, 2, 0);
-            S7SandboxSetup.Place(grid, "B_TownPlaza", 26 + dx, 23 + dz, 1, 0);
-            S7SandboxSetup.Place(grid, "B_CozyBakery", 32 + dx, 22 + dz, 1, 0);
-            S7SandboxSetup.Place(grid, "B_WheatFarm", 19 + dx, 15 + dz, 1, 0);
-            S7SandboxSetup.Place(grid, "B_LumberCamp", 26 + dx, 14 + dz, 1, 0);
-            S7SandboxSetup.Place(grid, "B_StoneQuarry", 33 + dx, 15 + dz, 1, 0);
-            S7SandboxSetup.Place(grid, "B_ResearchInstitute", 19 + dx, 28 + dz, 2, 1);
-
-            for (int x = 18; x <= 37; x++) S7SandboxSetup.Road(grid, x + dx, 20 + dz, x >= 25 && x <= 30 ? "CreamPlaza" : "Cobble");
-            for (int z = 16; z <= 27; z++) if (z != 20) S7SandboxSetup.Road(grid, 30 + dx, z + dz, "WarmBrick");
-            for (int x = 23; x <= 29; x++) S7SandboxSetup.Road(grid, x + dx, 27 + dz, "WarmBrick");
-
-            const int sdx = dx * 2;
-            const int sdz = dz * 2;
-            S7SandboxSetup.Decor(grid, "E_Lamp_BoutiquePost", 45 + sdx, 42 + sdz);
-            S7SandboxSetup.Decor(grid, "E_Lamp_BoutiquePost", 51 + sdx, 42 + sdz);
-            S7SandboxSetup.Decor(grid, "E_Lamp_CanteenLanternPost", 65 + sdx, 42 + sdz);
-            S7SandboxSetup.Decor(grid, "E_Lamp_CanteenLanternPost", 71 + sdx, 42 + sdz);
-            S7SandboxSetup.Decor(grid, "E_Lamp_CommercialString", 52 + sdx, 40 + sdz);
-            S7SandboxSetup.Decor(grid, "E_Lamp_BoutiquePost", 47 + sdx, 56 + sdz);
-            S7SandboxSetup.Decor(grid, "E_Prop_ParkBench", 57 + sdx, 42 + sdz);
-            S7SandboxSetup.Decor(grid, "E_Prop_MailboxPost", 63 + sdx, 42 + sdz);
-            S7SandboxSetup.Decor(grid, "E_Prop_FarmWaterwheel", 47 + sdx, 36 + sdz);
-            S7SandboxSetup.Decor(grid, "E_Tree_SakuraBloom", 38 + sdx, 49 + sdz);
-            S7SandboxSetup.Decor(grid, "E_Tree_PineTall", 78 + sdx, 35 + sdz);
-            S7SandboxSetup.Decor(grid, "N_Farm_Hen", 42 + sdx, 38 + sdz);
-            S7SandboxSetup.Decor(grid, "N_Pet_Corgi", 59 + sdx, 38 + sdz);
+            TownUrbanPlanner.PopulatePlannedStarterTown(grid, 6, 6);
         }
 
         private static string[] SpawnReleaseResidents(GridBuildingController grid, GameObject prefab, Transform root)
         {
             string[] names = { "木工芽芽", "麦田笨笨", "烘焙糖糖", "采石团团", "镇民糯米", "镇民布丁" };
             string[] jobs = { "B_LumberCamp", "B_WheatFarm", "B_CozyBakery", "B_StoneQuarry", "", "" };
-            var locations = new[]
-            {
-                new Vector2(-4, -11), new Vector2(-12, -8), new Vector2(11, -2), new Vector2(13, -7),
-                new Vector2(-2, -5), new Vector2(3, -5)
-            };
-
+            var buildings = grid.GetAllBuildings().ToDictionary(building => building.BuildingId);
             for (int i = 0; i < names.Length; i++)
             {
-                var desired = new Vector3(locations[i].x, 0, locations[i].y);
-                if (!TuanziAIController.TryFindNearestWalkablePosition(desired, grid.CurrentWorldMin, grid.CurrentWorldMax, out var safe))
-                    throw new InvalidOperationException($"No NavMesh spawn for Release resident {i + 1}.");
+                bool hasJob = !string.IsNullOrEmpty(jobs[i]);
+                string landmarkId = hasJob ? jobs[i] : "B_TownPlaza";
+                var landmark = buildings[landmarkId];
+                Vector2Int doorCell = TownUrbanPlanner.GetFrontDoorPrimaryCell(landmark);
+                Vector3 desired = grid.Grid.GetPrimaryFootprintWorldCenter(doorCell, Vector2Int.one);
+                if (!hasJob) desired += landmark.transform.right * (i == 4 ? -0.85f : 0.85f);
+                if (!TuanziAIController.TryFindNearestWalkablePosition(desired, grid.CurrentWorldMin, grid.CurrentWorldMax, out var safe) ||
+                    (safe - desired).sqrMagnitude > GridConstants.PrimaryCellSize * GridConstants.PrimaryCellSize)
+                    throw new InvalidOperationException($"No nearby NavMesh spawn for {names[i]} at {landmarkId} ({desired}).");
                 var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root);
                 go.transform.SetPositionAndRotation(safe, Quaternion.Euler(0f, 180f, 0f));
                 go.GetComponent<TuanziVisualFacade>().ConfigureAppearance(names[i], TuanziExpressionController.TuanziExpression.Happy,

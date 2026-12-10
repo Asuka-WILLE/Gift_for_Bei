@@ -32,7 +32,7 @@ namespace TuanTuanTown.Sandbox.S9
         private Button _wonderPanelToggle;
         private Button _fireworksReplayBtn;
 
-        private RectTransform _wonderPanel;
+        private RectTransform _wonderPanel, _wonderScrim;
         private Text _wonderStageTitle;
         private Text _wonderStageDetail;
         private Text _wonderCostText;
@@ -45,7 +45,7 @@ namespace TuanTuanTown.Sandbox.S9
         private Text _celebrationBannerText;
         private Button _skipCelebrationBtn;
 
-        private RectTransform _graduationCard;
+        private RectTransform _graduationCard, _graduationScrim;
         private Text _graduationStatsText;
         private Button _enterEndlessBtn;
         private Button _replayFromCardBtn;
@@ -103,16 +103,19 @@ namespace TuanTuanTown.Sandbox.S9
         public void SetWonderPanelOpen(bool open)
         {
             if (_wonderPanel == null) return;
+            _wonderScrim.gameObject.SetActive(open);
             _wonderPanel.gameObject.SetActive(open);
-            if (open) _wonderPanel.SetAsLastSibling();
+            if (open) _wonderScrim.SetAsLastSibling();
             Refresh();
         }
 
         public void SetGraduationCardOpen(bool open)
         {
             if (_graduationCard == null) return;
+            if (open && IsWonderPanelOpen) SetWonderPanelOpen(false);
+            _graduationScrim.gameObject.SetActive(open);
             _graduationCard.gameObject.SetActive(open);
-            if (open) _graduationCard.SetAsLastSibling();
+            if (open) _graduationScrim.SetAsLastSibling();
             Refresh();
         }
 
@@ -130,19 +133,18 @@ namespace TuanTuanTown.Sandbox.S9
 
         private void BuildWonderStatusPill()
         {
-            // Clean floating pill tucked directly to the right of S8_WorldStatusPill (x = 442, y = -66)
-            Image panel = CozyHudWidgets.Panel(_root, "S9_WonderStatusPill", TopLeft, TopLeft,
-                new Vector2(442f, -66f), new Vector2(286f, 38f), CozyUiTheme.PanelCream, true, true);
+            Image panel = CozyHudWidgets.Pill(_root, "S9_WonderStatusPill", TopLeft, TopLeft,
+                new Vector2(14f, -108f), new Vector2(268f, 32f), CozyUiTheme.PanelCream, true, true);
             _wonderStatusPill = (RectTransform)panel.transform;
             _baseHud.RegisterExternalBlocker(_wonderStatusPill);
 
-            _wonderPillText = CozyHudWidgets.Label(_wonderStatusPill, "WonderPillText", "奇观摩天轮 0/3",
-                TopLeft, TopLeft, new Vector2(12f, 0f), new Vector2(142f, 38f), 12, CozyUiTheme.InkText,
+            _wonderPillText = CozyHudWidgets.Label(_wonderStatusPill, "WonderPillText", "摩天轮 0/3",
+                TopLeft, TopLeft, new Vector2(12f, 0f), new Vector2(138f, 32f), 12, CozyUiTheme.InkText,
                 TextAnchor.MiddleLeft, true, _iconSet);
 
-            _wonderPanelToggle = MakeMiniButton(_wonderStatusPill, "WonderBtn", "奇观", 158f, 6f, 56f, 26f,
+            _wonderPanelToggle = MakeMiniButton(_wonderStatusPill, "WonderBtn", "奇观", 156f, 4f, 48f, 24f,
                 () => SetWonderPanelOpen(!IsWonderPanelOpen), CozyUiTheme.HighlightHoney);
-            _fireworksReplayBtn = MakeMiniButton(_wonderStatusPill, "FireworksBtn", "烟花", 218f, 6f, 56f, 26f,
+            _fireworksReplayBtn = MakeMiniButton(_wonderStatusPill, "FireworksBtn", "烟花", 210f, 4f, 48f, 24f,
                 () => _town.ReplayFireworksCelebration(), CozyUiTheme.FromHex("#F5A6B8"));
         }
 
@@ -150,19 +152,14 @@ namespace TuanTuanTown.Sandbox.S9
         {
             const float width = 376f;
             const float height = 312f;
-            Image panel = CozyHudWidgets.Panel(_root, "S9_WonderPanel", TopRight, TopRight,
-                new Vector2(-16f, -110f), new Vector2(width, height), CozyUiTheme.PanelCream, true, true);
-            _wonderPanel = (RectTransform)panel.transform;
-            _baseHud.RegisterExternalBlocker(_wonderPanel);
+            _wonderScrim = CozyHudWidgets.ModalScrim(_root, "S9_WonderScrim", () => SetWonderPanelOpen(false));
+            _baseHud.RegisterExternalBlocker(_wonderScrim);
+            Image panel = CozyHudWidgets.Panel(_wonderScrim, "S9_WonderPanel", TopRight, TopRight,
+                new Vector2(-98f, -72f), new Vector2(width, height), CozyUiTheme.PanelCream, true, true);
+            _wonderPanel = panel.rectTransform;
 
-            Image header = CozyHudWidgets.Card(_wonderPanel, "Header", TopLeft, TopLeft,
-                new Vector2(6f, -6f), new Vector2(width - 12f, 34f), CozyUiTheme.HeaderCocoa, false, false);
-            CozyHudWidgets.Label((RectTransform)header.transform, "Title", "5★ 终局奇观 · 梦想摩天轮 & 庆典钟楼",
-                TopLeft, TopLeft, new Vector2(12f, 0f), new Vector2(width - 56f, 34f), 14, CozyUiTheme.HeaderText,
-                TextAnchor.MiddleLeft, true, _iconSet);
-            CozyHudWidgets.CircleIconButton((RectTransform)header.transform, "Close",
-                CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.Close),
-                TopLeft, TopLeft, new Vector2(width - 42f, -3f), 28f, () => SetWonderPanelOpen(false), _iconSet, CozyUiTheme.PanelCream);
+            CozyHudWidgets.RibbonHeader(_wonderPanel, "梦想摩天轮与庆典钟楼", width - 20f, 34f,
+                () => SetWonderPanelOpen(false), _iconSet);
 
             _wonderStageTitle = CozyHudWidgets.Label(_wonderPanel, "StageTitle", "",
                 TopLeft, TopLeft, new Vector2(14f, -48f), new Vector2(width - 28f, 24f), 14, CozyUiTheme.HeaderCocoa,
@@ -198,12 +195,13 @@ namespace TuanTuanTown.Sandbox.S9
                 () => _town.ReplayFireworksCelebration(), CozyUiTheme.FromHex("#F5A6B8"));
 
             _wonderPanel.gameObject.SetActive(false);
+            _wonderScrim.gameObject.SetActive(false);
         }
 
         private void BuildCelebrationBanner()
         {
             Image banner = CozyHudWidgets.Panel(_root, "S9_CelebrationBanner", TopCenter, TopCenter,
-                new Vector2(0f, -116f), new Vector2(480f, 56f), CozyUiTheme.FromHex("#FFF4D8", 0.98f), true, true);
+                new Vector2(0f, -156f), new Vector2(480f, 56f), CozyUiTheme.FromHex("#FFF4D8", 0.98f), true, true);
             _celebrationBanner = (RectTransform)banner.transform;
             _baseHud.RegisterExternalBlocker(_celebrationBanner);
 
@@ -221,16 +219,14 @@ namespace TuanTuanTown.Sandbox.S9
         {
             const float width = 468f;
             const float height = 318f;
-            Image card = CozyHudWidgets.Panel(_root, "S9_GraduationCard", Center, Center,
+            _graduationScrim = CozyHudWidgets.ModalScrim(_root, "S9_GraduationScrim", () => SetGraduationCardOpen(false));
+            _baseHud.RegisterExternalBlocker(_graduationScrim);
+            Image card = CozyHudWidgets.Panel(_graduationScrim, "S9_GraduationCard", Center, Center,
                 Vector2.zero, new Vector2(width, height), CozyUiTheme.FromHex("#FFF8E8", 0.99f), true, true);
-            _graduationCard = (RectTransform)card.transform;
-            _baseHud.RegisterExternalBlocker(_graduationCard);
+            _graduationCard = card.rectTransform;
 
-            Image header = CozyHudWidgets.Card(_graduationCard, "Header", TopLeft, TopLeft,
-                new Vector2(8f, -8f), new Vector2(width - 16f, 44f), CozyUiTheme.HeaderCocoa, false, false);
-            CozyHudWidgets.Label((RectTransform)header.transform, "Title", "★★★★★ 恭喜达成 · 五星梦想团团镇毕业贺卡！",
-                TopLeft, TopLeft, new Vector2(12f, 0f), new Vector2(width - 40f, 44f), 16, CozyUiTheme.FromHex("#FFE89A"),
-                TextAnchor.MiddleCenter, true, _iconSet);
+            CozyHudWidgets.RibbonHeader(_graduationCard, "★★★★★ 五星梦想团团镇 · 毕业贺卡", width - 20f, 44f,
+                () => SetGraduationCardOpen(false), _iconSet);
 
             CozyHudWidgets.Label(_graduationCard, "Wish",
                 "「团团梦想摩天轮 & 庆典钟楼」在璀璨烟花与欢呼声中圆满落成！\n每一只圆滚滚的长草颜团子都感谢镇长的悉心照料（与温柔抓扔）~",
@@ -260,6 +256,7 @@ namespace TuanTuanTown.Sandbox.S9
                 }, CozyUiTheme.HighlightHoney);
 
             _graduationCard.gameObject.SetActive(false);
+            _graduationScrim.gameObject.SetActive(false);
         }
 
         private void BuildSandboxConsole()
@@ -338,15 +335,7 @@ namespace TuanTuanTown.Sandbox.S9
             var wonder = _town.Wonder;
             var econ = _town.Economy;
 
-            if (_wonderPillText != null)
-            {
-                if (wonder.IsEndlessSandbox)
-                    _wonderPillText.text = "5★ 无尽沙盒 · 奇观运行";
-                else if (wonder.IsWonderComplete)
-                    _wonderPillText.text = "5★ 梦想摩天轮 3/3";
-                else
-                    _wonderPillText.text = $"摩天轮奇观 {wonder.WonderStage}/3";
-            }
+            if (_wonderPillText != null) _wonderPillText.text = $"摩天轮 {wonder.WonderStage}/3";
 
             if (_fireworksReplayBtn != null)
             {

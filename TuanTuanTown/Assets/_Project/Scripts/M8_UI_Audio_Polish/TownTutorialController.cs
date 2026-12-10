@@ -13,11 +13,15 @@ namespace TuanTuanTown.UIAudioPolish
     {
         private static readonly Vector2 TopLeft = new Vector2(0f, 1f);
         private static readonly Vector2 BottomLeft = new Vector2(0f, 0f);
+        private static readonly Vector2 CardInset = new Vector2(16f, 16f);
+        private const float CardWidth = 276f;
+        private const float ProgressWidth = CardWidth - 24f;
 
         private TownProgressionTracker _tracker;
         private CozyUiIconSetSO _iconSet;
         private Func<bool> _cameraMovedProbe;
         private RectTransform _cardRoot;
+        private RectTransform _buildBar;
         private Text _stepTitleText;
         private Text _instructionText;
         private Image _progressFill;
@@ -41,41 +45,38 @@ namespace TuanTuanTown.UIAudioPolish
             _iconSet = iconSet;
             _cameraMovedProbe = cameraMovedProbe;
 
-            const float w = 336f;
-            const float h = 148f;
+            _buildBar = canvasRoot.Find("建造栏") as RectTransform;
             Image panel = CozyHudWidgets.Panel(canvasRoot, "S10_TutorialCard", BottomLeft, BottomLeft,
-                new Vector2(16f, 194f), new Vector2(w, h), CozyUiTheme.FromHex("#FFF9EC", 0.97f), true, true);
-            _cardRoot = (RectTransform)panel.transform;
+                CardInset, new Vector2(CardWidth, 146f));
+            _cardRoot = panel.rectTransform;
             registerBlocker?.Invoke(_cardRoot);
 
             Image header = CozyHudWidgets.Card(_cardRoot, "Header", TopLeft, TopLeft,
-                new Vector2(6f, -6f), new Vector2(w - 12f, 30f), CozyUiTheme.HeaderCocoa, false, false);
-            _stepTitleText = CozyHudWidgets.Label((RectTransform)header.transform, "StepTitle", "步骤 1/5 · 熟悉微缩视角",
-                TopLeft, TopLeft, new Vector2(10f, 0f), new Vector2(w - 92f, 30f), 13, CozyUiTheme.FromHex("#FFE89A"),
-                TextAnchor.MiddleLeft, true, _iconSet);
+                new Vector2(7f, -7f), new Vector2(CardWidth - 14f, 34f), CozyUiTheme.HeaderRibbon);
+            Image avatar = CozyHudWidgets.Circle(header.rectTransform, "MayorBadge", TopLeft, TopLeft,
+                new Vector2(5f, -3f), 28f, CozyUiTheme.HeaderText);
+            CozyHudWidgets.Icon(avatar.rectTransform, "Mayor", CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.Population),
+                CozyHudWidgets.Center, CozyHudWidgets.Center, Vector2.zero, 23f);
+            _stepTitleText = CozyHudWidgets.Label(header.rectTransform, "StepTitle", "", TopLeft, TopLeft,
+                new Vector2(39f, 0f), new Vector2(171f, 34f), 13, CozyUiTheme.HeaderCocoa, bold: true, iconSet: _iconSet);
 
-            // Always-available Skip button
-            Image skipPill = CozyHudWidgets.Pill((RectTransform)header.transform, "SkipBtn", TopLeft, TopLeft,
-                new Vector2(w - 84f, -4f), new Vector2(66f, 22f), CozyUiTheme.CardCream, false, true);
-            CozyHudWidgets.AttachButton((RectTransform)skipPill.transform, () => _tracker.SkipTutorial(), CozyUiTheme.CardCream);
-            CozyHudWidgets.Label((RectTransform)skipPill.transform, "SkipLabel", "跳过引导", TopLeft, TopLeft,
-                Vector2.zero, new Vector2(66f, 22f), 11, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
+            CozyHudWidgets.IconPillButton(header.rectTransform, "SkipBtn", "跳过", null, TopLeft, TopLeft,
+                new Vector2(213f, -6f), new Vector2(43f, 22f), () => _tracker.SkipTutorial(),
+                _iconSet, 12, CozyUiTheme.HeaderText);
 
-            // Progress bar
-            Image track = CozyHudWidgets.Card(_cardRoot, "ProgressTrack", TopLeft, TopLeft,
-                new Vector2(12f, -42f), new Vector2(w - 24f, 8f), CozyUiTheme.CardCream, false, false);
-            _progressFill = CozyHudWidgets.Card((RectTransform)track.transform, "ProgressFill", TopLeft, TopLeft,
-                Vector2.zero, new Vector2(0f, 8f), CozyUiTheme.PositiveGreen, false, false);
+            Image track = CozyHudWidgets.Pill(_cardRoot, "ProgressTrack", TopLeft, TopLeft,
+                new Vector2(12f, -47f), new Vector2(ProgressWidth, 8f), CozyUiTheme.SoftRecess);
+            _progressFill = CozyHudWidgets.Pill(track.rectTransform, "ProgressFill", TopLeft, TopLeft,
+                Vector2.zero, new Vector2(0f, 8f), CozyUiTheme.PositiveGreen);
 
             _instructionText = CozyHudWidgets.Label(_cardRoot, "Instruction", "", TopLeft, TopLeft,
-                new Vector2(12f, -56f), new Vector2(w - 24f, 48f), 12, CozyUiTheme.InkText,
-                TextAnchor.UpperLeft, false, _iconSet, wrap: true);
+                new Vector2(12f, -60f), new Vector2(ProgressWidth, 44f), 13, CozyUiTheme.InkText,
+                TextAnchor.UpperLeft, iconSet: _iconSet, wrap: true);
 
-            Image actionPill = CozyHudWidgets.Pill(_cardRoot, "NextOrDoneBtn", TopLeft, TopLeft,
-                new Vector2(12f, -110f), new Vector2(w - 24f, 28f), CozyUiTheme.HighlightHoney, false, true);
-            _actionBtn = CozyHudWidgets.AttachButton((RectTransform)actionPill.transform, OnActionButtonClicked, CozyUiTheme.HighlightHoney);
-            _actionBtnLabel = CozyHudWidgets.Label((RectTransform)actionPill.transform, "Label", "我知道了 · 下一步", TopLeft, TopLeft,
-                Vector2.zero, new Vector2(w - 24f, 28f), 12, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
+            _actionBtn = CozyHudWidgets.IconPillButton(_cardRoot, "NextOrDoneBtn", "下一步", null, TopLeft, TopLeft,
+                new Vector2(12f, -109f), new Vector2(ProgressWidth, 30f), OnActionButtonClicked,
+                _iconSet, 14, CozyUiTheme.PositiveGreen);
+            _actionBtnLabel = _actionBtn.GetComponentInChildren<Text>();
 
             _tracker.ProgressionChanged += Refresh;
             Refresh();
@@ -95,6 +96,30 @@ namespace TuanTuanTown.UIAudioPolish
             }
         }
 
+        private void LateUpdate()
+        {
+            if (IsVisible) LayoutCard();
+        }
+
+        private void LayoutCard()
+        {
+            Vector2 position = CardInset;
+            float scale = 1f;
+            if (_buildBar != null && _buildBar.gameObject.activeInHierarchy && _cardRoot.parent is RectTransform parent)
+            {
+                const float gap = 8f;
+                Vector2 dockCorner = parent.InverseTransformPoint(_buildBar.TransformPoint(_buildBar.rect.min + Vector2.up * _buildBar.rect.height));
+                Vector2 available = dockCorner - parent.rect.min;
+                float widthScale = (available.x - CardInset.x - gap) / CardWidth;
+                if (widthScale >= 0.85f) scale = Mathf.Min(1f, widthScale);
+                else position.y = Mathf.Max(CardInset.y, available.y + gap);
+            }
+
+            if (_cardRoot.anchoredPosition != position) _cardRoot.anchoredPosition = position;
+            Vector3 localScale = new Vector3(scale, scale, 1f);
+            if (_cardRoot.localScale != localScale) _cardRoot.localScale = localScale;
+        }
+
         private void OnActionButtonClicked()
         {
             if (_tracker == null || !_tracker.IsTutorialActive) return;
@@ -112,13 +137,13 @@ namespace TuanTuanTown.UIAudioPolish
             _stepTitleText.text = TownProgressionTracker.GetTutorialStepTitle(step);
             _instructionText.text = TownProgressionTracker.GetTutorialStepInstruction(step);
 
+            LayoutCard();
             float fillRatio = (step + 1f) / TownProgressionTracker.TutorialStepCount;
-            ((RectTransform)_progressFill.transform).sizeDelta = new Vector2(312f * fillRatio, 8f);
+            _progressFill.rectTransform.sizeDelta = new Vector2(ProgressWidth * fillRatio, 8f);
 
             bool isLast = step == TownProgressionTracker.TutorialStepCount - 1;
-            _actionBtnLabel.text = isLast ? "明白啦！开启五星梦想之旅 ★" : "已完成体验 · 下一步";
-            CozyHudWidgets.SetButtonTint(_actionBtn, isLast ? CozyUiTheme.PositiveGreen : CozyUiTheme.HighlightHoney);
-            _actionBtnLabel.color = isLast ? CozyUiTheme.HeaderText : CozyUiTheme.InkText;
+            _actionBtnLabel.text = isLast ? "开启五星梦想之旅 ★" : "下一步";
+            CozyHudWidgets.SetButtonTint(_actionBtn, isLast ? CozyUiTheme.HighlightHoney : CozyUiTheme.PositiveGreen);
         }
     }
 }

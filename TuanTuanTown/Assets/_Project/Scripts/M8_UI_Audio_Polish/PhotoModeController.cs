@@ -77,29 +77,22 @@ namespace TuanTuanTown.UIAudioPolish
             _flashOverlay.color = new Color(1f, 0.99f, 0.95f, 0f);
             _flashOverlay.raycastTarget = false;
 
-            // Minimal translucent floating bottom-center control bar
-            Image bar = CozyHudWidgets.Panel(root, "PhotoControlBar", BottomCenter, BottomCenter,
-                new Vector2(0f, 20f), new Vector2(364f, 44f), CozyUiTheme.FromHex("#FAF4E6", 0.88f), true, true);
-            _controlBar = (RectTransform)bar.transform;
+            Image bar = CozyHudWidgets.Pill(root, "PhotoControlBar", BottomCenter, BottomCenter,
+                new Vector2(0f, 18f), new Vector2(354f, 46f), CozyUiTheme.FromHex("#FFFDF8", 0.90f), true, true);
+            _controlBar = bar.rectTransform;
 
-            Image snapPill = CozyHudWidgets.Pill(_controlBar, "SnapPhotoBtn", TopLeft, TopLeft,
-                new Vector2(10f, -7f), new Vector2(216f, 30f), CozyUiTheme.HighlightHoney, false, true);
-            CozyHudWidgets.AttachButton((RectTransform)snapPill.transform, () => CaptureCleanPhoto(out _), CozyUiTheme.HighlightHoney);
-            CozyHudWidgets.Label((RectTransform)snapPill.transform, "Label", "拍摄高清留念 (Space)", TopLeft, TopLeft,
-                Vector2.zero, new Vector2(216f, 30f), 13, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
+            CozyHudWidgets.IconPillButton(_controlBar, "SnapPhotoBtn", "拍摄高清留念 (Space)", null, TopLeft, TopLeft,
+                new Vector2(8f, -6f), new Vector2(210f, 34f), () => CaptureCleanPhoto(out _),
+                _iconSet, 14, CozyUiTheme.AccentSky);
+            CozyHudWidgets.IconPillButton(_controlBar, "ExitPhotoBtn", "退出拍照 (H)", null, TopLeft, TopLeft,
+                new Vector2(226f, -6f), new Vector2(120f, 34f), ExitPhotoMode,
+                _iconSet, 13, CozyUiTheme.HeaderText);
 
-            Image exitPill = CozyHudWidgets.Pill(_controlBar, "ExitPhotoBtn", TopLeft, TopLeft,
-                new Vector2(234f, -7f), new Vector2(120f, 30f), CozyUiTheme.CardCream, false, true);
-            CozyHudWidgets.AttachButton((RectTransform)exitPill.transform, ExitPhotoMode, CozyUiTheme.CardCream);
-            CozyHudWidgets.Label((RectTransform)exitPill.transform, "Label", "退出拍照 (H)", TopLeft, TopLeft,
-                Vector2.zero, new Vector2(120f, 30f), 12, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
-
-            // Saved path toast (auto-fades)
-            Image toast = CozyHudWidgets.Panel(root, "PhotoSavedToast", BottomCenter, BottomCenter,
-                new Vector2(0f, 74f), new Vector2(520f, 34f), CozyUiTheme.FromHex("#FFF8E8", 0.95f), true, false);
-            _toastCard = (RectTransform)toast.transform;
+            Image toast = CozyHudWidgets.Pill(root, "PhotoSavedToast", BottomCenter, BottomCenter,
+                new Vector2(0f, 74f), new Vector2(492f, 34f), CozyUiTheme.HeaderRibbon, true);
+            _toastCard = toast.rectTransform;
             _toastText = CozyHudWidgets.Label(_toastCard, "ToastText", "", TopLeft, TopLeft,
-                new Vector2(12f, 0f), new Vector2(496f, 34f), 12, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleCenter, true, _iconSet);
+                new Vector2(12f, 0f), new Vector2(468f, 34f), 12, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleCenter, true, _iconSet);
             _toastCard.gameObject.SetActive(false);
 
             _controlBar.gameObject.SetActive(false);
@@ -204,6 +197,8 @@ namespace TuanTuanTown.UIAudioPolish
             if (_toastCard != null) _toastCard.gameObject.SetActive(false);
             if (_flashOverlay != null) _flashOverlay.color = new Color(1f, 0.99f, 0.95f, 0f);
 
+            var uiOverlay = cam.transform.Find("UI Overlay Camera")?.GetComponent<UnityEngine.Camera>();
+            bool prevOverlayEnabled = uiOverlay != null && uiOverlay.enabled;
             RenderTexture prevActive = RenderTexture.active;
             RenderTexture prevTarget = cam.targetTexture;
             RenderTexture rt = null;
@@ -219,6 +214,7 @@ namespace TuanTuanTown.UIAudioPolish
                 rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
                 rt.Create();
                 cam.targetTexture = rt;
+                if (prevOverlayEnabled) uiOverlay.enabled = false;
                 cam.Render();
                 RenderTexture.active = rt;
 
@@ -232,7 +228,7 @@ namespace TuanTuanTown.UIAudioPolish
                 _flashAlpha = 1f;
                 if (_toastCard != null && _toastText != null)
                 {
-                    _toastText.text = $"📸 已保存高清留念：{fileName}（目录：Screenshots/）";
+                    _toastText.text = $"已保存高清留念 · Screenshots/{fileName}";
                     _toastCard.gameObject.SetActive(true);
                     _toastTimer = 4.2f;
                 }
@@ -247,6 +243,7 @@ namespace TuanTuanTown.UIAudioPolish
             }
             finally
             {
+                if (uiOverlay != null) uiOverlay.enabled = prevOverlayEnabled;
                 cam.targetTexture = prevTarget;
                 RenderTexture.active = prevActive;
                 if (rt != null)

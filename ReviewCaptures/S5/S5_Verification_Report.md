@@ -1,5 +1,5 @@
 ﻿# S5 Automated Verification Report (M5_TuanziAI)
-- Timestamp: 2026-12-10 06:04:45
+- Timestamp: 2026-12-10 10:14:32
 - Engine: 2022.3.61t15 | Graphics: NVIDIA GeForce RTX 5070 Ti Laptop GPU (Direct3D11)
 
 - [PASS] **M5_TuanziAI Strict Decoupling**: References ONLY Core + TuanziVisual (0 forbidden cross-module/TMP refs)
@@ -13,6 +13,6 @@
 - [PASS] **Road Area 3 Preference, Speed Boost & Multi-Worker Spaced Slots**: RoadArea=3, OnRoad=True, OffRoad=True, PathOK=True, RoadSpeed=3.55m/s, GrassSpeed=2.63m/s, SlotMinDist=1.40m
 - [PASS] **M3 Grab Interrupts Slack_Sleep, DropZone Assigns Chef & Roof Throw Safe Ejection**: SlackStart=True, GrabInterrupted=True, ZoneAimed=True, AssignedChefWorking=True, RoofEjectedWalkable=True
 - [PASS] **M4 Dynamic Town Awareness (UnderConstruction -> Complete -> Relocate -> Demolish)**: BuilderWhileUnderConst=True, UpgradedFarmer=True, RelocateZoneMoved=True, DemolishCleaned=True
-- [PASS] **100-Tuanzi AI + URP Stress Benchmark (>= 60 FPS)**: 100 costumed AI Tuanzis rendered 60 URP frames at 350.0 FPS
+- [PASS] **100-Tuanzi AI + URP Stress Benchmark (>= 60 FPS)**: 100 costumed AI Tuanzis rendered 60 URP frames at 364.2 FPS
 
 ## Overall Result: ALL CHECKS PASSED

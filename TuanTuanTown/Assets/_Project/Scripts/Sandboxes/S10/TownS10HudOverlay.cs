@@ -10,7 +10,7 @@ namespace TuanTuanTown.Sandbox.S10
 {
     /// <summary>
     /// Cozy S10 Release HUD Overlay:
-    /// * Adds sleek top-right S10_PolishActionPill ("换装 / 图鉴 / 拍照 / 设置") neatly aligned on row 2 with zero overlap.
+    /// * Adds a right-edge shortcut bar for customization, encyclopedia, photo mode and saves.
     /// * Hosts TuanziCustomizePanel, EncyclopediaAchievementPanel, AchievementToastBanner, TownTutorialController, and PauseSettingsModal.
     /// * Every visible rect registers with TownS7Hud.RegisterExternalBlocker so PointerOverUIChecker prevents click-through cleanly.
     /// </summary>
@@ -27,9 +27,7 @@ namespace TuanTuanTown.Sandbox.S10
         private RectTransform _actionPill;
         private Button _customizeBtn;
         private Button _encyclopediaBtn;
-        private Button _photoBtn;
-        private Button _pauseBtn;
-        private Text _encyclopediaBtnLabel;
+        private Text _encyclopediaCount;
 
         private TuanziCustomizePanel _customizePanel;
         private EncyclopediaAchievementPanel _encyclopediaPanel;
@@ -65,11 +63,13 @@ namespace TuanTuanTown.Sandbox.S10
             _customizePanel = gameObject.AddComponent<TuanziCustomizePanel>();
             _customizePanel.Build(_town, _root, _iconSet, _baseHud.RegisterExternalBlocker);
 
+            // Keep newly shown achievement toasts below the encyclopedia scrim.
+            RectTransform toastLayer = CozyHudWidgets.CreateStretched(_root, "S10_AchievementToastLayer");
+            _achievementToast = gameObject.AddComponent<AchievementToastBanner>();
+            _achievementToast.Build(toastLayer, _iconSet);
+
             _encyclopediaPanel = gameObject.AddComponent<EncyclopediaAchievementPanel>();
             _encyclopediaPanel.Build(_root, _town.Progression, _iconSet, _baseHud.RegisterExternalBlocker);
-
-            _achievementToast = gameObject.AddComponent<AchievementToastBanner>();
-            _achievementToast.Build(_root, _iconSet);
 
             _tutorialController = gameObject.AddComponent<TownTutorialController>();
             _tutorialController.Build(_root, _town.Progression, _iconSet, _baseHud.RegisterExternalBlocker, _town.HasPlayerMovedCameraForTutorial);
@@ -168,11 +168,9 @@ namespace TuanTuanTown.Sandbox.S10
             if (_encyclopediaBtn != null)
             {
                 bool open = _encyclopediaPanel != null && _encyclopediaPanel.IsOpen;
-                CozyHudWidgets.SetButtonTint(_encyclopediaBtn, open ? CozyUiTheme.HighlightHoney : CozyUiTheme.CardCream);
-                if (_encyclopediaBtnLabel != null && _town.Progression != null)
-                {
-                    _encyclopediaBtnLabel.text = $"图鉴 {_town.Progression.UnlockedAchievementCount}/{_town.Progression.TotalAchievementCount}";
-                }
+                CozyHudWidgets.SetButtonTint(_encyclopediaBtn, open ? CozyUiTheme.FromHex("#F6CA78") : CozyUiTheme.HighlightHoney);
+                if (_town.Progression != null)
+                    _encyclopediaCount.text = $"{_town.Progression.UnlockedAchievementCount}/{_town.Progression.TotalAchievementCount}";
             }
             _customizePanel?.Refresh();
             _encyclopediaPanel?.Refresh();
@@ -181,14 +179,12 @@ namespace TuanTuanTown.Sandbox.S10
 
         private void BuildPolishActionPill()
         {
-            // Neatly right-aligned on row 2 (y = -66), well separated from S8_WorldStatusPill & S9_WonderStatusPill
-            const float width = 274f;
             Image panel = CozyHudWidgets.Panel(_root, "S10_PolishActionPill", TopRight, TopRight,
-                new Vector2(-16f, -66f), new Vector2(width, 38f), CozyUiTheme.PanelCream, true, true);
-            _actionPill = (RectTransform)panel.transform;
+                new Vector2(-14f, -72f), new Vector2(76f, 168f), CozyUiTheme.PanelCream, true, true);
+            _actionPill = panel.rectTransform;
             _baseHud.RegisterExternalBlocker(_actionPill);
 
-            _customizeBtn = MakeActionBtn(_actionPill, "CustomizeBtn", "换装", 8f, 54f, () =>
+            _customizeBtn = MakeActionBtn("CustomizeBtn", "换装", 7f, () =>
             {
                 bool next = !_customizePanel.IsOpen;
                 if (next) _encyclopediaPanel.SetOpen(false);
@@ -196,26 +192,30 @@ namespace TuanTuanTown.Sandbox.S10
                 Refresh();
             }, CozyUiTheme.CardCream);
 
-            _encyclopediaBtn = MakeActionBtn(_actionPill, "EncyclopediaBtn", "图鉴 0/12", 66f, 82f, () =>
+            _encyclopediaBtn = MakeActionBtn("EncyclopediaBtn", "图鉴", 47f, () =>
             {
                 bool next = !_encyclopediaPanel.IsOpen;
                 if (next) _customizePanel.SetOpen(false);
                 _encyclopediaPanel.SetOpen(next);
                 Refresh();
-            }, CozyUiTheme.CardCream);
-            _encyclopediaBtnLabel = _encyclopediaBtn.GetComponentInChildren<Text>();
+            }, CozyUiTheme.HighlightHoney);
+            var encyclopediaRect = (RectTransform)_encyclopediaBtn.transform;
+            var encyclopediaLabel = _encyclopediaBtn.GetComponentInChildren<Text>();
+            encyclopediaLabel.rectTransform.anchoredPosition += Vector2.up * 6f;
+            _encyclopediaCount = CozyHudWidgets.Label(encyclopediaRect, "AchievementCount", "0/12", TopLeft, TopLeft,
+                new Vector2(0f, -18f), new Vector2(62f, 13f), 10, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleCenter, true, _iconSet);
 
-            _photoBtn = MakeActionBtn(_actionPill, "PhotoBtn", "拍照", 152f, 56f, () =>
+            MakeActionBtn("PhotoBtn", "拍照", 87f, () =>
             {
                 CloseNonModalS10Panels();
                 _town.PhotoMode?.EnterPhotoMode();
             }, CozyUiTheme.FromHex("#D6EEF8"));
 
-            _pauseBtn = MakeActionBtn(_actionPill, "PauseBtn", "设置", 212f, 54f, () =>
+            MakeActionBtn("SavesBtn", "存档", 127f, () =>
             {
                 CloseNonModalS10Panels();
-                _pauseModal?.Toggle();
-            }, CozyUiTheme.HighlightHoney);
+                _baseHud.SetPanelOpen(TownS7Hud.Panel.Saves, true);
+            }, CozyUiTheme.FromHex("#DCF3E4"));
         }
 
         private void OnCameraFollowStarted(CameraFollowStartedEvent evt)
@@ -230,14 +230,10 @@ namespace TuanTuanTown.Sandbox.S10
             }
         }
 
-        private Button MakeActionBtn(Transform parent, string name, string label, float x, float w, Action onClick, Color tint)
+        private Button MakeActionBtn(string name, string label, float y, Action onClick, Color tint)
         {
-            Image pill = CozyHudWidgets.Pill(parent, name, TopLeft, TopLeft, new Vector2(x, -6f), new Vector2(w, 26f), tint, false, true);
-            var rect = (RectTransform)pill.transform;
-            Button btn = CozyHudWidgets.AttachButton(rect, onClick, tint);
-            CozyHudWidgets.Label(rect, "Label", label, TopLeft, TopLeft, new Vector2(2f, 0f), new Vector2(w - 4f, 26f),
-                11, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
-            return btn;
+            return CozyHudWidgets.IconPillButton(_actionPill, name, label, null, TopLeft, TopLeft,
+                new Vector2(7f, -y), new Vector2(62f, 34f), onClick, _iconSet, 13, tint);
         }
     }
 }

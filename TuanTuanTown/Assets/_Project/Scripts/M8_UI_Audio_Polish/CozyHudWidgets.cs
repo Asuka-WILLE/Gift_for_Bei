@@ -110,6 +110,48 @@ namespace TuanTuanTown.UIAudioPolish
                 new Vector2(diameter, diameter), tint ?? CozyUiTheme.CardCream, shadow, raycast);
         }
 
+        /// <summary>Full-screen warm scrim that catches pointer events outside the dialog.</summary>
+        public static RectTransform ModalScrim(Transform parent, string name, Action onBackdropClick = null)
+        {
+            RectTransform rect = CreateStretched(parent, name);
+            var image = rect.gameObject.AddComponent<Image>();
+            image.color = CozyUiTheme.ScrimWarm;
+            image.raycastTarget = true;
+            if (onBackdropClick != null)
+            {
+                var trigger = rect.gameObject.AddComponent<EventTrigger>();
+                var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
+                click.callback.AddListener(data =>
+                {
+                    if (data is PointerEventData pointer && pointer.button == PointerEventData.InputButton.Left &&
+                        pointer.pointerPressRaycast.gameObject == image.gameObject &&
+                        pointer.pointerCurrentRaycast.gameObject == image.gameObject)
+                        onBackdropClick();
+                });
+                trigger.triggers.Add(click);
+            }
+            return rect;
+        }
+
+        /// <summary>Inset ribbon header with a warm trim and an optional close button.</summary>
+        public static RectTransform RibbonHeader(Transform parent, string title, float width, float height,
+            Action onClose, CozyUiIconSetSO iconSet, Color? bgTint = null)
+        {
+            Image ribbon = Card(parent, "Header", TopLeft, TopLeft, new Vector2(10f, -10f),
+                new Vector2(width, height), bgTint ?? CozyUiTheme.HeaderRibbon);
+            RectTransform rect = ribbon.rectTransform;
+            Pill(rect, "RibbonTrim", BottomCenter, BottomCenter, new Vector2(0f, 2f),
+                new Vector2(width - 28f, 2f), CozyUiTheme.HighlightHoney);
+            Label(rect, "Title", title, TopLeft, TopLeft, new Vector2(16f, 0f), new Vector2(width - 64f, height),
+                18, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleLeft, true, iconSet);
+            if (onClose != null)
+            {
+                CircleIconButton(rect, "Close", CozyUiTheme.GetUiIcon(iconSet, CozyUiIconId.Close), TopRight, TopRight,
+                    new Vector2(-8f, -(height - 30f) * 0.5f), 30f, onClose, iconSet, CozyUiTheme.HeaderText);
+            }
+            return rect;
+        }
+
         // ---------------------------------------------------------------------------------------
         // Text and icons (never raycast targets)
         // ---------------------------------------------------------------------------------------
@@ -131,6 +173,18 @@ namespace TuanTuanTown.UIAudioPolish
             text.horizontalOverflow = wrap ? HorizontalWrapMode.Wrap : HorizontalWrapMode.Overflow;
             text.verticalOverflow = wrap ? VerticalWrapMode.Truncate : VerticalWrapMode.Overflow;
             return text;
+        }
+
+        /// <summary>Adds or updates a cream-style outline on a legacy or SDF label.</summary>
+        public static void AddTextOutline(Text text, Color outlineColor, float thickness = 1.6f)
+        {
+            if (text == null) return;
+            if (text is CozySdfLabel label && label.SetSoftOutline(outlineColor, thickness)) return;
+
+            var outline = text.GetComponent<Outline>();
+            if (outline == null) outline = text.gameObject.AddComponent<Outline>();
+            outline.effectColor = outlineColor;
+            outline.effectDistance = Vector2.one * Mathf.Max(0f, thickness);
         }
 
         /// <summary>Aspect preserving, non blocking icon. A null sprite falls back to the theme SDF glyph.</summary>
@@ -175,6 +229,7 @@ namespace TuanTuanTown.UIAudioPolish
                 EventBus.Publish(new UiButtonClickAudioEvent());
                 onClick();
             });
+            if (rect.GetComponent<CozyButtonJuice>() == null) rect.gameObject.AddComponent<CozyButtonJuice>();
             SetButtonTint(button, tint);
             return button;
         }
@@ -256,7 +311,7 @@ namespace TuanTuanTown.UIAudioPolish
         public static Slider CreateSlider(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 position, Vector2 size,
             float value, Action<float> onChanged, Color? fillTint = null)
         {
-            Image track = Pill(parent, name, anchor, pivot, position, size, CozyUiTheme.CardCream, false, true);
+            Image track = Pill(parent, name, anchor, pivot, position, size, CozyUiTheme.SoftRecess, false, true);
             RectTransform trackRect = (RectTransform)track.transform;
 
             RectTransform fillArea = CreateStretched(trackRect, "FillArea", 3f, 3f, 3f, 3f);
@@ -288,6 +343,54 @@ namespace TuanTuanTown.UIAudioPolish
             slider.SetValueWithoutNotify(Mathf.Clamp01(value));
             if (onChanged != null) slider.onValueChanged.AddListener(v => onChanged(v));
             return slider;
+        }
+    }
+
+    [DisallowMultipleComponent]
+    public sealed class CozyButtonJuice : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
+    {
+        private Button _button;
+        private Vector3 _restScale;
+        private float _scale = 1f;
+        private bool _hovered;
+        private bool _pressed;
+
+        private void OnEnable()
+        {
+            _button = GetComponent<Button>();
+            _restScale = transform.localScale;
+        }
+
+        private void OnDisable()
+        {
+            if (_scale != 1f) transform.localScale = _restScale;
+            _scale = 1f;
+            _hovered = false;
+            _pressed = false;
+        }
+
+        private void Update()
+        {
+            bool interactable = _button == null || (_button.isActiveAndEnabled && _button.IsInteractable());
+            if (!interactable) _pressed = false;
+            float target = interactable && _hovered ? (_pressed ? 0.96f : 1.035f) : 1f;
+            if (Mathf.Approximately(_scale, target)) return;
+
+            _scale = Mathf.MoveTowards(_scale, target, Time.unscaledDeltaTime * 0.75f);
+            transform.localScale = new Vector3(_restScale.x * _scale, _restScale.y * _scale, _restScale.z);
+        }
+
+        public void OnPointerEnter(PointerEventData eventData) => _hovered = true;
+        public void OnPointerExit(PointerEventData eventData) => _hovered = false;
+
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            if (eventData.button == PointerEventData.InputButton.Left) _pressed = true;
+        }
+
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            if (eventData.button == PointerEventData.InputButton.Left) _pressed = false;
         }
     }
 

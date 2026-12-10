@@ -78,14 +78,16 @@ namespace TuanTuanTown.Sandbox.S10
             // 3. Pure Photo Mode Controller (H key / top-bar camera button)
             _photoMode = gameObject.GetComponent<PhotoModeController>();
             if (_photoMode == null) _photoMode = gameObject.AddComponent<PhotoModeController>();
-            _photoMode.Build(
-                CameraController != null ? CameraController.ControlledCamera : UnityEngine.Camera.main,
-                UiIconSet,
-                visible => Hud?.SetVisible(visible));
+            var worldCamera = CameraController != null ? CameraController.ControlledCamera : UnityEngine.Camera.main;
+            _photoMode.Build(worldCamera, UiIconSet, visible => Hud?.SetVisible(visible));
+            var photoCanvas = _photoMode.ControlBar.GetComponentInParent<Canvas>(true);
+            if (worldCamera != null && photoCanvas != null)
+                TownS7Hud.BindScreenSpaceCamera(photoCanvas, worldCamera);
 
             // 4. S10 Release HUD Overlay
             _s10Hud = gameObject.AddComponent<TownS10HudOverlay>();
             _s10Hud.Build(this, Hud, UiIconSet);
+            Hud.ApplyCanvasLayer();
 
             // Wire PointerOverUIChecker and single-owner Esc handling so Pause/Photo/Overlays never fight underlying inputs.
             if (GridBuilding != null)
@@ -311,6 +313,18 @@ namespace TuanTuanTown.Sandbox.S10
             if (_s10Hud?.PauseModal != null && _s10Hud.PauseModal.IsOpen)
             {
                 _s10Hud.PauseModal.SetOpen(false);
+                return;
+            }
+
+            if (WonderHud != null && WonderHud.IsGraduationCardOpen)
+            {
+                WonderHud.SetGraduationCardOpen(false);
+                return;
+            }
+
+            if (WonderHud != null && WonderHud.IsWonderPanelOpen)
+            {
+                WonderHud.SetWonderPanelOpen(false);
                 return;
             }
 

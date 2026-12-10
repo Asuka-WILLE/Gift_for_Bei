@@ -17,8 +17,10 @@ namespace TuanTuanTown.Sandbox.S8
     public sealed class TownS8HudOverlay : MonoBehaviour
     {
         private static readonly Vector2 TopLeft = new Vector2(0f, 1f);
-        private static readonly Vector2 TopCenter = new Vector2(0.5f, 1f);
         private static readonly Vector2 TopRight = new Vector2(1f, 1f);
+        private const float WorldActionWidth = 36f;
+        private const float WorldActionStep = WorldActionWidth + 4f;
+        private const float LastWorldActionX = 224f;
 
         private sealed class TechCardUi
         {
@@ -127,41 +129,41 @@ namespace TuanTuanTown.Sandbox.S8
 
         private void BuildWorldStatusPill()
         {
-            // Clean floating capsule right below the top-left town name pill (y = -66)
-            Image panel = CozyHudWidgets.Panel(_root, "S8_WorldStatusPill", TopLeft, TopLeft,
-                new Vector2(16f, -66f), new Vector2(416f, 38f), CozyUiTheme.PanelCream, true, true);
+            Image panel = CozyHudWidgets.Pill(_root, "S8_WorldStatusPill", TopLeft, TopLeft,
+                new Vector2(14f, -68f), new Vector2(268f, 34f), CozyUiTheme.PanelCream, true, true);
             _worldStatusPill = (RectTransform)panel.transform;
             _baseHud.RegisterExternalBlocker(_worldStatusPill);
 
-            _clockWeatherText = CozyHudWidgets.Label(_worldStatusPill, "ClockWeather", "第1天 11:00 · 晴天",
-                TopLeft, TopLeft, new Vector2(12f, 0f), new Vector2(214f, 38f), 12, CozyUiTheme.InkText,
+            _clockWeatherText = CozyHudWidgets.Label(_worldStatusPill, "ClockWeather", "第1天 11:45 · 晴",
+                TopLeft, TopLeft, new Vector2(12f, 0f), new Vector2(168f, 34f), 12, CozyUiTheme.InkText,
                 TextAnchor.MiddleLeft, true, _iconSet);
 
-            _skipNightButton = MakeMiniButton(_worldStatusPill, "SkipNightBtn", "跳过黑夜", 228f, 6f, 64f, 26f,
+            _skipNightButton = MakeMiniButton(_worldStatusPill, "SkipNightBtn", "跳夜", LastWorldActionX - WorldActionStep, 5f, WorldActionWidth, 24f,
                 () => _town.SkipNight(), CozyUiTheme.CardCream);
-            _techToggleButton = MakeMiniButton(_worldStatusPill, "TechPanelBtn", "研究院", 296f, 6f, 54f, 26f,
+            _techToggleButton = MakeMiniButton(_worldStatusPill, "TechPanelBtn", "科研", LastWorldActionX, 5f, WorldActionWidth, 24f,
                 () => SetTechPanelOpen(!IsTechPanelOpen), CozyUiTheme.HighlightHoney);
-            _wakeupButton = MakeMiniButton(_worldStatusPill, "WakeupBtn", "广播", 354f, 6f, 52f, 26f,
+            _wakeupButton = MakeMiniButton(_worldStatusPill, "WakeupBtn", "广播", LastWorldActionX, 5f, WorldActionWidth, 24f,
                 () => _town.TriggerWakeupBroadcast(), CozyUiTheme.PositiveGreen);
+            _wakeupButton.gameObject.SetActive(false);
             _wakeupLabel = _wakeupButton.GetComponentInChildren<Text>();
             if (_wakeupLabel != null) _wakeupLabel.color = CozyUiTheme.HeaderText;
         }
 
         private void BuildActiveEventBanner()
         {
-            Image banner = CozyHudWidgets.Panel(_root, "S8_EventBanner", TopCenter, TopCenter,
-                new Vector2(68f, -66f), new Vector2(416f, 52f), CozyUiTheme.FromHex("#FFF7E2", 0.98f), true, true);
+            Image banner = CozyHudWidgets.Panel(_root, "S8_EventBanner", TopLeft, TopLeft,
+                new Vector2(14f, -148f), new Vector2(296f, 76f), CozyUiTheme.FromHex("#FFF7E2", 0.98f), true, true);
             _eventBanner = (RectTransform)banner.transform;
             _baseHud.RegisterExternalBlocker(_eventBanner);
 
             _eventTitleText = CozyHudWidgets.Label(_eventBanner, "EventTitle", "",
-                TopLeft, TopLeft, new Vector2(12f, -4f), new Vector2(292f, 22f), 13, CozyUiTheme.HeaderCocoa,
+                TopLeft, TopLeft, new Vector2(10f, -7f), new Vector2(194f, 22f), 12, CozyUiTheme.HeaderCocoa,
                 TextAnchor.MiddleLeft, true, _iconSet);
             _eventDescText = CozyHudWidgets.Label(_eventBanner, "EventDesc", "",
-                TopLeft, TopLeft, new Vector2(12f, -25f), new Vector2(292f, 22f), 11, CozyUiTheme.InkText,
-                TextAnchor.MiddleLeft, false, _iconSet);
+                TopLeft, TopLeft, new Vector2(12f, -34f), new Vector2(272f, 36f), 12, CozyUiTheme.InkText,
+                TextAnchor.UpperLeft, false, _iconSet, wrap: true);
 
-            _eventActionButton = MakeMiniButton(_eventBanner, "EventActionBtn", "立即处理", 310f, 11f, 94f, 30f,
+            _eventActionButton = MakeMiniButton(_eventBanner, "EventActionBtn", "立即处理", 207f, 6f, 79f, 24f,
                 OnEventActionClicked, CozyUiTheme.HighlightHoney);
             _eventActionLabel = _eventActionButton.GetComponentInChildren<Text>();
             _eventBanner.gameObject.SetActive(false);
@@ -172,18 +174,12 @@ namespace TuanTuanTown.Sandbox.S8
             const float width = 368f;
             const float height = 436f;
             Image panel = CozyHudWidgets.Panel(_root, "S8_TechTreePanel", TopRight, TopRight,
-                new Vector2(-16f, -110f), new Vector2(width, height), CozyUiTheme.PanelCream, true, true);
+                new Vector2(-98f, -72f), new Vector2(width, height), CozyUiTheme.PanelCream, true, true);
             _techPanel = (RectTransform)panel.transform;
             _baseHud.RegisterExternalBlocker(_techPanel);
 
-            Image header = CozyHudWidgets.Card(_techPanel, "Header", TopLeft, TopLeft,
-                new Vector2(6f, -6f), new Vector2(width - 12f, 34f), CozyUiTheme.HeaderCocoa, false, false);
-            CozyHudWidgets.Label((RectTransform)header.transform, "Title", "团子研究院 · 实用科技树",
-                TopLeft, TopLeft, new Vector2(12f, 0f), new Vector2(width - 64f, 34f), 15, CozyUiTheme.HeaderText,
-                TextAnchor.MiddleLeft, true, _iconSet);
-            CozyHudWidgets.CircleIconButton((RectTransform)header.transform, "Close",
-                CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.Close),
-                TopLeft, TopLeft, new Vector2(width - 42f, -3f), 28f, () => SetTechPanelOpen(false), _iconSet, CozyUiTheme.PanelCream);
+            CozyHudWidgets.RibbonHeader(_techPanel, "团子研究院 · 实用科技树", width - 20f, 32f,
+                () => SetTechPanelOpen(false), _iconSet);
 
             _techHeaderSubText = CozyHudWidgets.Label(_techPanel, "SubInfo", "消耗金币与快乐爱心研究实用减负科技",
                 TopLeft, TopLeft, new Vector2(12f, -44f), new Vector2(width - 24f, 22f), 12, CozyUiTheme.SubtleText,
@@ -312,14 +308,14 @@ namespace TuanTuanTown.Sandbox.S8
             if (!_built || _town == null || _town.WorldLoop == null) return;
             var wl = _town.WorldLoop;
             var dn = wl.DayNight;
-            var weather = wl.Weather;
             var ev = wl.RandomEvents;
             var tech = wl.TechTree;
 
             if (_clockWeatherText != null && dn != null)
             {
-                string weatherName = WeatherController.GetWeatherDisplayName(wl.CurrentWeather);
-                _clockWeatherText.text = $"{dn.ShortClockText} · {dn.ShortPhaseName} · {weatherName}";
+                string weatherName = wl.CurrentWeather == WorldWeatherType.Sunny ? "晴" : WeatherController.GetWeatherDisplayName(wl.CurrentWeather);
+                string sky = wl.IsNightTime ? "夜 · " : string.Empty;
+                _clockWeatherText.text = $"{sky}{dn.ShortClockText} · {weatherName}";
             }
 
             if (_skipNightButton != null && dn != null)
@@ -338,11 +334,17 @@ namespace TuanTuanTown.Sandbox.S8
             {
                 bool hasMegaphone = tech.IsUnlocked(TownTechId.WakeupMegaphone);
                 bool ready = hasMegaphone && tech.WakeupCooldownRemaining <= 0.05f;
+                _wakeupButton.gameObject.SetActive(hasMegaphone);
+                float actionsX = LastWorldActionX - (hasMegaphone ? 2f : 1f) * WorldActionStep;
+                ((RectTransform)_skipNightButton.transform).anchoredPosition = new Vector2(actionsX, -5f);
+                ((RectTransform)_techToggleButton.transform).anchoredPosition = new Vector2(actionsX + WorldActionStep, -5f);
+                _clockWeatherText.rectTransform.sizeDelta = new Vector2(actionsX - 16f, 34f);
+                _clockWeatherText.fontSize = hasMegaphone ? 11 : 12;
                 _wakeupButton.interactable = ready;
                 CozyHudWidgets.SetButtonTint(_wakeupButton, ready ? CozyUiTheme.PositiveGreen : CozyUiTheme.FromHex("#DDD3BE"));
                 if (_wakeupLabel != null)
                 {
-                    _wakeupLabel.text = !hasMegaphone ? "未解锁" : (ready ? "广播" : $"{tech.WakeupCooldownRemaining:0}s");
+                    _wakeupLabel.text = ready ? "广播" : $"{tech.WakeupCooldownRemaining:0}s";
                     _wakeupLabel.color = ready ? CozyUiTheme.HeaderText : CozyUiTheme.SubtleText;
                 }
             }
@@ -404,7 +406,7 @@ namespace TuanTuanTown.Sandbox.S8
                 bool unlocked = tech.IsUnlocked(card.TechId);
                 bool canUnlock = !unlocked && tech.CanUnlockTech(card.TechId, out _);
 
-                card.Title.text = unlocked ? $"{def.title}  ✓已解锁" : def.title;
+                card.Title.text = unlocked ? $"{def.title} · 已解锁" : def.title;
                 card.Detail.text = def.summary;
                 card.Cost.text = unlocked ? "效果已永久生效" : $"费用：金币 {def.goldCost}  ·  快乐爱心 {def.heartCost}";
                 card.ActionButton.interactable = canUnlock;

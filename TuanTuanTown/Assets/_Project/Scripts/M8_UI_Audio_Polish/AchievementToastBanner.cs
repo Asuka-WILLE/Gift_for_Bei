@@ -12,10 +12,13 @@ namespace TuanTuanTown.UIAudioPolish
     {
         private static readonly Vector2 TopCenter = new Vector2(0.5f, 1f);
         private static readonly Vector2 TopLeft = new Vector2(0f, 1f);
+        private const float DisplayDuration = 4.2f;
+        private const float EntranceDuration = 0.26f;
 
         private readonly Queue<AchievementUnlockedEvent> _queue = new Queue<AchievementUnlockedEvent>();
         private CozyUiIconSetSO _iconSet;
         private RectTransform _banner;
+        private CanvasGroup _bannerOpacity;
         private Text _titleText;
         private Text _descText;
         private float _timer;
@@ -32,18 +35,21 @@ namespace TuanTuanTown.UIAudioPolish
             _iconSet = iconSet;
 
             Image card = CozyHudWidgets.Panel(canvasRoot, "S10_AchievementToast", TopCenter, TopCenter,
-                new Vector2(0f, -118f), new Vector2(396f, 58f), CozyUiTheme.FromHex("#FFF4D2", 0.98f), true, false);
-            _banner = (RectTransform)card.transform;
+                new Vector2(0f, -72f), new Vector2(416f, 58f), CozyUiTheme.HeaderRibbon, true, false);
+            _banner = card.rectTransform;
+            _bannerOpacity = _banner.gameObject.AddComponent<CanvasGroup>();
+            _bannerOpacity.blocksRaycasts = false;
+            _bannerOpacity.interactable = false;
 
             Image badge = CozyHudWidgets.Circle(_banner, "StarBadge", TopLeft, TopLeft,
-                new Vector2(10f, -11f), 36f, CozyUiTheme.HighlightHoney, false, false);
-            CozyHudWidgets.Icon((RectTransform)badge.transform, "StarIcon", CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.Star),
-                CozyHudWidgets.Center, CozyHudWidgets.Center, Vector2.zero, 20f);
+                new Vector2(11f, -10f), 38f, CozyUiTheme.HighlightHoney);
+            CozyHudWidgets.Icon(badge.rectTransform, "StarIcon", CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.Star),
+                CozyHudWidgets.Center, CozyHudWidgets.Center, Vector2.zero, 26f);
 
             _titleText = CozyHudWidgets.Label(_banner, "AchTitle", "", TopLeft, TopLeft,
-                new Vector2(56f, -6f), new Vector2(328f, 24f), 14, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleLeft, true, _iconSet);
+                new Vector2(60f, -6f), new Vector2(344f, 24f), 15, CozyUiTheme.HeaderCocoa, bold: true, iconSet: _iconSet);
             _descText = CozyHudWidgets.Label(_banner, "AchDesc", "", TopLeft, TopLeft,
-                new Vector2(56f, -30f), new Vector2(328f, 22f), 11, CozyUiTheme.InkText, TextAnchor.MiddleLeft, false, _iconSet);
+                new Vector2(60f, -30f), new Vector2(344f, 22f), 12, CozyUiTheme.InkText, iconSet: _iconSet);
 
             _banner.gameObject.SetActive(false);
             Bind();
@@ -63,6 +69,10 @@ namespace TuanTuanTown.UIAudioPolish
                 {
                     if (_queue.Count > 0) ShowNext();
                     else if (_banner != null) _banner.gameObject.SetActive(false);
+                }
+                else if (_banner != null && _bannerOpacity.alpha < 1f)
+                {
+                    ApplyEntrance(Mathf.Clamp01((DisplayDuration - _timer) / EntranceDuration));
                 }
             }
             else if (_queue.Count > 0)
@@ -104,11 +114,19 @@ namespace TuanTuanTown.UIAudioPolish
         {
             if (!_built || _banner == null || _queue.Count == 0) return;
             var evt = _queue.Dequeue();
-            _titleText.text = $"★ 成就解锁：{evt.Title}";
+            _titleText.text = $"成就解锁 · {evt.Title}";
             _descText.text = evt.Description;
+            ApplyEntrance(Application.isPlaying ? 0f : 1f);
             _banner.gameObject.SetActive(true);
             _banner.SetAsLastSibling();
-            _timer = 4.2f;
+            _timer = DisplayDuration;
+        }
+
+        private void ApplyEntrance(float progress)
+        {
+            float scale = Mathf.SmoothStep(0.94f, 1f, progress) + Mathf.Sin(Mathf.PI * progress) * 0.035f;
+            _banner.localScale = new Vector3(scale, scale, 1f);
+            _bannerOpacity.alpha = Mathf.SmoothStep(0.55f, 1f, progress);
         }
     }
 }

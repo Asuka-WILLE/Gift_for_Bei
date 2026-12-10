@@ -61,18 +61,15 @@ namespace TuanTuanTown.Sandbox.S7
         }
 
         // ---------------------------------------------------------------------------------------
-        // Drawer shell: cream rounded panel + cocoa rounded title bar + round close button
+        // Drawer shell
         // ---------------------------------------------------------------------------------------
 
         private RectTransform Drawer(Panel panel, string title, Vector2 anchor, float x, int width, int height)
         {
             RectTransform root = Block(_root, title, anchor, anchor, new Vector2(x, -PanelTop), new Vector2(width, height));
             _panels[panel] = root;
-            Image header = CozyHudWidgets.Card(root, "标题", TopLeft, TopLeft, new Vector2(5f, -5f), new Vector2(width - 10f, 34f), Cocoa, false, false);
-            RectTransform headerRect = (RectTransform)header.transform;
-            Label(headerRect, "标题文本", title, 12f, 0f, width - 60f, 34f, 17, HeaderText, TextAnchor.MiddleLeft, true);
-            CozyHudWidgets.CircleIconButton(headerRect, "关闭", CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.Close),
-                TopLeft, TopLeft, new Vector2(width - 40f, -3f), 28f, () => SetPanelOpen(panel, false), _iconSet, Cream);
+            CozyHudWidgets.RibbonHeader(root, title, width - 20f, 32f,
+                () => SetPanelOpen(panel, false), _iconSet);
             root.gameObject.SetActive(false);
             return root;
         }
@@ -146,7 +143,7 @@ namespace TuanTuanTown.Sandbox.S7
                 Image cell = CardBox(root, "库存", x, y, 167f, 32f, i % 4 < 2 ? Card : Cream);
                 RectTransform cellRect = (RectTransform)cell.transform;
                 Icon(cellRect, CozyUiTheme.GetResourceIcon(_iconSet, (TownResourceType)i), 6f, 6f, 20f);
-                _stock[i] = Label(cellRect, "库存文本", string.Empty, 30f, 0f, 131f, 32f, 12, Ink);
+                _stock[i] = Label(cellRect, "库存文本", string.Empty, 30f, 0f, 131f, 32f, 13, Ink);
             }
         }
 
@@ -171,7 +168,7 @@ namespace TuanTuanTown.Sandbox.S7
                 var card = new OrderCard();
                 card.Root = (RectTransform)CardBox(root, "订单", 12f, 84f + i * 110f, 346f, 104f, i % 2 == 0 ? Card : Cream).transform;
                 card.Title = Label(card.Root, "标题", string.Empty, 10f, 4f, 326f, 25f, 15, Ink, TextAnchor.MiddleLeft, true);
-                card.Requirements = Label(card.Root, "需求", string.Empty, 10f, 29f, 326f, 30f, 12, Ink, TextAnchor.UpperLeft, false, true);
+                card.Requirements = Label(card.Root, "需求", string.Empty, 10f, 29f, 326f, 34f, 13, Ink, TextAnchor.UpperLeft, false, true);
                 card.Reward = Label(card.Root, "奖励", string.Empty, 10f, 65f, 205f, 29f, 13, Cocoa, TextAnchor.MiddleLeft, true);
                 card.Deliver = PillButton(card.Root, "交付领奖", "交付领奖", 222f, 63f, 113f, 32f, () => _town.DeliverOrder(card.Order.orderId), 13, Honey);
                 _orderCards[i] = card;
@@ -198,7 +195,7 @@ namespace TuanTuanTown.Sandbox.S7
                 row.Title = Label(row.Root, "标题", string.Empty, 10f, 2f, 196f, 20f, 13, Ink, TextAnchor.MiddleLeft, true);
                 row.BadgeBackground = Pill(row.Root, "在岗", 210f, 3f, 66f, 18f, CozyUiTheme.PositiveGreen, false);
                 row.Badge = Label((RectTransform)row.BadgeBackground.transform, "在岗文本", string.Empty, 2f, 0f, 62f, 18f, 11, HeaderText, TextAnchor.MiddleCenter, true);
-                row.Details = Label(row.Root, "详情", string.Empty, 10f, 22f, 268f, 18f, 11, Subtle, TextAnchor.MiddleLeft);
+                row.Details = Label(row.Root, "详情", string.Empty, 10f, 22f, 268f, 18f, 13, Subtle, TextAnchor.MiddleLeft);
                 CardBox(row.Root, "细分隔", 8f, 40f, 350f, 1f, CozyUiTheme.PillDivider);
                 row.Remove = CozyHudWidgets.CircleGlyphButton(row.Root, "减员", "−", TopLeft, TopLeft, new Vector2(285f, -6f), 30f,
                     Act(() => _town.Unassign(row.Building)), _iconSet);
@@ -224,7 +221,7 @@ namespace TuanTuanTown.Sandbox.S7
                 card.Background = CardBox(root, slot, 11f, 48f + 99f * i, 311f, 92f, i % 2 == 0 ? Card : Cream);
                 RectTransform cardRect = (RectTransform)card.Background.transform;
                 Label(cardRect, "槽位名", TownS7Controller.SlotLabel(slot), 9f, 2f, 123f, 25f, 15, Ink, TextAnchor.MiddleLeft, true);
-                card.Details = Label(cardRect, "详情", string.Empty, 9f, 25f, 293f, 26f, 12, Subtle, TextAnchor.MiddleLeft);
+                card.Details = Label(cardRect, "详情", string.Empty, 9f, 25f, 293f, 26f, 13, Subtle, TextAnchor.MiddleLeft);
                 PillButton(cardRect, "保存", "保存", 9f, 55f, 61f, 29f, () => _town.Save(slot), 12);
                 card.Load = PillButton(cardRect, "读取", "读取", 74f, 55f, 61f, 29f, () => _town.Load(slot), 12);
                 card.Delete = PillButton(cardRect, "删除", "删除", 139f, 55f, 71f, 29f, () => ConfirmDelete(slot), 12);
@@ -265,7 +262,7 @@ namespace TuanTuanTown.Sandbox.S7
             _upgrade = PillButton(root, "升级", "升级", 13f, 166f, 96f, 32f, () => _town.Upgrade(_inspected), 13, Honey);
             _relocate = PillButton(root, "搬迁", "搬迁", 115f, 166f, 88f, 32f, () => _town.Relocate(_inspected), 13);
             PillButton(root, "拆除", "拆除", 209f, 166f, 90f, 32f, () => _town.Demolish(_inspected), 13);
-            _inspectCosts = Label(root, "费用", string.Empty, 13f, 200f, 286f, 40f, 12, Subtle, TextAnchor.UpperLeft, false, true);
+            _inspectCosts = Label(root, "费用", string.Empty, 13f, 200f, 286f, 40f, 13, Subtle, TextAnchor.UpperLeft, false, true);
             _inspectJobs = Label(root, "岗位", string.Empty, 13f, 245f, 147f, 31f, 13, Ink);
             _unassign = CozyHudWidgets.CircleGlyphButton(root, "减员", "−", TopLeft, TopLeft, new Vector2(163f, -245f), 31f,
                 Act(() => _town.Unassign(_inspected)), _iconSet);
@@ -488,7 +485,7 @@ namespace TuanTuanTown.Sandbox.S7
             foreach (var goal in _goals)
             {
                 if (!goal.Done) pending++;
-                lines.Add($"{(goal.Done ? "✓" : "○")} {goal.Label}  {goal.Detail}");
+                lines.Add($"{(goal.Done ? "已完成" : "待完成")} · {goal.Label}  {goal.Detail}");
             }
 
             _goalsText.text = string.Join("\n", lines);

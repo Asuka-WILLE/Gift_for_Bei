@@ -33,7 +33,10 @@ namespace TuanTuanTown.UIAudioPolish
             public RectTransform Root;
             public Image Bg;
             public Image BadgeBg;
+            public Image BadgeStar;
             public Text BadgeText;
+            public Image StatusBg;
+            public Image StatusCheck;
             public Text Title;
             public Text Desc;
             public Text Status;
@@ -41,6 +44,7 @@ namespace TuanTuanTown.UIAudioPolish
 
         private TownProgressionTracker _tracker;
         private CozyUiIconSetSO _iconSet;
+        private RectTransform _scrimRoot;
         private RectTransform _root;
         private Text _headerSummary;
         private Text _pageText;
@@ -68,67 +72,67 @@ namespace TuanTuanTown.UIAudioPolish
             _tracker = tracker;
             _iconSet = iconSet;
 
-            const float width = 764f;
-            const float height = 472f;
-            Image panel = CozyHudWidgets.Panel(canvasRoot, "S10_EncyclopediaPanel", Center, Center,
-                new Vector2(0f, 26f), new Vector2(width, height), CozyUiTheme.PanelCream, true, true);
-            _root = (RectTransform)panel.transform;
-            registerBlocker?.Invoke(_root);
+            const float width = 792f;
+            const float height = 492f;
+            _scrimRoot = CozyHudWidgets.ModalScrim(canvasRoot, "S10_EncyclopediaScrim");
+            Image panel = CozyHudWidgets.Panel(_scrimRoot, "S10_EncyclopediaPanel", Center, Center,
+                new Vector2(0f, 22f), new Vector2(width, height));
+            _root = panel.rectTransform;
+            registerBlocker?.Invoke(_scrimRoot);
 
-            // Cocoa Header
-            Image header = CozyHudWidgets.Card(_root, "Header", TopLeft, TopLeft,
-                new Vector2(8f, -8f), new Vector2(width - 16f, 40f), CozyUiTheme.HeaderCocoa, false, false);
-            CozyHudWidgets.Label((RectTransform)header.transform, "Title", "团团镇图鉴与治愈成就墙",
-                TopLeft, TopLeft, new Vector2(14f, 0f), new Vector2(280f, 40f), 16, CozyUiTheme.FromHex("#FFE89A"),
-                TextAnchor.MiddleLeft, true, _iconSet);
-            _headerSummary = CozyHudWidgets.Label((RectTransform)header.transform, "Summary", "",
-                TopLeft, TopLeft, new Vector2(290f, 0f), new Vector2(400f, 40f), 12, CozyUiTheme.HeaderText,
-                TextAnchor.MiddleRight, true, _iconSet);
-            CozyHudWidgets.CircleIconButton((RectTransform)header.transform, "Close",
-                CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.Close),
-                TopLeft, TopLeft, new Vector2(width - 52f, -5f), 30f, () => SetOpen(false), _iconSet, CozyUiTheme.PanelCream);
+            RectTransform header = CozyHudWidgets.RibbonHeader(_root, "团团镇图鉴与治愈成就墙", width - 20f, 42f,
+                () => SetOpen(false), _iconSet);
+            Image summary = CozyHudWidgets.Pill(header, "CollectionProgress", CozyHudWidgets.TopRight, CozyHudWidgets.TopRight,
+                new Vector2(-48f, -8f), new Vector2(300f, 25f), CozyUiTheme.HeaderText);
+            _headerSummary = CozyHudWidgets.Label(summary.rectTransform, "Summary", "", Center, Center,
+                Vector2.zero, new Vector2(290f, 25f), 12, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleCenter, true, _iconSet);
 
-            // 7 Category Tabs
-            float tabW = 98f;
-            float tabGap = 8f;
+            const float tabW = 102f;
+            const float tabGap = 8f;
             for (int i = 0; i < TabLabels.Length; i++)
             {
                 int captured = i;
-                float x = 14f + i * (tabW + tabGap);
-                Image pill = CozyHudWidgets.Pill(_root, "Tab_" + i, TopLeft, TopLeft,
-                    new Vector2(x, -56f), new Vector2(tabW, 30f), CozyUiTheme.CardCream, false, true);
-                _tabButtons[i] = CozyHudWidgets.AttachButton((RectTransform)pill.transform, () => SelectTab((TabMode)captured), CozyUiTheme.CardCream);
-                CozyHudWidgets.Label((RectTransform)pill.transform, "Label", TabLabels[i], TopLeft, TopLeft,
-                    Vector2.zero, new Vector2(tabW, 30f), 12, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
+                float x = 15f + i * (tabW + tabGap);
+                Image tab = CozyHudWidgets.Sliced(_root, "Tab_" + i, CozyUiTheme.GetJellyRoundedSprite(11), TopLeft, TopLeft,
+                    new Vector2(x, -60f), new Vector2(tabW, 32f), CozyUiTheme.CardCream, false, true);
+                _tabButtons[i] = CozyHudWidgets.AttachButton(tab.rectTransform, () => SelectTab((TabMode)captured), CozyUiTheme.CardCream);
+                CozyHudWidgets.Label(tab.rectTransform, "Label", TabLabels[i], Center, Center, Vector2.up,
+                    new Vector2(tabW, 32f), 13, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
             }
 
-            // 2 columns x 4 rows grid of entry cards
-            const float cardW = 362f;
-            const float cardH = 76f;
+            const float cardW = 376f;
+            const float cardH = 78f;
             const float colGap = 12f;
             const float rowGap = 8f;
+            Sprite star = CozyUiTheme.StarMask;
+            Sprite check = CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.Check);
             for (int i = 0; i < ItemsPerPage; i++)
             {
                 int col = i % 2;
                 int row = i / 2;
                 float x = 14f + col * (cardW + colGap);
-                float y = 96f + row * (cardH + rowGap);
+                float y = 104f + row * (cardH + rowGap);
 
                 Image bg = CozyHudWidgets.Card(_root, "EntryCard_" + i, TopLeft, TopLeft,
-                    new Vector2(x, -y), new Vector2(cardW, cardH), CozyUiTheme.CardCream, false, false);
-                var rect = (RectTransform)bg.transform;
+                    new Vector2(x, -y), new Vector2(cardW, cardH));
+                RectTransform rect = bg.rectTransform;
 
                 Image badge = CozyHudWidgets.Pill(rect, "Badge", TopLeft, TopLeft,
-                    new Vector2(10f, -10f), new Vector2(58f, 22f), CozyUiTheme.HighlightHoney, false, false);
-                Text badgeTxt = CozyHudWidgets.Label((RectTransform)badge.transform, "BadgeTxt", "", TopLeft, TopLeft,
-                    Vector2.zero, new Vector2(58f, 22f), 11, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
+                    new Vector2(12f, -10f), new Vector2(88f, 24f), CozyUiTheme.HighlightHoney);
+                Image badgeStar = CozyHudWidgets.Icon(badge.rectTransform, "Star", star, TopLeft, TopLeft,
+                    new Vector2(6f, -5f), 14f, CozyUiTheme.HeaderText);
+                Text badgeTxt = CozyHudWidgets.Label(badge.rectTransform, "BadgeTxt", "", Center, Center,
+                    new Vector2(7f, 0f), new Vector2(68f, 24f), 12, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
 
                 Text title = CozyHudWidgets.Label(rect, "Title", "", TopLeft, TopLeft,
-                    new Vector2(76f, -8f), new Vector2(204f, 24f), 14, CozyUiTheme.InkText, TextAnchor.MiddleLeft, true, _iconSet);
-                Text status = CozyHudWidgets.Label(rect, "Status", "", TopLeft, TopLeft,
-                    new Vector2(280f, -8f), new Vector2(72f, 24f), 11, CozyUiTheme.PositiveGreen, TextAnchor.MiddleRight, true, _iconSet);
+                    new Vector2(110f, -9f), new Vector2(166f, 26f), 14, CozyUiTheme.InkText, TextAnchor.MiddleLeft, true, _iconSet);
+                Image statusBg = CozyHudWidgets.Pill(rect, "StatusBadge", TopLeft, TopLeft,
+                    new Vector2(282f, -10f), new Vector2(82f, 24f), CozyUiTheme.PositiveGreen);
+                Image statusCheck = CozyHudWidgets.Icon(statusBg.rectTransform, "Check", check, TopLeft, TopLeft, new Vector2(10f, -5f), 14f);
+                Text status = CozyHudWidgets.Label(statusBg.rectTransform, "Status", "", Center, Center,
+                    Vector2.zero, new Vector2(60f, 24f), 12, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
                 Text desc = CozyHudWidgets.Label(rect, "Desc", "", TopLeft, TopLeft,
-                    new Vector2(10f, -35f), new Vector2(cardW - 20f, 36f), 11, CozyUiTheme.SubtleText,
+                    new Vector2(12f, -39f), new Vector2(cardW - 24f, 34f), 12, CozyUiTheme.HeaderCocoa,
                     TextAnchor.UpperLeft, false, _iconSet, wrap: true);
 
                 _cards.Add(new CardUi
@@ -136,9 +140,12 @@ namespace TuanTuanTown.UIAudioPolish
                     Root = rect,
                     Bg = bg,
                     BadgeBg = badge,
+                    BadgeStar = badgeStar,
                     BadgeText = badgeTxt,
                     Title = title,
                     Desc = desc,
+                    StatusBg = statusBg,
+                    StatusCheck = statusCheck,
                     Status = status
                 });
             }
@@ -153,7 +160,7 @@ namespace TuanTuanTown.UIAudioPolish
                 new Vector2(width * 0.5f + 50f, -(height - 38f)), 28f, () => ChangePage(1), _iconSet);
 
             _tracker.ProgressionChanged += Refresh;
-            _root.gameObject.SetActive(false);
+            SetOpen(false);
         }
 
         private void OnDestroy()
@@ -163,11 +170,12 @@ namespace TuanTuanTown.UIAudioPolish
 
         public void SetOpen(bool open)
         {
-            if (!_built || _root == null) return;
+            if (!_built || _scrimRoot == null) return;
             _root.gameObject.SetActive(open);
+            _scrimRoot.gameObject.SetActive(open);
             if (open)
             {
-                _root.SetAsLastSibling();
+                _scrimRoot.SetAsLastSibling();
                 Refresh();
             }
         }
@@ -220,14 +228,18 @@ namespace TuanTuanTown.UIAudioPolish
                 if (!exists) continue;
 
                 var item = entries[idx];
-                card.Bg.color = item.Unlocked ? CozyUiTheme.FromHex("#FFF7E4") : CozyUiTheme.FromHex("#EFE6D4");
-                card.BadgeBg.color = item.Unlocked ? CozyUiTheme.HighlightHoney : CozyUiTheme.FromHex("#D6CBB8");
+                card.Bg.color = item.Unlocked ? CozyUiTheme.CardHover : CozyUiTheme.FromHex("#F3F0EB");
+                card.BadgeBg.color = item.Unlocked ? CozyUiTheme.HighlightHoney : CozyUiTheme.SoftRecess;
+                card.BadgeStar.gameObject.SetActive(item.Unlocked);
+                card.BadgeText.rectTransform.anchoredPosition = new Vector2(item.Unlocked ? 7f : 0f, 0f);
                 card.BadgeText.text = item.Tag;
                 card.Title.text = item.Title;
-                card.Title.color = item.Unlocked ? CozyUiTheme.InkText : CozyUiTheme.SubtleText;
+                card.Title.color = item.Unlocked ? CozyUiTheme.InkText : CozyUiTheme.HeaderCocoa;
                 card.Desc.text = item.Description;
-                card.Status.text = item.Unlocked ? "✓ 已收录" : "未发现";
-                card.Status.color = item.Unlocked ? CozyUiTheme.PositiveGreen : CozyUiTheme.SubtleText;
+                card.StatusBg.color = item.Unlocked ? CozyUiTheme.PositiveGreen : CozyUiTheme.PillDivider;
+                card.StatusCheck.gameObject.SetActive(item.Unlocked);
+                card.Status.rectTransform.anchoredPosition = new Vector2(item.Unlocked ? 7f : 0f, 0f);
+                card.Status.text = item.Unlocked ? "已收录" : "未发现";
             }
 
             if (_pageText != null) _pageText.text = $"{_page + 1} / {totalPages}";
