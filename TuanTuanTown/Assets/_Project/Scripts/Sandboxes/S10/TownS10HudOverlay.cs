@@ -84,7 +84,8 @@ namespace TuanTuanTown.Sandbox.S10
                 onOpenSaves: () => _baseHud.SetPanelOpen(TownS7Hud.Panel.Saves, true),
                 onReturnMainMenu: _town.ReturnToMainMenu,
                 onQuitGame: _town.QuitGame,
-                onRestartTutorial: () => _town.Progression?.RestartTutorial());
+                onRestartTutorial: () => _town.Progression?.RestartTutorial(),
+                getAutoSaveStatus: _town.GetAutoSaveStatusText);
 
             // Wire top-right Gear icon in TownS7Hud to open our full S10 Pause & Settings modal!
             _baseHud.OnGearClickedOverride = () =>

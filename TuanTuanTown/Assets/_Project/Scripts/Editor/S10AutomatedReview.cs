@@ -76,6 +76,8 @@ namespace TuanTuanTown.Editor
             float prevAmb = TownAudioSettings.AmbienceVolume;
             float prevUi = TownAudioSettings.UiVolume;
             bool prevTut = TownAudioSettings.HasCompletedTutorialGlobally;
+            bool prevAutoSave = TownAudioSettings.AutoSaveEnabled;
+            int prevAutoSaveMin = TownAudioSettings.AutoSaveIntervalMinutes;
 
             void CountError(string message, string stack, LogType type)
             {
@@ -142,6 +144,9 @@ namespace TuanTuanTown.Editor
                 TownAudioSettings.AmbienceVolume = prevAmb;
                 TownAudioSettings.UiVolume = prevUi;
                 TownAudioSettings.HasCompletedTutorialGlobally = prevTut;
+                TownAudioSettings.AutoSaveEnabled = prevAutoSave;
+                TownAudioSettings.AutoSaveIntervalMinutes = prevAutoSaveMin;
+                TownAudioSettings.SaveImmediate();
 
                 DayNightCycleController.ResetShaderGlobals();
                 TownWorldLoopRegistry.Clear();
@@ -662,11 +667,22 @@ namespace TuanTuanTown.Editor
             modal.SetOpen(true);
             Require(modal.IsOpen && Mathf.Approximately(Time.timeScale, 0f), "打开暂停与设置面板时未将 Time.timeScale 置为 0");
 
-            // Adjust audio volume and verify AudioMixer + PlayerPrefs update!
+            // Adjust audio volume + Auto-Save toggle/interval and verify PlayerPrefs + periodic Auto-Save!
             town.AudioController.SetBgmVolume(0.55f, persist: true);
             town.AudioController.SetSfxVolume(0.75f, persist: true);
             Require(Mathf.Abs(TownAudioSettings.BgmVolume - 0.55f) < 0.01f && Mathf.Abs(TownAudioSettings.SfxVolume - 0.75f) < 0.01f,
                 "音量滑块未能持久化写入 PlayerPrefs");
+
+            TownAudioSettings.AutoSaveEnabled = false;
+            modal.ToggleAutoSave();
+            Require(TownAudioSettings.AutoSaveEnabled, "设置面板自动存档开关切换失败");
+            TownAudioSettings.AutoSaveIntervalMinutes = 1;
+            modal.CycleAutoSaveInterval(1);
+            Require(TownAudioSettings.AutoSaveIntervalMinutes == 3, $"自动存档间隔切换异常，当前={TownAudioSettings.AutoSaveIntervalMinutes}");
+            Require(!town.StepAutoSaveTimer(60f, showToast: false), "自动存档未满间隔时不应提前触发");
+            Require(town.StepAutoSaveTimer(125f, showToast: false) && town.AutoSaveCount == 1 &&
+                    town.Storage.InspectSlot(SaveLoadManager.QuicksaveSlot).exists,
+                "定时自动存档未成功写入快速存档槽");
 
             town.Hud.Tick(5f);
             modal.Refresh();
@@ -676,7 +692,7 @@ namespace TuanTuanTown.Editor
             modal.SetOpen(false);
             Require(!modal.IsOpen && Mathf.Approximately(Time.timeScale, 1f), "关闭暂停面板后未恢复 Time.timeScale = 1");
 
-            return "暂停与设置面板（5 通道 AudioMixer 滑块、PlayerPrefs 持久化、分辨率/全屏切换、Time.timeScale 暂停与恢复）全部通过。";
+            return "暂停与设置面板（5 通道 AudioMixer 滑块、PlayerPrefs 持久化、分辨率/全屏切换、自动存档开关与定时落盘、Time.timeScale 暂停与恢复）全部通过。";
         }
 
         // -------------------------------------------------------------------

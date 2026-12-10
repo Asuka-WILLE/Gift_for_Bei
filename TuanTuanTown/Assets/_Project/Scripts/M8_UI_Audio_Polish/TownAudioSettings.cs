@@ -1,9 +1,10 @@
+using System;
 using UnityEngine;
 
 namespace TuanTuanTown.UIAudioPolish
 {
     /// <summary>
-    /// Persistent audio &amp; display settings (PlayerPrefs backed, safe in Editor and Standalone Player).
+    /// Persistent audio, display &amp; auto-save settings (PlayerPrefs backed, safe in Editor and Standalone Player).
     /// </summary>
     public static class TownAudioSettings
     {
@@ -19,6 +20,12 @@ namespace TuanTuanTown.UIAudioPolish
         private const string PrefAmbience = "TTT_Vol_Ambience";
         private const string PrefUi = "TTT_Vol_UI";
         private const string PrefTutorialDone = "TTT_Tutorial_Completed";
+        private const string PrefAutoSaveEnabled = "TTT_AutoSave_Enabled";
+        private const string PrefAutoSaveIntervalMin = "TTT_AutoSave_IntervalMin";
+
+        public static readonly int[] AutoSaveIntervalMinutesPresets = { 1, 3, 5, 10 };
+
+        public static event Action AutoSaveSettingsChanged;
 
         public static readonly Vector2Int[] ResolutionPresets =
         {
@@ -67,6 +74,47 @@ namespace TuanTuanTown.UIAudioPolish
         {
             get => PlayerPrefs.GetInt(PrefTutorialDone, 0) == 1;
             set { PlayerPrefs.SetInt(PrefTutorialDone, value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
+        public static bool AutoSaveEnabled
+        {
+            get => PlayerPrefs.GetInt(PrefAutoSaveEnabled, 1) == 1;
+            set
+            {
+                PlayerPrefs.SetInt(PrefAutoSaveEnabled, value ? 1 : 0);
+                AutoSaveSettingsChanged?.Invoke();
+            }
+        }
+
+        public static int AutoSaveIntervalMinutes
+        {
+            get
+            {
+                int saved = PlayerPrefs.GetInt(PrefAutoSaveIntervalMin, 3);
+                return Mathf.Clamp(saved, 1, 30);
+            }
+            set
+            {
+                PlayerPrefs.SetInt(PrefAutoSaveIntervalMin, Mathf.Clamp(value, 1, 30));
+                AutoSaveSettingsChanged?.Invoke();
+            }
+        }
+
+        public static int FindAutoSaveIntervalPresetIndex()
+        {
+            int cur = AutoSaveIntervalMinutes;
+            int bestIdx = 1; // 3 min default
+            int bestDiff = int.MaxValue;
+            for (int i = 0; i < AutoSaveIntervalMinutesPresets.Length; i++)
+            {
+                int diff = Mathf.Abs(AutoSaveIntervalMinutesPresets[i] - cur);
+                if (diff < bestDiff)
+                {
+                    bestDiff = diff;
+                    bestIdx = i;
+                }
+            }
+            return bestIdx;
         }
 
         public static float LinearToDecibels(float linear)

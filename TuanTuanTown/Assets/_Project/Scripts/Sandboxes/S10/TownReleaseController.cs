@@ -34,6 +34,7 @@ namespace TuanTuanTown.Sandbox.S10
         private float _initialCamDistance;
         private bool _camMovedForTutorial;
         private bool _wasPhotoModeActive;
+        private float _autoSaveElapsed;
 
         public TownAudioController AudioController => _audioController;
         public TownProgressionTracker Progression => _progression;
@@ -42,6 +43,8 @@ namespace TuanTuanTown.Sandbox.S10
         public int ActiveMapSeed { get; private set; }
         public string ActiveBiomeName { get; private set; } = string.Empty;
         public string ActiveTopologyName { get; private set; } = string.Empty;
+        public DateTime? LastAutoSaveTime { get; private set; }
+        public int AutoSaveCount { get; private set; }
 
         public void ConfigureAudioBank(TownAudioBankSO bank)
         {
@@ -138,6 +141,9 @@ namespace TuanTuanTown.Sandbox.S10
 
             SyncProgressionFromLiveTown();
             EventBus.Subscribe<GameRestoredEvent>(OnReleaseGameRestored);
+            TownAudioSettings.AutoSaveSettingsChanged += ResetAutoSaveTimer;
+            SlotsChanged += ResetAutoSaveTimer;
+            _autoSaveElapsed = 0f;
         }
 
         /// <summary>
@@ -269,6 +275,8 @@ namespace TuanTuanTown.Sandbox.S10
         protected override void OnDestroy()
         {
             EventBus.Unsubscribe<GameRestoredEvent>(OnReleaseGameRestored);
+            TownAudioSettings.AutoSaveSettingsChanged -= ResetAutoSaveTimer;
+            SlotsChanged -= ResetAutoSaveTimer;
             Time.timeScale = 1f;
             base.OnDestroy();
         }
@@ -358,6 +366,51 @@ namespace TuanTuanTown.Sandbox.S10
                 HandleEscapeKey();
                 UpdateGrabInput();
             }
+
+            // Periodic Auto-Save while actively playing (real-time pace, skipped while paused/dragging/photo mode)
+            bool pauseOpen = _s10Hud != null && _s10Hud.PauseModal != null && _s10Hud.PauseModal.IsOpen;
+            bool photoActive = _photoMode != null && _photoMode.IsPhotoModeActive;
+            bool busyInteracting = (GodHand != null && GodHand.IsGrabbing) ||
+                                   (GridBuilding != null && GridBuilding.CurrentMode != BuildToolMode.None);
+            if (!pauseOpen && !photoActive && !busyInteracting && Time.timeScale > 0.001f)
+            {
+                StepAutoSaveTimer(Time.unscaledDeltaTime);
+            }
+        }
+
+        public void ResetAutoSaveTimer()
+        {
+            _autoSaveElapsed = 0f;
+        }
+
+        public string GetAutoSaveStatusText()
+        {
+            if (!TownAudioSettings.AutoSaveEnabled) return "已暂停定时自动存档";
+            if (LastAutoSaveTime.HasValue)
+                return $"上次自动存档 {LastAutoSaveTime.Value:HH:mm}（快速存档槽）";
+            return $"每 {TownAudioSettings.AutoSaveIntervalMinutes} 分钟写入快速存档槽";
+        }
+
+        public bool StepAutoSaveTimer(float elapsedSeconds, bool showToast = true)
+        {
+            if (!TownAudioSettings.AutoSaveEnabled) return false;
+            float intervalSeconds = Mathf.Max(1, TownAudioSettings.AutoSaveIntervalMinutes) * 60f;
+            _autoSaveElapsed += Mathf.Max(0f, elapsedSeconds);
+            if (_autoSaveElapsed < intervalSeconds) return false;
+            return TryPerformAutoSave(showToast);
+        }
+
+        public bool TryPerformAutoSave(bool showToast = true)
+        {
+            _autoSaveElapsed = 0f;
+            bool ok = Save(SaveLoadManager.QuicksaveSlot);
+            if (ok)
+            {
+                LastAutoSaveTime = DateTime.Now;
+                AutoSaveCount++;
+                if (showToast) Feedback(true, "已自动存档至快速存档槽");
+            }
+            return ok;
         }
 
         public bool IsScreenPointOverReleaseUi(Vector2 screenPos)
