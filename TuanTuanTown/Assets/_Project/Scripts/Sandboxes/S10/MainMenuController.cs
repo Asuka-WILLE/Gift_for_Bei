@@ -217,6 +217,7 @@ namespace TuanTuanTown.Sandbox.S10
         public void SetSavesDrawerOpen(bool open)
         {
             if (_savesDrawer == null) return;
+            bool wasOpen = _savesDrawer.gameObject.activeSelf;
             if (open)
             {
                 _settingsModal?.SetOpen(false);
@@ -224,6 +225,7 @@ namespace TuanTuanTown.Sandbox.S10
                 _savesDrawer.SetAsLastSibling();
             }
             _savesDrawer.gameObject.SetActive(open);
+            if (wasOpen != open) _audio?.PlayUiPanelSound(open);
         }
 
         public void StartNewTown()
@@ -328,6 +330,7 @@ namespace TuanTuanTown.Sandbox.S10
             }
             if (audioBank != null) _audio.SetAudioBank(audioBank);
             _audio.EnsureInitialized();
+            _audio.SetMainMenuThemeActive(true);
             _audio.SetNightModeImmediate(false);
             _audio.SetWeatherImmediate(WorldWeatherType.Sunny);
             _audio.StartBgmPlayback();

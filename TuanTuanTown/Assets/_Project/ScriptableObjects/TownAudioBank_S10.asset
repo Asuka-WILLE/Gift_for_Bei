@@ -20,19 +20,39 @@ MonoBehaviour:
   uiGroup: {fileID: -4071404747546174929, guid: c1ed961e71ad8ac44bf34c5f8077e0ca, type: 2}
   bgmDayCozy: {fileID: 8300000, guid: 489e679103b5a9d40bcf6b0322cdf2d9, type: 3}
   bgmNightLullaby: {fileID: 8300000, guid: c0253c91a2af18444a3c3582e94f5290, type: 3}
+  bgmMainMenu: {fileID: 8300000, guid: b1a043f10e41a9741b2e27dc9a00366b, type: 3}
+  bgmDayPlaylist:
+  - {fileID: 8300000, guid: 489e679103b5a9d40bcf6b0322cdf2d9, type: 3}
+  - {fileID: 8300000, guid: 699a27c3221b49c4db930dc99a664bcb, type: 3}
+  bgmNightPlaylist:
+  - {fileID: 8300000, guid: c0253c91a2af18444a3c3582e94f5290, type: 3}
+  - {fileID: 8300000, guid: da2a5d345c0fc7b409aa9955db60e3a5, type: 3}
   ambRainSoft: {fileID: 8300000, guid: a627266b93197934cb8f38667a8a65e4, type: 3}
   ambWindPlayful: {fileID: 8300000, guid: 1d9219c29461abb40a6b5c2dc98ed513, type: 3}
+  ambDayBirds: {fileID: 8300000, guid: 6dc9c2d0fb06a5e46a93feea755a7e11, type: 3}
+  ambNightCrickets: {fileID: 8300000, guid: 4cbd61b75262e924da6c0aa1f6f43218, type: 3}
   sfxGrabChirp: {fileID: 8300000, guid: d829f212676dcb9409b79944c0679af0, type: 3}
+  sfxGrabChirp2: {fileID: 8300000, guid: a78185e1455d4f146889fbbac545949e, type: 3}
   sfxLandBoing: {fileID: 8300000, guid: 973872f7f9ea8cf4eb10071cd3f7444f, type: 3}
+  sfxLandBoing2: {fileID: 8300000, guid: a7cc582a26c1e674ab95567aa9fb6033, type: 3}
   sfxDropAssign: {fileID: 8300000, guid: d71697e948e62dc4d96c0f89a6d56b6b, type: 3}
   sfxBuildHammer: {fileID: 8300000, guid: 1b587d9740f1f7f4fb75c3a8bb7fc703, type: 3}
+  sfxBuildHammer2: {fileID: 8300000, guid: 7e96511c55a6e324b8733991a72287a4, type: 3}
+  sfxRoadPlace: {fileID: 8300000, guid: 70e01d3a3fa8deb41a296c685d9bf528, type: 3}
+  sfxBuildComplete: {fileID: 8300000, guid: 150c763a230b5214aab6b31ddc3ddaa6, type: 3}
   sfxCoinChime: {fileID: 8300000, guid: 067fa6d8086a692439e24c113f0d87bb, type: 3}
+  sfxCoinChime2: {fileID: 8300000, guid: a2c98728c8929e74e9f80d9a332793c0, type: 3}
   sfxHeartPop: {fileID: 8300000, guid: 6532e15bef9543345ac55087b4579a29, type: 3}
   sfxWakeupHorn: {fileID: 8300000, guid: 60c80c6698844264c8db90c3a2cede37, type: 3}
   sfxFireworkLaunch: {fileID: 8300000, guid: 72a0b849eb50e7b4c932c262af5f4e72, type: 3}
   sfxFireworkBurst: {fileID: 8300000, guid: 6a2a8e363cdbfba43b8063f39ee4a9e2, type: 3}
+  sfxFireworkBurst2: {fileID: 8300000, guid: 805fdfb271efbe843b0848bce78df79e, type: 3}
   sfxStarFanfare: {fileID: 8300000, guid: a723e8c2f7e8eb8409a9671c31ada286, type: 3}
+  sfxAchievementChime: {fileID: 8300000, guid: 38921c4b8c4236b49937bacd2f9c6c91, type: 3}
   sfxUiClick: {fileID: 8300000, guid: 78de098c088527c42b4d744e7d106356, type: 3}
+  sfxUiClick2: {fileID: 8300000, guid: bb699d5aa1657ce4787b722958c92c26, type: 3}
+  sfxUiOpen: {fileID: 8300000, guid: 6617eac0bb4c7c74e90b1f4230463370, type: 3}
+  sfxUiClose: {fileID: 8300000, guid: b6b321a4b50c2764180b7b3ebab7049f, type: 3}
   sfxPhotoShutter: {fileID: 8300000, guid: 6b551af509a7fa14bb54b7caa31b1878, type: 3}
   runtimeShaderAnchors:
   - {fileID: 2100000, guid: 19590493c94aeb748bf247b3b5359b5e, type: 2}

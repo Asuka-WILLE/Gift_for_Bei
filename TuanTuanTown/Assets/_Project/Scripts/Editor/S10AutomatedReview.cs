@@ -320,7 +320,7 @@ namespace TuanTuanTown.Editor
                         ctrl.WeatherTarget == WorldWeatherType.SunShower,
                     $"AudioController 事件响应异常 (sfx={ctrl.TotalSfxPlayedCount}, nightBlend={ctrl.NightBlend:F2})");
 
-                return $"16 个 WAV 按 optimize-audio 规范优化，AudioMixer 5 分组 (Master/BGM/SFX/Ambience/UI) 与 5 暴露参数就绪，全部 {ctrl.TotalManagedSources} 个 AudioSource 严格分组路由零遗漏。";
+                return $"{bank.TotalAssignedClipCount} 个实录母带 WAV（含 {bank.AssignedClipCount}/16 核心槽 + 主菜单/昼夜歌单/四层自然环境音/轮播拟音）按 optimize-audio 规范优化，AudioMixer 5 分组 (Master/BGM/SFX/Ambience/UI) 与 5 暴露参数就绪，全部 {ctrl.TotalManagedSources} 个 AudioSource 严格分组路由零遗漏。";
             }
             finally
             {

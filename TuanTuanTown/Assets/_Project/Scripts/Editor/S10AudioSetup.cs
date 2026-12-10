@@ -47,7 +47,7 @@ namespace TuanTuanTown.Editor
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
             VerifyMixerPublicApi(mixer);
-            Debug.Log($"[S10AudioSetup] Optimized {optimized} clips, verified AudioMixer ({mixer.name}) & wired TownAudioBank_S10 ({bank.AssignedClipCount}/16 clips).");
+            Debug.Log($"[S10AudioSetup] Optimized {optimized} clips, verified AudioMixer ({mixer.name}) & wired TownAudioBank_S10 ({bank.AssignedClipCount}/16 core, {bank.TotalAssignedClipCount} total studio clips).");
         }
 
         public static void SetupAudioAssetsFromBatchMode() => SetupAudioAssets();
@@ -64,7 +64,7 @@ namespace TuanTuanTown.Editor
 
                 bool isBgm = path.Contains("/BGM/");
                 bool isAmb = path.Contains("/Ambience/");
-                bool isUiClick = path.EndsWith("sfx_ui_click.wav", StringComparison.OrdinalIgnoreCase);
+                bool isUiClick = path.IndexOf("sfx_ui_click", StringComparison.OrdinalIgnoreCase) >= 0;
 
                 var sample = importer.defaultSampleSettings;
                 sample.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
@@ -76,7 +76,7 @@ namespace TuanTuanTown.Editor
                     sample.preloadAudioData = false;
                     sample.loadType = AudioClipLoadType.Streaming;
                     sample.compressionFormat = AudioCompressionFormat.Vorbis;
-                    sample.quality = 0.70f;
+                    sample.quality = 0.78f;
                 }
                 else if (isAmb)
                 {
@@ -85,7 +85,7 @@ namespace TuanTuanTown.Editor
                     sample.preloadAudioData = true;
                     sample.loadType = AudioClipLoadType.CompressedInMemory;
                     sample.compressionFormat = AudioCompressionFormat.Vorbis;
-                    sample.quality = 0.65f;
+                    sample.quality = 0.72f;
                 }
                 else
                 {
@@ -95,7 +95,7 @@ namespace TuanTuanTown.Editor
                     sample.preloadAudioData = true;
                     sample.loadType = AudioClipLoadType.DecompressOnLoad;
                     sample.compressionFormat = isUiClick ? AudioCompressionFormat.PCM : AudioCompressionFormat.ADPCM;
-                    sample.quality = 0.80f;
+                    sample.quality = 0.85f;
                 }
 
                 importer.defaultSampleSettings = sample;
@@ -255,19 +255,39 @@ namespace TuanTuanTown.Editor
 
             bank.bgmDayCozy = LoadClip("BGM/bgm_day_cozy.wav");
             bank.bgmNightLullaby = LoadClip("BGM/bgm_night_lullaby.wav");
+            bank.bgmMainMenu = TryLoadClip("BGM/bgm_main_menu.wav") ?? bank.bgmDayCozy;
+            var daySunny = TryLoadClip("BGM/bgm_day_sunny.wav");
+            bank.bgmDayPlaylist = daySunny != null ? new[] { bank.bgmDayCozy, daySunny } : new[] { bank.bgmDayCozy };
+            var nightDream = TryLoadClip("BGM/bgm_night_dream.wav");
+            bank.bgmNightPlaylist = nightDream != null ? new[] { bank.bgmNightLullaby, nightDream } : new[] { bank.bgmNightLullaby };
+
             bank.ambRainSoft = LoadClip("Ambience/amb_rain_soft.wav");
             bank.ambWindPlayful = LoadClip("Ambience/amb_wind_playful.wav");
+            bank.ambDayBirds = TryLoadClip("Ambience/amb_day_birds.wav");
+            bank.ambNightCrickets = TryLoadClip("Ambience/amb_night_crickets.wav");
+
             bank.sfxGrabChirp = LoadClip("SFX/sfx_grab_chirp.wav");
+            bank.sfxGrabChirp2 = TryLoadClip("SFX/sfx_grab_chirp_2.wav");
             bank.sfxLandBoing = LoadClip("SFX/sfx_land_boing.wav");
+            bank.sfxLandBoing2 = TryLoadClip("SFX/sfx_land_boing_2.wav");
             bank.sfxDropAssign = LoadClip("SFX/sfx_drop_assign.wav");
             bank.sfxBuildHammer = LoadClip("SFX/sfx_build_hammer.wav");
+            bank.sfxBuildHammer2 = TryLoadClip("SFX/sfx_build_hammer_2.wav");
+            bank.sfxRoadPlace = TryLoadClip("SFX/sfx_road_place.wav");
+            bank.sfxBuildComplete = TryLoadClip("SFX/sfx_build_complete.wav");
             bank.sfxCoinChime = LoadClip("SFX/sfx_coin_chime.wav");
+            bank.sfxCoinChime2 = TryLoadClip("SFX/sfx_coin_chime_2.wav");
             bank.sfxHeartPop = LoadClip("SFX/sfx_heart_pop.wav");
             bank.sfxWakeupHorn = LoadClip("SFX/sfx_wakeup_horn.wav");
             bank.sfxFireworkLaunch = LoadClip("SFX/sfx_firework_launch.wav");
             bank.sfxFireworkBurst = LoadClip("SFX/sfx_firework_burst.wav");
+            bank.sfxFireworkBurst2 = TryLoadClip("SFX/sfx_firework_burst_2.wav");
             bank.sfxStarFanfare = LoadClip("SFX/sfx_star_fanfare.wav");
+            bank.sfxAchievementChime = TryLoadClip("SFX/sfx_achievement_chime.wav");
             bank.sfxUiClick = LoadClip("SFX/sfx_ui_click.wav");
+            bank.sfxUiClick2 = TryLoadClip("SFX/sfx_ui_click_2.wav");
+            bank.sfxUiOpen = TryLoadClip("SFX/sfx_ui_open.wav");
+            bank.sfxUiClose = TryLoadClip("SFX/sfx_ui_close.wav");
             bank.sfxPhotoShutter = LoadClip("SFX/sfx_photo_shutter.wav");
 
             if (!bank.HasValidMixerAndGroups || bank.AssignedClipCount != 16)
@@ -293,6 +313,11 @@ namespace TuanTuanTown.Editor
             var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(full);
             if (clip == null) throw new InvalidOperationException($"缺少音频资产：{full}");
             return clip;
+        }
+
+        private static AudioClip TryLoadClip(string relPath)
+        {
+            return AssetDatabase.LoadAssetAtPath<AudioClip>($"{AudioRoot}/{relPath}");
         }
     }
 }
