@@ -231,7 +231,7 @@ namespace TuanTuanTown.Sandbox.S10
         public void StartNewTown()
         {
             if (_transitioning) return;
-            TownSessionLaunchRequest.RequestNewGame(_storage?.SaveDirectory);
+            TownSessionLaunchRequest.RequestNewGame(_storage?.SaveDirectory, TownSessionLaunchRequest.GenerateFreshRandomSeed());
             BeginSceneTransition(TownReleasePaths.TownReleaseSceneName);
         }
 

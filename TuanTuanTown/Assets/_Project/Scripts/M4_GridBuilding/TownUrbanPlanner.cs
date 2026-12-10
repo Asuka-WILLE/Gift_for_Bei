@@ -26,7 +26,7 @@ namespace TuanTuanTown.GridBuilding
         }
     }
 
-    public static class TownUrbanPlanner
+    public static partial class TownUrbanPlanner
     {
         private const int SubCells = GridConstants.SubCellsPerPrimary;
         private const int RoadSearchRadius = 5;

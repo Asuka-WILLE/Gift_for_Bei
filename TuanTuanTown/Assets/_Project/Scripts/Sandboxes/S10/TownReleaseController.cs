@@ -5,8 +5,10 @@ using TuanTuanTown.Core;
 using TuanTuanTown.GridBuilding;
 using TuanTuanTown.Sandbox.S7;
 using TuanTuanTown.Sandbox.S9;
+using TuanTuanTown.TuanziAI;
 using TuanTuanTown.UIAudioPolish;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 
 namespace TuanTuanTown.Sandbox.S10
@@ -37,6 +39,9 @@ namespace TuanTuanTown.Sandbox.S10
         public TownProgressionTracker Progression => _progression;
         public PhotoModeController PhotoMode => _photoMode;
         public TownS10HudOverlay S10Hud => _s10Hud;
+        public int ActiveMapSeed { get; private set; }
+        public string ActiveBiomeName { get; private set; } = string.Empty;
+        public string ActiveTopologyName { get; private set; } = string.Empty;
 
         public void ConfigureAudioBank(TownAudioBankSO bank)
         {
@@ -110,7 +115,7 @@ namespace TuanTuanTown.Sandbox.S10
             }
 
             // 5. Consume MainMenu launch request (Continue / Load Slot / Fresh New Game)
-            TownSessionLaunchRequest.Consume(out string loadSlot, out bool startFresh, out string saveDirOverride);
+            TownSessionLaunchRequest.Consume(out string loadSlot, out bool startFresh, out string saveDirOverride, out int mapSeed);
             if (!string.IsNullOrWhiteSpace(saveDirOverride))
             {
                 // Adopt matching storage directory as active session storage so subsequent Save/Load/Backup stay consistent
@@ -120,7 +125,12 @@ namespace TuanTuanTown.Sandbox.S10
             {
                 Load(loadSlot);
             }
-            else if (!startFresh && TownAudioSettings.HasCompletedTutorialGlobally)
+            else if (startFresh)
+            {
+                // Fresh New Game always rolls a unique procedurally planned map & town layout!
+                ApplyRandomNewGameTown(mapSeed, announceToast: true);
+            }
+            else if (TownAudioSettings.HasCompletedTutorialGlobally)
             {
                 // Returning player entering scene directly doesn't get interrupted if tutorial was already finished
                 _progression.SkipTutorial();
@@ -128,6 +138,132 @@ namespace TuanTuanTown.Sandbox.S10
 
             SyncProgressionFromLiveTown();
             EventBus.Subscribe<GameRestoredEvent>(OnReleaseGameRestored);
+        }
+
+        /// <summary>
+        /// Regenerates the starter town with a randomized biome terrain, urban topology, orientation, and building lots,
+        /// then smoothly re-homes and reassigns all starting Tuanzis onto the newly baked NavMesh.
+        /// </summary>
+        public RandomTownGenerationResult ApplyRandomNewGameTown(int seed = 0, bool announceToast = true)
+        {
+            int actualSeed = seed > 0 ? seed : TownSessionLaunchRequest.GenerateFreshRandomSeed();
+            if (GridBuilding == null) return default;
+
+            // Unassign current workers before clearing existing buildings
+            if (Workforce != null)
+            {
+                var currentWorkers = Tuanzis.ToList();
+                for (int i = 0; i < currentWorkers.Count; i++)
+                {
+                    if (currentWorkers[i] != null) Workforce.UnassignWorker(currentWorkers[i], null, "RandomNewGame");
+                }
+            }
+
+            bool prevCosts = GridBuilding.EnforceEconomyCosts;
+            RandomTownGenerationResult result;
+            _progression?.UnbindEvents();
+            try
+            {
+                GridBuilding.EnforceEconomyCosts = false;
+                result = TownUrbanPlanner.PopulateRandomPlannedStarterTown(GridBuilding, actualSeed);
+            }
+            finally
+            {
+                GridBuilding.EnforceEconomyCosts = prevCosts;
+                _progression?.BindEvents();
+            }
+
+            ActiveMapSeed = result.Seed;
+            ActiveBiomeName = result.BiomeName;
+            ActiveTopologyName = result.TopologyName;
+
+            if (Workforce != null)
+            {
+                Workforce.SyncAllBuildingsFromRegistry();
+                RehomeStarterResidentsForNewLayout();
+            }
+
+            Economy?.RefreshDerived();
+            FrameCameraOnCurrentTown();
+            if (CameraController != null)
+            {
+                _initialCamPivot = CameraController.PivotPosition;
+                _initialCamDistance = CameraController.CurrentDistance;
+                _camMovedForTutorial = false;
+            }
+
+            SyncProgressionFromLiveTown();
+
+            if (announceToast)
+            {
+                Feedback(true, $"全新随机小镇 · {result.BiomeName} · {result.TopologyName} (#{result.Seed})");
+            }
+
+            Debug.Log($"[TownRelease] Random New Game generated: seed={result.Seed}, biome={result.BiomeName}, topology={result.TopologyName}, audit={result.Audit.SummaryText}");
+            return result;
+        }
+
+        private void RehomeStarterResidentsForNewLayout()
+        {
+            if (TuanziRootTransform == null || Workforce == null || GridBuilding == null) return;
+
+            var plaza = Workforce.FindNearestBuilding(Vector3.zero, "B_TownPlaza", null, true);
+            Vector3 plazaAnchor = TownBuildingRegistry.IsAlive(plaza) ? plaza.EntranceWorldPosition : Vector3.zero;
+            var jobs = StarterWorkplaces;
+            Vector3 minBounds = GridBuilding.CurrentWorldMin;
+            Vector3 maxBounds = GridBuilding.CurrentWorldMax;
+
+            for (int i = 0; i < TuanziRootTransform.childCount; i++)
+            {
+                var resident = TuanziRootTransform.GetChild(i).GetComponent<TuanziAIController>();
+                if (resident == null || resident.IsTemporaryVisitor) continue;
+
+                string targetBuildingId = jobs != null && i < jobs.Count ? jobs[i] : null;
+                ITownBuilding targetBuilding = !string.IsNullOrEmpty(targetBuildingId)
+                    ? Workforce.FindNearestBuilding(plazaAnchor, targetBuildingId, null, true)
+                    : null;
+
+                Vector3 anchor = TownBuildingRegistry.IsAlive(targetBuilding) ? targetBuilding.EntranceWorldPosition : plazaAnchor;
+                float angle = i * 1.15f;
+                Vector3 desired = anchor + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (1.1f + (i % 3) * 0.45f);
+                if (!TuanziAIController.TryFindNearestWalkablePosition(desired, minBounds, maxBounds, out Vector3 safePos, fallbackHint: anchor))
+                {
+                    safePos = anchor;
+                }
+
+                resident.transform.position = safePos;
+                var agent = resident.GetComponent<NavMeshAgent>();
+                if (agent != null && agent.enabled)
+                {
+                    agent.Warp(safePos);
+                    if (agent.isOnNavMesh) agent.ResetPath();
+                }
+
+                if (TownBuildingRegistry.IsAlive(targetBuilding))
+                {
+                    Workforce.AssignWorkerToBuilding(resident, targetBuilding, announceBubble: false);
+                }
+            }
+        }
+
+        private void FrameCameraOnCurrentTown()
+        {
+            if (CameraController == null || GridBuilding == null) return;
+            Vector3 sum = Vector3.zero;
+            int count = 0;
+            foreach (var b in GridBuilding.GetAllBuildings())
+            {
+                if (b == null) continue;
+                sum += b.transform.position;
+                count++;
+            }
+            Vector3 center = count > 0 ? sum / count : new Vector3(0f, 0f, -1f);
+            center.y = 0f;
+            CameraController.ResetToHomeView();
+            CameraController.SetTargetPivot(center);
+            CameraController.SetYawDegrees(-8f);
+            CameraController.SetZoomNormalized(0.86f);
+            CameraController.SnapImmediate();
         }
 
         protected override void OnDestroy()

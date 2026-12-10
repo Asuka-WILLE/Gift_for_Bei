@@ -38,6 +38,7 @@ namespace TuanTuanTown.Editor
         private const int CaptureWidth = 1280;
         private const int CaptureHeight = 720;
         private const string MilestonesShot = "Review_S10_08_Milestones_Panel.png";
+        private const string RandomMapShot = "Review_S10_09_RandomNewGame_VariantB.png";
 
         private static readonly string[] Shots =
         {
@@ -118,7 +119,7 @@ namespace TuanTuanTown.Editor
                 Check("音频导入优化、AudioMixer 5 分组路由与昼夜 BGM/天气/SFX 事件联动", VerifyAudioSystemAndMixer);
                 Check("主菜单 MainMenu.unity 3D 微缩舞台、存档检测与零报错渲染", () => VerifyMainMenuStage(temp, Shot));
                 Check("Town_Release 开局城市规划、清爽 HUD 与 3 分钟 5 步交互式新手引导", () =>
-                    VerifyTutorialAndCleanHud(temp, Shot, camera => CaptureShot(MilestonesShot, camera)));
+                    VerifyTutorialAndCleanHud(temp, Shot, camera => CaptureShot(MilestonesShot, camera), camera => CaptureShot(RandomMapShot, camera)));
                 Check("团子换装起名面板（自定义起名 / 6 头顶植物 / 6 糖果染色 / 近景跟拍）", () => VerifyTuanziCustomization(temp, Shot));
                 Check("小镇图鉴（6 大类）与 12 项治愈成就墙及解锁弹窗", () => VerifyEncyclopediaAndAchievements(temp, Shot));
                 Check("纯净拍照隐藏 UI 模式（H 键隐藏 HUD + 洁净 PNG 保存 Screenshots/）", () =>
@@ -162,6 +163,7 @@ namespace TuanTuanTown.Editor
                     report.AppendLine($"- [{Shots[i]}]({Shots[i]})");
                 }
                 if (generated.Contains(MilestonesShot)) report.AppendLine($"- [{MilestonesShot}]({MilestonesShot})");
+                if (generated.Contains(RandomMapShot)) report.AppendLine($"- [{RandomMapShot}]({RandomMapShot})");
                 File.WriteAllText(Path.Combine(output, "S10_Verification_Report.md"), report.ToString(), new UTF8Encoding(false));
             }
 
@@ -373,17 +375,26 @@ namespace TuanTuanTown.Editor
         // 6: Town_Release Clean HUD & 5-Step Interactive Tutorial
         // -------------------------------------------------------------------
 
-        private static string VerifyTutorialAndCleanHud(string temp, Action<int, UnityEngine.Camera> shot, Action<UnityEngine.Camera> milestonesShot)
+        private static string VerifyTutorialAndCleanHud(
+            string temp,
+            Action<int, UnityEngine.Camera> shot,
+            Action<UnityEngine.Camera> milestonesShot,
+            Action<UnityEngine.Camera> randomMapShot)
         {
             string saveDir = Path.Combine(temp, "Tutorial");
-            TownSessionLaunchRequest.RequestNewGame(saveDir);
+            TownSessionLaunchRequest.RequestNewGame(saveDir, 104729);
             var town = OpenReleaseTown(saveDir);
             town.S10Hud.ClearFadeImmediate();
+
+            Require(town.ActiveMapSeed > 0 && !string.IsNullOrEmpty(town.ActiveBiomeName) && !string.IsNullOrEmpty(town.ActiveTopologyName),
+                "新局启动未能生成随机地图种子与地貌主题");
+            string seedASignature = BuildLayoutSignature(town.GridBuilding);
+            string seedADesc = $"{town.ActiveBiomeName}·{town.ActiveTopologyName} (#{town.ActiveMapSeed})";
 
             var planAudit = town.GridBuilding.AuditUrbanPlan();
             string planMetrics = $"门前接路 {planAudit.BuildingsWithFrontDoorRoad}/{planAudit.TotalBuildings}（{planAudit.FrontDoorRoadRatio:P1}），" +
                 $"路网连通={planAudit.RoadNetworkConnected}，路灯总数={planAudit.TotalStreetlamps}，挡门路灯={planAudit.LampsBlockingFrontDoor}";
-            Require(planAudit.Passed && planAudit.FrontDoorRoadRatio >= 0.999f && planAudit.RoadNetworkConnected &&
+            Require(planAudit.Passed && planAudit.TotalBuildings >= 11 && planAudit.FrontDoorRoadRatio >= 0.999f && planAudit.RoadNetworkConnected &&
                     planAudit.LampsBlockingFrontDoor == 0 && planAudit.TotalStreetlamps >= 6, $"开局规划审计失败 · {planMetrics}");
             Require(town.Hud.Canvas.GetComponent<GraphicRaycaster>() != null, "Town_Release HUD 缺少 GraphicRaycaster");
             Require(town.Hud.DebugOverlayRect != null && !town.Hud.DebugOverlayRect.gameObject.activeInHierarchy, "DevDebugOverlay 必须默认隐藏");
@@ -430,7 +441,34 @@ namespace TuanTuanTown.Editor
             Require(town.Progression.IsTutorialCompleted && !town.S10Hud.TutorialController.IsVisible, "步骤 5 完成后未自动关闭并记录引导完成");
 
             VerifyMilestonesAndWeatherToast(town, cam, milestonesShot);
-            return $"Town_Release 开局规划 · {planMetrics}。清爽 HUD（DevDebugOverlay 默认隐藏、GraphicRaycaster + 零穿透）及 5 步交互式新手引导全流程验证通过。目标面板与大风提示无重叠，已补抓 Shot 08。";
+
+            // Verify a second random New Game seed generates a genuinely distinct layout & passes audit + Save/Load round-trip!
+            var secondRoll = town.ApplyRandomNewGameTown(224737, announceToast: true);
+            string seedBSignature = BuildLayoutSignature(town.GridBuilding);
+            Require(secondRoll.Succeeded && secondRoll.Audit.Passed && secondRoll.Audit.TotalBuildings >= 11 &&
+                    seedBSignature != seedASignature && town.Tuanzis.Count >= 8,
+                $"二次随机新局生成异常 (seed={secondRoll.Seed}, passed={secondRoll.Audit.Passed}, same={seedBSignature == seedASignature})");
+
+            town.WorldLoop.SetTimeOfDay(0.26f, 1);
+            town.Hud.Refresh();
+            town.S10Hud.Refresh();
+            Canvas.ForceUpdateCanvases();
+            randomMapShot?.Invoke(cam);
+
+            Require(town.Save("slot_3"), "随机地图存档失败");
+            town.ApplyRandomNewGameTown(335811, announceToast: false);
+            Require(town.Load("slot_3"), "随机地图读档失败");
+            Require(BuildLayoutSignature(town.GridBuilding) == seedBSignature, "随机地图读档后建筑布局未精确还原");
+
+            return $"Town_Release 随机开局双种子验证通过（A={seedADesc} / B={secondRoll.BiomeName}·{secondRoll.TopologyName} #{secondRoll.Seed}，布局互异且存档精确还原）· {planMetrics}。清爽 HUD、5 步引导、目标面板无重叠均通过，已抓 Shot 02/08/09。";
+        }
+
+        private static string BuildLayoutSignature(GridBuildingController grid)
+        {
+            return string.Join("|", grid.GetAllBuildings()
+                .Where(b => b != null)
+                .Select(b => $"{b.BuildingId}@{b.PrimaryOrigin.x},{b.PrimaryOrigin.y}:r{b.RotationSteps}:v{b.CurrentVariant}")
+                .OrderBy(s => s, StringComparer.Ordinal));
         }
 
         private static void VerifyMilestonesAndWeatherToast(TownReleaseController town, UnityEngine.Camera camera, Action<UnityEngine.Camera> shot)

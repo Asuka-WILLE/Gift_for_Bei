@@ -42,6 +42,7 @@ namespace TuanTuanTown.Sandbox.S7
         public TownEconomyManager Economy => economy;
         public TuanziAIController TuanziPrefab => tuanziPrefab;
         protected Transform TuanziRootTransform => tuanziRoot;
+        protected IReadOnlyList<string> StarterWorkplaces => starterWorkplaces;
         protected CozyUiIconSetSO UiIconSet => uiIcons;
         public IReadOnlyList<TuanziAIController> Tuanzis => workforce.Workers;
         public IReadOnlyList<string> Pack2Props => pack2Props;

@@ -256,8 +256,12 @@ namespace TuanTuanTown.Editor
             bank.bgmDayCozy = LoadClip("BGM/bgm_day_cozy.wav");
             bank.bgmNightLullaby = LoadClip("BGM/bgm_night_lullaby.wav");
             bank.bgmMainMenu = TryLoadClip("BGM/bgm_main_menu.wav") ?? bank.bgmDayCozy;
+            var dayList = new System.Collections.Generic.List<AudioClip> { bank.bgmDayCozy };
             var daySunny = TryLoadClip("BGM/bgm_day_sunny.wav");
-            bank.bgmDayPlaylist = daySunny != null ? new[] { bank.bgmDayCozy, daySunny } : new[] { bank.bgmDayCozy };
+            if (daySunny != null) dayList.Add(daySunny);
+            var dayTown = TryLoadClip("BGM/bgm_day_town.wav");
+            if (dayTown != null) dayList.Add(dayTown);
+            bank.bgmDayPlaylist = dayList.ToArray();
             var nightDream = TryLoadClip("BGM/bgm_night_dream.wav");
             bank.bgmNightPlaylist = nightDream != null ? new[] { bank.bgmNightLullaby, nightDream } : new[] { bank.bgmNightLullaby };
 

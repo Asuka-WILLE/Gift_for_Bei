@@ -8,15 +8,30 @@ namespace TuanTuanTown.Core
     /// </summary>
     public static class TownSessionLaunchRequest
     {
+        private static int _seedSalt;
+
         public static string PendingLoadSlotKey { get; private set; }
         public static bool StartFreshNewGame { get; private set; }
         public static string SaveDirectoryOverride { get; private set; }
+        public static int PendingMapSeed { get; private set; }
 
-        public static void RequestNewGame(string saveDirectoryOverride = null)
+        public static int GenerateFreshRandomSeed()
+        {
+            unchecked
+            {
+                _seedSalt++;
+                int h = Guid.NewGuid().GetHashCode() ^ Environment.TickCount ^ (_seedSalt * 7919);
+                int positive = (h & 0x7FFFFFFF) % 899999 + 100000;
+                return positive;
+            }
+        }
+
+        public static void RequestNewGame(string saveDirectoryOverride = null, int mapSeed = 0)
         {
             PendingLoadSlotKey = null;
             StartFreshNewGame = true;
             SaveDirectoryOverride = saveDirectoryOverride;
+            PendingMapSeed = mapSeed > 0 ? mapSeed : GenerateFreshRandomSeed();
         }
 
         public static void RequestLoadSlot(string slotKey, string saveDirectoryOverride = null)
@@ -24,16 +39,24 @@ namespace TuanTuanTown.Core
             PendingLoadSlotKey = string.IsNullOrWhiteSpace(slotKey) ? null : slotKey.Trim();
             StartFreshNewGame = false;
             SaveDirectoryOverride = saveDirectoryOverride;
+            PendingMapSeed = 0;
         }
 
         public static void Consume(out string loadSlotKey, out bool startFresh, out string saveDirOverride)
         {
+            Consume(out loadSlotKey, out startFresh, out saveDirOverride, out _);
+        }
+
+        public static void Consume(out string loadSlotKey, out bool startFresh, out string saveDirOverride, out int mapSeed)
+        {
             loadSlotKey = PendingLoadSlotKey;
             startFresh = StartFreshNewGame;
             saveDirOverride = SaveDirectoryOverride;
+            mapSeed = PendingMapSeed;
             PendingLoadSlotKey = null;
             StartFreshNewGame = false;
             SaveDirectoryOverride = null;
+            PendingMapSeed = 0;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -42,6 +65,7 @@ namespace TuanTuanTown.Core
             PendingLoadSlotKey = null;
             StartFreshNewGame = false;
             SaveDirectoryOverride = null;
+            PendingMapSeed = 0;
         }
     }
 

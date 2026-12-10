@@ -24,6 +24,7 @@ MonoBehaviour:
   bgmDayPlaylist:
   - {fileID: 8300000, guid: 489e679103b5a9d40bcf6b0322cdf2d9, type: 3}
   - {fileID: 8300000, guid: 699a27c3221b49c4db930dc99a664bcb, type: 3}
+  - {fileID: 8300000, guid: b73f6480cd1659b4780c098a59edb4b3, type: 3}
   bgmNightPlaylist:
   - {fileID: 8300000, guid: c0253c91a2af18444a3c3582e94f5290, type: 3}
   - {fileID: 8300000, guid: da2a5d345c0fc7b409aa9955db60e3a5, type: 3}
