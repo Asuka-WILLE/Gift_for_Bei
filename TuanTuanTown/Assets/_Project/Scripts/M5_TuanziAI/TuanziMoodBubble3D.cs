@@ -49,17 +49,22 @@ namespace TuanTuanTown.TuanziAI
         private const string MoodIconShaderName = "TuanTuanTown/MoodIcon";
         private const string DynamicTextShaderName = "TuanTuanTown/DynamicText";
 
-        private const float BaseAnchorY = 1.96f;
-        private const float PillWidth = 1.62f;
-        private const float PillHeight = 0.48f;
-        private const float IconSize = 0.29f;
+        private const float BaseAnchorY = 1.92f;
+        private const float PillWidth = 1.44f;
+        private const float PillHeight = 0.38f;
+        private const float IconSize = 0.24f;
+        private const float PillLeftPad = 0.11f;
+        private const float PillRightPad = 0.13f;
+        private const float IconTextGap = 0.07f;
+        private const float MinPillWidth = 0.88f;
+        private const float MaxPillWidth = 1.96f;
         private const float PopInDuration = 0.22f;
         private const float BobAmplitude = 0.032f;
         private const float BobFrequencyRad = 3.4f;
-        private const float MaxQuipLocalWidth = 1.04f;
+        private const float MaxQuipLocalWidth = MaxPillWidth - PillLeftPad - IconSize - IconTextGap - PillRightPad;
 
-        private const int BubbleFontSize = 44;
-        private const float TextCharacterSize = 0.026f;
+        private const int BubbleFontSize = 56;
+        private const float TextCharacterSize = 0.037f;
 
         private const int AtlasWidth = 512;
         private const int AtlasHeight = 256;
@@ -69,9 +74,9 @@ namespace TuanTuanTown.TuanziAI
 
         private static readonly Vector3 RootBaseLocalPos = new Vector3(0f, BaseAnchorY, 0f);
         private static readonly Vector3 PillLocalScale = new Vector3(PillWidth, PillHeight, 1f);
-        private static readonly Vector3 IconLocalPos = new Vector3(-0.56f, 0.02f, -0.012f);
+        private static readonly Vector3 IconLocalPos = new Vector3(-PillWidth * 0.5f + PillLeftPad + IconSize * 0.5f, 0.015f, -0.012f);
         private static readonly Vector3 IconLocalScale = new Vector3(IconSize, IconSize, 1f);
-        private static readonly Vector3 TextLocalPos = new Vector3(-0.36f, 0.02f, -0.014f);
+        private static readonly Vector3 TextLocalPos = new Vector3(-PillWidth * 0.5f + PillLeftPad + IconSize + IconTextGap, 0.010f, -0.014f);
         private static readonly Color QuipTextColor = new Color(0.24f, 0.18f, 0.16f, 1f);
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
@@ -114,6 +119,7 @@ namespace TuanTuanTown.TuanziAI
         private float _remainingDuration;
         private float _popElapsed;
         private float _bobElapsed;
+        private float _currentPillWidth = PillWidth;
         private Vector3 _popScale = Vector3.one;
         private int _lastSteppedFrame = -1;
 
@@ -218,8 +224,10 @@ namespace TuanTuanTown.TuanziAI
             if (quipTextMesh != null)
             {
                 quipTextMesh.font = _sharedFont;
+                quipTextMesh.fontSize = BubbleFontSize;
+                quipTextMesh.characterSize = TextCharacterSize;
                 quipTextMesh.text = safeText;
-                quipTextMesh.transform.localScale = ComputeTextFitScale(safeText);
+                ApplyDynamicBubbleLayout(safeText);
             }
 
             if (textRenderer != null && _sharedRuntimeTextMat != null)
@@ -320,7 +328,7 @@ namespace TuanTuanTown.TuanziAI
             float bobY = Mathf.Sin(_bobElapsed * BobFrequencyRad) * BobAmplitude;
             Vector3 anchorWorld = transform.TransformPoint(new Vector3(0f, BaseAnchorY + bobY, 0f));
             float dist = Vector3.Distance(targetCam.transform.position, anchorWorld);
-            float distScale = dist <= 8.5f ? 1f : Mathf.Clamp(1f + (dist - 8.5f) * 0.044f, 1f, 2.55f);
+            float distScale = dist <= 8.5f ? 1f : Mathf.Clamp(1f + (dist - 8.5f) * 0.048f, 1f, 2.75f);
 
             float upClearance = 0.24f * distScale;
             float towardCam = 0.55f + 0.18f * distScale;
@@ -706,6 +714,7 @@ namespace TuanTuanTown.TuanziAI
             pillRenderer.GetPropertyBlock(_pillMpb);
             _pillMpb.SetColor(BaseColorId, fillColor);
             _pillMpb.SetColor(BorderColorId, borderColor);
+            _pillMpb.SetFloat(AspectId, Mathf.Max(1.2f, _currentPillWidth / PillHeight));
             pillRenderer.SetPropertyBlock(_pillMpb);
         }
 
@@ -775,9 +784,39 @@ namespace TuanTuanTown.TuanziAI
             }
         }
 
-        private static Vector3 ComputeTextFitScale(string text)
+        private void ApplyDynamicBubbleLayout(string text)
         {
-            if (_sharedFont == null || string.IsNullOrEmpty(text)) return Vector3.one;
+            float rawTextWidth = MeasureQuipWidthUnits(text);
+            float fit = (rawTextWidth > MaxQuipLocalWidth && rawTextWidth > 1e-4f)
+                ? Mathf.Clamp(MaxQuipLocalWidth / rawTextWidth, 0.65f, 1f)
+                : 1f;
+            float fittedTextWidth = rawTextWidth * fit;
+
+            float pillW = Mathf.Clamp(
+                PillLeftPad + IconSize + IconTextGap + fittedTextWidth + PillRightPad,
+                MinPillWidth,
+                MaxPillWidth);
+            _currentPillWidth = pillW;
+
+            if (pillRenderer != null)
+            {
+                pillRenderer.transform.localScale = new Vector3(pillW, PillHeight, 1f);
+            }
+            if (iconRenderer != null)
+            {
+                iconRenderer.transform.localPosition = new Vector3(-pillW * 0.5f + PillLeftPad + IconSize * 0.5f, 0.015f, -0.012f);
+                iconRenderer.transform.localScale = IconLocalScale;
+            }
+            if (quipTextMesh != null)
+            {
+                quipTextMesh.transform.localPosition = new Vector3(-pillW * 0.5f + PillLeftPad + IconSize + IconTextGap, 0.010f, -0.014f);
+                quipTextMesh.transform.localScale = new Vector3(fit, fit, 1f);
+            }
+        }
+
+        private static float MeasureQuipWidthUnits(string text)
+        {
+            if (_sharedFont == null || string.IsNullOrEmpty(text)) return 0.4f;
 
             int effectiveFontSize = _sharedFont.dynamic ? BubbleFontSize : 0;
             float maxLinePx = 0f;
@@ -805,10 +844,14 @@ namespace TuanTuanTown.TuanziAI
             }
 
             if (linePx > maxLinePx) maxLinePx = linePx;
-            float widthUnits = maxLinePx * 0.1f * TextCharacterSize;
-            if (widthUnits <= MaxQuipLocalWidth || widthUnits <= 1e-4f) return Vector3.one;
+            return maxLinePx * 0.1f * TextCharacterSize;
+        }
 
-            float fit = Mathf.Clamp(MaxQuipLocalWidth / widthUnits, 0.55f, 1f);
+        private static Vector3 ComputeTextFitScale(string text)
+        {
+            float widthUnits = MeasureQuipWidthUnits(text);
+            if (widthUnits <= MaxQuipLocalWidth || widthUnits <= 1e-4f) return Vector3.one;
+            float fit = Mathf.Clamp(MaxQuipLocalWidth / widthUnits, 0.65f, 1f);
             return new Vector3(fit, fit, 1f);
         }
 
