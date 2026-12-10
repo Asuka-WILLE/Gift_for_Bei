@@ -22,8 +22,10 @@ namespace TuanTuanTown.UIAudioPolish
         private const string PrefTutorialDone = "TTT_Tutorial_Completed";
         private const string PrefAutoSaveEnabled = "TTT_AutoSave_Enabled";
         private const string PrefAutoSaveIntervalMin = "TTT_AutoSave_IntervalMin";
+        private const string PrefTargetFrameRate = "TTT_TargetFrameRate";
 
         public static readonly int[] AutoSaveIntervalMinutesPresets = { 1, 3, 5, 10 };
+        public static readonly int[] FrameRatePresets = { 30, 60, 90, 120, 0 };
 
         public static event Action AutoSaveSettingsChanged;
 
@@ -115,6 +117,52 @@ namespace TuanTuanTown.UIAudioPolish
                 }
             }
             return bestIdx;
+        }
+
+        /// <summary>0 means unlimited; otherwise caps Application.targetFrameRate (default 60 FPS).</summary>
+        public static int TargetFrameRate
+        {
+            get => PlayerPrefs.GetInt(PrefTargetFrameRate, 60);
+            set
+            {
+                int sanitized = value <= 0 ? 0 : Mathf.Clamp(value, 30, 240);
+                PlayerPrefs.SetInt(PrefTargetFrameRate, sanitized);
+                ApplyTargetFrameRate(sanitized);
+            }
+        }
+
+        public static int FindFrameRatePresetIndex()
+        {
+            int cur = TargetFrameRate;
+            if (cur <= 0) return FrameRatePresets.Length - 1;
+            int bestIdx = 1; // 60 FPS default
+            int bestDiff = int.MaxValue;
+            for (int i = 0; i < FrameRatePresets.Length; i++)
+            {
+                if (FrameRatePresets[i] <= 0) continue;
+                int diff = Mathf.Abs(FrameRatePresets[i] - cur);
+                if (diff < bestDiff)
+                {
+                    bestDiff = diff;
+                    bestIdx = i;
+                }
+            }
+            return bestIdx;
+        }
+
+        public static string FormatFrameRateLabel(int fps) => fps <= 0 ? "无限制" : $"{fps} FPS";
+
+        public static void ApplyTargetFrameRate(int fps)
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = fps <= 0 ? -1 : Mathf.Clamp(fps, 30, 240);
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void ApplySavedDisplaySettingsOnLaunch()
+        {
+            if (Application.isBatchMode) return;
+            ApplyTargetFrameRate(TargetFrameRate);
         }
 
         public static float LinearToDecibels(float linear)

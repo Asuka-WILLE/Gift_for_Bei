@@ -49,17 +49,17 @@ namespace TuanTuanTown.TuanziAI
         private const string MoodIconShaderName = "TuanTuanTown/MoodIcon";
         private const string DynamicTextShaderName = "TuanTuanTown/DynamicText";
 
-        private const float BaseAnchorY = 1.62f;
-        private const float PillWidth = 1.36f;
-        private const float PillHeight = 0.38f;
-        private const float IconSize = 0.24f;
+        private const float BaseAnchorY = 1.96f;
+        private const float PillWidth = 1.62f;
+        private const float PillHeight = 0.48f;
+        private const float IconSize = 0.29f;
         private const float PopInDuration = 0.22f;
         private const float BobAmplitude = 0.032f;
         private const float BobFrequencyRad = 3.4f;
-        private const float MaxQuipLocalWidth = 0.86f;
+        private const float MaxQuipLocalWidth = 1.04f;
 
-        private const int BubbleFontSize = 40;
-        private const float TextCharacterSize = 0.022f;
+        private const int BubbleFontSize = 44;
+        private const float TextCharacterSize = 0.026f;
 
         private const int AtlasWidth = 512;
         private const int AtlasHeight = 256;
@@ -69,9 +69,9 @@ namespace TuanTuanTown.TuanziAI
 
         private static readonly Vector3 RootBaseLocalPos = new Vector3(0f, BaseAnchorY, 0f);
         private static readonly Vector3 PillLocalScale = new Vector3(PillWidth, PillHeight, 1f);
-        private static readonly Vector3 IconLocalPos = new Vector3(-0.46f, 0.02f, -0.012f);
+        private static readonly Vector3 IconLocalPos = new Vector3(-0.56f, 0.02f, -0.012f);
         private static readonly Vector3 IconLocalScale = new Vector3(IconSize, IconSize, 1f);
-        private static readonly Vector3 TextLocalPos = new Vector3(-0.29f, 0.02f, -0.014f);
+        private static readonly Vector3 TextLocalPos = new Vector3(-0.36f, 0.02f, -0.014f);
         private static readonly Color QuipTextColor = new Color(0.24f, 0.18f, 0.16f, 1f);
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
@@ -114,6 +114,7 @@ namespace TuanTuanTown.TuanziAI
         private float _remainingDuration;
         private float _popElapsed;
         private float _bobElapsed;
+        private Vector3 _popScale = Vector3.one;
         private int _lastSteppedFrame = -1;
 
         public bool IsVisible => _isVisible;
@@ -199,6 +200,7 @@ namespace TuanTuanTown.TuanziAI
             _remainingDuration = duration > 0f ? duration : 0f;
             _popElapsed = 0f;
             _bobElapsed = 0f;
+            _popScale = Vector3.one;
 
             bubbleRoot.gameObject.SetActive(true);
             bubbleRoot.localPosition = RootBaseLocalPos;
@@ -287,15 +289,16 @@ namespace TuanTuanTown.TuanziAI
 
             if (_popElapsed > 0f && _popElapsed < PopInDuration)
             {
-                bubbleRoot.localScale = EvaluatePopScale(Mathf.Clamp01(_popElapsed / PopInDuration));
+                _popScale = EvaluatePopScale(Mathf.Clamp01(_popElapsed / PopInDuration));
             }
             else
             {
-                bubbleRoot.localScale = Vector3.one;
+                _popScale = Vector3.one;
             }
 
             float bobY = Mathf.Sin(_bobElapsed * BobFrequencyRad) * BobAmplitude;
             bubbleRoot.localPosition = new Vector3(0f, BaseAnchorY + bobY, 0f);
+            bubbleRoot.localScale = _popScale;
 
             Camera cam = ResolveCamera(camOverride);
             if (cam != null)
@@ -304,14 +307,26 @@ namespace TuanTuanTown.TuanziAI
             }
         }
 
-        /// <summary>Aligns MoodBubble_Root orientation to match the camera plane so -Z quads face the viewer.</summary>
+        /// <summary>
+        /// Aligns MoodBubble_Root to face the viewer, scales smoothly with camera distance so overview quips
+        /// stay readable, and offsets along camera up/forward so the billboard never clips into the Tuanzi hat or plant.
+        /// </summary>
         public void FaceCamera(Camera cam)
         {
             if (bubbleRoot == null) return;
             Camera targetCam = cam != null ? cam : ResolveCamera(null);
             if (targetCam == null) return;
 
+            float bobY = Mathf.Sin(_bobElapsed * BobFrequencyRad) * BobAmplitude;
+            Vector3 anchorWorld = transform.TransformPoint(new Vector3(0f, BaseAnchorY + bobY, 0f));
+            float dist = Vector3.Distance(targetCam.transform.position, anchorWorld);
+            float distScale = dist <= 8.5f ? 1f : Mathf.Clamp(1f + (dist - 8.5f) * 0.044f, 1f, 2.55f);
+
+            float upClearance = 0.24f * distScale;
+            float towardCam = 0.55f + 0.18f * distScale;
+            bubbleRoot.position = anchorWorld + targetCam.transform.up * upClearance - targetCam.transform.forward * towardCam;
             bubbleRoot.rotation = targetCam.transform.rotation;
+            bubbleRoot.localScale = _popScale * distScale;
         }
 
         /// <summary>

@@ -28,9 +28,10 @@ namespace TuanTuanTown.UIAudioPolish
         private RectTransform _dialogRoot;
         private Slider _masterSlider, _bgmSlider, _sfxSlider, _ambSlider, _uiSlider;
         private Text _masterVal, _bgmVal, _sfxVal, _ambVal, _uiVal;
-        private Text _resText, _qualityText, _autoSaveIntervalText, _autoSaveStatusText;
+        private Text _resText, _qualityText, _fpsText, _autoSaveIntervalText, _autoSaveStatusText;
         private Button _fullscreenBtn, _autoSaveToggleBtn;
         private int _resIndex;
+        private int _fpsIndex;
         private int _autoSaveIntervalIndex;
         private bool _pendingFullscreen;
         private bool _built;
@@ -64,6 +65,7 @@ namespace TuanTuanTown.UIAudioPolish
             _onRestartTutorial = onRestartTutorial;
             _getAutoSaveStatus = getAutoSaveStatus;
             _resIndex = TownAudioSettings.FindNearestResolutionPresetIndex();
+            _fpsIndex = TownAudioSettings.FindFrameRatePresetIndex();
             _autoSaveIntervalIndex = TownAudioSettings.FindAutoSaveIntervalPresetIndex();
             _pendingFullscreen = Screen.fullScreen;
 
@@ -72,7 +74,7 @@ namespace TuanTuanTown.UIAudioPolish
 
             const float width = 516f;
             const float sectionWidth = width - 28f;
-            float height = isInGame ? 578f : 482f;
+            float height = isInGame ? 612f : 516f;
             Image dialog = CozyHudWidgets.Panel(_scrimRoot, "S10_PauseSettingsDialog", Center, Center,
                 Vector2.zero, new Vector2(width, height));
             _dialogRoot = dialog.rectTransform;
@@ -105,11 +107,12 @@ namespace TuanTuanTown.UIAudioPolish
                 CozyUiTheme.HighlightHoney, out _uiSlider, out _uiVal);
 
             var displayCard = CozyHudWidgets.Card(_dialogRoot, "DisplayCard", TopLeft, TopLeft,
-                new Vector2(14f, -246f), new Vector2(sectionWidth, 104f)).rectTransform;
+                new Vector2(14f, -246f), new Vector2(sectionWidth, 138f)).rectTransform;
             CozyHudWidgets.Label(displayCard, "DisplaySec", "画面与窗口", TopLeft, TopLeft, new Vector2(14f, -6f),
                 new Vector2(158f, 24f), 15, CozyUiTheme.HeaderCocoa, bold: true, iconSet: _iconSet);
             _resText = BuildStepper(displayCard, "Res", "分辨率", 32f, CycleResolution);
             _qualityText = BuildStepper(displayCard, "Qual", "画质档", 66f, CycleQuality);
+            _fpsText = BuildStepper(displayCard, "Fps", "帧率", 100f, CycleFrameRate);
             _fullscreenBtn = MakeBtn(displayCard, "FullscreenBtn", "显示：窗口", 252f, 32f, 222f, 28f,
                 ToggleFullscreen, CozyUiTheme.HeaderText, 13);
 
@@ -123,7 +126,7 @@ namespace TuanTuanTown.UIAudioPolish
             }
 
             var autoSaveCard = CozyHudWidgets.Card(_dialogRoot, "AutoSaveCard", TopLeft, TopLeft,
-                new Vector2(14f, -358f), new Vector2(sectionWidth, 70f)).rectTransform;
+                new Vector2(14f, -392f), new Vector2(sectionWidth, 70f)).rectTransform;
             CozyHudWidgets.Label(autoSaveCard, "AutoSaveSec", "自动存档", TopLeft, TopLeft, new Vector2(14f, -6f),
                 new Vector2(108f, 24f), 15, CozyUiTheme.HeaderCocoa, bold: true, iconSet: _iconSet);
             _autoSaveStatusText = CozyHudWidgets.Label(autoSaveCard, "AutoSaveStatus", "定时写入快速存档槽，不覆盖手动存档",
@@ -135,18 +138,18 @@ namespace TuanTuanTown.UIAudioPolish
 
             if (isInGame)
             {
-                MakeBtn(_dialogRoot, "ResumeBtn", "继续游玩", 14f, 440f, 238f, 50f, () => SetOpen(false), CozyUiTheme.PositiveGreen, 16);
-                MakeBtn(_dialogRoot, "SavesBtn", "4 槽存档 / 读档", 264f, 440f, 238f, 50f, () =>
+                MakeBtn(_dialogRoot, "ResumeBtn", "继续游玩", 14f, 474f, 238f, 50f, () => SetOpen(false), CozyUiTheme.PositiveGreen, 16);
+                MakeBtn(_dialogRoot, "SavesBtn", "4 槽存档 / 读档", 264f, 474f, 238f, 50f, () =>
                 {
                     SetOpen(false);
                     _onOpenSaves?.Invoke();
                 }, CozyUiTheme.HighlightHoney, 16);
-                MakeBtn(_dialogRoot, "MainMenuBtn", "返回主菜单", 14f, 502f, 238f, 50f, () =>
+                MakeBtn(_dialogRoot, "MainMenuBtn", "返回主菜单", 14f, 536f, 238f, 50f, () =>
                 {
                     SetOpen(false);
                     _onReturnMainMenu?.Invoke();
                 }, CozyUiTheme.HeaderText, 15);
-                MakeBtn(_dialogRoot, "QuitBtn", "退出游戏", 264f, 502f, 238f, 50f, () =>
+                MakeBtn(_dialogRoot, "QuitBtn", "退出游戏", 264f, 536f, 238f, 50f, () =>
                 {
                     SetOpen(false);
                     _onQuitGame?.Invoke();
@@ -154,7 +157,7 @@ namespace TuanTuanTown.UIAudioPolish
             }
             else
             {
-                MakeBtn(_dialogRoot, "CloseSettingsBtn", "保存并返回", (width - 208f) * 0.5f, 438f, 208f, 34f,
+                MakeBtn(_dialogRoot, "CloseSettingsBtn", "保存并返回", (width - 208f) * 0.5f, 472f, 208f, 34f,
                     () => SetOpen(false), CozyUiTheme.HighlightHoney, 14);
             }
 
@@ -181,6 +184,7 @@ namespace TuanTuanTown.UIAudioPolish
             if (open)
             {
                 _resIndex = TownAudioSettings.FindNearestResolutionPresetIndex();
+                _fpsIndex = TownAudioSettings.FindFrameRatePresetIndex();
                 _autoSaveIntervalIndex = TownAudioSettings.FindAutoSaveIntervalPresetIndex();
                 _pendingFullscreen = Screen.fullScreen;
                 _scrimRoot.SetAsLastSibling();
@@ -228,6 +232,11 @@ namespace TuanTuanTown.UIAudioPolish
             {
                 int count = QualitySettings.names.Length;
                 _qualityText.text = count == 0 ? "标准" : QualitySettings.names[Mathf.Clamp(QualitySettings.GetQualityLevel(), 0, count - 1)];
+            }
+            if (_fpsText != null)
+            {
+                int fps = TownAudioSettings.FrameRatePresets[Mathf.Clamp(_fpsIndex, 0, TownAudioSettings.FrameRatePresets.Length - 1)];
+                _fpsText.text = TownAudioSettings.FormatFrameRateLabel(fps);
             }
 
             bool autoEnabled = TownAudioSettings.AutoSaveEnabled;
@@ -320,6 +329,15 @@ namespace TuanTuanTown.UIAudioPolish
         {
             _pendingFullscreen = !_pendingFullscreen;
             TownAudioSettings.ApplyResolutionPreset(_resIndex, _pendingFullscreen);
+            Refresh();
+        }
+
+        public void CycleFrameRate(int delta)
+        {
+            int len = TownAudioSettings.FrameRatePresets.Length;
+            _fpsIndex = (TownAudioSettings.FindFrameRatePresetIndex() + delta + len) % len;
+            TownAudioSettings.TargetFrameRate = TownAudioSettings.FrameRatePresets[_fpsIndex];
+            TownAudioSettings.SaveImmediate();
             Refresh();
         }
 

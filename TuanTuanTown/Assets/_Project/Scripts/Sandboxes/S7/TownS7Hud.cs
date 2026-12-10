@@ -59,6 +59,11 @@ namespace TuanTuanTown.Sandbox.S7
         private const int ToastFontSize = 14;
         private const int MinToastFontSize = 11;
         private const int MaxScreenToasts = 2;
+        private const int MaxWorldPills = 8;
+        private const float WorldPillDuration = 2.45f;
+        private const float IncomeCooldownSeconds = 5.0f;
+        private const float IncomeBatchGraceSeconds = 0.55f;
+        private const float FoodNoticeCooldownSeconds = 6.5f;
 
         private static Color Cream => CozyUiTheme.PanelCream;
         private static Color Card => CozyUiTheme.CardCream;
@@ -71,6 +76,11 @@ namespace TuanTuanTown.Sandbox.S7
         private static Color EmptySlot => CozyUiTheme.FromHex("#FDF9EF");
         private static Color MutedCard => CozyUiTheme.FromHex("#EFE6D4");
         private static Color NoticeWarning => CozyUiTheme.FromHex("#FBE9E4");
+        private static Color IncomeGoldPill => CozyUiTheme.FromHex("#FFF9E8");
+        private static Color IncomeProdPill => CozyUiTheme.FromHex("#F4FBF5");
+        private static Color IncomeGoldText => CozyUiTheme.FromHex("#B56B12");
+        private static Color IncomeHeartText => CozyUiTheme.FromHex("#D64B6A");
+        private static Color IncomeProdText => CozyUiTheme.FromHex("#3A6D46");
 
         // Acceptance index mapping is preserved (0/1/2 building stars, 3 decoration subset, 4 roads,
         // 5 all decorations, 6 ground, 7 tools, 8 4★~5★ Pack3 buildings). These names are internal only.
@@ -113,6 +123,10 @@ namespace TuanTuanTown.Sandbox.S7
         private readonly Text[] _chipLabels = new Text[4];
         private readonly BuildCard[] _cards = new BuildCard[BuildPageSize];
         private readonly List<Notice> _notices = new List<Notice>();
+        private readonly Dictionary<int, IncomeBucket> _incomeBuckets = new Dictionary<int, IncomeBucket>();
+        private readonly List<int> _incomeFlushKeys = new List<int>();
+        private float _hudClock;
+        private float _lastFoodNoticeTime = -10f;
 
         private TownS7Controller _town;
         private CozyUiIconSetSO _iconSet;
@@ -171,10 +185,20 @@ namespace TuanTuanTown.Sandbox.S7
         private sealed class Notice
         {
             public RectTransform Rect;
+            public CanvasGroup Group;
             public Text Label;
             public ILayoutElement TextMetrics;
             public Vector3? Position;
             public float Age, WidthLimit;
+        }
+
+        private sealed class IncomeBucket
+        {
+            public Vector3 WorldPosition;
+            public readonly Dictionary<TownResourceType, int> Amounts = new Dictionary<TownResourceType, int>();
+            public float NextFlushTime;
+            public float LastEmitTime = -100f;
+            public bool HasPending;
         }
 
         public Canvas Canvas => _canvas;
@@ -868,13 +892,17 @@ namespace TuanTuanTown.Sandbox.S7
             AnimateBuildBar(delta);
 
             _statsSeconds += delta;
+            _hudClock += delta;
             if (_statsSeconds >= StatsWindowSeconds) ResetResourceStats();
+            FlushReadyIncomeBuckets(forceAll: false);
 
+            var placedWorldPills = new List<Vector2>(MaxWorldPills);
             for (int i = _notices.Count - 1; i >= 0; i--)
             {
                 var notice = _notices[i];
                 notice.Age += delta;
-                if (notice.Age > (notice.Position.HasValue ? 2.3f : 4f))
+                float lifetime = notice.Position.HasValue ? WorldPillDuration : 4f;
+                if (notice.Age > lifetime)
                 {
                     RemoveNoticeAt(i);
                     continue;
@@ -882,11 +910,44 @@ namespace TuanTuanTown.Sandbox.S7
 
                 if (notice.Position.HasValue)
                 {
-                    var cam = _canvas.worldCamera;
-                    Vector3 screen = _worldCamera.WorldToScreenPoint(notice.Position.Value + Vector3.up * notice.Age * 0.55f);
-                    notice.Label.enabled = screen.z > 0;
-                    RectTransformUtility.ScreenPointToLocalPointInRectangle(_feedbackLayer, screen, cam, out Vector2 point);
-                    notice.Rect.anchoredPosition = point - new Vector2(95, 0);
+                    Vector3 vp = _worldCamera.WorldToViewportPoint(notice.Position.Value);
+                    bool inFront = vp.z > 0.2f && vp.x >= -0.15f && vp.x <= 1.15f && vp.y >= -0.15f && vp.y <= 1.15f;
+                    notice.Rect.gameObject.SetActive(inFront);
+                    if (!inFront) continue;
+
+                    float rootW = _root.rect.width > 1f ? _root.rect.width : 1280f;
+                    float rootH = _root.rect.height > 1f ? _root.rect.height : 720f;
+                    Vector2 point = new Vector2(vp.x * rootW, (vp.y - 1f) * rootH);
+
+                    float t = Mathf.Clamp01(notice.Age / lifetime);
+                    float risePx = 42f * (1f - (1f - t) * (1f - t));
+                    float pillW = notice.Rect.rect.width > 1f ? notice.Rect.rect.width : notice.Rect.sizeDelta.x;
+                    float clampedX = Mathf.Clamp(point.x - pillW * 0.5f, 12f, Mathf.Max(12f, rootW - pillW - 12f));
+                    float clampedY = Mathf.Clamp(point.y + risePx, -(rootH - 42f), -56f);
+                    Vector2 anchored = new Vector2(clampedX, clampedY);
+
+                    // Prevent nearby floating pills from stacking on top of one another
+                    for (int p = 0; p < placedWorldPills.Count; p++)
+                    {
+                        Vector2 other = placedWorldPills[p];
+                        if (Mathf.Abs(anchored.x - other.x) < 92f && Mathf.Abs(anchored.y - other.y) < 33f)
+                        {
+                            anchored.y = other.y + 34f;
+                        }
+                    }
+                    placedWorldPills.Add(anchored);
+                    notice.Rect.anchoredPosition = anchored;
+
+                    // Cozy pop-in bounce + gentle tail fade
+                    float pop = notice.Age < 0.20f
+                        ? Mathf.Lerp(0.72f, 1.06f, notice.Age / 0.20f)
+                        : (notice.Age < 0.32f ? Mathf.Lerp(1.06f, 1.0f, (notice.Age - 0.20f) / 0.12f) : 1f);
+                    notice.Rect.localScale = new Vector3(pop, pop, 1f);
+                    if (notice.Group != null)
+                    {
+                        float fadeOut = t > 0.72f ? Mathf.Clamp01(1f - (t - 0.72f) / 0.28f) : 1f;
+                        notice.Group.alpha = fadeOut;
+                    }
                 }
             }
 
@@ -972,50 +1033,207 @@ namespace TuanTuanTown.Sandbox.S7
         private void OnGameRestored(GameRestoredEvent restored)
         {
             ResetResourceStats();
+            _incomeBuckets.Clear();
             if (_tooltip != null && _tooltip.gameObject.activeSelf) RefreshTooltip();
         }
 
         // ---------------------------------------------------------------------------------------
-        // Feedback notices
+        // Feedback notices & cozy icon+value income pills
         // ---------------------------------------------------------------------------------------
 
-        private void OnFeedback(EconomyActionFeedbackEvent e) => AddNotice(e.Message, e.IsWarning, e.HasWorldPosition ? (Vector3?)e.WorldPosition : null);
+        private void OnFeedback(EconomyActionFeedbackEvent e)
+        {
+            // Suppress redundant raw-text production/retail income strings already aggregated into icon+value pills
+            if (e.HasWorldPosition && !e.IsWarning && !string.IsNullOrEmpty(e.Message))
+            {
+                string m = e.Message;
+                if (m.StartsWith("售出 ", StringComparison.Ordinal) || m.StartsWith("+", StringComparison.Ordinal))
+                    return;
+            }
+            AddNotice(e.Message, e.IsWarning, e.HasWorldPosition ? (Vector3?)e.WorldPosition : null);
+        }
 
         private void OnProduction(ProductionCompletedEvent e)
         {
-            if (e.BuildingObject != null) AddNotice($"+{e.OutputAmount} {ResourceAmount.GetDisplayName(e.OutputResource)}", false,
-                e.BuildingObject.transform.position + Vector3.up * 4f);
+            if (e.BuildingObject == null || e.OutputAmount <= 0) return;
+            QueueIncome(e.BuildingObject.GetInstanceID(), e.BuildingObject.transform.position + Vector3.up * 3.8f, e.OutputResource, e.OutputAmount);
         }
 
         private void OnSale(StoreSaleCompletedEvent e)
         {
-            if (e.StoreObject != null) AddNotice($"零售  +{e.GoldEarned} 金币  +{e.HeartEarned} 爱心", false, e.StoreObject.transform.position + Vector3.up * 4f);
+            if (e.StoreObject == null) return;
+            int id = e.StoreObject.GetInstanceID();
+            Vector3 pos = e.StoreObject.transform.position + Vector3.up * 3.8f;
+            if (e.GoldEarned > 0) QueueIncome(id, pos, TownResourceType.Gold, e.GoldEarned);
+            if (e.HeartEarned > 0) QueueIncome(id, pos, TownResourceType.HappyHeart, e.HeartEarned);
         }
 
         private void OnFood(TuanziConsumedFoodEvent e)
         {
-            if (e.TuanziObject != null) AddNotice(e.FallbackDryRation ? "啃干粮…" : $"吃了{ResourceAmount.GetDisplayName(e.FoodType)}",
-                e.FallbackDryRation, e.TuanziObject.transform.position + Vector3.up * 1.5f);
+            if (e.TuanziObject == null) return;
+            if (_hudClock - _lastFoodNoticeTime < FoodNoticeCooldownSeconds) return;
+            _lastFoodNoticeTime = _hudClock;
+            if (e.FallbackDryRation)
+            {
+                AddNotice("啃干粮…", true, e.TuanziObject.transform.position + Vector3.up * 2.1f);
+            }
+            else
+            {
+                SpawnResourcePill(e.TuanziObject.transform.position + Vector3.up * 2.1f,
+                    new[] { new KeyValuePair<TownResourceType, int>(e.FoodType, 1) }, prefix: "享用", positiveSign: false);
+            }
+        }
+
+        public void FlushIncomeBucketsImmediate() => FlushReadyIncomeBuckets(forceAll: true);
+
+        private void QueueIncome(int sourceId, Vector3 worldPos, TownResourceType resource, int amount)
+        {
+            if (amount <= 0) return;
+            if (!_incomeBuckets.TryGetValue(sourceId, out var bucket))
+            {
+                bucket = new IncomeBucket();
+                _incomeBuckets[sourceId] = bucket;
+            }
+            bucket.WorldPosition = worldPos;
+            bucket.Amounts.TryGetValue(resource, out int cur);
+            bucket.Amounts[resource] = cur + amount;
+            if (!bucket.HasPending)
+            {
+                bucket.HasPending = true;
+                float earliestByCooldown = bucket.LastEmitTime + IncomeCooldownSeconds;
+                bucket.NextFlushTime = Mathf.Max(_hudClock + IncomeBatchGraceSeconds, earliestByCooldown);
+            }
+        }
+
+        private void FlushReadyIncomeBuckets(bool forceAll)
+        {
+            if (_incomeBuckets.Count == 0) return;
+            _incomeFlushKeys.Clear();
+            foreach (var kv in _incomeBuckets)
+            {
+                if (!kv.Value.HasPending) continue;
+                if (forceAll || _hudClock >= kv.Value.NextFlushTime)
+                    _incomeFlushKeys.Add(kv.Key);
+            }
+
+            for (int i = 0; i < _incomeFlushKeys.Count; i++)
+            {
+                var bucket = _incomeBuckets[_incomeFlushKeys[i]];
+                if (bucket.Amounts.Count > 0)
+                {
+                    var entries = new List<KeyValuePair<TownResourceType, int>>(bucket.Amounts);
+                    entries.Sort((a, b) => GetIncomeSortOrder(a.Key).CompareTo(GetIncomeSortOrder(b.Key)));
+                    if (entries.Count > 3) entries.RemoveRange(3, entries.Count - 3);
+                    SpawnResourcePill(bucket.WorldPosition, entries, prefix: null, positiveSign: true);
+                }
+                bucket.Amounts.Clear();
+                bucket.HasPending = false;
+                bucket.LastEmitTime = _hudClock;
+            }
+        }
+
+        private static int GetIncomeSortOrder(TownResourceType type)
+        {
+            if (type == TownResourceType.Gold) return 0;
+            if (type == TownResourceType.HappyHeart) return 1;
+            return 2 + (int)type;
+        }
+
+        private static Color GetIncomeValueColor(TownResourceType type)
+        {
+            if (type == TownResourceType.Gold) return IncomeGoldText;
+            if (type == TownResourceType.HappyHeart) return IncomeHeartText;
+            return IncomeProdText;
+        }
+
+        private void EnforceNoticeLimit(bool isWorld)
+        {
+            int limit = isWorld ? MaxWorldPills : MaxScreenToasts;
+            int count = 0;
+            for (int i = _notices.Count - 1; i >= 0; i--)
+            {
+                if (_notices[i].Position.HasValue != isWorld) continue;
+                if (++count >= limit) RemoveNoticeAt(i);
+            }
+        }
+
+        private void SpawnResourcePill(Vector3 worldPos, IReadOnlyList<KeyValuePair<TownResourceType, int>> entries, string prefix, bool positiveSign)
+        {
+            if (entries == null || entries.Count == 0 || _feedbackLayer == null) return;
+            EnforceNoticeLimit(isWorld: true);
+
+            bool hasGoldOrHeart = false;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                if (entries[i].Key == TownResourceType.Gold || entries[i].Key == TownResourceType.HappyHeart)
+                    hasGoldOrHeart = true;
+            }
+
+            const float padX = 10f;
+            const float iconSize = 19f;
+            const float iconGap = 4f;
+            const float itemGap = 10f;
+            const float pillH = 30f;
+
+            float cursorX = padX;
+            float prefixW = !string.IsNullOrEmpty(prefix) ? prefix.Length * 13f + 6f : 0f;
+            cursorX += prefixW;
+            var valueWidths = new float[entries.Count];
+            var valueStrings = new string[entries.Count];
+            for (int i = 0; i < entries.Count; i++)
+            {
+                valueStrings[i] = positiveSign ? $"+{entries[i].Value}" : $"×{entries[i].Value}";
+                valueWidths[i] = Mathf.Max(22f, valueStrings[i].Length * 9.5f + 4f);
+                cursorX += iconSize + iconGap + valueWidths[i];
+                if (i + 1 < entries.Count) cursorX += itemGap;
+            }
+            float totalW = cursorX + padX;
+
+            Image pill = CozyHudWidgets.Pill(_feedbackLayer, "收益胶囊", TopLeft, TopLeft,
+                Vector2.zero, new Vector2(totalW, pillH), hasGoldOrHeart ? IncomeGoldPill : IncomeProdPill, true, false);
+            var group = pill.gameObject.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            group.interactable = false;
+
+            float x = padX;
+            if (!string.IsNullOrEmpty(prefix))
+            {
+                Label(pill.rectTransform, "前缀", prefix, x, 0f, prefixW, pillH, 12, Subtle, TextAnchor.MiddleLeft, true);
+                x += prefixW;
+            }
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var item = entries[i];
+                Icon(pill.rectTransform, CozyUiTheme.GetResourceIcon(_iconSet, item.Key), x, (pillH - iconSize) * 0.5f, iconSize);
+                x += iconSize + iconGap;
+                Label(pill.rectTransform, "数值", valueStrings[i], x, 0f, valueWidths[i], pillH, 14,
+                    GetIncomeValueColor(item.Key), TextAnchor.MiddleLeft, true);
+                x += valueWidths[i] + itemGap;
+            }
+
+            SetLayerRecursively(pill.rectTransform, _root.gameObject.layer);
+            _notices.Add(new Notice { Rect = pill.rectTransform, Group = group, Position = worldPos });
         }
 
         private void AddNotice(string value, bool warning, Vector3? position)
         {
             if (string.IsNullOrEmpty(value)) return;
-            int limit = position.HasValue ? 12 : MaxScreenToasts;
-            int count = 0;
-            for (int i = _notices.Count - 1; i >= 0; i--)
-            {
-                if (_notices[i].Position.HasValue != position.HasValue) continue;
-                if (++count >= limit) RemoveNoticeAt(i);
-            }
+            EnforceNoticeLimit(position.HasValue);
 
             var notice = new Notice { Position = position };
             if (position.HasValue)
             {
-                notice.Label = Label(_feedbackLayer, "浮动提示", value, 0f, 0f, 190f, 27f, 14,
-                    warning ? SoftRed : Ink, TextAnchor.MiddleCenter, true);
-                notice.Label.gameObject.AddComponent<Outline>().effectColor = Cream;
-                notice.Rect = notice.Label.rectTransform;
+                string trimmed = Shorten(value, 18);
+                float estWidth = Mathf.Clamp(trimmed.Length * 13.5f + 28f, 84f, 240f);
+                Image pill = CozyHudWidgets.Pill(_feedbackLayer, "浮动胶囊", TopLeft, TopLeft,
+                    Vector2.zero, new Vector2(estWidth, 30f), warning ? NoticeWarning : Cream, true, false);
+                var group = pill.gameObject.AddComponent<CanvasGroup>();
+                group.blocksRaycasts = false;
+                group.interactable = false;
+                notice.Rect = pill.rectTransform;
+                notice.Group = group;
+                notice.Label = Label(pill.rectTransform, "浮动提示", trimmed, 10f, 0f, estWidth - 20f, 30f, 13,
+                    warning ? Cocoa : Ink, TextAnchor.MiddleCenter, true);
             }
             else
             {

@@ -78,6 +78,7 @@ namespace TuanTuanTown.Editor
             bool prevTut = TownAudioSettings.HasCompletedTutorialGlobally;
             bool prevAutoSave = TownAudioSettings.AutoSaveEnabled;
             int prevAutoSaveMin = TownAudioSettings.AutoSaveIntervalMinutes;
+            int prevTargetFps = TownAudioSettings.TargetFrameRate;
 
             void CountError(string message, string stack, LogType type)
             {
@@ -146,6 +147,7 @@ namespace TuanTuanTown.Editor
                 TownAudioSettings.HasCompletedTutorialGlobally = prevTut;
                 TownAudioSettings.AutoSaveEnabled = prevAutoSave;
                 TownAudioSettings.AutoSaveIntervalMinutes = prevAutoSaveMin;
+                TownAudioSettings.TargetFrameRate = prevTargetFps;
                 TownAudioSettings.SaveImmediate();
 
                 DayNightCycleController.ResetShaderGlobals();
@@ -455,6 +457,27 @@ namespace TuanTuanTown.Editor
                 $"二次随机新局生成异常 (seed={secondRoll.Seed}, passed={secondRoll.Audit.Passed}, same={seedBSignature == seedASignature})");
 
             town.WorldLoop.SetTimeOfDay(0.26f, 1);
+            // Trigger live Tuanzi speech bubbles + consolidated icon+value income pills so Shot 09 proves both fixes visually!
+            if (town.Tuanzis.Count >= 2)
+            {
+                town.Tuanzis[0].MoodBubble.ShowQuip("面包烤好啦~", BubbleIcon.Bread, BubbleTone.Happy, 6f);
+                town.Tuanzis[0].MoodBubble.FaceCamera(cam);
+                town.Tuanzis[1].MoodBubble.ShowQuip("干劲满满!", BubbleIcon.Work, BubbleTone.Work, 6f);
+                town.Tuanzis[1].MoodBubble.FaceCamera(cam);
+            }
+            var sampleStore = town.GridBuilding.GetAllBuildings().FirstOrDefault(b => b.BuildingId == "B_ConvenienceStore");
+            if (sampleStore != null)
+            {
+                EventBus.Publish(new StoreSaleCompletedEvent(sampleStore.gameObject, sampleStore.BuildingId, TownResourceType.Bread, 2, 8, 2));
+                EventBus.Publish(new EconomyActionFeedbackEvent("售出 软绵面包×2  +8 金币 +2 快乐爱心", false, sampleStore.transform.position + Vector3.up * 3.2f, true));
+            }
+            var sampleBakery = town.GridBuilding.GetAllBuildings().FirstOrDefault(b => b.BuildingId == "B_CozyBakery");
+            if (sampleBakery != null)
+            {
+                EventBus.Publish(new ProductionCompletedEvent(sampleBakery.gameObject, sampleBakery.BuildingId, sampleBakery.InstanceId, TownResourceType.Bread, 2, 1, 1f));
+            }
+            town.Hud.FlushIncomeBucketsImmediate();
+            town.Hud.Tick(0.28f);
             town.Hud.Refresh();
             town.S10Hud.Refresh();
             Canvas.ForceUpdateCanvases();
@@ -684,6 +707,14 @@ namespace TuanTuanTown.Editor
                     town.Storage.InspectSlot(SaveLoadManager.QuicksaveSlot).exists,
                 "定时自动存档未成功写入快速存档槽");
 
+            TownAudioSettings.TargetFrameRate = 60;
+            modal.CycleFrameRate(1);
+            Require(TownAudioSettings.TargetFrameRate == 90 && Application.targetFrameRate == 90,
+                $"帧率上限切换失败，当前={TownAudioSettings.TargetFrameRate}/{Application.targetFrameRate}");
+            modal.CycleFrameRate(-1);
+            Require(TownAudioSettings.TargetFrameRate == 60 && Application.targetFrameRate == 60,
+                $"帧率上限回调 60 FPS 失败，当前={TownAudioSettings.TargetFrameRate}");
+
             town.Hud.Tick(5f);
             modal.Refresh();
             Canvas.ForceUpdateCanvases();
@@ -692,7 +723,7 @@ namespace TuanTuanTown.Editor
             modal.SetOpen(false);
             Require(!modal.IsOpen && Mathf.Approximately(Time.timeScale, 1f), "关闭暂停面板后未恢复 Time.timeScale = 1");
 
-            return "暂停与设置面板（5 通道 AudioMixer 滑块、PlayerPrefs 持久化、分辨率/全屏切换、自动存档开关与定时落盘、Time.timeScale 暂停与恢复）全部通过。";
+            return "暂停与设置面板（5 通道 AudioMixer 滑块、PlayerPrefs 持久化、分辨率/全屏/最高帧率切换、自动存档开关与定时落盘、Time.timeScale 暂停与恢复）全部通过。";
         }
 
         // -------------------------------------------------------------------
