@@ -445,7 +445,7 @@ namespace TuanTuanTown.WorldLoop
             Color sunCol = Color.Lerp(daySun, nightMoon, nightWeight);
             sunCol = Color.Lerp(sunCol, duskSun, duskWeight * 0.85f);
 
-            float sunIntensity = Mathf.Lerp(1.26f, 0.58f, nightWeight);
+            float sunIntensity = Mathf.Lerp(1.46f, 0.64f, nightWeight);
             sunIntensity = Mathf.Lerp(sunIntensity, 1.02f, duskWeight * 0.5f);
 
             Color daySky = new Color(0.86f, 0.93f, 1.00f, 1f);
@@ -468,9 +468,9 @@ namespace TuanTuanTown.WorldLoop
             Color ambGround = Color.Lerp(dayGround, nightGround, nightWeight);
             Color fogCol = Color.Lerp(Color.Lerp(dayFog, nightFog, nightWeight), duskFog, duskWeight * 0.72f);
 
-            Color dayTint = Color.white;
-            Color duskTint = new Color(1.04f, 0.86f, 0.70f, 1f);
-            Color nightTint = new Color(0.42f, 0.50f, 0.76f, 1f);
+            Color dayTint = new Color(1.14f, 1.1f, 1.055f, 1f);
+            Color duskTint = new Color(1.16f, 0.91f, 0.76f, 1f);
+            Color nightTint = new Color(0.46f, 0.55f, 0.81f, 1f);
             Color worldTint = Color.Lerp(Color.Lerp(dayTint, nightTint, nightWeight), duskTint, duskWeight * 0.7f);
 
             // Weather atmosphere nuance
@@ -499,7 +499,7 @@ namespace TuanTuanTown.WorldLoop
 
                 // Smooth continuous arc without wrap discontinuity
                 float pitch = Mathf.Lerp(48f, 34f, nightWeight) - duskWeight * 16f;
-                float yaw = -15f + Mathf.Sin((_normalizedTime - 0.25f) * Mathf.PI * 2f) * 44f;
+                float yaw = -12f + Mathf.Sin((_normalizedTime - 0.25f) * Mathf.PI * 2f) * 67f;
                 sunLight.transform.rotation = Quaternion.Euler(Mathf.Clamp(pitch, 20f, 65f), yaw, 0f);
             }
 

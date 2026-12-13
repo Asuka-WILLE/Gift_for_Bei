@@ -6,24 +6,20 @@ using UnityEngine.Audio;
 namespace TuanTuanTown.UIAudioPolish
 {
     /// <summary>
-    /// Centralized EventBus-driven studio audio engine for M8_UI_Audio_Polish.
-    /// * Routes EVERY AudioSource strictly to AudioMixer groups (BGM / SFX / Ambience / UI; never directly to Master).
-    /// * Equal-power crossfades Main Menu theme, multi-track Day &amp; Night cozy playlists, and 4-layer living stereo nature ambience
-    ///   (Day woodland birds, Night summer crickets, SunShower rain, PlayfulWind glass chimes), stopping silent sources for Auto Mixer Suspend.
-    /// * Implements pause ducking (-6 dB) on BGM base gain so it never fights AudioMixer's user-owned BGMVol parameter.
-    /// * Adds round-robin Foley variations, dedicated storybook UI open/close &amp; achievement chimes, and C-major pentatonic road/decor placement combos.
+    /// Event-driven town audio. Two music decks, weather beds, occasional birds,
+    /// separate UI voices and a bounded gameplay pool, all routed via the mixer.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class TownAudioController : MonoBehaviour
     {
         private const int SfxPoolSize = 10;
         private const float BgmBaseGain = 0.68f;
-        private const float AmbienceBaseGain = 0.50f;
-        private const float DayBirdsGain = 0.36f;
-        private const float NightCricketsGain = 0.32f;
-        private const float CrossfadeSpeed = 0.85f;
+        private const float AmbienceBaseGain = 0.33f;
+        private const float DayBirdsGain = 0.19f;
+        private const float NightCricketsGain = 0.15f;
+        private const float CrossfadeSpeed = 0.46f;
         private const float PauseDuckFactor = 0.50f; // -6 dB
-        private const float PlaylistFadeSeconds = 2.6f;
+        private const float PlaylistFadeSeconds = 2.4f;
 
         private static readonly float[] PentatonicRatios =
         {
@@ -38,28 +34,38 @@ namespace TuanTuanTown.UIAudioPolish
         [SerializeField] private TownAudioBankSO audioBank;
         [SerializeField] private bool playBgmOnStart = true;
 
-        private AudioSource _bgmMainMenuSource;
-        private AudioSource _bgmDaySource;
-        private AudioSource _bgmNightSource;
+        private AudioSource _music;
+        private AudioSource _outgoing;
+        private bool _musicRequested;
+        private bool _musicNight;
+        private bool _musicMenu;
+        private float _crossfade = 1f;
+        private float _fadeSeconds;
+        private float _birdDelay;
+        private float _birdGain;
+        private int _birdIndex;
+        // Audio should never change the sequence of world events or town generation.
+        private readonly System.Random _random = new System.Random();
         private AudioSource _ambDayBirdsSource;
         private AudioSource _ambNightCricketsSource;
         private AudioSource _ambRainSource;
         private AudioSource _ambWindSource;
-        private AudioSource _uiSource;
+        private readonly AudioSource[] _uiSources = new AudioSource[3];
         private readonly List<AudioSource> _sfxPool = new List<AudioSource>(SfxPoolSize);
         private readonly Dictionary<AudioClip, float> _lastPlayedUnscaled = new Dictionary<AudioClip, float>();
         private readonly Queue<float> _globalSfxTimestamps = new Queue<float>(16);
         private const int GlobalSfxMaxPerWindow = 6;
         private const float GlobalSfxWindowSeconds = 0.15f;
 
-        private int _sfxCursor;
-        private int _variantToggle;
+        private readonly HashSet<AudioClip> _alternate = new HashSet<AudioClip>();
         private int _dayTrackIndex;
         private int _nightTrackIndex;
-        private float _dayPlaylistFade = 1f;
-        private float _nightPlaylistFade = 1f;
-        private bool _daySwitchingTrack;
-        private bool _nightSwitchingTrack;
+        private enum Reward { None, Heart, Production, Sale, Delivery }
+        private Reward _pendingReward;
+        private float _nextReward;
+        private float _nextDelivery;
+        private float _celebrationTime;
+        private float _musicFocus = 1f;
 
         private int _pentatonicStep;
         private float _lastPentatonicTime = -10f;
@@ -88,7 +94,7 @@ namespace TuanTuanTown.UIAudioPolish
         public WorldWeatherType WeatherTarget => _weatherTarget;
         public float NightBlend => _nightBlend;
         public bool MixerHasExposedParams => _mixerHasExposedParams;
-        public int TotalManagedSources => 8 + _sfxPool.Count;
+        public int TotalManagedSources => 6 + _uiSources.Length + _sfxPool.Count;
         public int TotalSfxPlayedCount { get; private set; }
         public AudioClip LastPlayedSfxClip { get; private set; }
 
@@ -100,7 +106,12 @@ namespace TuanTuanTown.UIAudioPolish
 
         public void SetAudioBank(TownAudioBankSO bank)
         {
+            if (audioBank == bank) return;
             audioBank = bank;
+            if (!_initialized) return;
+            StopAllSources();
+            _initialized = false;
+            EnsureInitialized();
         }
 
         public void SetMainMenuThemeActive(bool active)
@@ -126,6 +137,7 @@ namespace TuanTuanTown.UIAudioPolish
         private void Start()
         {
             EnsureInitialized();
+            ProbeAndApplyMixerVolumes();
             SyncFromWorldLoop();
             if (playBgmOnStart)
             {
@@ -136,6 +148,8 @@ namespace TuanTuanTown.UIAudioPolish
         private void OnDisable()
         {
             UnbindEvents();
+            _pendingReward = Reward.None;
+            StopAllSources();
         }
 
         private void OnDestroy()
@@ -152,12 +166,14 @@ namespace TuanTuanTown.UIAudioPolish
 
         public void EnsureInitialized()
         {
-            if (_initialized) return;
+            if (_initialized || audioBank == null) return;
             _initialized = true;
+            _birdDelay = Range(18f, 36f);
+            _birdIndex = _random.Next(3);
 
             LoadSavedVolumes();
             CreateManagedAudioSources();
-            ProbeAndApplyMixerVolumes();
+            if (!Application.isPlaying) ProbeAndApplyMixerVolumes();
             SyncFromWorldLoop();
             ApplyLoopVolumesImmediate();
             BindEvents();
@@ -189,20 +205,18 @@ namespace TuanTuanTown.UIAudioPolish
             _windBlend = Mathf.MoveTowards(_windBlend, targetWind, CrossfadeSpeed * 1.15f * dt);
             _duckCurrent = Mathf.MoveTowards(_duckCurrent, targetDuck, 3.2f * dt);
 
-            if (!_mainMenuMode && Application.isPlaying)
-            {
-                StepPlaylistRotation(_bgmDaySource, audioBank != null ? audioBank.bgmDayPlaylist : null,
-                    ref _dayTrackIndex, ref _dayPlaylistFade, ref _daySwitchingTrack, dt);
-                StepPlaylistRotation(_bgmNightSource, audioBank != null ? audioBank.bgmNightPlaylist : null,
-                    ref _nightTrackIndex, ref _nightPlaylistFade, ref _nightSwitchingTrack, dt);
-            }
-
+            _celebrationTime = Mathf.Max(0f, _celebrationTime - dt);
+            _musicFocus = Mathf.MoveTowards(_musicFocus, _celebrationTime > 0f ? .72f : 1f,
+                (_celebrationTime > 0f ? 3f : .6f) * dt);
+            if (Application.isPlaying) StepMusic(dt);
+            StepBirds(dt);
             ApplyLoopVolumesImmediate();
         }
 
         public void StartBgmPlayback()
         {
             EnsureInitialized();
+            _musicRequested = true;
             ApplyLoopVolumesImmediate();
         }
 
@@ -269,14 +283,14 @@ namespace TuanTuanTown.UIAudioPolish
         public bool AreAllSourcesRoutedToMixerGroups()
         {
             if (!_initialized || audioBank == null || !audioBank.HasValidMixerAndGroups) return false;
-            if (_bgmMainMenuSource == null || _bgmMainMenuSource.outputAudioMixerGroup != audioBank.bgmGroup) return false;
-            if (_bgmDaySource == null || _bgmDaySource.outputAudioMixerGroup != audioBank.bgmGroup) return false;
-            if (_bgmNightSource == null || _bgmNightSource.outputAudioMixerGroup != audioBank.bgmGroup) return false;
+            if (_music == null || _music.outputAudioMixerGroup != audioBank.bgmGroup) return false;
+            if (_outgoing == null || _outgoing.outputAudioMixerGroup != audioBank.bgmGroup) return false;
             if (_ambDayBirdsSource == null || _ambDayBirdsSource.outputAudioMixerGroup != audioBank.ambienceGroup) return false;
             if (_ambNightCricketsSource == null || _ambNightCricketsSource.outputAudioMixerGroup != audioBank.ambienceGroup) return false;
             if (_ambRainSource == null || _ambRainSource.outputAudioMixerGroup != audioBank.ambienceGroup) return false;
             if (_ambWindSource == null || _ambWindSource.outputAudioMixerGroup != audioBank.ambienceGroup) return false;
-            if (_uiSource == null || _uiSource.outputAudioMixerGroup != audioBank.uiGroup) return false;
+            foreach (var ui in _uiSources)
+                if (ui == null || ui.outputAudioMixerGroup != audioBank.uiGroup) return false;
             for (int i = 0; i < _sfxPool.Count; i++)
             {
                 if (_sfxPool[i] == null || _sfxPool[i].outputAudioMixerGroup != audioBank.sfxGroup) return false;
@@ -290,52 +304,69 @@ namespace TuanTuanTown.UIAudioPolish
 
         public void PlayUiClick(float pitchScale = 1f)
         {
-            if (!_initialized || audioBank == null || _uiSource == null) return;
-            AudioClip clip = PickVariant(audioBank.sfxUiClick, audioBank.sfxUiClick2);
-            if (clip == null) return;
-            if (!CanPlayClip(audioBank.sfxUiClick, 0.035f)) return;
-            _uiSource.pitch = Mathf.Clamp(pitchScale + Random.Range(-0.035f, 0.035f), 0.88f, 1.22f);
-            _uiSource.PlayOneShot(clip, 0.82f * FallbackGain(_uiVol));
-            RecordPlayed(clip);
+            if (!_initialized) return;
+            var clip = PickVariant(audioBank.sfxUiClick, audioBank.sfxUiClick2);
+            PlayUi(clip, .54f, .055f, Mathf.Clamp(pitchScale, .92f, 1.1f), audioBank.sfxUiClick);
         }
 
         public void PlayUiPanelSound(bool opening)
         {
-            if (!_initialized || audioBank == null || _uiSource == null) return;
-            AudioClip clip = opening
-                ? (audioBank.sfxUiOpen != null ? audioBank.sfxUiOpen : audioBank.sfxUiClick)
-                : (audioBank.sfxUiClose != null ? audioBank.sfxUiClose : audioBank.sfxUiClick);
-            if (clip == null) return;
-            if (!CanPlayClip(clip, 0.08f)) return;
-            _uiSource.pitch = Random.Range(0.97f, 1.03f);
-            _uiSource.PlayOneShot(clip, 0.78f * FallbackGain(_uiVol));
-            RecordPlayed(clip);
+            if (!_initialized) return;
+            var clip = opening ? audioBank.sfxUiOpen : audioBank.sfxUiClose;
+            PlayUi(clip != null ? clip : audioBank.sfxUiClick, .70f, .12f, 1f);
         }
 
         public void PlayPhotoShutter()
         {
-            if (!_initialized || audioBank == null || audioBank.sfxPhotoShutter == null || _uiSource == null) return;
-            if (!CanPlayClip(audioBank.sfxPhotoShutter, 0.18f)) return;
-            _uiSource.pitch = 1f;
-            _uiSource.PlayOneShot(audioBank.sfxPhotoShutter, 0.95f * FallbackGain(_uiVol));
-            RecordPlayed(audioBank.sfxPhotoShutter);
+            if (_initialized) PlayUi(audioBank.sfxPhotoShutter, .48f, .38f, 1f);
+        }
+
+        private void PlayUi(AudioClip clip, float volume, float interval, float pitch, AudioClip key = null)
+        {
+            if (clip == null || !CanPlayClip(key != null ? key : clip, interval)) return;
+            foreach (var src in _uiSources)
+            {
+                if (src.isPlaying) continue;
+                PlayVoice(src, clip, volume * FallbackGain(_uiVol), pitch);
+                break;
+            }
+        }
+
+        private void PlayVoice(AudioSource src, AudioClip clip, float volume, float pitch)
+        {
+            src.pitch = pitch;
+            src.clip = clip;
+            src.volume = volume;
+            if (Application.isPlaying) src.Play();
+            RecordPlayed(clip);
         }
 
         public void PlaySfx(AudioClip clip, float volume = 0.85f, float minInterval = 0.05f, float pitchJitter = 0.06f, float basePitch = 1f)
         {
-            if (!_initialized || clip == null || _sfxPool.Count == 0) return;
-            if (!CheckGlobalSfxBudget()) return;
-            if (!CanPlayClip(clip, minInterval)) return;
-
-            AudioSource src = _sfxPool[_sfxCursor % _sfxPool.Count];
-            _sfxCursor = (_sfxCursor + 1) % _sfxPool.Count;
-            if (src == null) return;
-
-            src.pitch = Mathf.Clamp(basePitch + Random.Range(-pitchJitter, pitchJitter), 0.70f, 2.15f);
-            src.PlayOneShot(clip, Mathf.Clamp01(volume) * FallbackGain(_sfxVol));
-            _globalSfxTimestamps.Enqueue(Time.unscaledTime);
-            RecordPlayed(clip);
+            TryPlaySfx(clip, volume, minInterval, pitchJitter, basePitch);
         }
+
+        private bool TryPlaySfx(AudioClip clip, float volume, float interval, float jitter = 0f,
+            float pitch = 1f, AudioClip key = null, bool priority = false)
+        {
+            if (!_initialized || clip == null || (!priority && !CheckGlobalSfxBudget())) return false;
+            // Leave two voices for player-initiated deliveries and milestone flourishes.
+            // Never retune a voice that is still ringing.
+            int limit = priority ? _sfxPool.Count : _sfxPool.Count - 2;
+            for (int i = limit - 1; i >= 0; --i)
+            {
+                var src = _sfxPool[i];
+                if (src.isPlaying) continue;
+                if (!CanPlayClip(key != null ? key : clip, interval)) return false;
+                PlayVoice(src, clip, Mathf.Clamp01(volume) * FallbackGain(_sfxVol),
+                    Mathf.Clamp(pitch + Range(-jitter, jitter), .70f, 2.15f));
+                _globalSfxTimestamps.Enqueue(Time.unscaledTime);
+                return true;
+            }
+            return false;
+        }
+
+        private float Range(float low, float high) => low + (high-low) * (float)_random.NextDouble();
 
         private void PlayPentatonicBuildNote(AudioClip clip, float volume, float minInterval)
         {
@@ -346,17 +377,18 @@ namespace TuanTuanTown.UIAudioPolish
                 _pentatonicStep = 0;
             }
             float pitch = PentatonicRatios[_pentatonicStep % PentatonicRatios.Length];
+            if (!TryPlaySfx(clip, volume, minInterval, pitch: pitch)) return;
             _pentatonicStep = (_pentatonicStep + 1) % PentatonicRatios.Length;
             _lastPentatonicTime = now;
-            PlaySfx(clip, volume, minInterval, 0.012f, pitch);
         }
 
         private AudioClip PickVariant(AudioClip primary, AudioClip secondary)
         {
             if (secondary == null) return primary;
             if (primary == null) return secondary;
-            _variantToggle++;
-            return (_variantToggle & 1) == 0 ? primary : secondary;
+            if (_alternate.Add(primary)) return primary;
+            _alternate.Remove(primary);
+            return secondary;
         }
 
         private bool CheckGlobalSfxBudget()
@@ -389,22 +421,14 @@ namespace TuanTuanTown.UIAudioPolish
             AudioMixerGroup sfxGrp = audioBank != null ? audioBank.sfxGroup : null;
             AudioMixerGroup uiGrp = audioBank != null ? audioBank.uiGroup : null;
 
-            AudioClip mainMenuClip = audioBank != null ? (audioBank.bgmMainMenu != null ? audioBank.bgmMainMenu : audioBank.bgmDayCozy) : null;
-            AudioClip dayClip = audioBank != null ? audioBank.bgmDayCozy : null;
-            AudioClip nightClip = audioBank != null ? audioBank.bgmNightLullaby : null;
-
-            bool dayMulti = audioBank != null && audioBank.bgmDayPlaylist != null && audioBank.bgmDayPlaylist.Length > 1;
-            bool nightMulti = audioBank != null && audioBank.bgmNightPlaylist != null && audioBank.bgmNightPlaylist.Length > 1;
-
-            _bgmMainMenuSource = CreateSource("BGM_MainMenu", bgmGrp, loop: true, mainMenuClip);
-            _bgmDaySource = CreateSource("BGM_Day", bgmGrp, loop: !dayMulti, dayClip);
-            _bgmNightSource = CreateSource("BGM_Night", bgmGrp, loop: !nightMulti, nightClip);
-
-            _ambDayBirdsSource = CreateSource("Ambience_DayBirds", ambGrp, loop: true, audioBank != null ? audioBank.ambDayBirds : null);
+            _music = CreateSource("BGM_A", bgmGrp, false, null);
+            _outgoing = CreateSource("BGM_B", bgmGrp, false, null);
+            _ambDayBirdsSource = CreateSource("Ambience_DayBirds", ambGrp, false, null);
             _ambNightCricketsSource = CreateSource("Ambience_NightCrickets", ambGrp, loop: true, audioBank != null ? audioBank.ambNightCrickets : null);
             _ambRainSource = CreateSource("Ambience_Rain", ambGrp, loop: true, audioBank != null ? audioBank.ambRainSoft : null);
             _ambWindSource = CreateSource("Ambience_Wind", ambGrp, loop: true, audioBank != null ? audioBank.ambWindPlayful : null);
-            _uiSource = CreateSource("UI_Feedback", uiGrp, loop: false, null);
+            for (int i = 0; i < _uiSources.Length; i++)
+                _uiSources[i] = CreateSource($"UI_Feedback_{i}", uiGrp, false, null);
 
             _sfxPool.Clear();
             for (int i = 0; i < SfxPoolSize; i++)
@@ -413,69 +437,82 @@ namespace TuanTuanTown.UIAudioPolish
             }
         }
 
-        private void StepPlaylistRotation(
-            AudioSource src,
-            AudioClip[] playlist,
-            ref int trackIndex,
-            ref float fadeGain,
-            ref bool switching,
-            float dt)
+        private static AudioClip NextClip(AudioClip[] playlist, ref int index, AudioClip fallback)
         {
-            if (src == null || playlist == null || playlist.Length <= 1)
+            if (playlist == null) return fallback;
+            for (int i = 0; i < playlist.Length; ++i)
             {
-                fadeGain = 1f;
-                switching = false;
-                return;
+                index %= playlist.Length;
+                var clip = playlist[index++];
+                if (clip != null) return clip;
             }
-
-            if (src.clip == null)
-            {
-                trackIndex = trackIndex % playlist.Length;
-                src.clip = playlist[trackIndex];
-                return;
-            }
-
-            if (!switching)
-            {
-                fadeGain = Mathf.MoveTowards(fadeGain, 1f, dt / PlaylistFadeSeconds);
-                if (src.isPlaying && src.clip.length > PlaylistFadeSeconds + 4f &&
-                    src.time >= src.clip.length - PlaylistFadeSeconds)
-                {
-                    switching = true;
-                }
-                else if (!src.isPlaying && src.volume > 0.01f && src.time >= src.clip.length - 0.1f)
-                {
-                    AdvanceTrack(src, playlist, ref trackIndex, ref fadeGain, ref switching);
-                }
-            }
-            else
-            {
-                fadeGain = Mathf.MoveTowards(fadeGain, 0f, dt / PlaylistFadeSeconds);
-                if (fadeGain <= 0.01f || !src.isPlaying)
-                {
-                    AdvanceTrack(src, playlist, ref trackIndex, ref fadeGain, ref switching);
-                }
-            }
+            return fallback;
         }
 
-        private static void AdvanceTrack(
-            AudioSource src,
-            AudioClip[] playlist,
-            ref int trackIndex,
-            ref float fadeGain,
-            ref bool switching)
+        private void StepMusic(float dt)
         {
-            trackIndex = (trackIndex + 1) % playlist.Length;
-            AudioClip next = playlist[trackIndex];
-            if (next != null)
+            if (!_musicRequested) return;
+            if (_crossfade < 1f)
             {
-                src.Stop();
-                src.clip = next;
-                src.time = 0f;
-                src.Play();
+                _crossfade = Mathf.MoveTowards(_crossfade, 1f, dt / _fadeSeconds);
+                if (_crossfade < 1f) return;
+                _outgoing.Stop();
             }
-            fadeGain = 0.02f;
-            switching = false;
+
+            bool changing = _mainMenuMode != _musicMenu || (!_mainMenuMode && _musicNight != _isNightTarget);
+            bool playing = _music.isPlaying;
+            float remaining = playing ? _music.clip.length - _music.time : 0f;
+            if (playing && !changing && (_music.loop || remaining > PlaylistFadeSeconds)) return;
+
+            // Advance only the audible playlist. Interrupted days and nights don't
+            // restart the same first track on every sunrise or after skipping night.
+            AudioClip next;
+            if (_mainMenuMode)
+                next = audioBank.bgmMainMenu != null ? audioBank.bgmMainMenu : audioBank.bgmDayCozy;
+            else if (_isNightTarget)
+                next = NextClip(audioBank.bgmNightPlaylist, ref _nightTrackIndex, audioBank.bgmNightLullaby);
+            else
+                next = NextClip(audioBank.bgmDayPlaylist, ref _dayTrackIndex, audioBank.bgmDayCozy);
+            if (next == null) return;
+            _musicNight = _isNightTarget;
+            _musicMenu = _mainMenuMode;
+            (_music, _outgoing) = (_outgoing, _music);
+            _music.clip = next;
+            _music.volume = 0f;
+            _music.loop = _mainMenuMode;
+            _music.Play();
+            _fadeSeconds = playing ? Mathf.Clamp(remaining, .1f, PlaylistFadeSeconds) : .32f;
+            _crossfade = 0f;
+        }
+
+        private float MusicTrim(AudioClip clip)
+        {
+            // The original music box master sits about 3 dB above the other night tracks.
+            return clip == audioBank.bgmNightLullaby ? .69f : 1f;
+        }
+
+        private void StepBirds(float dt)
+        {
+            bool sunny = !_mainMenuMode && !_isNightTarget && !_pausedDucking &&
+                _weatherTarget == WorldWeatherType.Sunny && _nightBlend < .05f &&
+                _rainBlend < .05f && _windBlend < .05f;
+            _birdGain = Mathf.MoveTowards(_birdGain, sunny ? 1f : 0f, dt * 4f);
+            if (!sunny)
+            {
+                if (_birdGain == 0f && _ambDayBirdsSource.isPlaying) _ambDayBirdsSource.Stop();
+                _birdDelay = Mathf.Max(_birdDelay, 12f);
+                return;
+            }
+            _birdDelay -= dt;
+            if (_birdDelay > 0f) return;
+            _birdDelay = Range(48f, 95f);
+            _birdIndex = (_birdIndex + _random.Next(1, 3)) % 3;
+            var clip = _birdIndex == 0 ? audioBank.ambDayBirds :
+                _birdIndex == 1 ? audioBank.ambDayBirds2 : audioBank.ambDayBirds3;
+            _ambDayBirdsSource.clip = clip != null ? clip : audioBank.ambDayBirds;
+            if (_ambDayBirdsSource.clip == null) return;
+            _ambDayBirdsSource.panStereo = Range(-.32f, .32f);
+            if (Application.isPlaying) _ambDayBirdsSource.Play();
         }
 
         private AudioSource CreateSource(string childName, AudioMixerGroup group, bool loop, AudioClip clip)
@@ -545,33 +582,15 @@ namespace TuanTuanTown.UIAudioPolish
 
         private void ApplyLoopVolumesImmediate()
         {
-            float bgmMaster = BgmBaseGain * _duckCurrent * FallbackGain(_bgmVol);
-            float ambMaster = FallbackGain(_ambienceVol);
+            if (!_initialized) return;
+            float bgmMaster = BgmBaseGain * _duckCurrent * _musicFocus * FallbackGain(_bgmVol);
+            float angle = _crossfade * Mathf.PI * .5f;
+            _music.volume = bgmMaster * Mathf.Sin(angle) * MusicTrim(_music.clip);
+            _outgoing.volume = bgmMaster * Mathf.Max(0f, Mathf.Cos(angle)) * MusicTrim(_outgoing.clip);
 
-            if (_mainMenuMode && _bgmMainMenuSource != null && _bgmMainMenuSource.clip != null)
-            {
-                UpdateLoopSource(_bgmMainMenuSource, bgmMaster);
-                UpdateLoopSource(_bgmDaySource, 0f);
-                UpdateLoopSource(_bgmNightSource, 0f);
-                UpdateLoopSource(_ambDayBirdsSource, DayBirdsGain * 0.85f * ambMaster);
-                UpdateLoopSource(_ambNightCricketsSource, 0f);
-                UpdateLoopSource(_ambRainSource, 0f);
-                UpdateLoopSource(_ambWindSource, 0f);
-                return;
-            }
-
-            // Equal-power crossfade between Day & Night BGM (prevents -3dB midpoint dip)
-            float angle = Mathf.Clamp01(_nightBlend) * Mathf.PI * 0.5f;
-            float dayCurve = Mathf.Cos(angle);
-            float nightCurve = Mathf.Sin(angle);
-
-            UpdateLoopSource(_bgmMainMenuSource, 0f);
-            UpdateLoopSource(_bgmDaySource, dayCurve * _dayPlaylistFade * bgmMaster);
-            UpdateLoopSource(_bgmNightSource, nightCurve * _nightPlaylistFade * bgmMaster);
-
-            // Living 4-layer nature soundscape: birds & crickets gently duck under rain
-            float rainDuck = 1f - _rainBlend * 0.72f;
-            UpdateLoopSource(_ambDayBirdsSource, (1f - _nightBlend) * rainDuck * DayBirdsGain * ambMaster);
+            float ambMaster = _mainMenuMode ? 0f : _duckCurrent * FallbackGain(_ambienceVol);
+            float rainDuck = 1f - _rainBlend * .72f;
+            _ambDayBirdsSource.volume = _birdGain * DayBirdsGain * ambMaster;
             UpdateLoopSource(_ambNightCricketsSource, _nightBlend * rainDuck * NightCricketsGain * ambMaster);
             UpdateLoopSource(_ambRainSource, _rainBlend * AmbienceBaseGain * ambMaster);
             UpdateLoopSource(_ambWindSource, _windBlend * AmbienceBaseGain * ambMaster);
@@ -594,14 +613,14 @@ namespace TuanTuanTown.UIAudioPolish
 
         private void StopAllSources()
         {
-            if (_bgmMainMenuSource != null) _bgmMainMenuSource.Stop();
-            if (_bgmDaySource != null) _bgmDaySource.Stop();
-            if (_bgmNightSource != null) _bgmNightSource.Stop();
+            if (_music != null) _music.Stop();
+            if (_outgoing != null) _outgoing.Stop();
+            _crossfade = 1f;
             if (_ambDayBirdsSource != null) _ambDayBirdsSource.Stop();
             if (_ambNightCricketsSource != null) _ambNightCricketsSource.Stop();
             if (_ambRainSource != null) _ambRainSource.Stop();
             if (_ambWindSource != null) _ambWindSource.Stop();
-            if (_uiSource != null) _uiSource.Stop();
+            foreach (var ui in _uiSources) if (ui != null) ui.Stop();
             for (int i = 0; i < _sfxPool.Count; i++)
             {
                 if (_sfxPool[i] != null) _sfxPool[i].Stop();
@@ -711,27 +730,30 @@ namespace TuanTuanTown.UIAudioPolish
         private void OnWeatherChanged(WeatherChangedEvent evt) => _weatherTarget = evt.NewWeather;
 
         private void OnTuanziGrabbed(TuanziGrabbedEvent _) =>
-            PlaySfx(PickVariant(audioBank?.sfxGrabChirp, audioBank?.sfxGrabChirp2), 0.88f, 0.06f, 0.06f);
+            TryPlaySfx(PickVariant(audioBank?.sfxGrabChirp, audioBank?.sfxGrabChirp2),
+                .56f, .09f, .025f, key: audioBank?.sfxGrabChirp);
 
         private void OnTuanziLanded(TuanziLandedEvent _) =>
-            PlaySfx(PickVariant(audioBank?.sfxLandBoing, audioBank?.sfxLandBoing2), 0.85f, 0.08f, 0.06f);
+            TryPlaySfx(PickVariant(audioBank?.sfxLandBoing, audioBank?.sfxLandBoing2),
+                .68f, .12f, .03f, key: audioBank?.sfxLandBoing);
 
         private void OnTuanziDroppedInZone(TuanziDroppedInZoneEvent _) =>
-            PlaySfx(audioBank?.sfxDropAssign, 0.85f, 0.08f, 0.04f);
+            PlaySfx(audioBank?.sfxDropAssign, 0.85f, 0.08f, 0f);
 
         private void OnWorkforceAssigned(WorkforceAssignmentChangedEvent evt)
         {
-            if (evt.NewBuildingObject != null) PlaySfx(audioBank?.sfxDropAssign, 0.65f, 0.12f, 0.04f);
+            if (evt.NewBuildingObject != null) PlaySfx(audioBank?.sfxDropAssign, 0.65f, 0.12f, 0f);
         }
 
         private void OnBuildingPlaced(BuildingPlacedEvent _) =>
-            PlaySfx(PickVariant(audioBank?.sfxBuildHammer, audioBank?.sfxBuildHammer2), 0.90f, 0.08f, 0.05f);
+            TryPlaySfx(PickVariant(audioBank?.sfxBuildHammer, audioBank?.sfxBuildHammer2),
+                .52f, .13f, .03f, key: audioBank?.sfxBuildHammer);
 
         private void OnBuildingUpgraded(BuildingUpgradedEvent _) =>
-            PlaySfx(audioBank?.sfxBuildComplete != null ? audioBank.sfxBuildComplete : audioBank?.sfxBuildHammer, 0.92f, 0.10f, 0.03f);
+            PlaySfx(audioBank?.sfxBuildComplete != null ? audioBank.sfxBuildComplete : audioBank?.sfxBuildHammer, 0.92f, 0.10f, 0f);
 
         private void OnBuildingRelocated(BuildingRelocatedEvent _) =>
-            PlaySfx(audioBank?.sfxBuildHammer2 != null ? audioBank.sfxBuildHammer2 : audioBank?.sfxBuildHammer, 0.82f, 0.08f, 0.05f);
+            PlaySfx(audioBank?.sfxBuildHammer2 != null ? audioBank.sfxBuildHammer2 : audioBank?.sfxBuildHammer, 0.50f, 0.13f, 0.03f);
 
         private void OnBuildingVariantChanged(BuildingVariantChangedEvent _) =>
             PlaySfx(audioBank?.sfxRoadPlace != null ? audioBank.sfxRoadPlace : audioBank?.sfxUiClick, 0.78f, 0.06f, 0.04f, 1.12f);
@@ -740,79 +762,104 @@ namespace TuanTuanTown.UIAudioPolish
             PlaySfx(audioBank?.sfxUiClose != null ? audioBank.sfxUiClose : audioBank?.sfxBuildHammer, 0.80f, 0.08f, 0.05f, 0.86f);
 
         private void OnBuildingCompleted(BuildingConstructionCompletedEvent _) =>
-            PlaySfx(audioBank?.sfxBuildComplete != null ? audioBank.sfxBuildComplete : audioBank?.sfxDropAssign, 0.86f, 0.14f, 0.03f);
+            PlaySfx(audioBank?.sfxBuildComplete != null ? audioBank.sfxBuildComplete : audioBank?.sfxDropAssign, 0.86f, 0.14f, 0f);
 
         private void OnRoadNetworkChanged(RoadNetworkChangedEvent _)
         {
             if (Application.isPlaying && Time.timeSinceLevelLoad < 0.6f) return;
-            PlayPentatonicBuildNote(audioBank?.sfxRoadPlace != null ? audioBank.sfxRoadPlace : audioBank?.sfxUiClick, 0.72f, 0.055f);
+            PlayPentatonicBuildNote(audioBank?.sfxRoadPlace != null ? audioBank.sfxRoadPlace : audioBank?.sfxUiClick, 0.57f, 0.10f);
         }
 
         private void OnDecorChanged(DecorChangedEvent _)
         {
             if (Application.isPlaying && Time.timeSinceLevelLoad < 0.6f) return;
-            PlayPentatonicBuildNote(audioBank?.sfxRoadPlace != null ? audioBank.sfxRoadPlace : audioBank?.sfxBuildHammer, 0.74f, 0.06f);
+            PlayPentatonicBuildNote(audioBank?.sfxRoadPlace != null ? audioBank.sfxRoadPlace : audioBank?.sfxBuildHammer, 0.61f, 0.10f);
         }
 
-        private void OnStoreSale(StoreSaleCompletedEvent _) =>
-            PlaySfx(PickVariant(audioBank?.sfxCoinChime, audioBank?.sfxCoinChime2), 0.74f, 0.18f, 0.05f);
+        // Inventory changes are published before the corresponding sale/order.
+        // Resolve them once at the end of the frame, including simultaneous buildings.
+        private void QueueReward(Reward reward)
+        {
+            if (_mainMenuMode || _pausedDucking || (int)reward <= (int)_pendingReward) return;
+            _pendingReward = reward;
+        }
 
-        private void OnCaravanOrder(CaravanOrderFulfilledEvent _) =>
-            PlaySfx(PickVariant(audioBank?.sfxCoinChime, audioBank?.sfxCoinChime2), 0.92f, 0.10f, 0.04f);
+        private void LateUpdate()
+        {
+            Reward reward = _pendingReward;
+            _pendingReward = Reward.None;
+            if (!_initialized || reward == Reward.None || _pausedDucking || _mainMenuMode) return;
+            float now = Time.unscaledTime;
+            if (reward == Reward.Delivery)
+            {
+                if (now < _nextDelivery) return;
+                var clip = audioBank.sfxCoinChime2 != null ? audioBank.sfxCoinChime2 : audioBank.sfxCoinChime;
+                if (!TryPlaySfx(clip, .76f, .42f, priority: true)) return;
+                _nextDelivery = now + .6f;
+            }
+            else
+            {
+                if (now < _nextReward || _celebrationTime > 0f) return;
+                bool heart = reward == Reward.Heart;
+                var clip = heart ? audioBank.sfxHeartPop : audioBank.sfxCoinChime;
+                float gain = reward == Reward.Sale ? .62f : .48f;
+                if (!TryPlaySfx(clip, gain, .48f)) return;
+            }
+            _nextReward = now + (reward == Reward.Heart ? 2.8f : 1.65f);
+        }
+
+        private void OnStoreSale(StoreSaleCompletedEvent _) => QueueReward(Reward.Sale);
+        private void OnCaravanOrder(CaravanOrderFulfilledEvent _) => QueueReward(Reward.Delivery);
 
         private void OnProductionCompleted(ProductionCompletedEvent evt)
         {
-            if (evt.OutputResource == TownResourceType.Gold)
-                PlaySfx(PickVariant(audioBank?.sfxCoinChime, audioBank?.sfxCoinChime2), 0.55f, 0.25f, 0.05f);
-            else if (evt.OutputResource == TownResourceType.HappyHeart)
-                PlaySfx(audioBank?.sfxHeartPop, 0.65f, 0.25f, 0.06f);
+            if (evt.OutputResource == TownResourceType.Gold) QueueReward(Reward.Production);
         }
 
         private void OnResourceChanged(ResourceChangedEvent evt)
         {
-            if (evt.Delta > 0 && evt.Resource == TownResourceType.HappyHeart)
-                PlaySfx(audioBank?.sfxHeartPop, 0.68f, 0.22f, 0.06f);
+            if (evt.Delta > 0 && evt.Resource == TownResourceType.HappyHeart) QueueReward(Reward.Heart);
         }
 
         private void OnFoodConsumed(TuanziConsumedFoodEvent evt)
         {
-            if (!evt.FallbackDryRation) PlaySfx(audioBank?.sfxHeartPop, 0.45f, 0.35f, 0.07f);
+            if (!evt.FallbackDryRation) QueueReward(Reward.Heart);
         }
 
         private void OnWakeupBroadcast(WakeupBroadcastTriggeredEvent _) =>
-            PlaySfx(audioBank?.sfxWakeupHorn, 0.92f, 0.30f, 0.015f);
+            PlaySfx(audioBank?.sfxWakeupHorn, 0.57f, 0.75f, 0f);
 
         private void OnFireworkLaunch(FireworkLaunchAudioEvent _) =>
-            PlaySfx(audioBank?.sfxFireworkLaunch, 0.56f, 0.18f, 0.09f);
+            PlaySfx(audioBank?.sfxFireworkLaunch, 0.31f, 0.46f, 0.045f);
 
         private void OnFireworkBurst(FireworkBurstAudioEvent _) =>
-            PlaySfx(PickVariant(audioBank?.sfxFireworkBurst, audioBank?.sfxFireworkBurst2), 0.80f, 0.12f, 0.08f);
+            TryPlaySfx(PickVariant(audioBank?.sfxFireworkBurst, audioBank?.sfxFireworkBurst2),
+                .36f, .55f, .035f, key: audioBank?.sfxFireworkBurst);
 
-        private void OnCelebrationStarted(FireworksCelebrationStartedEvent _) =>
-            PlaySfx(audioBank?.sfxStarFanfare, 0.96f, 0.40f, 0.01f);
-
-        private void OnStarLevelChanged(StarLevelChangedEvent evt)
+        private void PlayCelebration(bool major)
         {
-            if (evt.NewStar > evt.OldStar) PlaySfx(audioBank?.sfxStarFanfare, 0.95f, 0.35f, 0.01f);
+            if (audioBank == null || _celebrationTime > 0f) return;
+            var clip = major || audioBank.sfxAchievementChime == null
+                ? audioBank.sfxStarFanfare : audioBank.sfxAchievementChime;
+            if (TryPlaySfx(clip, .78f, .85f, priority: true))
+                _celebrationTime = clip.length;
         }
 
-        private void OnWonderStageAdvanced(WonderStageAdvancedEvent _) =>
-            PlaySfx(audioBank?.sfxStarFanfare, 0.95f, 0.30f, 0.015f);
-
-        private void OnTechUnlocked(TechUnlockedEvent _) =>
-            PlaySfx(audioBank?.sfxAchievementChime != null ? audioBank.sfxAchievementChime : audioBank?.sfxStarFanfare, 0.88f, 0.25f, 0.02f);
-
-        private void OnVisitorRecruited(MysteriousVisitorRecruitedEvent _) =>
-            PlaySfx(audioBank?.sfxAchievementChime != null ? audioBank.sfxAchievementChime : audioBank?.sfxDropAssign, 0.88f, 0.25f, 0.02f);
-
-        private void OnAchievementUnlocked(AchievementUnlockedEvent _) =>
-            PlaySfx(audioBank?.sfxAchievementChime != null ? audioBank.sfxAchievementChime : audioBank?.sfxStarFanfare, 0.85f, 0.40f, 0.02f);
+        private void OnCelebrationStarted(FireworksCelebrationStartedEvent _) => PlayCelebration(true);
+        private void OnStarLevelChanged(StarLevelChangedEvent evt)
+        {
+            if (evt.NewStar > evt.OldStar) PlayCelebration(true);
+        }
+        private void OnWonderStageAdvanced(WonderStageAdvancedEvent _) => PlayCelebration(true);
+        private void OnTechUnlocked(TechUnlockedEvent _) => PlayCelebration(false);
+        private void OnVisitorRecruited(MysteriousVisitorRecruitedEvent _) => PlayCelebration(false);
+        private void OnAchievementUnlocked(AchievementUnlockedEvent _) => PlayCelebration(false);
 
         private void OnTuanziCustomized(TuanziCustomizedEvent _) =>
-            PlaySfx(audioBank?.sfxHeartPop, 0.80f, 0.10f, 0.05f);
+            PlaySfx(audioBank?.sfxHeartPop, 0.80f, 0.10f, 0f);
 
         private void OnTutorialStepCompleted(TutorialStepCompletedEvent _) =>
-            PlaySfx(audioBank?.sfxDropAssign, 0.82f, 0.15f, 0.02f);
+            PlaySfx(audioBank?.sfxDropAssign, 0.82f, 0.15f, 0f);
 
         private void OnHudPanelOpened(HudPanelOpenedEvent _) => PlayUiPanelSound(true);
         private void OnUiClick(UiButtonClickAudioEvent evt) => PlayUiClick(evt.PitchScale);

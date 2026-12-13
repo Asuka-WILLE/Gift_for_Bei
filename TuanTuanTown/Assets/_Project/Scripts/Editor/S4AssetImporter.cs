@@ -176,6 +176,7 @@ namespace TuanTuanTown.Editor
         {
             var sh = Shader.Find("TuanTuanTown/SoftToonLit") ?? Shader.Find("Universal Render Pipeline/Lit");
             var mat = LoadOrCreateMaterial(PaletteMatPath, sh);
+            mat.SetFloat("_InlaidBase", 1f);
             mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(PaletteTexPath));
             mat.SetColor("_BaseColor", Color.white);
             mat.SetColor("_ShadowColor", new Color(0.80f, 0.84f, 0.91f, 1f));

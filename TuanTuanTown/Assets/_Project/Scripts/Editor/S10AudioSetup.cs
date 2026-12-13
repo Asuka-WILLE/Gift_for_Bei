@@ -12,9 +12,9 @@ namespace TuanTuanTown.Editor
 {
     /// <summary>
     /// S10 Audio Asset &amp; AudioMixer Setup Tool:
-    /// 1. Configures all 16 WAV audio clips following Unity's optimize-audio rules
+    /// 1. Configures the complete WAV library
     ///    (BGM: Stereo Streaming Vorbis; Ambience: Stereo CompressedInMemory Vorbis LoadInBackground;
-    ///     SFX/UI: Mono DecompressOnLoad ADPCM/PCM PreloadAudioData).
+    ///     SFX/UI: preloaded mono PCM).
     /// 2. Creates genuine Unity AudioMixer at Assets/_Project/Audio/TownAudioMixer.mixer with
     ///    Master -> BGM / SFX / Ambience / UI groups, exposed volume parameters (MasterVol, BGMVol,
     ///    SFXVol, AmbienceVol, UIVol), and Auto Mixer Suspend enabled.
@@ -64,7 +64,6 @@ namespace TuanTuanTown.Editor
 
                 bool isBgm = path.Contains("/BGM/");
                 bool isAmb = path.Contains("/Ambience/");
-                bool isUiClick = path.IndexOf("sfx_ui_click", StringComparison.OrdinalIgnoreCase) >= 0;
 
                 var sample = importer.defaultSampleSettings;
                 sample.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
@@ -89,12 +88,12 @@ namespace TuanTuanTown.Editor
                 }
                 else
                 {
-                    // Short SFX & UI clips: forceToMono + DecompressOnLoad for instant zero-stall playback
-                    importer.forceToMono = true;
+                    // Already mastered in mono. Avoid renormalizing the quieter transients.
+                    importer.forceToMono = false;
                     importer.loadInBackground = false;
                     sample.preloadAudioData = true;
                     sample.loadType = AudioClipLoadType.DecompressOnLoad;
-                    sample.compressionFormat = isUiClick ? AudioCompressionFormat.PCM : AudioCompressionFormat.ADPCM;
+                    sample.compressionFormat = AudioCompressionFormat.PCM;
                     sample.quality = 0.85f;
                 }
 
@@ -256,18 +255,23 @@ namespace TuanTuanTown.Editor
             bank.bgmDayCozy = LoadClip("BGM/bgm_day_cozy.wav");
             bank.bgmNightLullaby = LoadClip("BGM/bgm_night_lullaby.wav");
             bank.bgmMainMenu = TryLoadClip("BGM/bgm_main_menu.wav") ?? bank.bgmDayCozy;
-            var dayList = new System.Collections.Generic.List<AudioClip> { bank.bgmDayCozy };
+            var dayList = new System.Collections.Generic.List<AudioClip> {
+                LoadClip("BGM/bgm_day_strawberry.wav"), bank.bgmDayCozy
+            };
             var daySunny = TryLoadClip("BGM/bgm_day_sunny.wav");
             if (daySunny != null) dayList.Add(daySunny);
             var dayTown = TryLoadClip("BGM/bgm_day_town.wav");
             if (dayTown != null) dayList.Add(dayTown);
             bank.bgmDayPlaylist = dayList.ToArray();
-            var nightDream = TryLoadClip("BGM/bgm_night_dream.wav");
-            bank.bgmNightPlaylist = nightDream != null ? new[] { bank.bgmNightLullaby, nightDream } : new[] { bank.bgmNightLullaby };
+            bank.bgmNightPlaylist = new[] {
+                LoadClip("BGM/bgm_night_moonwheel.wav"), bank.bgmNightLullaby, LoadClip("BGM/bgm_night_dream.wav")
+            };
 
             bank.ambRainSoft = LoadClip("Ambience/amb_rain_soft.wav");
             bank.ambWindPlayful = LoadClip("Ambience/amb_wind_playful.wav");
-            bank.ambDayBirds = TryLoadClip("Ambience/amb_day_birds.wav");
+            bank.ambDayBirds = LoadClip("Ambience/amb_day_birds.wav");
+            bank.ambDayBirds2 = LoadClip("Ambience/amb_day_birds_2.wav");
+            bank.ambDayBirds3 = LoadClip("Ambience/amb_day_birds_3.wav");
             bank.ambNightCrickets = TryLoadClip("Ambience/amb_night_crickets.wav");
 
             bank.sfxGrabChirp = LoadClip("SFX/sfx_grab_chirp.wav");

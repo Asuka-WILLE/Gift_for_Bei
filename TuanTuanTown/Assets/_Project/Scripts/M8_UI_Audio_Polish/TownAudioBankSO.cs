@@ -4,7 +4,7 @@ using UnityEngine.Audio;
 namespace TuanTuanTown.UIAudioPolish
 {
     /// <summary>
-    /// Direct ScriptableObject catalog for the AudioMixer, 5 mixer groups, and all 16 synthesized healing WAV clips.
+    /// Direct ScriptableObject catalog for the AudioMixer, 5 mixer groups and town recordings.
     /// Zero Resources.Load or AssetDatabase calls so Standalone Windows builds always embed every clip &amp; mixer group.
     /// </summary>
     [CreateAssetMenu(fileName = "TownAudioBank_S10", menuName = "TuanTuanTown/Audio/Town Audio Bank")]
@@ -29,6 +29,8 @@ namespace TuanTuanTown.UIAudioPolish
         public AudioClip ambRainSoft;
         public AudioClip ambWindPlayful;
         public AudioClip ambDayBirds;
+        public AudioClip ambDayBirds2;
+        public AudioClip ambDayBirds3;
         public AudioClip ambNightCrickets;
 
         [Header("Q-Bounce Gameplay SFX (Mono, DecompressOnLoad)")]
@@ -111,6 +113,8 @@ namespace TuanTuanTown.UIAudioPolish
                         if (bgmNightPlaylist[i] != null && bgmNightPlaylist[i] != bgmNightLullaby) c++;
                 }
                 if (ambDayBirds != null) c++;
+                if (ambDayBirds2 != null) c++;
+                if (ambDayBirds3 != null) c++;
                 if (ambNightCrickets != null) c++;
                 if (sfxGrabChirp2 != null) c++;
                 if (sfxLandBoing2 != null) c++;

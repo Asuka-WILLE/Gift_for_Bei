@@ -25,6 +25,8 @@ namespace TuanTuanTown.Sandbox.S10
     {
         [SerializeField] private TownAudioBankSO audioBank;
 
+        private ResidentFootfalls _footfalls;
+        private readonly PaintedRelief _relief = new PaintedRelief();
         private TownAudioController _audioController;
         private TownProgressionTracker _progression;
         private PhotoModeController _photoMode;
@@ -65,6 +67,8 @@ namespace TuanTuanTown.Sandbox.S10
         protected override void OnAfterInitialized()
         {
             base.OnAfterInitialized();
+            _footfalls = new ResidentFootfalls();
+            RefreshFootfalls();
 
             // 1. Audio Controller (AudioMixer-routed Day/Night BGM + Weather Ambience + SFX + UI)
             _audioController = FindObjectOfType<TownAudioController>();
@@ -272,8 +276,19 @@ namespace TuanTuanTown.Sandbox.S10
             CameraController.SnapImmediate();
         }
 
+        private void LateUpdate() => RefreshFootfalls();
+
+        public void RefreshFootfalls()
+        {
+            if (GridBuilding != null) _relief.Sync(GridBuilding);
+            if (CameraController && CameraController.ControlledCamera && Workforce)
+                _footfalls?.Draw(Tuanzis, CameraController.ControlledCamera);
+        }
+
         protected override void OnDestroy()
         {
+            _footfalls?.Release();
+            _relief.Release();
             EventBus.Unsubscribe<GameRestoredEvent>(OnReleaseGameRestored);
             TownAudioSettings.AutoSaveSettingsChanged -= ResetAutoSaveTimer;
             SlotsChanged -= ResetAutoSaveTimer;

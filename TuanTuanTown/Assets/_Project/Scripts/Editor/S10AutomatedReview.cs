@@ -25,7 +25,7 @@ using Object = UnityEngine.Object;
 
 namespace TuanTuanTown.Editor
 {
-    public static class S10AutomatedReview
+    public static partial class S10AutomatedReview
     {
         [Serializable]
         private sealed class AssemblyDefinition

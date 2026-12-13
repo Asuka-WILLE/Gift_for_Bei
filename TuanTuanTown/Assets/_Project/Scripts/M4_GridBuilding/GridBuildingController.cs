@@ -99,6 +99,7 @@ namespace TuanTuanTown.GridBuilding
 
         public int BuildingCount => _buildings.Count;
         public int RoadCount => _roads.Count;
+        public int RoadRevision { get; private set; }
         public int DecorCount => _decorations.Count;
 
         public string SaveKey => TownSaveServiceRegistry.GridKey;
@@ -194,6 +195,7 @@ namespace TuanTuanTown.GridBuilding
         {
             _buildings.Clear();
             _roads.Clear();
+            RoadRevision++;
             _decorations.Clear();
             _grid.ClearAll();
             int maxId = 0;
@@ -697,6 +699,7 @@ namespace TuanTuanTown.GridBuilding
                 var road = go.AddComponent<PlacedRoadInstance>();
                 road.Initialize(id, primaryCell, center, style);
                 _roads[primaryCell] = road;
+                RoadRevision++;
                 _grid.OccupyPrimary(primaryCell, Vector2Int.one, GridOccupantKind.Road, id);
             }
 
@@ -715,6 +718,7 @@ namespace TuanTuanTown.GridBuilding
             string styleId = existing.Style != null ? existing.Style.styleId : "";
             _grid.ClearInstance(existing.InstanceId);
             _roads.Remove(primaryCell);
+            RoadRevision++;
 
             if (Application.isPlaying) Destroy(existing.gameObject);
             else DestroyImmediate(existing.gameObject);
@@ -819,6 +823,7 @@ namespace TuanTuanTown.GridBuilding
 
             _buildings.Clear();
             _roads.Clear();
+            RoadRevision++;
             _decorations.Clear();
             _grid.ClearAll();
 

@@ -344,7 +344,7 @@ namespace TuanTuanTown.Editor
 
         private static void DressStagePlaza(GridBuildingCatalogSO catalog, Transform stageRoot)
         {
-            SpawnStageDecor(catalog, "E_Lamp_FestivalArch", new Vector3(4.5f, 0f, -7.7f), 0f, stageRoot);
+            SpawnStageDecor(catalog, "E_Lamp_FestivalArch", new Vector3(4.5f, 0f, -16.5f), 0f, stageRoot);
             foreach (float side in new[] { -1f, 1f })
             {
                 float lampX = 4.5f + side * 5.15f;

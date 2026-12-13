@@ -22,15 +22,19 @@ MonoBehaviour:
   bgmNightLullaby: {fileID: 8300000, guid: c0253c91a2af18444a3c3582e94f5290, type: 3}
   bgmMainMenu: {fileID: 8300000, guid: b1a043f10e41a9741b2e27dc9a00366b, type: 3}
   bgmDayPlaylist:
+  - {fileID: 8300000, guid: 38609cdc28a19cb4cb3d20e799794a5e, type: 3}
   - {fileID: 8300000, guid: 489e679103b5a9d40bcf6b0322cdf2d9, type: 3}
   - {fileID: 8300000, guid: 699a27c3221b49c4db930dc99a664bcb, type: 3}
   - {fileID: 8300000, guid: b73f6480cd1659b4780c098a59edb4b3, type: 3}
   bgmNightPlaylist:
+  - {fileID: 8300000, guid: c17a2a7c0797e4343a8a0006d62780a1, type: 3}
   - {fileID: 8300000, guid: c0253c91a2af18444a3c3582e94f5290, type: 3}
   - {fileID: 8300000, guid: da2a5d345c0fc7b409aa9955db60e3a5, type: 3}
   ambRainSoft: {fileID: 8300000, guid: a627266b93197934cb8f38667a8a65e4, type: 3}
   ambWindPlayful: {fileID: 8300000, guid: 1d9219c29461abb40a6b5c2dc98ed513, type: 3}
   ambDayBirds: {fileID: 8300000, guid: 6dc9c2d0fb06a5e46a93feea755a7e11, type: 3}
+  ambDayBirds2: {fileID: 8300000, guid: 6842d6cbce992c14aa881450940c31a3, type: 3}
+  ambDayBirds3: {fileID: 8300000, guid: 79061fb036e311d48a7632ad33fba663, type: 3}
   ambNightCrickets: {fileID: 8300000, guid: 4cbd61b75262e924da6c0aa1f6f43218, type: 3}
   sfxGrabChirp: {fileID: 8300000, guid: d829f212676dcb9409b79944c0679af0, type: 3}
   sfxGrabChirp2: {fileID: 8300000, guid: a78185e1455d4f146889fbbac545949e, type: 3}

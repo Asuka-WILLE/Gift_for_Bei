@@ -31,6 +31,7 @@ namespace TuanTuanTown.TuanziVisual
         [SerializeField] private TuanziExpressionController expressionController;
         [SerializeField] private TuanziSocketRig socketRig;
         [SerializeField] private Animator animator;
+        private TuanziWorkMotionDriver _workMotionDriver;
 
         public Transform FollowTransform => transform;
         public Vector3 FollowOffset => cameraFollowOffset;
@@ -38,10 +39,12 @@ namespace TuanTuanTown.TuanziVisual
         public TuanziExpressionController ExpressionController => expressionController;
         public TuanziSocketRig SocketRig => socketRig;
         public Animator Animator => animator;
+        public TuanziWorkMotionDriver WorkMotionDriver => EnsureWorkMotionDriver();
 
         private void Awake()
         {
             AutoBindComponents();
+            EnsureWorkMotionDriver();
         }
 
         private void OnValidate()
@@ -81,9 +84,43 @@ namespace TuanTuanTown.TuanziVisual
             PlayAnimation(animState, animPhaseOffset);
         }
 
+        public TuanziWorkMotionDriver EnsureWorkMotionDriver(bool allowEditMode = false)
+        {
+            if (_workMotionDriver == null)
+            {
+                _workMotionDriver = GetComponent<TuanziWorkMotionDriver>();
+                if (_workMotionDriver == null && (Application.isPlaying || allowEditMode))
+                {
+                    _workMotionDriver = gameObject.AddComponent<TuanziWorkMotionDriver>();
+                }
+            }
+            if (_workMotionDriver != null) _workMotionDriver.EnsureBonesBound();
+            return _workMotionDriver;
+        }
+
+        public void SetWorkMotion(bool active, TuanziWorkMotionStyle style, float speedMultiplier = 1f)
+        {
+            if (!active && _workMotionDriver == null) return;
+            var driver = EnsureWorkMotionDriver();
+            if (driver != null) driver.SetWorkMotion(active, style, speedMultiplier);
+        }
+
+        public void StopWorkMotionImmediate()
+        {
+            if (_workMotionDriver != null) _workMotionDriver.StopImmediate();
+        }
+
         public void PlayAnimation(TuanziAnimState state, float normalizedOffset = 0f, float transitionDuration = 0.16f)
         {
             AutoBindComponents();
+            if (state == TuanziAnimState.Grabbed_Struggle)
+            {
+                StopWorkMotionImmediate();
+            }
+            else if (state != TuanziAnimState.Work && _workMotionDriver != null)
+            {
+                _workMotionDriver.SetWorkMotion(false, _workMotionDriver.CurrentStyle);
+            }
             if (animator == null || animator.runtimeAnimatorController == null) return;
 
             if (Application.isPlaying && transitionDuration > 0.001f)

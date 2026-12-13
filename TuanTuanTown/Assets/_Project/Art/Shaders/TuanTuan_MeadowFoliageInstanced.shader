@@ -51,6 +51,7 @@ Shader "TuanTuanTown/MeadowFoliageInstanced"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
+            #include "TownSurfaces.hlsl"
             TEXTURE2D(_GroundMap);
             SAMPLER(sampler_GroundMap);
 
@@ -89,6 +90,7 @@ Shader "TuanTuanTown/MeadowFoliageInstanced"
                 float  kind       : TEXCOORD2;
                 float  instRnd    : TEXCOORD3;
                 float  fogFactor  : TEXCOORD4;
+                float  biome      : TEXCOORD5;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -116,25 +118,17 @@ Shader "TuanTuanTown/MeadowFoliageInstanced"
                 return ValueNoise(p) * 0.65 + ValueNoise(p * 2.17 + 13.7) * 0.35;
             }
 
-            int SampleGroundId(int cx, int cz)
-            {
-                int gw = max(1, (int)round(_GridOrigin.z));
-                int gh = max(1, (int)round(_GridOrigin.w));
-                int x = clamp(cx, 0, gw - 1);
-                int z = clamp(cz, 0, gh - 1);
-                float2 uv = (float2(x, z) + 0.5) / float2(gw, gh);
-                half r = SAMPLE_TEXTURE2D(_GroundMap, sampler_GroundMap, uv).r;
-                return (int)round(r * 255.0h);
-            }
+            #include "TownPaintBlend.hlsl"
 
             // Mirrors the MeadowGridS4 grass biomes so tufts always blend into the painted ground.
             half3 EvalBiomeColor(int id, float2 wp)
             {
                 float nSlow = Fbm2(wp * 0.55);
                 float nBig  = Fbm2(wp * 0.12);
-                if (id == 1) return lerp(half3(0.45, 0.77, 0.44), half3(0.38, 0.70, 0.39), (half)nSlow);
-                if (id == 2) return lerp(half3(0.68, 0.87, 0.65), half3(0.76, 0.86, 0.74), (half)(nSlow * 0.55 + nBig * 0.45));
-                if (id == 3) return lerp(half3(0.90, 0.79, 0.47), half3(0.84, 0.70, 0.39), (half)(nSlow * 0.55 + nBig * 0.45));
+                if (id == 1) return lerp(half3(.066,.34,.092),half3(.36,.62,.129),nSlow);
+                if (id == 2) return lerp(half3(.21,.39,.125),half3(.58,.64,.247),nSlow);
+                if (id == 4) return lerp(half3(.072,.248,.083),half3(.339,.558,.111),nSlow);
+                if (id == 3) return lerp(half3(.56,.18,.018),half3(.81,.51,.07),nSlow);
                 return lerp(_GrassColorB.rgb, _GrassColorA.rgb, (half)smoothstep(0.28, 0.72, nBig));
             }
 
@@ -145,16 +139,31 @@ Shader "TuanTuanTown/MeadowFoliageInstanced"
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
 
                 float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
-                float3 instanceOrigin = UNITY_MATRIX_M[3].xyz;
+                float3 instanceOrigin = TransformObjectToWorld(float3(0,0,0));
                 float instRnd = frac(sin(dot(instanceOrigin.xz, float2(12.9898, 78.233))) * 43758.5453);
+
+                // Classify the root once for the whole tuft. Blades can bend across
+                // a bank without changing tint or appearing to grow from the water.
+                int4 ids;
+                float4 weights;
+                TTPaintBlend(instanceOrigin.xz,ids,weights);
+                float turf = dot(weights,1.-step(4.5,float4(ids)));
+                int first = weights.x>weights.y ? 0 : 1;
+                int second = weights.z>weights.w ? 2 : 3;
+                int dominant = ids[weights[first]>weights[second] ? first : second];
+                output.biome = dominant;
+                float growth = smoothstep(.56,.93,turf)*(dominant==4 ? .53 : 1.);
+                positionWS = lerp(instanceOrigin,positionWS,growth);
 
                 // Gentle micro wind sway, weighted by the blade height stored in vertex color G.
                 float swayWeight = input.color.g;
                 float windMul = _TTT_WorldLoopActive > 0.5h ? max(1.0, (float)_TTT_WindBoost) : 1.0;
                 float t = _Time.y * _WindSpeed * lerp(1.0, 1.85, saturate(windMul - 1.0));
-                float phase = instanceOrigin.x * 0.35 + instanceOrigin.z * 0.27 + instRnd * 6.2831;
+                float phase = instanceOrigin.x * 0.35 + instanceOrigin.z * 0.27 + instRnd * 1.1;
                 float2 wind = float2(sin(t + phase), cos(t * 0.83 + phase * 1.3)) * ((float)_WindStrength * windMul);
-                positionWS.xz += wind * swayWeight;
+                float pressure = TTFoot(instanceOrigin.xz);
+                positionWS.xz += (wind*.58 + float2(.096,-.048)*pressure) * swayWeight * growth;
+                positionWS.y = lerp(positionWS.y, instanceOrigin.y, pressure*.81);
 
                 output.positionCS = TransformWorldToHClip(positionWS);
                 output.positionWS = positionWS;
@@ -170,34 +179,33 @@ Shader "TuanTuanTown/MeadowFoliageInstanced"
                 UNITY_SETUP_INSTANCE_ID(input);
 
                 float2 wp = input.positionWS.xz;
-                int id = 0;
-                if (_UseGroundMap > 0.5h)
-                {
-                    float2 cellF = (wp - _GridOrigin.xy) * 0.5;
-                    id = SampleGroundId((int)floor(cellF.x), (int)floor(cellF.y));
-                }
-
-                half3 biome = EvalBiomeColor(id, wp);
+                int id = (int)round(input.biome);
+                half3 biome = id == 0 ? TTMeadow(wp,.055) : EvalBiomeColor(id, wp);
                 float rnd = input.instRnd;
 
                 half3 col = lerp(biome * _BladeRootShade, biome * _BladeTipBoost + half3(0.02h, 0.04h, 0.0h), (half)input.uv.y);
-                col *= lerp(0.93h, 1.07h, (half)rnd);
+                col *= lerp(.86h, 1.19h, (half)rnd);
+                col *= lerp(half3(.66,.85,.77), half3(1.33,1.18,1.03),input.uv.y);
+                col *= .92+.16*input.uv.x;
 
                 if (input.kind > 0.5h)
                 {
                     // Occasional tiny blossom: round petal disc with a warm yellow heart
                     float2 c = input.uv - 0.5;
                     float d = length(c);
-                    clip(0.48 - d);
+                    float angle = atan2(c.y,c.x);
+                    float edge = .399 + .092*cos(angle*5.);
+                    clip(edge - d);
                     half3 petal = rnd < 0.50 ? _FlowerWhite.rgb : (rnd < 0.82 ? _FlowerYellow.rgb : _FlowerPink.rgb);
-                    col = lerp(half3(0.99, 0.84, 0.34), petal, (half)smoothstep(0.09, 0.22, d));
+                    if (id == 2) petal = lerp(half3(1.,.29,.47),half3(1.,.83,.91),rnd);
+                    col = lerp(half3(1., .52, .054), petal * (.88+.28*d), (half)smoothstep(.105, .166, d));
                 }
 
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
                 half3 sunTint = lerp(half3(1.0h, 1.0h, 1.0h), saturate((half3)mainLight.color), 0.35h);
                 half3 litBase = col * sunTint;
-                half shadowTerm = lerp(1.0h, mainLight.shadowAttenuation, _ShadowStrength);
+                half shadowTerm = lerp(1.0h, mainLight.shadowAttenuation, saturate(_ShadowStrength*1.55h));
                 half3 worldTint = _TTT_WorldLoopActive > 0.5h ? _TTT_DayNightTint.rgb : half3(1.0h, 1.0h, 1.0h);
                 half3 litCol = lerp(litBase * _ShadowColor.rgb, litBase, shadowTerm) * _GlobalTint.rgb * worldTint;
 
@@ -205,6 +213,10 @@ Shader "TuanTuanTown/MeadowFoliageInstanced"
                 AmbientOcclusionFactor aoFactor = GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(input.positionCS));
                 litCol *= lerp(1.0h, aoFactor.indirectAmbientOcclusion, 0.45h);
 
+                half night = _TTT_WorldLoopActive * saturate((_TTT_NightGlowFactor-.1h)*.49h);
+                litCol *= 1.-TTCanopy(wp)*half3(.20,.14,.045)*(1.-night);
+                litCol *= 1.-_TTT_Rain*.1;
+                litCol = TTSettle(litCol,TTGroundContact(wp),TTFoot(wp),night,.6);
                 litCol = MixFog(litCol, input.fogFactor);
                 return half4(litCol, 1.0h);
             }

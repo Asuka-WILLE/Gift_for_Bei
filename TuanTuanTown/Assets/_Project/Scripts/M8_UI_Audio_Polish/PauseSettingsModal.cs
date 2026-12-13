@@ -90,7 +90,7 @@ namespace TuanTuanTown.UIAudioPolish
                 new Vector2(158f, 26f), 15, CozyUiTheme.HeaderCocoa, bold: true, iconSet: _iconSet);
             CozyHudWidgets.IconPillButton(audioCard, "TestSfxBtn", "试听音效", null, TopLeft, TopLeft,
                 new Vector2(sectionWidth - 116f, -7f), new Vector2(102f, 26f),
-                () => _audio?.PlaySfx(_audio.AudioBank?.sfxCoinChime, 0.9f, 0f, 0.03f),
+                () => _audio?.PlaySfx(_audio.AudioBank?.sfxCoinChime, 0.62f, 0.35f, 0f),
                 _iconSet, 13, CozyUiTheme.PositiveGreen);
 
             BuildVolRow(audioCard, "主音量", 34f, _audio != null ? _audio.MasterVolume : TownAudioSettings.MasterVolume,

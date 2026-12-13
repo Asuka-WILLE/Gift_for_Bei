@@ -17,6 +17,7 @@ namespace TuanTuanTown.WorldLoop
     [DisallowMultipleComponent]
     public class WeatherController : MonoBehaviour
     {
+        private static readonly int RainId = Shader.PropertyToID("_TTT_Rain");
         private static readonly int WindBoostId = Shader.PropertyToID("_TTT_WindBoost");
 
         [SerializeField] private WorldLoopConfigSO config;
@@ -98,6 +99,7 @@ namespace TuanTuanTown.WorldLoop
         public void CleanupWeatherVisuals()
         {
             Shader.SetGlobalFloat(WindBoostId, 1f);
+            Shader.SetGlobalFloat(RainId, 0f);
             if (_rainParticles != null) _rainParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             if (_windParticles != null) _windParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             ClearAllUmbrellas();
@@ -386,6 +388,7 @@ namespace TuanTuanTown.WorldLoop
                 }
             }
 
+            Shader.SetGlobalFloat(RainId, rain ? 1f : 0f);
             Shader.SetGlobalFloat(WindBoostId, wind ? 2.65f : 1.0f);
 
             if (rain) SyncLotusUmbrellas();

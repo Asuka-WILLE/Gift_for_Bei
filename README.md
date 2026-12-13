@@ -1,15 +1,17 @@
-# 《唐唐笨笨团团镇》（TuanTuanTown）
+# 《呆呆萌萌团团镇》（TuanTuanTown）
 
 > **融合「物理抓扔解压互动」与「温馨吃喝住玩小镇经营」的 3D 休闲模拟经营游戏**  
 > 主角为 **长草颜团子**，PC（Windows）平台，基于 **团结引擎（Tuanjie / Unity URP）** 与 **Blender 5.3** 构建。
 
-![《唐唐笨笨团团镇》正式发售版主菜单](ReviewCaptures/S10/Review_S10_01_MainMenu_3DStage.png)
+**[2026 年 12 月 13 日更新说明](Docs/Update_2026-12-13.md)** · [地表交界前后对比](Docs/Update_2026-12-13.md#同一机位对比) · [配乐与音效](ArtSource/Audio/README.md)
+
+![《呆呆萌萌团团镇》正式发售版主菜单](ReviewCaptures/MenuPicnic/07_Volley.png)
 
 ---
 
 ## 一、项目简介与核心特色
 
-在《唐唐笨笨团团镇》中，玩家扮演小镇镇长兼一双随时可以伸手抓人的“无情大手”，带领一群圆滚滚、头顶长草、呆萌可爱的「长草颜团子」，将荒草地逐步建设为五星梦想小镇：
+在《呆呆萌萌团团镇》中，玩家扮演小镇镇长兼一双随时可以伸手抓人的“无情大手”，带领一群圆滚滚、头顶长草、呆萌可爱的「长草颜团子」，将荒草地逐步建设为五星梦想小镇：
 
 - **“无情大手”Q 弹物理抓扔（`M3_GrabPhysics`）**：左键拎起团子触发 `(⊙口⊙)` 惊恐表情、`Grabbed_Struggle` 蹬腿与 `Stretch` 拉伸；快速甩手抛飞落地触发 `Squash` 弹跳、`(@_@)` 晕眩 1.5 秒与 `GetUp` 起身，落入建筑光圈自动吸附上岗。
 - **高密度自由建造与造景（`M4_GridBuilding` + `Art_Pack1`）**：`2.0m` 主网格 / `1.0m` 子格微调，支持 4 级原地升级（`Lv1 → Lv4`）与 4 种外观变体（`A/B/C/D`）切换、10 种风格道路 16 掩码自动拼接、12 种非道路地面材质多笔刷涂抹、增量 NavMesh 更新与 228 个 Pack1 预制体（含 20 种城镇动物与 4 款栖息小品）。
@@ -21,7 +23,7 @@
 
 | 实时 3D 主菜单与旋转摩天轮 | 100 团子 + 完整 UI 与音频实机压力 |
 | :---: | :---: |
-| ![实时 3D 主菜单与旋转摩天轮](ReviewCaptures/S10/Review_S10_01_MainMenu_3DStage.png) | ![100 团子 + 完整 UI 与音频实机压力](ReviewCaptures/S10/Review_S10_07_100Tuanzi_Audio_FullUI_Stress.png) |
+| ![实时 3D 主菜单与旋转摩天轮](ReviewCaptures/MenuPicnic/01_Continue.png) | ![100 团子 + 完整 UI 与音频实机压力](ReviewCaptures/S10/Review_S10_07_100Tuanzi_Audio_FullUI_Stress.png) |
 
 ---
 
@@ -61,7 +63,7 @@
 ## 四、仓库目录结构
 
 ```text
-唐唐笨笨团团镇/
+呆呆萌萌团团镇/
 ├── ArtSource/                  # Blender 源工程、Python 建模/贴图脚本、Versions/v1.x~v2.x 与四视图预览
 │   ├── Characters/Tuanzi/      # 主角长草颜团子（v1.0 ~ v1.3 历史版本与预览）
 │   ├── Pack1/                  # 核心小镇资产包（v1.0 ~ v2.1 脚本、28 张预览图与色板）
@@ -120,7 +122,7 @@
 
 无需安装或启动编辑器，直接双击仓库根目录下已打包并通过实机冒烟的独立可执行文件即可开玩：
 
-- **成品路径**：`Builds/TuanTuanTown_Win64/TuanTuanTown.exe`（默认窗口 `1280×720` 启动，直入实时 3D 微缩主菜单，支持在设置内切换全屏/分辨率与 5 通道音量）
+- **成品路径**：`Builds/Daidaimengmeng_Win64/呆呆萌萌团团镇.exe`（默认窗口 `1280×720` 启动，直入实时 3D 微缩主菜单，支持在设置内切换全屏/分辨率与 5 通道音量）
 - *(注：`Builds/` 已加入 `.gitignore` 不提交入 Git 仓库，保留于本地磁盘供直接运行；如需重打，可在团结引擎内执行菜单 `TuanTuanTown/S10/5. Build Windows 64-bit Release (.exe)`。)*
 
 ### 在团结引擎编辑器中打开

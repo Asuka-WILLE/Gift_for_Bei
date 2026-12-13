@@ -199,9 +199,9 @@ namespace TuanTuanTown.Editor
             SetRelativeBool(settings, "AfterOpaque", false);
             SetRelativeInt(settings, "Source", 1);                      // DepthNormals
             SetRelativeInt(settings, "NormalSamples", 1);               // Medium
-            SetRelativeFloat(settings, "Intensity", 0.48f);
-            SetRelativeFloat(settings, "DirectLightingStrength", 0.25f);
-            SetRelativeFloat(settings, "Radius", 0.45f);
+            SetRelativeFloat(settings, "Intensity", 0.86f);
+            SetRelativeFloat(settings, "DirectLightingStrength", 0.57f);
+            SetRelativeFloat(settings, "Radius", 0.62f);
             SetRelativeInt(settings, "Samples", 1);                     // Medium
             SetRelativeInt(settings, "BlurQuality", 0);                 // High
             SetRelativeFloat(settings, "Falloff", 100f);
@@ -252,11 +252,11 @@ namespace TuanTuanTown.Editor
 
             var colorAdjustments = GetOrAddVolumeComponent<ColorAdjustments>(profile);
             colorAdjustments.postExposure.overrideState = true;
-            colorAdjustments.postExposure.value = 0.05f;
+            colorAdjustments.postExposure.value = 0.34f;
             colorAdjustments.contrast.overrideState = true;
-            colorAdjustments.contrast.value = 6f;
+            colorAdjustments.contrast.value = 4f;
             colorAdjustments.saturation.overrideState = true;
-            colorAdjustments.saturation.value = 8f;
+            colorAdjustments.saturation.value = 16f;
 
             // High threshold: only SoftToonGlow emissive lamp windows bloom, white blind-box walls stay crisp.
             var bloom = GetOrAddVolumeComponent<Bloom>(profile);
@@ -269,7 +269,7 @@ namespace TuanTuanTown.Editor
 
             var vignette = GetOrAddVolumeComponent<Vignette>(profile);
             vignette.intensity.overrideState = true;
-            vignette.intensity.value = 0.16f;
+            vignette.intensity.value = 0.07f;
             vignette.smoothness.overrideState = true;
             vignette.smoothness.value = 0.45f;
             vignette.color.overrideState = true;

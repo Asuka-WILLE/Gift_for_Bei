@@ -15,7 +15,7 @@ namespace TuanTuanTown.Editor
     /// S10 Standalone Windows 64-bit Release Build Pipeline:
     /// * Guarantees zero pink screens in standalone .exe by registering all 11 custom TuanTuanTown shaders
     ///   and all runtime Shader.Find(...) shaders into GraphicsSettings.m_AlwaysIncludedShaders.
-    /// * Explicitly builds only [MainMenu.unity, Town_Release.unity] into Builds/TuanTuanTown_Win64/TuanTuanTown.exe
+    /// * Explicitly builds only [MainMenu.unity, Town_Release.unity] into Builds/Daidaimengmeng_Win64/呆呆萌萌团团镇.exe
     ///   so double-clicking the .exe launches directly into the live 3D MainMenu while keeping EditorBuildSettings S1~S9 intact.
     /// </summary>
     public static class S10BuildPipeline
@@ -49,9 +49,10 @@ namespace TuanTuanTown.Editor
         public const string UrpVariantCollectionPath = "Assets/_Project/Settings/TuanTuanTown_URP_Variants.shadervariants";
 
         public static string ReleaseOutputDirectory =>
-            Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Builds", "TuanTuanTown_Win64"));
+            Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Builds", "Daidaimengmeng_Win64"));
 
-        public static string ReleaseExePath => Path.Combine(ReleaseOutputDirectory, "TuanTuanTown.exe");
+        public const string GameTitle = "呆呆萌萌团团镇";
+        public static string ReleaseExePath => Path.Combine(ReleaseOutputDirectory, GameTitle + ".exe");
 
         public const string AnchorUnlitMatPath = "Assets/_Project/Settings/M_RuntimeShaderAnchor_Unlit.mat";
         public const string AnchorUnlitOpaqueMatPath = "Assets/_Project/Settings/M_RuntimeShaderAnchor_UnlitOpaque.mat";
@@ -235,7 +236,7 @@ namespace TuanTuanTown.Editor
             }
 
             PlayerSettings.companyName = "TuanTuanTown Studio";
-            PlayerSettings.productName = "TuanTuanTown";
+            PlayerSettings.productName = GameTitle;
             PlayerSettings.bundleVersion = "1.0.0";
             PlayerSettings.defaultIsNativeResolution = false;
             PlayerSettings.defaultScreenWidth = 1280;
@@ -267,7 +268,7 @@ namespace TuanTuanTown.Editor
             }
 
             // Strip DoNotShip debug directory so the release folder is clean for players
-            string doNotShipDir = Path.Combine(outDir, "TuanTuanTown_BurstDebugInformation_DoNotShip");
+            string doNotShipDir = Path.Combine(outDir, GameTitle + "_BurstDebugInformation_DoNotShip");
             if (Directory.Exists(doNotShipDir))
             {
                 Directory.Delete(doNotShipDir, recursive: true);

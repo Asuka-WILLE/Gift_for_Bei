@@ -45,6 +45,7 @@ namespace TuanTuanTown.GridBuilding
         public int GridWidth => gridWidth;
         public int GridHeight => gridHeight;
         public bool ShowBuildGrid => showBuildGrid;
+        public int PaintRevision { get; private set; }
         public Renderer GroundRenderer => groundRenderer;
         public Texture2D GroundMapTexture => _groundMapTex;
         public Vector4 GridOriginVector => new Vector4(gridOrigin.x, gridOrigin.z, gridWidth, gridHeight);
@@ -340,6 +341,7 @@ namespace TuanTuanTown.GridBuilding
             }
             _groundMapTex.SetPixels32(_pixelBuffer);
             _groundMapTex.Apply(false, false);
+            PaintRevision++;
             ApplyPropertyBlock();
         }
 

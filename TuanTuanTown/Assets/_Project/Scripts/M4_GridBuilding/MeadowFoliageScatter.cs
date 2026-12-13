@@ -8,9 +8,9 @@ namespace TuanTuanTown.GridBuilding
     /// <summary>
     /// Lightweight GPU-Instanced 3D grass tuft / tiny wildflower accents for the S4 meadow.
     /// <para>
-    /// - Builds ultra-low-poly procedural meshes (2~3 crossed quads = 4~6 triangles per tuft).
+    /// - Builds low-poly fans of leaning leaves and petalled wildflowers.
     /// - Scatters deterministic pseudo-random instances only inside the unlocked area, on grass
-    ///   ground material IDs 0/1/2/3, and only on 1.0m sub-cells that are still empty.
+    ///   ground material IDs 0/1/2/3/4, and only on 1.0m sub-cells that are still empty.
     /// - Caches instance matrices in reusable batches of up to 1023 and renders them with
     ///   <see cref="Graphics.DrawMeshInstanced"/> (no shadow casting, zero per-frame GC).
     /// - Marks itself dirty from GridBuildingController / EventBus notifications and rebuilds
@@ -48,6 +48,7 @@ namespace TuanTuanTown.GridBuilding
         private readonly List<Matrix4x4[]>[] _batches = new List<Matrix4x4[]>[MeshVariantCount];
         private readonly int[] _counts = new int[MeshVariantCount];
 
+        private readonly FoundationMap _foundations = new FoundationMap();
         private bool _dirty = true;
         private bool _bound;
 
@@ -86,6 +87,7 @@ namespace TuanTuanTown.GridBuilding
         private void OnDestroy()
         {
             Unbind();
+            _foundations.Release();
             ReleaseResources();
         }
 
@@ -121,6 +123,7 @@ namespace TuanTuanTown.GridBuilding
         public void Shutdown()
         {
             Unbind();
+            _foundations.Release();
             for (int v = 0; v < MeshVariantCount; v++) _counts[v] = 0;
             InstanceCount = 0;
             _dirty = true;
@@ -179,9 +182,9 @@ namespace TuanTuanTown.GridBuilding
             if (_meshes == null)
             {
                 _meshes = new Mesh[MeshVariantCount];
-                _meshes[0] = BuildTuftMesh("Runtime_MeadowTuft_Lush", 3, 0.17f, 0.36f, 0.22f, 0.05f);
-                _meshes[1] = BuildTuftMesh("Runtime_MeadowTuft_Small", 2, 0.15f, 0.24f, 0.25f, 0.04f);
-                _meshes[2] = BuildFlowerMesh("Runtime_MeadowTuft_Flower", 0.05f, 0.34f, 0.20f);
+                _meshes[0] = BuildTuftMesh("Runtime_MeadowTuft_Lush", 7, 0.095f, 0.27f, 0.11f, 0.12f);
+                _meshes[1] = BuildTuftMesh("Runtime_MeadowTuft_Small", 5, 0.075f, 0.18f, 0.15f, 0.095f);
+                _meshes[2] = BuildFlowerMesh("Runtime_MeadowTuft_Flower", 0.028f, 0.26f, 0.235f);
             }
 
             if (_material == null)
@@ -237,12 +240,14 @@ namespace TuanTuanTown.GridBuilding
 
             for (int q = 0; q < quadCount; q++)
             {
-                float rad = (q * 180f / quadCount) * Mathf.Deg2Rad;
+                float rad = q * 2.39996f;
                 var right = new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
                 var forward = new Vector3(-Mathf.Sin(rad), 0f, Mathf.Cos(rad));
-                Vector3 topCenter = forward * lean + Vector3.up * height;
+                float spread = (float)q / quadCount;
+                Vector3 root = forward * (.02f + spread*.074f);
+                Vector3 topCenter = root + forward * lean * (.46f + spread) + Vector3.up * height * (1f - .52f*spread);
                 AppendQuad(vertices, normals, uvs, colors, triangles,
-                    -right * (width * 0.5f), right * (width * 0.5f),
+                    root - right * (width * 0.5f), root + right * (width * 0.5f),
                     topCenter - right * (width * taper * 0.5f), topCenter + right * (width * taper * 0.5f),
                     kindFlower: false);
             }
@@ -266,14 +271,22 @@ namespace TuanTuanTown.GridBuilding
                 topCenter - right0 * (stalkWidth * 0.3f), topCenter + right0 * (stalkWidth * 0.3f),
                 kindFlower: false);
 
-            // Quad 1: crossed blossom disc sitting on top of the stalk
-            var right1 = new Vector3(0f, 0f, 1f);
-            Vector3 center = Vector3.up * (stalkHeight + blossomSize * 0.45f);
+            // Tilt toward the sky so petals are visible even in overhead views.
+            var right1 = Vector3.right;
+            Vector3 petalAxis = new Vector3(0, .59f, .81f);
+            Vector3 center = topCenter;
+            for (int i = -1; i <= 1; i += 2)
+            {
+                Vector3 tip = new Vector3(i * .126f, .142f, .06f);
+                AppendQuad(vertices, normals, uvs, colors, triangles,
+                    Vector3.back*.042f, Vector3.forward*.042f,
+                    tip - Vector3.forward*.009f, tip + Vector3.forward*.009f, false);
+            }
             AppendQuad(vertices, normals, uvs, colors, triangles,
-                center - right1 * (blossomSize * 0.5f) - Vector3.up * (blossomSize * 0.5f),
-                center + right1 * (blossomSize * 0.5f) - Vector3.up * (blossomSize * 0.5f),
-                center - right1 * (blossomSize * 0.5f) + Vector3.up * (blossomSize * 0.5f),
-                center + right1 * (blossomSize * 0.5f) + Vector3.up * (blossomSize * 0.5f),
+                center - right1 * (blossomSize * 0.5f) - petalAxis * (blossomSize * 0.5f),
+                center + right1 * (blossomSize * 0.5f) - petalAxis * (blossomSize * 0.5f),
+                center - right1 * (blossomSize * 0.5f) + petalAxis * (blossomSize * 0.5f),
+                center + right1 * (blossomSize * 0.5f) + petalAxis * (blossomSize * 0.5f),
                 kindFlower: true);
 
             return FinalizeMesh(meshName, vertices, normals, uvs, colors, triangles);
@@ -351,6 +364,7 @@ namespace TuanTuanTown.GridBuilding
                 return;
             }
 
+            _foundations.Rebuild(_controller);
             RectInt unlocked = grid.UnlockedPrimaryRect;
             int scale = GridConstants.SubCellsPerPrimary;
             int sx0 = Mathf.Max(0, unlocked.x * scale);
@@ -359,7 +373,7 @@ namespace TuanTuanTown.GridBuilding
             int sz1 = Mathf.Min(grid.SubHeight, (unlocked.y + unlocked.height) * scale);
 
             Vector3 origin = grid.Origin;
-            float dens = Mathf.Clamp01(density);
+            float dens = Mathf.Clamp01(density * 2.65f);
             float sMin = Mathf.Max(0.1f, minScale);
             float sMax = Mathf.Max(sMin, maxScale);
 
@@ -370,26 +384,39 @@ namespace TuanTuanTown.GridBuilding
                 {
                     int px = sx / scale;
                     byte groundId = paint.GetCellMaterial(new Vector2Int(px, pz));
-                    if (groundId > 3) continue; // grass biomes only: 0/1/2/3
+                    if (groundId > 4) continue; // Meadow, flowering ground and low moss.
 
                     TownGridData.SubCellData cell = grid.GetSubCell(sx, sz);
                     if (cell.BaseKind != GridOccupantKind.Empty || cell.RoadOverlayInstanceId != 0) continue;
 
-                    if (Rand01(sx, sz, 1) >= dens) continue;
+                    bool verge = sx > 0 && sz > 0 && sx+1 < grid.SubWidth && sz+1 < grid.SubHeight &&
+                        (grid.GetSubCell(sx+1,sz).BaseKind != GridOccupantKind.Empty ||
+                         grid.GetSubCell(sx-1,sz).BaseKind != GridOccupantKind.Empty ||
+                         grid.GetSubCell(sx,sz+1).BaseKind != GridOccupantKind.Empty ||
+                         grid.GetSubCell(sx,sz-1).BaseKind != GridOccupantKind.Empty);
+                    float patch = Rand01(sx/3, sz/3, 9);
+                    if (Rand01(sx, sz, 1) >= dens * (verge ? 1.28f : .42f + .83f*patch)) continue;
 
                     float jx = 0.12f + Rand01(sx, sz, 2) * 0.76f;
                     float jz = 0.12f + Rand01(sx, sz, 3) * 0.76f;
                     float yaw = Rand01(sx, sz, 4) * 360f;
                     float s = Mathf.Lerp(sMin, sMax, Rand01(sx, sz, 5));
                     float pick = Rand01(sx, sz, 6);
-                    int variant = pick < 0.09f ? 2 : (pick < 0.45f ? 1 : 0);
+                    float flowerChance = groundId == 2 ? .45f : groundId == 1 ? .31f : .125f;
+                    int variant = groundId == 4 ? 1 : pick < flowerChance ? 2 : (pick < .58f ? 1 : 0);
 
                     Vector3 pos = new Vector3(
                         origin.x + (sx + jx) * GridConstants.SubCellSize,
                         origin.y,
                         origin.z + (sz + jz) * GridConstants.SubCellSize);
 
-                    AddInstance(variant, Matrix4x4.TRS(pos, Quaternion.Euler(0f, yaw, 0f), new Vector3(s, s, s)));
+                    AddInstance(variant, Matrix4x4.TRS(pos, Quaternion.Euler(0f, yaw, 0f), Vector3.one*s));
+                    if (variant == 2 || patch > .64f)
+                    {
+                        // Satellite tufts stay inside their unoccupied cell, even beside a path.
+                        var side = new Vector3(jx < .5f ? .26f : -.26f, 0, jz < .5f ? .14f : -.14f);
+                        AddInstance(1, Matrix4x4.TRS(pos + side, Quaternion.Euler(0,yaw+76,0), Vector3.one*s*.85f));
+                    }
                 }
             }
 

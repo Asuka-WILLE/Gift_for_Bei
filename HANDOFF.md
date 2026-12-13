@@ -1,4 +1,4 @@
-# 《唐唐笨笨团团镇》跨会话工程交接手册（HANDOFF）
+# 《呆呆萌萌团团镇》跨会话工程交接手册（HANDOFF）
 
 > **交接基准时间**：2026-12-10（**S10 最终发售里程碑完结**）  
 > **适用对象**：后续接手开发的新会话 AI 代理、美术/程序协作者  
@@ -7,13 +7,15 @@
 
 ---
 
-## 一、当前仓库与 Git 状态快照
+## 一、仓库与 Git 状态快照
 
-### 1.1 分支与远端同步现状
+2026 年 12 月 13 日的菜单、声音、地表和存档路径调整见[本次更新说明](Docs/Update_2026-12-13.md)。以下表格记录 S10 里程碑完成时的状态。
+
+### 1.1 S10 里程碑分支概况
 
 | 项 | 当前值 | 状态说明 |
 | --- | --- | --- |
-| **本地 `main` 分支** | **S10 最终发售版 `v1.0` 合入后最新稳定主干** | 已合入 S0 ~ S10 全量交付；Pack1(228) + Pack2(217) + Pack3(87) = **532 Prefab** 严格共享 3 材质（`UnsharedMatCount = 0`）；`M8_UI_Audio_Polish`（16 音频 WAV + `AudioMixer` 5 分组路由 + 实时 3D `MainMenu.unity` + 正式版 `Town_Release.unity` + 团子换装起名 + 6 类图鉴/12 成就 + 纯净拍照 + 5 步新手引导 + v4 兼容 JSON 存档）全部通过 `pi-agent` 审计修复，S1~S10 全量只读回归 **110/110 PASS**（0 Error），Windows 64 位独立成品 `Builds/TuanTuanTown_Win64/TuanTuanTown.exe`（224 MB）实机启动冒烟 0 报错通过（未推送远端） |
+| **本地 `main` 分支** | **S10 最终发售版 `v1.0` 合入后最新稳定主干** | 已合入 S0 ~ S10 全量交付；Pack1(228) + Pack2(217) + Pack3(87) = **532 Prefab** 严格共享 3 材质（`UnsharedMatCount = 0`）；`M8_UI_Audio_Polish`（16 音频 WAV + `AudioMixer` 5 分组路由 + 实时 3D `MainMenu.unity` + 正式版 `Town_Release.unity` + 团子换装起名 + 6 类图鉴/12 成就 + 纯净拍照 + 5 步新手引导 + v4 兼容 JSON 存档）全部通过 `pi-agent` 审计修复，S1~S10 全量只读回归 **110/110 PASS**（0 Error），Windows 64 位独立成品 `Builds/Daidaimengmeng_Win64/呆呆萌萌团团镇.exe`（224 MB）实机启动冒烟 0 报错通过（未推送远端） |
 
 ### 1.2 全量分支与里程碑 Tag 一览
 
@@ -113,7 +115,7 @@
 | **S8** | `TuanTuanTown.Editor.S8AutomatedReview.VerifyOnlyFromBatchMode`（菜单 `TuanTuanTown/S8/2. Verify S8 & Capture URP Screenshots`） | 12 项 | [`ReviewCaptures/S8/S8_Verification_Report.md`](ReviewCaptures/S8/S8_Verification_Report.md) |
 | **S9** | `TuanTuanTown.Editor.S9AutomatedReview.VerifyOnlyFromBatchMode`（菜单 `TuanTuanTown/S9/2. Verify S9 & Capture URP Screenshots`） | 12 项 | [`ReviewCaptures/S9/S9_Verification_Report.md`](ReviewCaptures/S9/S9_Verification_Report.md) |
 | **S10** | `TuanTuanTown.Editor.S10AutomatedReview.VerifyOnlyFromBatchMode`（菜单 `TuanTuanTown/S10/4. Verify S10 & Capture URP Screenshots`） | 12 项 | [`ReviewCaptures/S10/S10_Verification_Report.md`](ReviewCaptures/S10/S10_Verification_Report.md) |
-| **Win64 打包** | `TuanTuanTown.Editor.S10BuildPipeline.BuildWindowsRelease`（菜单 `TuanTuanTown/S10/5. Build Windows 64-bit Release (.exe)`） | 独立成品 | `Builds/TuanTuanTown_Win64/TuanTuanTown.exe`（仅打包 `[MainMenu.unity, Town_Release.unity]`） |
+| **Win64 打包** | `TuanTuanTown.Editor.S10BuildPipeline.BuildWindowsRelease`（菜单 `TuanTuanTown/S10/5. Build Windows 64-bit Release (.exe)`） | 独立成品 | `Builds/Daidaimengmeng_Win64/呆呆萌萌团团镇.exe`（仅打包 `[MainMenu.unity, Town_Release.unity]`） |
 
 ### 4.2 已知高危避坑清单（Pitfalls）
 
@@ -140,12 +142,12 @@
 - **路线 C（终局线 `S8 ~ S10`）**：
   - **S8（✅ 已完成并合入本地 `main`）**：`M7_WorldLoop` 轻昼夜（路灯与窗户自发光动态点亮/熄灭、1×~5× 倍速与跳过黑夜）、3 种治愈天气（晴天 / 太阳小雨顶荷叶 +50% / 顽皮大风安全打滚 +35%）、5 个温和搞笑随机事件（犯困潮、迷路商队、大胃王日、彩虹丰收节、神秘隐藏团子）、研究院 4 项实用科技树（铺路提速、搬运小推车、早操唤醒广播喇叭、智能自动排班表）、v2 统一 JSON 存档与 S7 旧存档兼容，`Test_S8_WorldLoop` + `Town_S8`，S1~S8 全量只读回归 **86/86 PASS**。
   - **S9（✅ 已完成并合入本地 `main`）**：`Art_Pack3`（87 Prefab，532 共享 3 材质零越界）+ 4★~5★ 经济与片区 4 + 露天温泉泡汤 + 3 阶段旋转梦想摩天轮奇观 + 烟花庆典 + 无尽沙盒 + v3 存档。
-  - **S10（✅ 最终发售里程碑已完成并合入本地 `main`）**：`M8_UI_Audio_Polish` 完整糖果风 UI + 16 音频 WAV + `AudioMixer` 5 分组路由 + 实时 3D `MainMenu.unity` + 正式版 `Town_Release.unity` + 团子换装起名/6 类图鉴/12 成就/纯净拍照/5 步新手引导 + `v4` 兼容存档 + `pi-agent` 审计全量 P0/P1/P2 修复 + S1~S10 全量 **110/110 PASS** + Windows 64 位 `Builds/TuanTuanTown_Win64/TuanTuanTown.exe` 独立打包与实机冒烟 0 报错通过。
+  - **S10（✅ 最终发售里程碑已完成并合入本地 `main`）**：`M8_UI_Audio_Polish` 完整糖果风 UI + 16 音频 WAV + `AudioMixer` 5 分组路由 + 实时 3D `MainMenu.unity` + 正式版 `Town_Release.unity` + 团子换装起名/6 类图鉴/12 成就/纯净拍照/5 步新手引导 + `v4` 兼容存档 + `pi-agent` 审计全量 P0/P1/P2 修复 + S1~S10 全量 **110/110 PASS** + Windows 64 位 `Builds/Daidaimengmeng_Win64/呆呆萌萌团团镇.exe` 独立打包与实机冒烟 0 报错通过。
 
 ### 5.3 新会话启动 Prompt 模板（可直接复制使用）
 
 ```markdown
-请接手《唐唐笨笨团团镇》下一阶段开发。先阅读仓库根目录 README.md、HANDOFF.md、CHANGELOG.md、REVIEW_AND_AUDIT_GUIDE.md 与 Docs/Development_Roadmap_And_Review_Plan.md。
+请接手《呆呆萌萌团团镇》下一阶段开发。先阅读仓库根目录 README.md、HANDOFF.md、CHANGELOG.md、REVIEW_AND_AUDIT_GUIDE.md 与 Docs/Development_Roadmap_And_Review_Plan.md。
 
 当前约定与约束：
 1. 从已包含 S7 的本地 `main` 切出新分支。

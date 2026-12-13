@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>呆呆萌萌团团镇 · 地表交界对比</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf7ed;color:#44372d;font:16px/1.6 "Microsoft YaHei",sans-serif}main{max-width:1328px;padding:16px 24px;margin:auto}header,nav,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header,footer{justify-content:space-between}h1{font-size:clamp(18px,3vw,25px);margin:0}p{font-size:14px;color:#766656;margin:6px 0}
+nav{margin:10px 0;gap:6px}button{border:1px solid #ded4bf;color:inherit;background:#fffdf8;padding:5px 12px;cursor:pointer;border-radius:30px;font:inherit;font-size:14px}button[aria-pressed=true]{background:#306346;color:white;border-color:#306346}
+figure{--split:50%;margin:0;position:relative;border-radius:15px;overflow:hidden;aspect-ratio:16/9;box-shadow:0 6px 25px #7666561c}
+img,input{position:absolute;height:100%;width:100%;inset:0;margin:0;display:block}
+#old{clip-path:inset(0 calc(100% - var(--split)) 0 0)}input{opacity:0;cursor:ew-resize;z-index:5}
+figure:focus-within{outline:3px solid #ef855c;outline-offset:4px}
+#bar{position:absolute;left:var(--split);height:100%;width:3px;background:white;box-shadow:0 0 8px #34251c45}#bar:before{content:"‹  ›";position:absolute;top:50%;width:44px;line-height:44px;font-size:22px;text-align:center;transform:translate(-50%,-50%);border-radius:50%;background:white;color:#306346}
+span{position:absolute;top:15px;background:#30281ecc;color:white;padding:4px 13px;border-radius:25px;font-size:13px}#before{left:15px}#after{right:15px}
+.single #old,.single input,.single #bar,.single #before{display:none}
+footer{padding:10px 0}a{color:#306346;text-decoration-thickness:1px;font-size:14px}
+</style>
+<main>
+<header><h1>呆呆萌萌团团镇 · 地表交界对比</h1><p id="hint">左右拖动白线，或用方向键查看同一机位的新旧画面</p></header>
+<nav aria-label="场景"></nav>
+<figure><img id="fresh" alt="新版画面"><img id="old" alt="原版画面"><span id="before">旧版</span><span id="after">新版</span><div id="bar"></div><input type="range" aria-label="旧版画面宽度" min="0" max="100" value="50"></figure>
+<footer><p id="note"></p><a id="full">查看新版原图 ↗</a></footer>
+</main>
+<script>
+const scenes=[["Moss","苔藓与草地","沿地图下边缘画一片有凹口、斜坡和尖角的苔藓，观察轮廓和远处的斑纹。"],["Tufts","苔藓近景","放大观察苔藓和草丛的交界，留意草叶高度和地面的起伏。"],["Strips","斜向单格","同样的单格画笔斜向连续点涂泥土、浅水和石板。左边是四种地表的交汇处。"],["Reverse","反向单格","在苔藓上画泥路，在沙地上画浅水，检查另一条对角线的接头。",true],["Cove","浅湾与边界","水湾靠近未解锁区域，岸上的沙地只有一格宽。"],["Bank","岸边近景","观察苔藓、沙地和浅水的衔接，以及岸边颜色的变化。"],["Pairs","66 种组合","12 种地表两两相邻，每个测试块左下角为一种材质，其余三格为另一种。"],["Junction","混合交汇","检查多种地表相邻时的转角、岸线和砖边。"],["Palette","地表图鉴","检查连续铺设后的纹理和不同类型交界。"],["Day","小镇日景","观察实际建筑周围的地块与小路。"],["Near","石径","查看路边植被、砖块和石头。"],["Garden","庭院","检查砖面、砂土和草地的接缝。"],["Map","远景","地图拉远时的整体观感。"],["Night","夜景","检查灯下的草地与地砖。"]];
+const $=id=>document.getElementById(id), frame=document.querySelector('figure'), slider=document.querySelector('input'), nav=document.querySelector('nav');
+slider.oninput=()=>frame.style.setProperty('--split',slider.value+'%');
+scenes.forEach(([file,title,note,single])=>{
+const btn=document.createElement('button');btn.textContent=title;nav.append(btn);
+btn.onclick=()=>{for(const b of nav.children)b.setAttribute('aria-pressed',b===btn);
+frame.classList.toggle('single',!!single);
+$('fresh').src=$('full').href='Transitions/'+file+'.png';
+if(!single)$('old').src='TransitionsBefore/'+file+'.png';
+$('note').textContent=note;
+$('hint').textContent=single?'新版场景 · 1280 × 720':'左右拖动白线，或用方向键查看同一机位的新旧画面';
+};});
+nav.firstChild.click();
+</script>
+</html>

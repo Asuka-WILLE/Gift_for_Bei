@@ -40,15 +40,21 @@ namespace TuanTuanTown.Sandbox.S10
         private RectTransform _savesDrawer;
         private Image _fadeOverlay;
 
-        private Button _continueBtn;
-        private Text _continueTitle, _continueSubText;
+        private Text _startTitle, _startDetail;
+        private RectTransform _newTown, _loadTown, _settings, _exit;
+        private RectTransform _friends, _heart;
+        private float _greeting;
+        private static readonly Vector2 TitleRest = new Vector2(0, 161);
+        // Center the modal in the stage to the right of the 500-unit cloth.
+        private static readonly Vector2 StageCenter = new Vector2(250, 0);
         private readonly List<SaveSlotRowUi> _slotRows = new List<SaveSlotRowUi>(4);
 
         private string _latestValidSlotKey;
         private Vector3 _pivotPos = new Vector3(4.5f, 1.8f, 1.5f);
         private float _stageTime;
         private float _wheelAngle;
-        private Vector3[] _tuanziBasePositions;
+        private MenuPlayground _playground;
+        private CanvasGroup _sky;
         private Quaternion _rotorRestLocalRot = Quaternion.identity;
         private Vector3 _rotorLocalAxle = Vector3.up;
         private Quaternion[] _gondolaRestLocalRots;
@@ -112,6 +118,7 @@ namespace TuanTuanTown.Sandbox.S10
             BuildMenuUi();
             RefreshContinueAndSlots();
             UpdateCameraOrbit(0f);
+            UpdateFerrisWheelAndTuanzis(0f);
 
             Debug.Log("[MainMenu] Ready · Cozy 3D Stage & AudioMixer initialized.");
         }
@@ -168,10 +175,10 @@ namespace TuanTuanTown.Sandbox.S10
                     row.Title.text = TownS7Controller.SlotLabel(key);
                     if (!info.exists)
                     {
-                        row.Detail.text = "空存档槽";
+                        row.Detail.text = "尚未保存";
                         row.Detail.color = CozyUiTheme.SubtleText;
                         row.Bg.color = CozyUiTheme.FromHex("#FDF9EF");
-                        row.LoadBtn.gameObject.SetActive(true);
+                        row.LoadBtn.gameObject.SetActive(false);
                         row.LoadBtn.interactable = false;
                         if (row.RecoverBtn != null) row.RecoverBtn.gameObject.SetActive(false);
                     }
@@ -181,7 +188,7 @@ namespace TuanTuanTown.Sandbox.S10
                         row.Detail.text = hasBak ? "主存档损坏（检测到可用备份）" : "存档文件损坏";
                         row.Detail.color = CozyUiTheme.WarningCoral;
                         row.Bg.color = CozyUiTheme.FromHex("#FBE9E4");
-                        row.LoadBtn.gameObject.SetActive(!hasBak);
+                        row.LoadBtn.gameObject.SetActive(false);
                         row.LoadBtn.interactable = false;
                         if (row.RecoverBtn != null) row.RecoverBtn.gameObject.SetActive(hasBak);
                     }
@@ -198,20 +205,18 @@ namespace TuanTuanTown.Sandbox.S10
                 }
             }
 
-            if (_continueBtn != null)
-            {
-                bool hasSave = !string.IsNullOrEmpty(_latestValidSlotKey) && latestSummary != null;
-                _continueBtn.interactable = hasSave;
-                CozyHudWidgets.SetButtonTint(_continueBtn, hasSave ? CozyUiTheme.PositiveGreen : CozyUiTheme.FromHex("#DDD3BE"));
-                _continueTitle.color = hasSave ? Color.white : CozyUiTheme.HeaderCocoa;
-                if (_continueSubText != null)
-                {
-                    _continueSubText.text = hasSave
-                        ? $"{TownS7Controller.SlotLabel(_latestValidSlotKey)} · {latestSummary.starLevel}★ · {latestSummary.populationCount}只团子"
-                        : "暂无可用存档 · 请先开启新小镇";
-                    _continueSubText.color = hasSave ? CozyUiTheme.HeaderCocoa : CozyUiTheme.SubtleText;
-                }
-            }
+            if (_startTitle == null) return;
+            bool saved = latestSummary != null;
+            _startTitle.text = saved ? "继续游戏" : "开始新小镇";
+            _startTitle.rectTransform.anchoredPosition = new Vector2(0, saved ? 15 : 5);
+            _startDetail.gameObject.SetActive(saved);
+            if (saved)
+                _startDetail.text = $"{TownS7Controller.SlotLabel(_latestValidSlotKey)}  ·  {latestSummary.starLevel}★  ·  {latestSummary.populationCount}只团子";
+            _newTown.gameObject.SetActive(saved);
+            // Keep the save drawer available even when only a backup survives.
+            _loadTown.anchoredPosition = new Vector2(saved ? -51 : -116, -163);
+            _settings.anchoredPosition = new Vector2(saved ? 51 : 0, -163);
+            _exit.anchoredPosition = new Vector2(saved ? 153 : 116, -163);
         }
 
         public void SetSavesDrawerOpen(bool open)
@@ -272,14 +277,7 @@ namespace TuanTuanTown.Sandbox.S10
 
         private void CacheStageProps()
         {
-            if (showcaseTuanzis != null)
-            {
-                _tuanziBasePositions = new Vector3[showcaseTuanzis.Length];
-                for (int i = 0; i < showcaseTuanzis.Length; i++)
-                {
-                    _tuanziBasePositions[i] = showcaseTuanzis[i] != null ? showcaseTuanzis[i].position : Vector3.zero;
-                }
-            }
+            _playground = new MenuPlayground(transform, _pivotPos, showcaseTuanzis);
 
             if (ferrisWheelRotor != null)
             {
@@ -320,6 +318,8 @@ namespace TuanTuanTown.Sandbox.S10
             }
         }
 
+        private void OnDestroy() => _playground?.Release();
+
         private void SetupAudio()
         {
             _audio = FindObjectOfType<TownAudioController>();
@@ -338,22 +338,28 @@ namespace TuanTuanTown.Sandbox.S10
 
         private void UpdateCameraOrbit(float dt)
         {
-            _stageTime += dt;
+            if (!IsSavesDrawerOpen && !(_settingsModal != null && _settingsModal.IsOpen))
+                _stageTime = Mathf.Repeat(_stageTime + dt, 32f);
+            float push = stageCamera == null ? 0f : _playground.Frame(stageCamera, _stageTime, Mathf.Max(720, _root.rect.height));
+            float retreat = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.08f, .52f, push));
+            _sky.alpha = 1f - retreat;
             if (_titleEmblem != null)
-                _titleEmblem.anchoredPosition = Vector2.up * (Mathf.Sin(_stageTime * 1.5f) * 3.5f);
+                _titleEmblem.anchoredPosition = TitleRest + Vector2.up * (Mathf.Sin(_stageTime * Mathf.PI / 2) * 3.5f);
+            if (_friends != null)
+            {
+                _greeting = Mathf.MoveTowards(_greeting, 0f, dt / .82f);
+                float t = 1f - _greeting;
+                float hop = Mathf.Sin(Mathf.Clamp01(t * 2f) * Mathf.PI);
+                _friends.anchoredPosition = new Vector2(-14, 10 + Mathf.Sin(_stageTime * Mathf.PI / 2) * 3 + hop * 14 - retreat * 190);
+                if (_heart.gameObject.activeSelf)
+                {
+                    _heart.anchoredPosition = new Vector2(-104 - 12 * t, 160 + 74 * t - retreat * 190);
+                    _heart.localScale = Vector3.one * Mathf.Sin(t * Mathf.PI);
+                    if (_greeting <= 0f) _heart.gameObject.SetActive(false);
+                }
+            }
             if (stageCamera == null) return;
 
-            float yaw = -22f + Mathf.Sin(_stageTime * 0.18f) * 14f;
-            float rad = yaw * Mathf.Deg2Rad;
-            const float dist = 33.5f;
-            float pitchRad = 24f * Mathf.Deg2Rad;
-            Vector3 offset = new Vector3(
-                Mathf.Sin(rad) * Mathf.Cos(pitchRad),
-                Mathf.Sin(pitchRad),
-                -Mathf.Cos(rad) * Mathf.Cos(pitchRad)) * dist;
-            Vector3 lookTarget = _pivotPos + new Vector3(-7.0f, 5.0f, -0.7f);
-            stageCamera.transform.position = lookTarget + offset;
-            stageCamera.transform.LookAt(lookTarget, Vector3.up);
             if (_canvas != null && _canvas.worldCamera != stageCamera && _canvas.worldCamera != null)
                 TownS7Hud.SyncUiProjection(stageCamera, _canvas.worldCamera);
         }
@@ -376,16 +382,7 @@ namespace TuanTuanTown.Sandbox.S10
                 }
             }
 
-            if (showcaseTuanzis != null && _tuanziBasePositions != null)
-            {
-                float t = _stageTime;
-                for (int i = 0; i < showcaseTuanzis.Length; i++)
-                {
-                    if (showcaseTuanzis[i] == null) continue;
-                    float hop = Mathf.Abs(Mathf.Sin(t * 2.4f + i * 1.15f)) * 0.16f;
-                    showcaseTuanzis[i].position = _tuanziBasePositions[i] + Vector3.up * hop;
-                }
-            }
+            _playground.Play(_stageTime, _greeting > 0 ? 1 - _greeting : 0);
         }
 
         private void BeginSceneTransition(string targetScene)
@@ -440,46 +437,14 @@ namespace TuanTuanTown.Sandbox.S10
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280f, 720f);
-            scaler.matchWidthOrHeight = 0.5f;
-
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             _root = (RectTransform)go.transform;
-
-            RectTransform hero = CozyHudWidgets.CreateRect(_root, "MenuActions", CenterLeft, CenterLeft,
-                new Vector2(46f, 0f), new Vector2(334f, 420f));
-            BuildTitleEmblem(hero);
-
-            Image continuePill = CozyHudWidgets.Pill(hero, "BtnContinue", TopLeft, TopLeft,
-                new Vector2(11f, -156f), new Vector2(312f, 66f), CozyUiTheme.PositiveGreen, true, true);
-            _continueBtn = CozyHudWidgets.AttachButton(continuePill.rectTransform, ContinueLatestTown, CozyUiTheme.PositiveGreen);
-            _continueTitle = CozyHudWidgets.Label(continuePill.rectTransform, "MainLbl", "继续游戏", TopLeft, TopLeft,
-                new Vector2(0f, -4f), new Vector2(312f, 32f), 21, Color.white, TextAnchor.MiddleCenter, true, uiIconSet);
-            Image saveSummary = CozyHudWidgets.Pill(continuePill.rectTransform, "SaveSummary", CozyHudWidgets.BottomCenter, CozyHudWidgets.BottomCenter,
-                new Vector2(0f, 8f), new Vector2(218f, 22f), CozyUiTheme.FromHex("#FFF9EB", 0.90f));
-            _continueSubText = CozyHudWidgets.Label(saveSummary.rectTransform, "SubLbl", "检测存档中…", Center, Center,
-                Vector2.zero, new Vector2(210f, 22f), 12, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleCenter, true, uiIconSet);
-
-            MakeHeroButton(hero, "BtnNewGame", "开始新小镇", new Vector2(11f, -236f), new Vector2(312f, 54f),
-                18, CozyUiTheme.HighlightHoney, StartNewTown);
-            MakeHeroButton(hero, "BtnLoadSave", "读取存档", new Vector2(11f, -304f), new Vector2(150f, 46f),
-                15, CozyUiTheme.CardCream, () => SetSavesDrawerOpen(true), CozyUiIconId.SaveDisk);
-            MakeHeroButton(hero, "BtnSettings", "游戏设置", new Vector2(173f, -304f), new Vector2(150f, 46f),
-                15, CozyUiTheme.CardCream, () =>
-                {
-                    SetSavesDrawerOpen(false);
-                    _settingsModal?.SetOpen(true);
-                }, CozyUiIconId.Gear);
-            MakeHeroButton(hero, "BtnQuit", "退出游戏", new Vector2(11f, -364f), new Vector2(312f, 44f),
-                15, CozyUiTheme.FromHex("#F6D2C8"), QuitGame);
-
-            Image verPill = CozyHudWidgets.Pill(_root, "VersionPill", BottomRight, BottomRight,
-                new Vector2(-20f, 18f), new Vector2(196f, 28f), CozyUiTheme.FromHex("#FFF9EF", 0.84f));
-            CozyHudWidgets.Label(verPill.rectTransform, "VerText", "v1.1 · 团团镇 治愈发售版",
-                Center, Center, Vector2.zero, new Vector2(190f, 28f), 12, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleCenter, true, uiIconSet);
-
+            BuildPicnicMenu();
             BuildSavesDrawer();
 
             _settingsModal = gameObject.AddComponent<PauseSettingsModal>();
             _settingsModal.Build(_root, _audio, uiIconSet, isInGame: false);
+            _settingsModal.DialogRoot.anchoredPosition = StageCenter;
 
             // Fullscreen smooth fade overlay on top
             RectTransform fadeRect = CozyHudWidgets.CreateStretched(_root, "ScreenFade");
@@ -491,71 +456,122 @@ namespace TuanTuanTown.Sandbox.S10
             else _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         }
 
-        private void BuildTitleEmblem(Transform hero)
+        // These illustrations are specific to MainMenu. Keep them out of the shared town HUD.
+        private static RawImage Artwork(Transform parent, string asset, Vector2 anchor, Vector2 pivot,
+            Vector2 position, Vector2 size, bool clickable = false)
         {
-            Image emblem = CozyHudWidgets.Panel(hero, "TitleEmblem", TopLeft, TopLeft, Vector2.zero,
-                new Vector2(334f, 138f), CozyUiTheme.PanelCream, true, false);
-            _titleEmblem = emblem.rectTransform;
-            var topCenter = CozyHudWidgets.TopCenter;
-            Image sun = CozyHudWidgets.Circle(_titleEmblem, "TuanziSun", topCenter, Center, Vector2.zero, 52f,
-                CozyUiTheme.HighlightHoney, true);
-            CozyHudWidgets.Icon(sun.rectTransform, "Tuanzi", CozyUiTheme.GetUiIcon(uiIconSet, CozyUiIconId.Population),
-                Center, Center, Vector2.zero, 34f);
+            var rect = CozyHudWidgets.CreateRect(parent, asset, anchor, pivot, position, size);
+            var image = rect.gameObject.AddComponent<RawImage>();
+            image.texture = Resources.Load<Texture2D>("MenuPicnic/" + asset);
+            image.raycastTarget = clickable;
+            return image;
+        }
 
-            Sprite star = CozyUiTheme.GetUiIcon(uiIconSet, CozyUiIconId.Star);
-            Vector2[] starPositions = { new Vector2(-67f, -6f), new Vector2(-44f, 14f), new Vector2(0f, 40f), new Vector2(44f, 14f), new Vector2(67f, -6f) };
-            for (int i = 0; i < starPositions.Length; i++)
-                CozyHudWidgets.Icon(_titleEmblem, "Star_" + i, star, topCenter, Center, starPositions[i], i == 2 ? 22f : 16f);
+        private void BuildPicnicMenu()
+        {
+            if (stageCamera != null) stageCamera.backgroundColor = new Color(.71f, .92f, 1f);
+            var sky = CozyHudWidgets.CreateStretched(_root, "Sky");
+            _sky = sky.gameObject.AddComponent<CanvasGroup>();
+            var topRight = CozyHudWidgets.TopRight;
+            Artwork(sky, "Cloud", topRight, topRight, new Vector2(-32, -42), new Vector2(168, 64)).color =
+                new Color(1, 1, 1, .84f);
+            Artwork(sky, "Cloud", topRight, topRight, new Vector2(-223, -92), new Vector2(76, 29)).color =
+                new Color(1, 1, 1, .66f);
 
-            const string title = "唐唐笨笨团团镇";
-            Text shadow = CozyHudWidgets.Label(_titleEmblem, "TitleShadow", title, topCenter, topCenter,
-                new Vector2(0f, -43f), new Vector2(318f, 50f), 36, CozyUiTheme.FromHex("#A66F49", 0.45f), TextAnchor.MiddleCenter, true, uiIconSet);
-            CozyHudWidgets.AddTextOutline(shadow, CozyUiTheme.FromHex("#A66F49", 0.18f), 2f);
-            Text heading = CozyHudWidgets.Label(_titleEmblem, "GameTitle", title, topCenter, topCenter,
-                new Vector2(0f, -40f), new Vector2(318f, 50f), 36, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleCenter, true, uiIconSet);
-            CozyHudWidgets.AddTextOutline(heading, CozyUiTheme.FromHex("#FFF9EC"), 1.6f);
+            var cloth = Artwork(_root, "Cloth", CenterLeft, CenterLeft, Vector2.zero, new Vector2(524, 360));
+            cloth.rectTransform.anchorMin = Vector2.zero;
+            cloth.rectTransform.anchorMax = TopLeft;
+            var hero = CozyHudWidgets.CreateRect(cloth.transform, "MenuActions", CenterLeft, Center,
+                new Vector2(237, 0), new Vector2(450, 650));
+            _titleEmblem = Artwork(hero, "Title", Center, Center, TitleRest, new Vector2(430, 215)).rectTransform;
+            _titleEmblem.localRotation = Quaternion.Euler(0, 0, 3);
 
-            Image subtitle = CozyHudWidgets.Pill(_titleEmblem, "SubtitlePill", topCenter, topCenter,
-                new Vector2(0f, -98f), new Vector2(242f, 26f), CozyUiTheme.HeaderRibbon);
-            CozyHudWidgets.Label(subtitle.rectTransform, "GameSubtitle", "长草颜团子 · 3D 治愈微缩小镇", Center, Center,
-                Vector2.zero, new Vector2(236f, 26f), 13, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleCenter, true, uiIconSet);
+            var start = Artwork(hero, "Start", Center, Center, new Vector2(0, -36), new Vector2(350, 96), true);
+            start.name = "BtnStart";
+            CozyHudWidgets.AttachButton(start.rectTransform, () =>
+            {
+                if (string.IsNullOrEmpty(_latestValidSlotKey)) StartNewTown();
+                else ContinueLatestTown();
+            }, Color.white);
+            _startTitle = CozyHudWidgets.Label(start.transform, "MainLbl", "", Center, Center, Vector2.zero,
+                new Vector2(214, 39), 28, Color.white, TextAnchor.MiddleCenter, true, uiIconSet);
+            CozyHudWidgets.AddTextOutline(_startTitle, CozyUiTheme.FromHex("#BA384D"), 1.5f);
+            _startDetail = CozyHudWidgets.Label(start.transform, "SaveSummary", "", Center, Center,
+                new Vector2(0, -14), new Vector2(235, 24), 15, Color.white, TextAnchor.MiddleCenter, true, uiIconSet);
+            CozyHudWidgets.AddTextOutline(_startDetail, CozyUiTheme.FromHex("#AB3347"), 1.1f);
+
+            _newTown = MenuAction(hero, "New", "新建小镇", StartNewTown);
+            _loadTown = MenuAction(hero, "Saves", "读取存档", () => SetSavesDrawerOpen(true));
+            _settings = MenuAction(hero, "Settings", "游戏设置", () =>
+            {
+                SetSavesDrawerOpen(false);
+                _settingsModal.SetOpen(true);
+            });
+            _exit = MenuAction(hero, "Exit", "退出游戏", QuitGame);
+            CozyHudWidgets.Label(hero, "Version", "v1.1", Center, Center, new Vector2(0, -293),
+                new Vector2(140, 22), 14, CozyUiTheme.FromHex("#A27054"), TextAnchor.MiddleCenter, true, uiIconSet);
+
+            var hello = Artwork(_root, "Friends", BottomRight, BottomRight, new Vector2(-14, -20),
+                new Vector2(367, 163), true);
+            _friends = hello.rectTransform;
+            _heart = Artwork(_root, "Heart", BottomRight, Center, Vector2.zero, new Vector2(35, 35)).rectTransform;
+            _heart.gameObject.SetActive(false);
+            CozyHudWidgets.AttachButton(_friends, () =>
+            {
+                _greeting = 1f;
+                _heart.localScale = Vector3.zero;
+                _heart.gameObject.SetActive(true);
+            }, Color.white);
+        }
+
+        private RectTransform MenuAction(Transform parent, string art, string label, Action click)
+        {
+            var hit = CozyHudWidgets.HitArea(parent, "Btn" + art, Center, Center,
+                new Vector2(-153, -163), new Vector2(98, 118));
+            var button = CozyHudWidgets.AttachButton(hit.rectTransform, click, Color.white);
+            hit.color = Color.clear;
+            button.transition = Selectable.Transition.None;
+            Artwork(hit.transform, art, Center, Center, new Vector2(0, 14), new Vector2(78, 82));
+            CozyHudWidgets.Label(hit.transform, "Label", label, Center, Center, new Vector2(0, -42),
+                new Vector2(98, 28), 17, CozyUiTheme.FromHex("#784332"), TextAnchor.MiddleCenter, true, uiIconSet);
+            return hit.rectTransform;
         }
 
         private void BuildSavesDrawer()
         {
-            const float w = 488f;
-            const float h = 392f;
+            const float w = 524f;
+            const float h = 420f;
             _savesDrawer = CozyHudWidgets.ModalScrim(_root, "MainMenuSavesScrim", () => SetSavesDrawerOpen(false));
             Image panel = CozyHudWidgets.Panel(_savesDrawer, "MainMenuSavesDrawer", Center, Center,
-                Vector2.zero, new Vector2(w, h), CozyUiTheme.PanelCream, true, true);
-            CozyHudWidgets.RibbonHeader(panel.rectTransform, "选择存档进入团团镇", w - 20f, 42f,
-                () => SetSavesDrawerOpen(false), uiIconSet);
+                StageCenter, new Vector2(w, h), CozyUiTheme.PanelCream, true, true);
+            CozyHudWidgets.RibbonHeader(panel.rectTransform, "选择小镇存档", w - 20f, 46f,
+                () => SetSavesDrawerOpen(false), uiIconSet, CozyUiTheme.FromHex("#FFDFD6"));
 
             _slotRows.Clear();
             for (int i = 0; i < TownS7Controller.SlotKeys.Count; i++)
             {
                 string key = TownS7Controller.SlotKeys[i];
-                float y = 64f + i * 78f;
+                float y = 68f + i * 85f;
                 Image bg = CozyHudWidgets.Card(panel.rectTransform, "Slot_" + key, TopLeft, TopLeft,
-                    new Vector2(14f, -y), new Vector2(w - 28f, 70f), CozyUiTheme.CardCream, false, false);
+                    new Vector2(14f, -y), new Vector2(w - 28f, 76f), CozyUiTheme.CardCream, false, false);
                 var rect = (RectTransform)bg.transform;
 
                 Text title = CozyHudWidgets.Label(rect, "Title", TownS7Controller.SlotLabel(key), TopLeft, TopLeft,
-                    new Vector2(12f, -6f), new Vector2(280f, 24f), 14, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleLeft, true, uiIconSet);
-                Text detail = CozyHudWidgets.Label(rect, "Detail", "空存档槽", TopLeft, TopLeft,
-                    new Vector2(12f, -34f), new Vector2(336f, 24f), 13, CozyUiTheme.SubtleText, TextAnchor.MiddleLeft, false, uiIconSet);
+                    new Vector2(18f, -10f), new Vector2(280f, 24f), 17, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleLeft, true, uiIconSet);
+                Text detail = CozyHudWidgets.Label(rect, "Detail", "", TopLeft, TopLeft,
+                    new Vector2(18f, -39f), new Vector2(346f, 24f), 15, CozyUiTheme.SubtleText, TextAnchor.MiddleLeft, false, uiIconSet);
 
                 Image btnPill = CozyHudWidgets.Pill(rect, "LoadBtn", TopLeft, TopLeft,
-                    new Vector2(w - 122f, -16f), new Vector2(82f, 34f), CozyUiTheme.HighlightHoney, false, true);
+                    new Vector2(w - 146f, -17f), new Vector2(100f, 42f), CozyUiTheme.HighlightHoney, false, true);
                 Button loadBtn = CozyHudWidgets.AttachButton((RectTransform)btnPill.transform, () => LoadSpecificSlot(key), CozyUiTheme.HighlightHoney);
                 CozyHudWidgets.Label((RectTransform)btnPill.transform, "Lbl", "进入小镇", TopLeft, TopLeft,
-                    Vector2.zero, new Vector2(82f, 34f), 12, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, uiIconSet);
+                    Vector2.zero, new Vector2(100f, 42f), 15, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, uiIconSet);
 
                 Image recPill = CozyHudWidgets.Pill(rect, "RecoverBtn", TopLeft, TopLeft,
-                    new Vector2(w - 122f, -16f), new Vector2(82f, 34f), CozyUiTheme.WarningCoral, false, true);
+                    new Vector2(w - 146f, -17f), new Vector2(100f, 42f), CozyUiTheme.WarningCoral, false, true);
                 Button recoverBtn = CozyHudWidgets.AttachButton((RectTransform)recPill.transform, () => RecoverBackupSlot(key), CozyUiTheme.WarningCoral);
                 CozyHudWidgets.Label((RectTransform)recPill.transform, "Lbl", "恢复备份", TopLeft, TopLeft,
-                    Vector2.zero, new Vector2(82f, 34f), 12, CozyUiTheme.HeaderText, TextAnchor.MiddleCenter, true, uiIconSet);
+                    Vector2.zero, new Vector2(100f, 42f), 15, CozyUiTheme.HeaderText, TextAnchor.MiddleCenter, true, uiIconSet);
                 recoverBtn.gameObject.SetActive(false);
 
                 _slotRows.Add(new SaveSlotRowUi
@@ -569,17 +585,6 @@ namespace TuanTuanTown.Sandbox.S10
             }
 
             _savesDrawer.gameObject.SetActive(false);
-        }
-
-        private void MakeHeroButton(Transform parent, string name, string label, Vector2 position, Vector2 size,
-            int fontSize, Color tint, Action onClick, CozyUiIconId? icon = null)
-        {
-            Image pill = CozyHudWidgets.Pill(parent, name, TopLeft, TopLeft, position, size, tint, true, true);
-            CozyHudWidgets.AttachButton(pill.rectTransform, onClick, tint);
-            if (icon.HasValue)
-                CozyHudWidgets.Icon(pill.rectTransform, "Icon", CozyUiTheme.GetUiIcon(uiIconSet, icon.Value), Center, Center, new Vector2(-35f, 0f), 19f);
-            CozyHudWidgets.Label(pill.rectTransform, "Label", label, Center, Center, new Vector2(icon.HasValue ? 12f : 0f, 0f),
-                size, fontSize, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleCenter, true, uiIconSet);
         }
     }
 }
