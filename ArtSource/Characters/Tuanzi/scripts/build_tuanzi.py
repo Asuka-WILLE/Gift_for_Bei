@@ -1,19 +1,7 @@
-"""
-Build the complete 3D character asset for 长草颜团子 (Budding Pop / Tuanzi) — Base Protagonist
-for 《唐唐笨笨团团镇》 (Blender 5.3.0 -> Unity/Tuanjie URP pipeline).
+"""Rebuild the rigged Tuanzi v1.5 and its Blender and FBX previews.
 
-v1.2 Upgrades:
-  - True 65:35 Head-to-Body golden chibi ratio matching official 3D 长草颜团子 (`猎魂觉醒×长草颜团子`):
-    * Giant plump oblate mochi head: height 0.645m (Z=0.355..1.000), width 0.776m, depth 0.670m
-    * Compact cute plush cylindrical torso: width 0.324m (42% of head width!), full depth 0.292m in Side View!
-    * Shorter adorable mochi stub arms & compact stubby straight legs with crisp inverted-U arch
-  - Juicier, plumper, shorter-stemmed 2-leaf sprout with natural 3D Y-spread for great Side View
-  - Bigger, bolder kaomoji face decal + fixed Pout expression (no eye hooks)
-  - Fixed arm-raise angles in Grabbed_Struggle / GetUp (true joyful/panicked overhead arms, no chicken wings!)
-    and clear forward-reaching crafting arms in Work animation!
-
-Run via:
-  $env:TUANZI_VERSION="v1.2"; D:\blender\blender.exe --background --python build_tuanzi.py
+Run with Blender 5.3 in background mode. Set TUANZI_DRAFT=1 to skip the
+studio renders during iteration. Crown, floor and animation rig stay fixed.
 """
 import os
 import math
@@ -23,7 +11,7 @@ import bpy
 import bmesh
 from mathutils import Vector, Euler, Matrix
 
-VERSION = os.environ.get("TUANZI_VERSION", "v1.4")
+VERSION = os.environ.get("TUANZI_VERSION", "v1.5")
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", "..", "..", ".."))
@@ -60,30 +48,28 @@ def set_smooth_shading(obj):
 # ---------------------------------------------------------------------------
 # 1. GEOMETRY PRIMITIVES (True 65:35 Head-Big Body-Small Authentic Figurine!)
 # ---------------------------------------------------------------------------
+# The chin can settle into the shoulders without shifting the crown socket.
+HEAD_RX, HEAD_RY, HEAD_RZ = 0.381, 0.365, 0.339
+HEAD_Z = 1.0 - HEAD_RZ
+
+
 def make_quadsphere_head():
-    """
-    Pristine oblate mochi QuadSphere head — zero polar artifacts, full & round in ALL views!
-    Span: Z in [0.355, 1.000] (64.5% of total height!), Width=0.776m, Depth=0.670m, Height=0.645m.
-    """
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0, 0, 0))
+    """Evenly distributed quads around the crown and a soft lower cheek."""
+    bpy.ops.mesh.primitive_cube_add(size=2.0, location=(0, 0, 0))
     head = bpy.context.active_object
     head.name = "_Part_Head"
-
-    sub = head.modifiers.new("Subsurf", 'SUBSURF')
-    sub.levels = 3
-    sub.render_levels = 3
-    bpy.ops.object.modifier_apply(modifier=sub.name)
-
-    rx, ry, rz = 0.388, 0.335, 0.3225
-    cz = 0.6775
+    bm = bmesh.new()
+    bm.from_mesh(head.data)
+    bmesh.ops.subdivide_edges(bm, edges=list(bm.edges), cuts=9, use_grid_fill=True)
+    bm.to_mesh(head.data)
+    bm.free()
     for v in head.data.vertices:
-        n = v.co.normalized()
-        # Whisper-soft mochi cheek plumpness (+2.2% just below equator), silky round dome on top!
-        cheek = 1.0 + 0.022 * math.exp(-((n.z + 0.16) / 0.50) ** 2)
-        vx = n.x * rx * cheek
-        vy = n.y * ry * (1.0 + 0.012 * math.exp(-((n.z + 0.16) / 0.52) ** 2))
-        vz = cz + n.z * rz
-        v.co = Vector((vx, vy, vz))
+        # Equal-angle cube projection keeps the side profile smooth near the diagonals.
+        n = Vector(tuple(math.tan(t * math.pi / 4) for t in v.co)).normalized()
+        cheek = math.exp(-((n.z + 0.245) / 0.47) ** 2)
+        v.co = Vector((n.x * HEAD_RX * (1.0 + .023 * cheek),
+                       n.y * HEAD_RY * (1.0 + .009 * cheek),
+                       HEAD_Z + n.z * HEAD_RZ))
     head.data.update()
     set_smooth_shading(head)
     return head
@@ -143,28 +129,22 @@ def make_smooth_capsule_mesh(name, p0, p1, r0, r1, rings=10, segs=24):
 
 
 def build_tuanzi_body():
-    """
-    Build authentic 65:35 Head-Big Body-Small 长草颜团子 figurine:
-    - Giant round oblate mochi QuadSphere Head (Z=0.355..1.000, W=0.776m, D=0.670m)
-    - Small compact plush marshmallow-cylinder Torso (Z=0.115..0.398, W=0.324m = 42% of head!, D=0.292m!)
-    - Cute short rounded mochi stub arms (no stiff long arms, no bloated flippers!)
-    - Cute compact stubby straight rounded legs (Z=0.000..0.138, clean inverted-U arch, symmetric in Side View!)
-    """
+    """Compact torso, separate articulated arms and grounded feet."""
     parts = []
 
-    # 1. Compact plush marshmallow-cylinder torso (full & round in Side View! Rx=0.162, Ry=0.146!)
+    # 1. Compact plush marshmallow-cylinder torso (full & round in Side View! rounded shoulders and a shallow waist)
     bpy.ops.mesh.primitive_uv_sphere_add(segments=44, ring_count=32, radius=1.0, location=(0, 0, 0))
     torso = bpy.context.active_object
     torso.name = "_Part_Torso"
     for v in torso.data.vertices:
         x, y, z = v.co.x, v.co.y, v.co.z
-        taper = 1.0 - 0.045 * z
+        taper = 1.0 - 0.015 * z
         z_cyl = math.copysign(abs(z) ** 0.74, z)
-        r_cyl = math.sqrt(max(0.0, 1.0 - (z_cyl * 0.90) ** 4))
+        r_cyl = math.sqrt(max(0.0, 1.0 - (z_cyl * 0.972) ** 4))
         xy_len = math.hypot(x, y)
         ux, uy = (x / xy_len, y / xy_len) if xy_len > 1e-6 else (0.0, 0.0)
-        vx = ux * r_cyl * 0.162 * taper
-        vy = uy * r_cyl * 0.146 * taper
+        vx = ux * r_cyl * 0.168 * taper
+        vy = uy * r_cyl * 0.157 * taper
         vz = 0.258 + z * 0.148
         v.co = Vector((vx, vy, vz))
     torso.data.update()
@@ -177,9 +157,9 @@ def build_tuanzi_body():
         leg = make_smooth_capsule_mesh(
             f"_Part_Leg_{tag}",
             p0=(sx * 0.086, 0.000, 0.175),
-            p1=(sx * 0.088, 0.000, 0.056),
+            p1=(sx * 0.088, 0.000, 0.059),
             r0=0.068,
-            r1=0.056,
+            r1=0.059,
             rings=8,
             segs=24,
         )
@@ -222,26 +202,26 @@ def build_tuanzi_body():
     arm_l = make_smooth_capsule_mesh(
         "_Part_Arm_L",
         p0=(+0.132, 0.000, 0.318),
-        p1=(+0.232, -0.004, 0.240),
-        r0=0.052,
-        r1=0.045,
-        rings=8,
-        segs=20,
+        p1=(+0.219, -0.016, 0.246),
+        r0=0.055,
+        r1=0.050,
+        rings=5,
+        segs=16,
     )
     set_smooth_shading(arm_l)
 
     arm_r = make_smooth_capsule_mesh(
         "_Part_Arm_R",
         p0=(-0.132, 0.000, 0.318),
-        p1=(-0.232, -0.004, 0.240),
-        r0=0.052,
-        r1=0.045,
-        rings=8,
-        segs=20,
+        p1=(-0.219, -0.016, 0.246),
+        r0=0.055,
+        r1=0.050,
+        rings=5,
+        segs=16,
     )
     set_smooth_shading(arm_r)
 
-    # Pristine Oblate Mochi QuadSphere Head
+    # Rounded head
     head = make_quadsphere_head()
     head_end = len(head.data.vertices)
     arm_l_end = head_end + len(arm_l.data.vertices)
@@ -293,21 +273,23 @@ def create_body_uvs(body):
 # ---------------------------------------------------------------------------
 def build_face_decal(body):
     bm = bmesh.new()
-    nx, nz = 12, 10
-    half_ang_x = 0.88   # Generous wide wrap across the big mochi cheeks
-    half_h = 0.275
-    center_z = 0.646    # Slightly below head equator (0.678) for iconic tall cute smooth forehead!
-
+    nx, nz = 20, 10
     verts_grid = []
     for iz in range(nz + 1):
         row = []
-        tz = iz / nz
-        z = center_z + (tz - 0.5) * 2.0 * half_h
+        # Tilt the expression plane toward the town camera. Preserve vertical
+        # detail when viewed from above without making the front view tall.
+        lat = .088 + (2.0 * iz / nz - 1.0) * .756
         for ix in range(nx + 1):
-            tx = ix / nx
-            ang = (tx - 0.5) * 2.0 * half_ang_x
-            x = math.sin(ang) * 0.55
-            y = -math.cos(ang) * 0.55
+            u = 2.0 * ix / nx - 1.0
+            # Keep the original atlas. Give the centre of the mouth less width
+            # and reserve a little extra air before the eyes on either side.
+            gap = min(1., max(0., (abs(u) - .16) / .16))
+            sx = .272 * u + math.copysign(.025 * gap * gap * (3. - 2. * gap), u)
+            lon = math.asin(sx / HEAD_RX)
+            x = HEAD_RX * math.sin(lon) * math.cos(lat)
+            y = -HEAD_RY * math.cos(lon) * math.cos(lat)
+            z = HEAD_Z + HEAD_RZ * math.sin(lat)
             row.append(bm.verts.new((x, y, z)))
         verts_grid.append(row)
 
@@ -335,7 +317,7 @@ def build_face_decal(body):
     body_eval = body.evaluated_get(depsgraph)
 
     for v in decal.data.vertices:
-        axis_pt = Vector((0.0, 0.0, v.co.z * 0.50 + 0.6775 * 0.50))
+        axis_pt = Vector((0.0, 0.0, HEAD_Z))
         dir_in = (axis_pt - v.co).normalized()
         origin = axis_pt - dir_in * 0.95
         hit, loc, norm, _ = body_eval.ray_cast(origin, dir_in)
@@ -379,7 +361,7 @@ def build_sprout():
     uv_lay = bm.loops.layers.uv.new("UVMap")
 
     # Cute short slim curved stem (Z = 0.985 .. 1.046 -> ~4.6cm visible above crown Z=1.000!)
-    stem_steps = 7
+    stem_steps = 6
     stem_sides = 10
     stem_rings = []
     for i in range(stem_steps + 1):
@@ -418,8 +400,8 @@ def build_sprout():
         for i in range(1, u_steps):
             t = i / u_steps
             # Very plump rounded-lobe silhouette (stays full & juicy toward rounded tip!)
-            w = max_w * (math.sin(t * math.pi) ** 0.52) * (0.74 + 0.32 * t)
-            th = max_thick * (math.sin(t * math.pi) ** 0.58)
+            w = max_w * (math.sin(t * math.pi) ** 0.52) * (0.71 + 0.39 * t)
+            th = max_thick * (math.sin(t * math.pi) ** 0.46)
             lx = side_sign * t * length
             lz = arch_h * math.sin(t * math.pi * 0.85) - 0.012 * (t ** 2.0)
             ring = []
@@ -468,8 +450,8 @@ def build_sprout():
                 loop[uv_lay].uv = (0.5, 0.98)
 
     # Juicy plump asymmetrical twin leaves with subtle 3D front/back spread (looks cute in Side View too!)
-    add_plump_leaf(side_sign=+1.0, length=0.178, max_w=0.068, max_thick=0.029, tilt_deg=-22.0, z_yaw_deg=-16.0, roll_x_deg=8.0, arch_h=0.048)
-    add_plump_leaf(side_sign=-1.0, length=0.152, max_w=0.060, max_thick=0.026, tilt_deg=-34.0, z_yaw_deg=-14.0, roll_x_deg=-8.0, arch_h=0.044)
+    add_plump_leaf(side_sign=+1.0, length=0.174, max_w=0.071, max_thick=0.039, tilt_deg=-22.0, z_yaw_deg=-16.0, roll_x_deg=20.0, arch_h=0.033)
+    add_plump_leaf(side_sign=-1.0, length=0.149, max_w=0.064, max_thick=0.035, tilt_deg=-34.0, z_yaw_deg=-14.0, roll_x_deg=-22.0, arch_h=0.034)
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     mesh = bpy.data.meshes.new("Tuanzi_Sprout_Mesh")
@@ -488,7 +470,7 @@ def build_sprout():
 # ---------------------------------------------------------------------------
 # 4. BLENDSHAPES (Synchronized Squash, Stretch, CheekPuff on Body & FaceDecal)
 # ---------------------------------------------------------------------------
-def add_blendshapes(body, decal):
+def add_blendshapes(body, decal, sprout):
     def deform_squash(co):
         z_new = co.z * 0.80
         bulge = 1.13 + 0.05 * math.sin(min(co.z / 1.00, 1.0) * math.pi)
@@ -502,18 +484,20 @@ def add_blendshapes(body, decal):
     def deform_cheek_puff(co):
         out = co.copy()
         for sx in (-1.0, 1.0):
-            center = Vector((sx * 0.25, -0.23, 0.605))
+            center = Vector((sx * 0.25, -0.266, 0.612))
             d = (co - center).length
             w = math.exp(-(d / 0.175) ** 2)
             push_dir = Vector((sx * 0.85, -0.52, -0.05)).normalized()
-            out += push_dir * (0.048 * w)
+            out += push_dir * (0.036 * w)
         return out
 
     keys = [("Squash", deform_squash), ("Stretch", deform_stretch), ("CheekPuff", deform_cheek_puff)]
-    for obj in (body, decal):
+    for obj in (body, decal, sprout):
         obj.shape_key_add(name="Basis", from_mix=False)
         basis = obj.data.shape_keys.key_blocks["Basis"]
         for kname, fn in keys:
+            if obj == sprout and kname == "CheekPuff":
+                continue
             sk = obj.shape_key_add(name=kname, from_mix=False)
             sk.value = 0.0
             for i, v in enumerate(basis.data):
@@ -1032,7 +1016,7 @@ def save_sheet_png(arr_top_down, filepath):
     bpy.data.images.remove(img)
 
 
-def render_all_previews(arm_obj, body, decal, mat_face, acts):
+def render_all_previews(arm_obj, body, decal, sprout, mat_face, acts):
     studio_objs, cam_obj = setup_studio_scene()
     tmp_path = os.path.join(PREVIEW_DIR, "_tmp_shot.png")
 
@@ -1094,14 +1078,14 @@ def render_all_previews(arm_obj, body, decal, mat_face, acts):
         bpy.context.scene.frame_set(fr)
         set_face_expression(mat_face, expr)
         st_val = 0.28 if aname == "Grabbed_Struggle" else 0.0
-        for obj in (body, decal):
+        for obj in (body, decal, sprout):
             obj.data.shape_keys.key_blocks["Stretch"].value = st_val
         bpy.context.view_layer.update()
         aim_camera(cam_obj, cpos, ctgt)
         r, c = idx // 3, idx % 3
         a_sheet[r * a_cell:(r + 1) * a_cell, c * a_cell:(c + 1) * a_cell, :] = render_to_numpy(cam_obj, a_cell, a_cell, tmp_path)
 
-    for obj in (body, decal):
+    for obj in (body, decal, sprout):
         obj.data.shape_keys.key_blocks["Stretch"].value = 0.0
     set_face_expression(mat_face, 0)
     arm_obj.animation_data.action = acts["Idle"]
@@ -1178,7 +1162,7 @@ def main():
     body, part_ranges = build_tuanzi_body()
     decal = build_face_decal(body)
     sprout = build_sprout()
-    add_blendshapes(body, decal)
+    add_blendshapes(body, decal, sprout)
     arm_obj = build_armature()
     bind_and_weight_meshes(arm_obj, body, part_ranges, decal, sprout)
     _, mat_face, _ = setup_materials(body, decal, sprout)
@@ -1187,7 +1171,11 @@ def main():
     total_tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in (body, decal, sprout))
     print(f"[Summary] {VERSION} Total Character Triangles: {total_tris}")
 
-    render_all_previews(arm_obj, body, decal, mat_face, acts)
+    if os.environ.get("TUANZI_DRAFT") != "1":
+        render_all_previews(arm_obj, body, decal, sprout, mat_face, acts)
+    else:
+        arm_obj.animation_data.action = acts["Idle"]
+        bpy.context.scene.frame_set(1)
     save_and_export(arm_obj, body, decal, sprout)
     print(f"[Done] Tuanzi {VERSION} complete!")
 

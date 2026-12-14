@@ -57,6 +57,8 @@ namespace TuanTuanTown.TuanziVisual
         private static readonly int ColorId = Shader.PropertyToID("_Color");
 
         private MaterialPropertyBlock _faceMpb;
+        private SkinnedMeshRenderer _sproutRenderer;
+        private int _sproutSquashIdx = -1, _sproutStretchIdx = -1;
         private MaterialPropertyBlock _bodyMpb;
 
         private int _bodySquashIdx = -1;
@@ -117,6 +119,11 @@ namespace TuanTuanTown.TuanziVisual
 
         private void CacheBlendShapeIndices()
         {
+            _sproutRenderer = GetComponent<TuanziSocketRig>()?.DefaultSproutRenderer as SkinnedMeshRenderer;
+            var sprout = _sproutRenderer != null ? _sproutRenderer.sharedMesh : null;
+            _sproutSquashIdx = sprout != null ? sprout.GetBlendShapeIndex("Squash") : -1;
+            _sproutStretchIdx = sprout != null ? sprout.GetBlendShapeIndex("Stretch") : -1;
+
             if (bodyRenderer != null && bodyRenderer.sharedMesh != null)
             {
                 var m = bodyRenderer.sharedMesh;
@@ -205,6 +212,12 @@ namespace TuanTuanTown.TuanziVisual
 
         private void ApplyBlendShapes()
         {
+            if (_sproutRenderer != null)
+            {
+                if (_sproutSquashIdx >= 0) _sproutRenderer.SetBlendShapeWeight(_sproutSquashIdx, squash);
+                if (_sproutStretchIdx >= 0) _sproutRenderer.SetBlendShapeWeight(_sproutStretchIdx, stretch);
+            }
+
             float effectivePuff = (autoCheekPuffOnPout && currentExpression == TuanziExpression.Pout && cheekPuff <= 0.01f)
                 ? 100f
                 : cheekPuff;

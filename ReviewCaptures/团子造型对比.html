@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>呆呆萌萌团团镇 · 团子造型对比</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf7ed;color:#44372d;font:16px/1.6 "Microsoft YaHei",sans-serif}main{max-width:1328px;padding:16px 24px;margin:auto}header,nav,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header,footer{justify-content:space-between}h1{font-size:clamp(18px,3vw,25px);margin:0}p{font-size:14px;color:#766656;margin:6px 0}
+nav{margin:10px 0;gap:6px}button{border:1px solid #ded4bf;color:inherit;background:#fffdf8;padding:5px 12px;cursor:pointer;border-radius:30px;font:inherit;font-size:14px}button[aria-pressed=true]{background:#306346;color:white;border-color:#306346}
+figure{--split:50%;margin:0;position:relative;border-radius:15px;overflow:hidden;aspect-ratio:16/9;box-shadow:0 6px 25px #7666561c}
+img,input{position:absolute;height:100%;width:100%;inset:0;margin:0;display:block}
+#old{clip-path:inset(0 calc(100% - var(--split)) 0 0)}input{opacity:0;cursor:ew-resize;z-index:5}
+figure:focus-within{outline:3px solid #ef855c;outline-offset:4px}
+#bar{position:absolute;left:var(--split);height:100%;width:3px;background:white;box-shadow:0 0 8px #34251c45}#bar:before{content:"‹  ›";position:absolute;top:50%;width:44px;line-height:44px;font-size:22px;text-align:center;transform:translate(-50%,-50%);border-radius:50%;background:white;color:#306346}
+span{position:absolute;top:15px;background:#30281ecc;color:white;padding:4px 13px;border-radius:25px;font-size:13px}#before{left:15px}#after{right:15px}
+.single #old,.single input,.single #bar,.single #before{display:none}
+footer{padding:10px 0}a{color:#306346;text-decoration-thickness:1px;font-size:14px}
+</style>
+<main>
+<header><h1>呆呆萌萌团团镇 · 团子造型对比</h1><p id="hint">左右拖动白线，或用方向键查看同一机位的新旧画面</p></header>
+<nav aria-label="场景"></nav>
+<figure><img id="fresh" alt="新版画面"><img id="old" alt="原版画面"><span id="before">旧版</span><span id="after">新版</span><div id="bar"></div><input type="range" aria-label="旧版画面宽度" min="0" max="100" value="50"></figure>
+<footer><p id="note"></p><a id="full">查看新版原图 ↗</a></footer>
+</main>
+<script>
+const scenes=[["Town","小镇俯视角","看正面的眼睛和嘴角间距，再看转身时脸颊的弧度。"],["Views","转身四视图","对照头顶、后脑勺和手脚的轮廓。两版的脚底和头顶都在同一高度。"],["Faces0","日常表情","从左到右依次是微笑、开心、惊慌和眩晕。"],["Faces1","情绪表情","从左到右依次是伤心、生气、睡觉和嘟嘴。"],["Jobs","职业装扮","农夫、厨师、镇长和邮差穿戴游戏中的帽子和配件。",true],["Shapes","动作测试","前三只依次展示最大压扁、拉伸和鼓腮幅度，第四只是嘟嘴。观察嫩芽和额头的衔接。",true]];
+const $=id=>document.getElementById(id), frame=document.querySelector('figure'), slider=document.querySelector('input'), nav=document.querySelector('nav');
+slider.oninput=()=>frame.style.setProperty('--split',slider.value+'%');
+scenes.forEach(([file,title,note,single])=>{
+const btn=document.createElement('button');btn.textContent=title;nav.append(btn);
+btn.onclick=()=>{for(const b of nav.children)b.setAttribute('aria-pressed',b===btn);
+frame.classList.toggle('single',!!single);
+$('fresh').src=$('full').href='Round/'+file+'.png';
+if(!single)$('old').src='RoundBefore/'+file+'.png';
+$('note').textContent=note;
+$('hint').textContent=single?'新版造型 · 1280 × 720':'左右拖动白线，或用方向键查看同一机位的新旧画面';
+};});
+nav.firstChild.click();
+</script>
+</html>
