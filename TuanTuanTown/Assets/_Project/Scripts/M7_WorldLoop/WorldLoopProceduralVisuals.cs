@@ -381,16 +381,16 @@ namespace TuanTuanTown.WorldLoop
             main.startLifetime = 1.45f;
             main.startSpeed = 14.5f;
             main.startSize = 0.08f;
-            main.maxParticles = 320;
+            main.maxParticles = 420;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startColor = new Color(0.88f, 0.96f, 1.0f, 0.72f);
 
             var emission = ps.emission;
-            emission.rateOverTime = 175f;
+            emission.rateOverTime = 240f;
 
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(44f, 1f, 38f);
+            shape.scale = new Vector3(68f, 1f, 56f);
             shape.rotation = new Vector3(95f, 12f, 0f);
 
             var renderer = go.GetComponent<ParticleSystemRenderer>();
@@ -424,18 +424,18 @@ namespace TuanTuanTown.WorldLoop
             main.startLifetime = 3.2f;
             main.startSpeed = 12.5f;
             main.startSize = 0.22f;
-            main.maxParticles = 160;
+            main.maxParticles = 220;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startColor = new ParticleSystem.MinMaxGradient(
                 new Color(0.95f, 1.00f, 0.92f, 0.75f),
                 new Color(1.00f, 0.85f, 0.90f, 0.75f));
 
             var emission = ps.emission;
-            emission.rateOverTime = 46f;
+            emission.rateOverTime = 62f;
 
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(2f, 5.5f, 34f);
+            shape.scale = new Vector3(2f, 5.5f, 56f);
             shape.rotation = new Vector3(0f, 90f, 0f);
 
             var vel = ps.velocityOverLifetime;

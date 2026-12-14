@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2cba714d7ca83da478aae2519af43bfa, type: 3}
+  m_Name: Pack4InteriorRegistry
+  m_EditorClassIdentifier: 
+  interiorLitMaterial: {fileID: 2100000, guid: d92d585b1db121e4ab32d129b60027b4, type: 2}
+  interiorGlowMaterial: {fileID: 2100000, guid: 6b85d5149e144dd4297b24b7197968f5, type: 2}
+  cutawayLitMaterial: {fileID: 2100000, guid: ba03948195ddc3447b67fa1af41985c5, type: 2}
+  cutawayGlowMaterial: {fileID: 2100000, guid: 2265837c0cbad9443b33ce9d8377b827, type: 2}
+  interiorStages:
+  - interiorKey: Bakery
+    prefab: {fileID: 7639746302025974296, guid: 7551c503af4ba9145a4fcd5d701df51c, type: 3}
+  - interiorKey: Cafe
+    prefab: {fileID: 5263379866504199412, guid: 5c6d5bb6e12ecb04a882d3bf42b00af1, type: 3}
+  - interiorKey: MilkTea
+    prefab: {fileID: 3447234213772735325, guid: d375996902f167743b016ad07dbefa26, type: 3}
+  - interiorKey: Canteen
+    prefab: {fileID: 1171254543692325526, guid: ac567aa347485bc45a804a843bdb0a7a, type: 3}
+  - interiorKey: Shop
+    prefab: {fileID: 8405229472029777945, guid: de92c95db3e0e8f4eaa2f562ba183eee, type: 3}
+  - interiorKey: LumberCamp
+    prefab: {fileID: 3467364261041154054, guid: 243125c0df873724dbaa7e6c0f83f1c2, type: 3}
+  - interiorKey: StoneQuarry
+    prefab: {fileID: 6183123358041098750, guid: a92999f3218928e4ebf28a30f3f170fa, type: 3}
+  - interiorKey: WheatFarm
+    prefab: {fileID: 1761911968219546123, guid: be698d0e0189f394b94bc8c7bb6310d1, type: 3}
+  - interiorKey: Orchard
+    prefab: {fileID: 5924155459709243951, guid: 31cfebf969474ad4dbc316c8a8a639f9, type: 3}
+  - interiorKey: DairyRanch
+    prefab: {fileID: 3423894305700461260, guid: 4ffc768ed3f5e284289154f0656a9ba8, type: 3}
+  - interiorKey: CraftWorkshop
+    prefab: {fileID: 5475410391285692010, guid: 12f5fcb7dd712344b9ad5b71fefcc6a7, type: 3}
+  - interiorKey: FineCraftFactory
+    prefab: {fileID: 1232861813878972686, guid: 082a2c6b601ffa64e84a429870774724, type: 3}
+  - interiorKey: ResearchInstitute
+    prefab: {fileID: 51714337436599807, guid: 0470eedffae0a2e4cada7e85ecfb161f, type: 3}
+  - interiorKey: Cottage
+    prefab: {fileID: 6051985543693592936, guid: 1e0a30ead676c7d4faf1118a913ce343, type: 3}
+  - interiorKey: Apartment
+    prefab: {fileID: 2150542783022789827, guid: e60cd13af991b5041aec6199a994a76f, type: 3}
+  - interiorKey: GardenVilla
+    prefab: {fileID: 2752981588996080057, guid: 473f4c899f643ca4b82cdd5e43184696, type: 3}
+  - interiorKey: TownPlaza
+    prefab: {fileID: 3208504168901110376, guid: 5488734e1718a404a9994e596de389dc, type: 3}
+  - interiorKey: Warehouse
+    prefab: {fileID: 552685019365984382, guid: a6c51c54e1cb00f419bc9f8bcfb87443, type: 3}
+  - interiorKey: Arcade
+    prefab: {fileID: 5613605322499972907, guid: 638d1efd32b5731498b8bb74364e5912, type: 3}
+  villageLandmarks:
+  - landmarkId: VillageStoneWellArch
+    displayName: "\u77F3\u780C\u8BB8\u613F\u53E4\u4E95\u62F1\u95E8"
+    prefab: {fileID: 1778104205390005473, guid: 5301ce411e8b3ba45b6f473e5d788632, type: 3}
+  - landmarkId: VillageNoticeGazebo
+    displayName: "\u6751\u53E3\u544A\u793A\u51C9\u4EAD"
+    prefab: {fileID: 3635813770069366988, guid: d24252cd513dd9d499359962c7069e76, type: 3}
+  - landmarkId: VillageClockArchway
+    displayName: "\u949F\u697C\u6B22\u8FCE\u724C\u574A"
+    prefab: {fileID: 195813414960489947, guid: 0bbdcc56a940b354ead8cc809b4a5628, type: 3}
+  - landmarkId: VillageFlowerCart
+    displayName: "\u9C9C\u82B1\u6728\u63A8\u8F66"
+    prefab: {fileID: 4247708572746296456, guid: aa455d154f885ea47bb7f77de721812d, type: 3}
+  - landmarkId: VillageMillstonePlaza
+    displayName: "\u6C34\u8F66\u77F3\u78E8\u82B1\u575B"
+    prefab: {fileID: 7908813611237548759, guid: d779a636fc261c040a04ce62ae33c88f, type: 3}
+  - landmarkId: VillagePicnicPergola
+    displayName: "\u85E4\u8513\u8336\u6B47\u82B1\u67B6"
+    prefab: {fileID: 3609345365316175454, guid: 7f7fed027ddf31a4f9d527589bcde672, type: 3}

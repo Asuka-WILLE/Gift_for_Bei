@@ -12,50 +12,98 @@ namespace TuanTuanTown.Sandbox.S7
 {
     public sealed partial class TownS7Hud
     {
-        private const int OverviewPageSize = 7;
-        private const int VisibleMilestoneGoals = 5;
+        private const float OverviewPanelWidth = 436f;
+        private const float OverviewPanelHeight = 394f;
+        private const float OverviewRowHeight = 58f;
+        private const float OverviewRowGap = 6f;
+        private const float OverviewViewportWidth = 402f;
+        private const float OverviewViewportHeight = 270f;
+        private const int VisibleMilestoneGoals = 4;
         private const float MilestoneCardWidth = 404f;
-        private const float MilestoneRowHeight = 46f;
-        private const float MilestoneRowGap = 6f;
-        private const float MilestoneListTop = 64f;
+        private const float MilestoneRowHeight = 40f;
+        private const float MilestoneRowGap = 5f;
+        private const float MilestoneListTop = 58f;
         private const float MilestoneListHeight = VisibleMilestoneGoals * (MilestoneRowHeight + MilestoneRowGap) - MilestoneRowGap;
+        private const float WarehousePanelWidth = 436f;
+        private const float WarehouseCellWidth = 202f;
+        private const float WarehouseCellHeight = 28f;
+        private const float WarehouseRowStep = 31f;
+        private const float WarehouseTooltipWidth = 288f;
         private static readonly Color MilestoneCream = CozyUiTheme.FromHex("#FFF3D9");
         private static readonly Color MilestoneComplete = CozyUiTheme.FromHex("#EEFBF2");
         private static readonly Color MilestonePending = CozyUiTheme.FromHex("#FFFBF3");
         private static readonly Color MilestoneApricot = CozyUiTheme.FromHex("#FFE8BC");
         private static readonly Color MilestoneMintInk = CozyUiTheme.FromHex("#27704B");
         private static readonly Color MilestoneCaramel = CozyUiTheme.FromHex("#955A25");
+        private static readonly Color WarehouseHoverTint = CozyUiTheme.FromHex("#FFEFC9");
+        private static readonly Color SourceTagBg = CozyUiTheme.FromHex("#DCF3E4");
+        private static readonly Color UsageTagBg = CozyUiTheme.FromHex("#FFEBC7");
+        private static readonly Color AlertCoralBg = CozyUiTheme.FromHex("#FFE0E0");
+        private static readonly Color AlertCoralInk = CozyUiTheme.FromHex("#B5383C");
+        private static readonly Color SkyTagBg = CozyUiTheme.FromHex("#DFF2FF");
+        private static readonly Color SkyTagInk = CozyUiTheme.FromHex("#2C628F");
+        private static readonly Color StepperTrackBg = CozyUiTheme.FromHex("#F3E7D3");
         private readonly List<MilestoneGoalEntry> _goals = new List<MilestoneGoalEntry>();
         private readonly List<MilestoneGoalCard> _goalCards = new List<MilestoneGoalCard>(VisibleMilestoneGoals);
         private readonly List<CaravanOrderEntry> _orders = new List<CaravanOrderEntry>();
         private readonly List<OverviewBuildingRow> _buildings = new List<OverviewBuildingRow>();
+        private readonly List<OverviewBuildingRow> _workplaceRows = new List<OverviewBuildingRow>();
+        private readonly List<OverviewBuildingRow> _facilityRows = new List<OverviewBuildingRow>();
         private readonly List<ITownWorkerInfo> _workers = new List<ITownWorkerInfo>();
-        private readonly Text[] _stock = new Text[ResourceInventory.ResourceCount];
+        private readonly Dictionary<string, Sprite> _buildingThumbnailCache = new Dictionary<string, Sprite>(StringComparer.Ordinal);
+        private readonly WarehouseRowUi[] _stockRows = new WarehouseRowUi[ResourceInventory.ResourceCount];
         private readonly OrderCard[] _orderCards = new OrderCard[CaravanOrderManager.MaxActiveOrders];
-        private readonly RosterRow[] _rosterRows = new RosterRow[OverviewPageSize];
+        private readonly List<RosterRow> _rosterRows = new List<RosterRow>(16);
         private readonly SaveCard[] _saveCards = new SaveCard[4];
         private readonly SaveCard[] _loadCards = new SaveCard[4];
         private readonly Dictionary<Panel, LeftDrawerSlide> _leftDrawerSlides = new Dictionary<Panel, LeftDrawerSlide>();
         private readonly Button[] _variants = new Button[4];
-        private Text _ordersSummary, _overviewSummary, _overviewPager, _inspectTitle, _inspectStatus, _inspectJobs, _inspectCosts;
+        private Text _ordersSummary, _overviewSummary, _overviewIdleText, _inspectTitle, _inspectStatus, _inspectJobs, _inspectCosts;
+        private Image _overviewIdleBg;
         private Text _milestoneStar, _milestoneProgress, _promoteHint, _zoneTitle, _zoneStatus, _zoneRequirements, _zoneHint, _zonesComplete;
         private Text _tooltipTitle, _tooltipNote, _tooltipStock, _tooltipStats, _tooltipHint;
+        private RectTransform _warehouseTooltip;
+        private Image _warehouseTipTierBg;
+        private Text _warehouseTipTitle, _warehouseTipTier, _warehouseTipStock, _warehouseTipSource, _warehouseTipUsage;
+        private ILayoutElement _warehouseTipSourceMetrics, _warehouseTipUsageMetrics;
+        private RectTransform _warehouseTipUsageBlock;
+        private int _hoveredWarehouseResource = -1;
         private Image _milestoneProgressBadge, _zoneStatusBadge;
         private RectTransform _zoneCard, _zoneDetails;
-        private ScrollRect _goalScroll;
-        private Scrollbar _goalScrollbar;
+        private CozyScrollRect _goalScroll, _overviewScroll;
+        private Scrollbar _goalScrollbar, _overviewScrollbar;
         private int _displayedGoalStar;
+        private float _leftDrawerTop = PanelTop;
         private Text _volumeText, _qualityText;
-        private Button _ordersRefresh, _showBuildings, _showWorkers, _prevOverview, _nextOverview, _upgrade, _assign, _unassign, _fill, _relocate, _recruit, _rally;
+        private Button _ordersRefresh, _showBuildings, _showFacilities, _showWorkers, _upgrade, _assign, _unassign, _fill, _relocate, _recruit, _rally;
         private Button _promote, _unlock, _fullscreenButton, _qualityPrev, _qualityNext;
         private Image _progress;
         private Slider _volumeSlider;
         private RectTransform _tooltipLayer, _tooltip, _systemMenu;
         private int _hovered = -1;
         private PlacedBuildingInstance _inspected;
-        private bool _inspectorDismissed, _workerView;
-        private int _overviewPage;
+        private bool _inspectorDismissed;
+        private OverviewTab _overviewTab = OverviewTab.Workplaces;
         private string _deletePending;
+
+        private enum OverviewTab
+        {
+            Workplaces = 0,
+            Facilities = 1,
+            Workers = 2
+        }
+
+        private sealed class WarehouseRowUi
+        {
+            public TownResourceType Resource;
+            public RectTransform Rect;
+            public Image Background;
+            public Color BaseColor;
+            public Text Name;
+            public Text Current;
+            public Text Slash;
+            public Text Capacity;
+        }
 
         private sealed class MilestoneGoalCard
         {
@@ -74,10 +122,20 @@ namespace TuanTuanTown.Sandbox.S7
         private sealed class RosterRow
         {
             public RectTransform Root;
+            public Image CardBackground, AccentBar, ThumbFrame, ThumbIcon, BadgeBackground;
             public Text Title, Details, Badge;
-            public Image BadgeBackground;
+            public RectTransform StepperRoot;
+            public Text SlotCountText;
+            public Image SlotFillBar;
             public Button Add, Remove;
+            public Image FacilityPillBg;
+            public Text FacilityPillText;
+            public RectTransform WorkerStatsRoot;
+            public readonly Image[] StatFills = new Image[3];
+            public readonly Text[] StatValues = new Text[3];
+            public Button FocusButton;
             public ITownBuilding Building;
+            public ITownWorkerInfo Worker;
         }
 
         private sealed class SaveCard
@@ -90,42 +148,71 @@ namespace TuanTuanTown.Sandbox.S7
         private sealed class LeftDrawerSlide
         {
             public RectTransform Rect;
+            public CanvasGroup Group;
             public float TargetX;
             public float TargetY;
-            public float HiddenX;
-            public float CurrentX;
-            public float Velocity;
+            public float SlideDistance;
+            public float Progress; // 0 = hidden, 1 = fully open
             public bool TargetOpen;
             public bool Animating;
+            public bool SkipFirstFrame;
+        }
+
+        public float LeftDrawerTop => _leftDrawerTop;
+
+        /// <summary>
+        /// Sets the vertical top offset (in 1280x720 reference pixels) where all left-edge drawers sit,
+        /// allowing S8/S9 top-left status pills (time/weather &amp; wonder bar) to remain completely unobstructed.
+        /// </summary>
+        public void SetLeftDrawerTop(float top)
+        {
+            _leftDrawerTop = Mathf.Max(PanelTop, top);
+            foreach (var kv in _leftDrawerSlides)
+            {
+                var slide = kv.Value;
+                if (slide == null || slide.Rect == null) continue;
+                slide.TargetY = -_leftDrawerTop;
+                Vector2 pos = slide.Rect.anchoredPosition;
+                pos.y = slide.TargetY;
+                slide.Rect.anchoredPosition = pos;
+            }
         }
 
         // ---------------------------------------------------------------------------------------
-        // Drawer shell & left-edge jelly spring animation
+        // Drawer shell & smooth left-edge slide-fade animation (zero overshoot, zero height jump)
         // ---------------------------------------------------------------------------------------
 
         private RectTransform Drawer(Panel panel, string title, Vector2 anchor, float x, int width, int height)
         {
-            RectTransform root = Block(_root, title, anchor, anchor, new Vector2(x, -PanelTop), new Vector2(width, height));
+            float topY = anchor == TopLeft ? _leftDrawerTop : PanelTop;
+            RectTransform root = Block(_root, title, anchor, anchor, new Vector2(x, -topY), new Vector2(width, height));
             _panels[panel] = root;
             CozyHudWidgets.RibbonHeader(root, title, width - 20f, 32f,
                 () => SetPanelOpen(panel, false), _iconSet);
             root.gameObject.SetActive(false);
-            if (anchor == TopLeft) RegisterLeftDrawerSlide(panel, root, x, -PanelTop, width);
+            if (anchor == TopLeft) RegisterLeftDrawerSlide(panel, root, x, -topY, width);
             return root;
         }
 
         private void RegisterLeftDrawerSlide(Panel panel, RectTransform root, float targetX, float targetY, float width)
         {
+            CanvasGroup group = root.GetComponent<CanvasGroup>();
+            if (group == null) group = root.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+            group.interactable = false;
+            group.blocksRaycasts = false;
+
             _leftDrawerSlides[panel] = new LeftDrawerSlide
             {
                 Rect = root,
+                Group = group,
                 TargetX = targetX,
                 TargetY = targetY,
-                HiddenX = -(width + 36f),
-                CurrentX = -(width + 36f),
-                Velocity = 0f,
+                SlideDistance = Mathf.Clamp(width * 0.34f, 96f, 148f),
+                Progress = 0f,
                 TargetOpen = false,
-                Animating = false
+                Animating = false,
+                SkipFirstFrame = false
             };
         }
 
@@ -154,6 +241,7 @@ namespace TuanTuanTown.Sandbox.S7
             }
 
             if (panel == Panel.Inspector) _inspectorDismissed = !open;
+            if (panel == Panel.Warehouse && !open) HideWarehouseTooltip();
 
             if (_leftDrawerSlides.TryGetValue(panel, out var slide))
             {
@@ -162,24 +250,25 @@ namespace TuanTuanTown.Sandbox.S7
                 {
                     root.gameObject.SetActive(true);
                     root.SetAsLastSibling();
+                    root.localScale = Vector3.one;
                     if (Application.isPlaying)
                     {
-                        if (!slide.Animating || slide.CurrentX < slide.HiddenX + 20f)
-                        {
-                            slide.CurrentX = slide.HiddenX;
-                            slide.Velocity = 0f;
-                        }
+                        if (!slide.Animating) slide.Progress = 0f;
                         slide.Animating = true;
-                        root.anchoredPosition = new Vector2(slide.CurrentX, slide.TargetY);
-                        root.localScale = new Vector3(1.06f, 0.94f, 1f);
+                        slide.SkipFirstFrame = true;
+                        slide.Group.interactable = true;
+                        slide.Group.blocksRaycasts = true;
+                        ApplyLeftDrawerVisual(slide, opening: true);
                     }
                     else
                     {
-                        slide.CurrentX = slide.TargetX;
-                        slide.Velocity = 0f;
+                        slide.Progress = 1f;
                         slide.Animating = false;
+                        slide.SkipFirstFrame = false;
+                        slide.Group.alpha = 1f;
+                        slide.Group.interactable = true;
+                        slide.Group.blocksRaycasts = true;
                         root.anchoredPosition = new Vector2(slide.TargetX, slide.TargetY);
-                        root.localScale = Vector3.one;
                     }
                 }
                 else
@@ -205,6 +294,7 @@ namespace TuanTuanTown.Sandbox.S7
         public bool CloseAllLeftDrawers()
         {
             bool any = false;
+            HideWarehouseTooltip();
             foreach (Panel p in LeftPanels)
             {
                 if (IsOpen(p))
@@ -219,20 +309,28 @@ namespace TuanTuanTown.Sandbox.S7
 
         private void CloseDrawerInternal(Panel panel)
         {
+            if (panel == Panel.Warehouse) HideWarehouseTooltip();
             if (!_panels.TryGetValue(panel, out var root)) return;
             if (_leftDrawerSlides.TryGetValue(panel, out var slide))
             {
                 slide.TargetOpen = false;
+                if (slide.Group != null)
+                {
+                    slide.Group.interactable = false;
+                    slide.Group.blocksRaycasts = false;
+                }
                 if (Application.isPlaying && root.gameObject.activeSelf)
                 {
                     slide.Animating = true;
+                    slide.SkipFirstFrame = false;
                 }
                 else
                 {
                     slide.Animating = false;
-                    slide.CurrentX = slide.HiddenX;
-                    slide.Velocity = 0f;
-                    root.anchoredPosition = new Vector2(slide.HiddenX, slide.TargetY);
+                    slide.Progress = 0f;
+                    slide.SkipFirstFrame = false;
+                    if (slide.Group != null) slide.Group.alpha = 0f;
+                    root.anchoredPosition = new Vector2(slide.TargetX - slide.SlideDistance, slide.TargetY);
                     root.localScale = Vector3.one;
                     root.gameObject.SetActive(false);
                 }
@@ -246,58 +344,66 @@ namespace TuanTuanTown.Sandbox.S7
         private void AnimateLeftDrawers(float delta)
         {
             if (_leftDrawerSlides.Count == 0) return;
-            float dt = Mathf.Clamp(delta, 0f, 0.05f);
+            float dt = Mathf.Clamp(delta, 0f, 0.033f);
             if (dt <= 0f) return;
 
-            // Under-damped horizontal jelly spring: brisk pop out from left edge with playful overshoot & squash-stretch!
-            const float openStiffness = 285f;
-            const float openDamping = 19.5f;
-            const float closeSpeed = 1850f;
+            const float openDuration = 0.22f;
+            const float closeDuration = 0.16f;
 
             foreach (var kv in _leftDrawerSlides)
             {
                 var s = kv.Value;
                 if (!s.Animating || s.Rect == null) continue;
 
+                // Skip the click-frame layout/glyph spike so frame 1 always glides smoothly from progress 0.
+                if (s.SkipFirstFrame)
+                {
+                    s.SkipFirstFrame = false;
+                    continue;
+                }
+
+                s.Rect.localScale = Vector3.one;
                 if (s.TargetOpen)
                 {
-                    float displacement = s.TargetX - s.CurrentX;
-                    float accel = displacement * openStiffness - s.Velocity * openDamping;
-                    s.Velocity += accel * dt;
-                    s.CurrentX += s.Velocity * dt;
-
-                    // Subtle jelly horizontal stretch while flying in, gentle squash during overshoot rebound
-                    float velNorm = Mathf.Clamp(s.Velocity / 2600f, -0.14f, 0.14f);
-                    float overshoot = Mathf.Clamp((s.CurrentX - s.TargetX) / 260f, -0.05f, 0.05f);
-                    float stretchX = Mathf.Clamp(velNorm - overshoot * 0.4f, -0.06f, 0.07f);
-                    s.Rect.anchoredPosition = new Vector2(s.CurrentX, s.TargetY);
-                    s.Rect.localScale = new Vector3(1f + stretchX, 1f - stretchX * 0.65f, 1f);
-
-                    if (Mathf.Abs(s.TargetX - s.CurrentX) < 0.35f && Mathf.Abs(s.Velocity) < 8f)
+                    s.Progress = Mathf.MoveTowards(s.Progress, 1f, dt / openDuration);
+                    ApplyLeftDrawerVisual(s, opening: true);
+                    if (s.Progress >= 0.999f)
                     {
-                        s.CurrentX = s.TargetX;
-                        s.Velocity = 0f;
+                        s.Progress = 1f;
                         s.Animating = false;
                         s.Rect.anchoredPosition = new Vector2(s.TargetX, s.TargetY);
-                        s.Rect.localScale = Vector3.one;
+                        if (s.Group != null) s.Group.alpha = 1f;
                     }
                 }
                 else
                 {
-                    s.CurrentX = Mathf.MoveTowards(s.CurrentX, s.HiddenX, closeSpeed * dt);
-                    float ratio = Mathf.InverseLerp(s.TargetX, s.HiddenX, s.CurrentX);
-                    s.Rect.anchoredPosition = new Vector2(s.CurrentX, s.TargetY);
-                    s.Rect.localScale = new Vector3(1f + ratio * 0.05f, 1f - ratio * 0.04f, 1f);
-
-                    if (s.CurrentX <= s.HiddenX + 0.5f)
+                    s.Progress = Mathf.MoveTowards(s.Progress, 0f, dt / closeDuration);
+                    ApplyLeftDrawerVisual(s, opening: false);
+                    if (s.Progress <= 0.001f)
                     {
-                        s.CurrentX = s.HiddenX;
-                        s.Velocity = 0f;
+                        s.Progress = 0f;
                         s.Animating = false;
-                        s.Rect.localScale = Vector3.one;
+                        if (s.Group != null) s.Group.alpha = 0f;
+                        s.Rect.anchoredPosition = new Vector2(s.TargetX - s.SlideDistance, s.TargetY);
                         s.Rect.gameObject.SetActive(false);
                     }
                 }
+            }
+        }
+
+        private static void ApplyLeftDrawerVisual(LeftDrawerSlide s, bool opening)
+        {
+            float p = Mathf.Clamp01(s.Progress);
+            float inv = 1f - p;
+            // Pure monotonic EaseOutQuart on open (zero overshoot, zero rebound), smooth EaseInQuad on close.
+            float slideEase = opening ? (1f - inv * inv * inv * inv) : (p * p);
+            float x = Mathf.Lerp(s.TargetX - s.SlideDistance, s.TargetX, slideEase);
+            s.Rect.anchoredPosition = new Vector2(x, s.TargetY);
+            s.Rect.localScale = Vector3.one;
+            if (s.Group != null)
+            {
+                float alphaT = opening ? Mathf.Clamp01(p / 0.65f) : p;
+                s.Group.alpha = opening ? (1f - (1f - alphaT) * (1f - alphaT)) : (alphaT * alphaT);
             }
         }
 
@@ -312,7 +418,7 @@ namespace TuanTuanTown.Sandbox.S7
             BuildInspector();
             if (_town is S7IsolatedSandboxController sandbox)
             {
-                RectTransform probe = Drawer(Panel.Sandbox, "S7 隔离探针", TopLeft, 16f, 334, 172);
+                RectTransform probe = Drawer(Panel.Sandbox, "S7 隔离探针", TopLeft, 14f, 334, 172);
                 Label(probe, "说明", "运行经济、片区与磁盘 JSON 往返。探针结束后还原当前小镇。", 14f, 46f, 308f, 55f, 14, Ink, TextAnchor.UpperLeft, false, true);
                 PillButton(probe, "运行探针", "运行探针", 14f, 112f, 118f, 36f, () => sandbox.RunProbe(), 14, Honey);
             }
@@ -324,44 +430,70 @@ namespace TuanTuanTown.Sandbox.S7
                 ? ResourceInventory.ResourceCount
                 : 14;
             int rows = (visibleCount + 1) / 2;
-            int height = Mathf.Max(330, 56 + rows * 36);
-            RectTransform root = Drawer(Panel.Warehouse, "仓库 · 全部资源", TopLeft, 16f, 359, height);
-            for (int i = 0; i < visibleCount && i < _stock.Length; i++)
+            int height = Mathf.Max(290, 62 + rows * (int)WarehouseRowStep + 10);
+            RectTransform root = Drawer(Panel.Warehouse, "仓库 · 全部资源", TopLeft, 14f, (int)WarehousePanelWidth, height);
+            Label(root, "仓库提示", "鼠标悬停资源可查看获取途径与用途", 14f, 43f, WarehousePanelWidth - 28f, 16f, 11, Subtle, TextAnchor.MiddleLeft);
+
+            for (int i = 0; i < visibleCount && i < _stockRows.Length; i++)
             {
-                int x = 10 + i % 2 * 171;
-                int y = 48 + i / 2 * 36;
-                Image cell = CardBox(root, "库存", x, y, 167f, 32f, i % 4 < 2 ? Card : Cream);
-                RectTransform cellRect = (RectTransform)cell.transform;
-                Icon(cellRect, CozyUiTheme.GetResourceIcon(_iconSet, (TownResourceType)i), 6f, 6f, 20f);
-                _stock[i] = Label(cellRect, "库存文本", string.Empty, 30f, 0f, 131f, 32f, 13, Ink, wrap: true);
+                float x = 12f + (i % 2) * (WarehouseCellWidth + 8f);
+                float y = 62f + (i / 2) * WarehouseRowStep;
+                Color baseColor = (i / 2) % 2 == 0 ? Card : Cream;
+                Image cell = CardBox(root, "库存_" + ((TownResourceType)i), x, y, WarehouseCellWidth, WarehouseCellHeight, baseColor, raycast: true);
+                RectTransform cellRect = cell.rectTransform;
+
+                // Resource name followed directly by its inline icon (auto-decorated via TMP_SpriteAsset).
+                Text nameLbl = Label(cellRect, "名称", ResourceAmount.GetDisplayName((TownResourceType)i), 10f, 0f, 97f, WarehouseCellHeight, 12, Ink, TextAnchor.MiddleLeft, true);
+                Text curLbl = Label(cellRect, "数量", "0", 107f, 0f, 39f, WarehouseCellHeight, 12, Ink, TextAnchor.MiddleRight, true);
+                Text slashLbl = Label(cellRect, "斜杠", "/", 147f, 0f, 8f, WarehouseCellHeight, 11, Subtle, TextAnchor.MiddleCenter);
+                Text capLbl = Label(cellRect, "上限", "0", 156f, 0f, 41f, WarehouseCellHeight, 11, Subtle, TextAnchor.MiddleLeft);
+
+                int captured = i;
+                var relay = cell.gameObject.AddComponent<CozyHoverRelay>();
+                relay.OnEnter = () => ShowWarehouseTooltip(captured);
+                relay.OnExit = () => HideWarehouseTooltip(captured);
+
+                _stockRows[i] = new WarehouseRowUi
+                {
+                    Resource = (TownResourceType)i,
+                    Rect = cellRect,
+                    Background = cell,
+                    BaseColor = baseColor,
+                    Name = nameLbl,
+                    Current = curLbl,
+                    Slash = slashLbl,
+                    Capacity = capLbl
+                };
             }
         }
 
         private void BuildMilestones()
         {
-            RectTransform root = Block(_root, "星级与片区条件", TopLeft, TopLeft, new Vector2(14f, -68f), new Vector2(432f, 482f));
+            const float panelHeight = 386f;
+            RectTransform root = Block(_root, "星级与片区条件", TopLeft, TopLeft, new Vector2(14f, -_leftDrawerTop), new Vector2(432f, panelHeight));
             _panels[Panel.Milestones] = root;
-            RegisterLeftDrawerSlide(Panel.Milestones, root, 14f, -68f, 432f);
+            RegisterLeftDrawerSlide(Panel.Milestones, root, 14f, -_leftDrawerTop, 432f);
 
-            RectTransform summary = CardBox(root, "星级概览", 14f, 14f, MilestoneCardWidth, 44f, MilestoneCream).rectTransform;
-            Image starBadge = Pill(summary, "当前星级", 10f, 9f, 74f, 26f, Honey, false);
+            RectTransform summary = CardBox(root, "星级概览", 14f, 10f, MilestoneCardWidth, 42f, MilestoneCream).rectTransform;
+            Image starBadge = Pill(summary, "当前星级", 10f, 8f, 74f, 26f, Honey, false);
             _milestoneStar = Label(starBadge.rectTransform, "星级", string.Empty, 4f, 0f, 66f, 26f, 13, Ink, TextAnchor.MiddleCenter, true);
-            Label(summary, "经营目标标题", "星级经营目标", 94f, 0f, 150f, 44f, 18, Cocoa, TextAnchor.MiddleLeft, true);
-            _milestoneProgressBadge = Pill(summary, "完成进度", 245f, 9f, 111f, 26f, MilestoneApricot, false);
+            Label(summary, "经营目标标题", "星级经营目标", 94f, 0f, 150f, 42f, 18, Cocoa, TextAnchor.MiddleLeft, true);
+            _milestoneProgressBadge = Pill(summary, "完成进度", 245f, 8f, 111f, 26f, MilestoneApricot, false);
             _milestoneProgress = Label(_milestoneProgressBadge.rectTransform, "进度", string.Empty, 4f, 0f, 103f, 26f, 13,
                 MilestoneCaramel, TextAnchor.MiddleCenter, true, wrap: true);
             CozyHudWidgets.CircleIconButton(summary, "关闭", CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.Close),
-                TopRight, TopRight, new Vector2(-8f, -8f), 28f, () => SetPanelOpen(Panel.Milestones, false), _iconSet, HeaderText);
+                TopRight, TopRight, new Vector2(-8f, -7f), 28f, () => SetPanelOpen(Panel.Milestones, false), _iconSet, HeaderText);
 
             RectTransform list = CozyHudWidgets.HitArea(root, "目标列表", TopLeft, TopLeft, new Vector2(14f, -MilestoneListTop),
                 new Vector2(MilestoneCardWidth, MilestoneListHeight)).rectTransform;
             list.gameObject.AddComponent<RectMask2D>();
-            _goalScroll = list.gameObject.AddComponent<ScrollRect>();
+            _goalScroll = list.gameObject.AddComponent<CozyScrollRect>();
             _goalScroll.viewport = list;
             _goalScroll.content = CozyHudWidgets.CreateRect(list, "目标卡片", TopLeft, TopLeft, Vector2.zero, list.sizeDelta);
             _goalScroll.horizontal = false;
+            _goalScroll.vertical = true;
             _goalScroll.movementType = ScrollRect.MovementType.Clamped;
-            _goalScroll.scrollSensitivity = 26f;
+            _goalScroll.WheelStepPixels = MilestoneRowHeight + MilestoneRowGap;
 
             Image track = CardBox(root, "目标滚动条", 422f, MilestoneListTop, 6f, MilestoneListHeight, CozyUiTheme.SoftRecess, true);
             RectTransform slidingArea = CozyHudWidgets.CreateStretched(track.rectTransform, "滑动区");
@@ -372,27 +504,27 @@ namespace TuanTuanTown.Sandbox.S7
             _goalScrollbar.direction = Scrollbar.Direction.BottomToTop;
             _goalScroll.verticalScrollbar = _goalScrollbar;
 
-            _zoneCard = CardBox(root, "下一片区解锁", 14f, 324f, MilestoneCardWidth, 88f, MilestoneCream).rectTransform;
+            _zoneCard = CardBox(root, "下一片区解锁", 14f, 240f, MilestoneCardWidth, 84f, MilestoneCream).rectTransform;
             _zoneDetails = CozyHudWidgets.CreateStretched(_zoneCard, "解锁条件");
-            Image nextZone = Pill(_zoneDetails, "下一片区", 10f, 5f, 72f, 23f, CozyUiTheme.FromHex("#DFF2FF"), false);
-            Label(nextZone.rectTransform, "标签", "下一片区", 3f, 0f, 66f, 23f, 12, Ink, TextAnchor.MiddleCenter, true);
-            _zoneTitle = Label(_zoneDetails, "片区名称", string.Empty, 92f, 3f, 222f, 27f, 15, Cocoa, bold: true, wrap: true);
-            _zoneStatusBadge = Pill(_zoneDetails, "解锁状态", 322f, 5f, 72f, 23f, NoticeWarning, false);
-            _zoneStatus = Label(_zoneStatusBadge.rectTransform, "状态", string.Empty, 4f, 0f, 64f, 23f, 12, Cocoa, TextAnchor.MiddleCenter, true);
-            _zoneRequirements = Label(_zoneDetails, "资源需求", string.Empty, 12f, 29f, 380f, 29f, 12, Ink, wrap: true);
-            _zoneHint = Label(_zoneDetails, "解锁提示", string.Empty, 12f, 58f, 380f, 28f, 12, Subtle, wrap: true);
-            _zonesComplete = Label(_zoneCard, "片区完成提示", "全部片区已解锁 · 尽情建设理想团团镇！", 12f, 0f, 380f, 88f, 15,
+            Image nextZone = Pill(_zoneDetails, "下一片区", 10f, 5f, 72f, 22f, CozyUiTheme.FromHex("#DFF2FF"), false);
+            Label(nextZone.rectTransform, "标签", "下一片区", 3f, 0f, 66f, 22f, 12, Ink, TextAnchor.MiddleCenter, true);
+            _zoneTitle = Label(_zoneDetails, "片区名称", string.Empty, 92f, 3f, 222f, 25f, 15, Cocoa, bold: true, wrap: true);
+            _zoneStatusBadge = Pill(_zoneDetails, "解锁状态", 322f, 5f, 72f, 22f, NoticeWarning, false);
+            _zoneStatus = Label(_zoneStatusBadge.rectTransform, "状态", string.Empty, 4f, 0f, 64f, 22f, 12, Cocoa, TextAnchor.MiddleCenter, true);
+            _zoneRequirements = Label(_zoneDetails, "资源需求", string.Empty, 12f, 28f, 380f, 27f, 12, Ink, wrap: true);
+            _zoneHint = Label(_zoneDetails, "解锁提示", string.Empty, 12f, 55f, 380f, 26f, 12, Subtle, wrap: true);
+            _zonesComplete = Label(_zoneCard, "片区完成提示", "全部片区已解锁 · 尽情建设理想团团镇！", 12f, 0f, 380f, 84f, 15,
                 MilestoneMintInk, TextAnchor.MiddleCenter, true, wrap: true);
 
             _promote = MilestoneButton(root, "晋升星级", 14f, () => _town.TryPromoteStarLevel(), Honey);
             _unlock = MilestoneButton(root, "解锁下一片区", 220f, () => _town.TryUnlockNextZone(), MilestonePending);
-            _promoteHint = Label(root, "晋升提示", string.Empty, 14f, 459f, MilestoneCardWidth, 19f, 12, Subtle, TextAnchor.MiddleCenter, wrap: true);
+            _promoteHint = Label(root, "晋升提示", string.Empty, 14f, 368f, MilestoneCardWidth, 18f, 12, Subtle, TextAnchor.MiddleCenter, wrap: true);
             root.gameObject.SetActive(false);
         }
 
         private Button MilestoneButton(RectTransform root, string title, float x, Action action, Color tint)
         {
-            Button button = PillButton(root, title, title, x, 418f, 198f, 40f, action, 14, tint);
+            Button button = PillButton(root, title, title, x, 328f, 198f, 36f, action, 14, tint);
             ((Image)button.targetGraphic).sprite = CozyUiTheme.GetJellyRoundedSprite();
             CozyUiTheme.AttachShadow(button.gameObject, 0.16f, -2f);
             return button;
@@ -403,14 +535,14 @@ namespace TuanTuanTown.Sandbox.S7
             Image background = CardBox(_goalScroll.content, "经营目标", 0f, index * (MilestoneRowHeight + MilestoneRowGap),
                 MilestoneCardWidth, MilestoneRowHeight, MilestonePending);
             RectTransform root = background.rectTransform;
-            Image status = Pill(root, "完成状态", 6f, 11f, 62f, 24f, MilestoneApricot, false);
-            Image detail = Pill(root, "目标进度", 320f, 10f, 78f, 26f, CozyUiTheme.SoftRecess, false);
+            Image status = Pill(root, "完成状态", 6f, 8f, 62f, 24f, MilestoneApricot, false);
+            Image detail = Pill(root, "目标进度", 320f, 7f, 78f, 26f, CozyUiTheme.SoftRecess, false);
             var card = new MilestoneGoalCard
             {
                 Background = background,
                 StatusBadge = status,
                 Status = Label(status.rectTransform, "状态", string.Empty, 3f, 0f, 56f, 24f, 12, Ink, TextAnchor.MiddleCenter, true),
-                Goal = Label(root, "目标名称", string.Empty, 72f, 4f, 244f, 38f, 13, Ink, wrap: true),
+                Goal = Label(root, "目标名称", string.Empty, 72f, 2f, 244f, 36f, 13, Ink, wrap: true),
                 Detail = Label(detail.rectTransform, "进度", string.Empty, 3f, 0f, 72f, 26f, 13, MilestoneCaramel, TextAnchor.MiddleCenter, true, wrap: true)
             };
             SetLayerRecursively(root, _root.gameObject.layer);
@@ -419,91 +551,202 @@ namespace TuanTuanTown.Sandbox.S7
 
         private void BuildOrders()
         {
-            RectTransform root = Drawer(Panel.Orders, "商队订单", TopLeft, 16f, 370, 424);
-            _ordersSummary = Label(root, "摘要", string.Empty, 13f, 45f, 198f, 32f, 12, Ink, wrap: true);
-            _ordersRefresh = PillButton(root, "手动刷新", "手动刷新", 222f, 46f, 133f, 29f, () => _town.RefreshOrders(), 13);
+            RectTransform root = Drawer(Panel.Orders, "商队订单", TopLeft, 14f, 372, 386);
+            _ordersSummary = Label(root, "摘要", string.Empty, 13f, 44f, 200f, 28f, 12, Ink, wrap: true);
+            _ordersRefresh = PillButton(root, "手动刷新", "手动刷新", 224f, 44f, 134f, 28f, () => _town.RefreshOrders(), 13);
             for (int i = 0; i < _orderCards.Length; i++)
             {
                 var card = new OrderCard();
-                card.Root = (RectTransform)CardBox(root, "订单", 12f, 84f + i * 110f, 346f, 104f, i % 2 == 0 ? Card : Cream).transform;
-                card.Title = Label(card.Root, "标题", string.Empty, 10f, 4f, 326f, 25f, 15, Ink, bold: true, wrap: true);
-                card.Requirements = Label(card.Root, "需求", string.Empty, 10f, 29f, 326f, 34f, 13, Ink, TextAnchor.UpperLeft, wrap: true);
-                card.Reward = Label(card.Root, "奖励", string.Empty, 10f, 64f, 205f, 32f, 12, Cocoa, bold: true, wrap: true);
-                card.Deliver = PillButton(card.Root, "交付领奖", "交付领奖", 222f, 63f, 113f, 32f, () => _town.DeliverOrder(card.Order.orderId), 13, Honey);
+                card.Root = (RectTransform)CardBox(root, "订单", 12f, 78f + i * 101f, 348f, 95f, i % 2 == 0 ? Card : Cream).transform;
+                card.Title = Label(card.Root, "标题", string.Empty, 10f, 4f, 328f, 23f, 14, Ink, bold: true, wrap: true);
+                card.Requirements = Label(card.Root, "需求", string.Empty, 10f, 27f, 328f, 31f, 12, Ink, TextAnchor.UpperLeft, wrap: true);
+                card.Reward = Label(card.Root, "奖励", string.Empty, 10f, 60f, 208f, 30f, 12, Cocoa, bold: true, wrap: true);
+                card.Deliver = PillButton(card.Root, "交付领奖", "交付领奖", 224f, 59f, 114f, 30f, () => _town.DeliverOrder(card.Order.orderId), 13, Honey);
                 _orderCards[i] = card;
             }
         }
 
         private void BuildOverview()
         {
-            RectTransform root = Drawer(Panel.Overview, "总览排班", TopLeft, 16f, 391, 436);
-            _overviewSummary = Label(root, "摘要", string.Empty, 13f, 44f, 209f, 31f, 12, Ink, wrap: true);
-            PillButton(root, "智能排班", "一键智能排班", 223f, 45f, 155f, 30f, () => _town.AutoAssign(), 13, Honey);
-            _showBuildings = PillButton(root, "全部建筑", "全部建筑", 12f, 80f, 104f, 27f, () => SetOverviewView(false), 12);
-            _showWorkers = PillButton(root, "全部员工", "全部员工", 121f, 80f, 104f, 27f, () => SetOverviewView(true), 12);
-            _prevOverview = CozyHudWidgets.CircleGlyphButton(root, "上一页", "‹", TopLeft, TopLeft, new Vector2(234f, -80f), 27f,
-                Act(() => _overviewPage--), _iconSet);
-            _overviewPager = Label(root, "页码", string.Empty, 268f, 80f, 70f, 27f, 12, Ink, TextAnchor.MiddleCenter, wrap: true);
-            _nextOverview = CozyHudWidgets.CircleGlyphButton(root, "下一页", "›", TopLeft, TopLeft, new Vector2(340f, -80f), 27f,
-                Act(() => _overviewPage++), _iconSet);
+            RectTransform root = Drawer(Panel.Overview, "总览排班", TopLeft, 14f, (int)OverviewPanelWidth, (int)OverviewPanelHeight);
 
-            for (int i = 0; i < _rosterRows.Length; i++)
-            {
-                var row = new RosterRow();
-                row.Root = (RectTransform)CardBox(root, "排班行", 12f, 114f + i * 45f, 366f, 42f, i % 2 == 0 ? Card : Cream).transform;
-                row.Title = Label(row.Root, "标题", string.Empty, 10f, 1f, 196f, 20f, 13, Ink, bold: true, wrap: true);
-                row.BadgeBackground = Pill(row.Root, "在岗", 210f, 3f, 66f, 18f, CozyUiTheme.PositiveGreen, false);
-                row.Badge = Label(row.BadgeBackground.rectTransform, "在岗文本", string.Empty, 2f, 0f, 62f, 18f, 11,
-                    HeaderText, TextAnchor.MiddleCenter, true, wrap: true);
-                row.Details = Label(row.Root, "详情", string.Empty, 10f, 20f, 268f, 20f, 12, Subtle, wrap: true);
-                CardBox(row.Root, "细分隔", 8f, 40f, 350f, 1f, CozyUiTheme.PillDivider);
-                row.Remove = CozyHudWidgets.CircleGlyphButton(row.Root, "减员", "−", TopLeft, TopLeft, new Vector2(285f, -6f), 30f,
-                    Act(() => _town.Unassign(row.Building)), _iconSet);
-                row.Add = CozyHudWidgets.CircleGlyphButton(row.Root, "增员", "+", TopLeft, TopLeft, new Vector2(323f, -6f), 30f,
-                    Act(() => _town.Assign(row.Building)), _iconSet);
-                _rosterRows[i] = row;
-            }
+            // Top KPI summary strip + Smart auto-assign button
+            Image jobChip = Pill(root, "岗位总览徽章", 12f, 44f, 118f, 27f, Card, false);
+            _overviewSummary = Label(jobChip.rectTransform, "摘要", string.Empty, 4f, 0f, 110f, 27f, 12, Ink, TextAnchor.MiddleCenter, true);
+            _overviewIdleBg = Pill(root, "空闲团子徽章", 136f, 44f, 118f, 27f, UsageTagBg, false);
+            _overviewIdleText = Label(_overviewIdleBg.rectTransform, "空闲文本", string.Empty, 4f, 0f, 110f, 27f, 12, MilestoneCaramel, TextAnchor.MiddleCenter, true);
+            PillButton(root, "智能排班", "一键智能排班", 262f, 44f, 162f, 27f, () => _town.AutoAssign(), 13, Honey);
+
+            // 3 clear segmented tabs: Workplaces (default) | Facilities | All Workers
+            _showBuildings = PillButton(root, "岗位排班", "岗位排班", 12f, 78f, 134f, 27f, () => SetOverviewTab(OverviewTab.Workplaces), 12);
+            _showFacilities = PillButton(root, "设施建筑", "设施建筑", 151f, 78f, 134f, 27f, () => SetOverviewTab(OverviewTab.Facilities), 12);
+            _showWorkers = PillButton(root, "全部员工", "全部员工", 290f, 78f, 134f, 27f, () => SetOverviewTab(OverviewTab.Workers), 12);
+
+            // Vertical CozyScrollRect: jitter-free wheel & drag scrolling.
+            RectTransform viewport = CozyHudWidgets.HitArea(root, "排班视口", TopLeft, TopLeft,
+                new Vector2(12f, -112f), new Vector2(OverviewViewportWidth, OverviewViewportHeight)).rectTransform;
+            viewport.gameObject.AddComponent<RectMask2D>();
+            _overviewScroll = viewport.gameObject.AddComponent<CozyScrollRect>();
+            _overviewScroll.viewport = viewport;
+            _overviewScroll.content = CozyHudWidgets.CreateRect(viewport, "排班列表", TopLeft, TopLeft,
+                Vector2.zero, new Vector2(OverviewViewportWidth, OverviewViewportHeight));
+            _overviewScroll.horizontal = false;
+            _overviewScroll.vertical = true;
+            _overviewScroll.movementType = ScrollRect.MovementType.Clamped;
+            _overviewScroll.inertia = true;
+            _overviewScroll.decelerationRate = 0.08f;
+            _overviewScroll.WheelStepPixels = OverviewRowHeight + OverviewRowGap;
+
+            Image track = CardBox(root, "排班滚动条", 420f, 112f, 6f, OverviewViewportHeight, CozyUiTheme.SoftRecess, true);
+            RectTransform slidingArea = CozyHudWidgets.CreateStretched(track.rectTransform, "滑动区");
+            Image handle = CardBox(slidingArea, "滑块", 0f, 0f, 0f, 0f, Honey, true);
+            _overviewScrollbar = track.gameObject.AddComponent<Scrollbar>();
+            _overviewScrollbar.handleRect = handle.rectTransform;
+            _overviewScrollbar.targetGraphic = handle;
+            _overviewScrollbar.direction = Scrollbar.Direction.BottomToTop;
+            _overviewScroll.verticalScrollbar = _overviewScrollbar;
+            _overviewScroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+
+            for (int i = 0; i < 8; i++) _rosterRows.Add(CreateRosterRow(i));
         }
 
-        private void SetOverviewView(bool workers)
+        private RosterRow CreateRosterRow(int index)
         {
-            _workerView = workers;
-            _overviewPage = 0;
+            var row = new RosterRow();
+            float y = index * (OverviewRowHeight + OverviewRowGap);
+            row.CardBackground = CardBox(_overviewScroll.content, "排班行_" + index, 0f, y, OverviewViewportWidth, OverviewRowHeight,
+                index % 2 == 0 ? Card : Cream, raycast: true);
+            row.Root = row.CardBackground.rectTransform;
+
+            // Clicking the left/middle card area pans camera & focuses the building or Tuanzi.
+            var focusHit = CozyHudWidgets.HitArea(row.Root, "聚焦点击", TopLeft, TopLeft, Vector2.zero, new Vector2(278f, OverviewRowHeight));
+            row.FocusButton = focusHit.gameObject.AddComponent<Button>();
+            row.FocusButton.transition = Selectable.Transition.None;
+            row.FocusButton.onClick.AddListener(() => FocusRosterRow(row));
+
+            // Left status accent stripe
+            row.AccentBar = CardBox(row.Root, "状态色条", 3f, 8f, 4f, OverviewRowHeight - 16f, CozyUiTheme.PositiveGreen);
+
+            // Framed 3D thumbnail / Tuanzi avatar icon
+            row.ThumbFrame = CardBox(row.Root, "图标框", 11f, 7f, 44f, 44f, MilestoneCream);
+            row.ThumbIcon = Icon(row.ThumbFrame.rectTransform, CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.BuildTab), 3f, 3f, 38f);
+
+            // Row 1: Name + compact status pill
+            row.Title = Label(row.Root, "标题", string.Empty, 62f, 6f, 146f, 22f, 13, Ink, TextAnchor.MiddleLeft, true);
+            row.BadgeBackground = Pill(row.Root, "状态徽章", 210f, 7f, 66f, 20f, SourceTagBg, false);
+            row.Badge = Label(row.BadgeBackground.rectTransform, "状态文本", string.Empty, 3f, 0f, 60f, 20f, 11,
+                MilestoneMintInk, TextAnchor.MiddleCenter, true);
+
+            // Row 2: Production recipe / missing input / facility effect / assigned workplace (auto-decorated with inline resource icons)
+            row.Details = Label(row.Root, "详情", string.Empty, 62f, 30f, 218f, 22f, 11, Subtle, TextAnchor.MiddleLeft);
+
+            // Right control A (Workplaces): unified [-]  1/3 + bar  [+] stepper capsule
+            Image stepperBg = Pill(row.Root, "派岗控制", 284f, 10f, 110f, 38f, StepperTrackBg, false);
+            row.StepperRoot = stepperBg.rectTransform;
+            row.Remove = CozyHudWidgets.CircleGlyphButton(row.StepperRoot, "减员", "−", TopLeft, TopLeft, new Vector2(4f, -6f), 26f,
+                Act(() => _town.Unassign(row.Building)), _iconSet);
+            row.SlotCountText = Label(row.StepperRoot, "岗位数", "0/0", 31f, 2f, 48f, 22f, 13, Ink, TextAnchor.MiddleCenter, true);
+            Image slotTrack = CardBox(row.StepperRoot, "岗位进度轨", 35f, 26f, 40f, 5f, Cream);
+            row.SlotFillBar = CardBox(slotTrack.rectTransform, "岗位进度值", 0f, 0f, 0f, 5f, CozyUiTheme.PositiveGreen);
+            row.Add = CozyHudWidgets.CircleGlyphButton(row.StepperRoot, "增员", "+", TopLeft, TopLeft, new Vector2(80f, -6f), 26f,
+                Act(() => _town.Assign(row.Building)), _iconSet);
+
+            // Right control B (Facilities): clean effect badge, no dead -/+ buttons
+            row.FacilityPillBg = Pill(row.Root, "设施效果徽章", 288f, 16f, 104f, 26f, SkyTagBg, false);
+            row.FacilityPillText = Label(row.FacilityPillBg.rectTransform, "设施文本", string.Empty, 4f, 0f, 96f, 26f, 11,
+                SkyTagInk, TextAnchor.MiddleCenter, true);
+            row.FacilityPillBg.gameObject.SetActive(false);
+
+            // Right control C (Workers): 3 compact colored stat meters (饱 / 体 / 心 + matching inline icons)
+            row.WorkerStatsRoot = CozyHudWidgets.CreateRect(row.Root, "员工三项", TopLeft, TopLeft, new Vector2(256f, -5f), new Vector2(138f, 48f));
+            string[] statLabels =
+            {
+                "饱<sprite name=\"stat_Satiety\">",
+                "体<sprite name=\"stat_Stamina\">",
+                "心<sprite name=\"stat_Mood\">"
+            };
+            for (int s = 0; s < 3; s++)
+            {
+                float sy = s * 16f;
+                Label(row.WorkerStatsRoot, "指标_" + s, statLabels[s], 0f, sy, 30f, 15f, 11, Subtle, TextAnchor.MiddleLeft, true);
+                Image barTrack = CardBox(row.WorkerStatsRoot, "条轨_" + s, 32f, sy + 4f, 74f, 7f, StepperTrackBg);
+                row.StatFills[s] = CardBox(barTrack.rectTransform, "条值_" + s, 0f, 0f, 0f, 7f, CozyUiTheme.PositiveGreen);
+                row.StatValues[s] = Label(row.WorkerStatsRoot, "数值_" + s, "100", 108f, sy, 28f, 15f, 11, Ink, TextAnchor.MiddleRight, true);
+            }
+            row.WorkerStatsRoot.gameObject.SetActive(false);
+
+            if (_root != null) SetLayerRecursively(row.Root, _root.gameObject.layer);
+            return row;
+        }
+
+        public void SetOverviewTab(int tabIndex)
+        {
+            SetOverviewTab((OverviewTab)Mathf.Clamp(tabIndex, 0, 2));
+        }
+
+        private void SetOverviewTab(OverviewTab tab)
+        {
+            _overviewTab = tab;
+            _overviewScroll?.ResetScrollImmediate();
+            RefreshOverview();
+        }
+
+        private void FocusRosterRow(RosterRow row)
+        {
+            if (row == null || _town == null) return;
+            if (_overviewTab == OverviewTab.Workers)
+            {
+                if (row.Worker != null && row.Worker.GameObject != null && _town.CameraController != null)
+                {
+                    _town.CameraController.SetTargetPivot(row.Worker.GameObject.transform.position);
+                }
+            }
+            else if (row.Building != null)
+            {
+                if (_town.CameraController != null)
+                {
+                    _town.CameraController.SetTargetPivot(row.Building.WorldCenter);
+                }
+                if (row.Building is PlacedBuildingInstance placed && _town.GridBuilding != null)
+                {
+                    _town.GridBuilding.SelectBuilding(placed);
+                }
+            }
         }
 
         private void BuildSaves()
         {
-            RectTransform root = Drawer(Panel.Saves, "保存游戏", TopLeft, 16f, 348, 452);
+            RectTransform root = Drawer(Panel.Saves, "保存游戏", TopLeft, 14f, 352, 386);
             for (int i = 0; i < _saveCards.Length; i++)
             {
                 string slot = TownS7Controller.SlotKeys[i];
                 var card = new SaveCard();
-                card.Background = CardBox(root, "Save_" + slot, 12f, 48f + 99f * i, 324f, 92f, i % 2 == 0 ? Card : Cream);
+                card.Background = CardBox(root, "Save_" + slot, 12f, 48f + 83f * i, 328f, 77f, i % 2 == 0 ? Card : Cream);
                 RectTransform cardRect = (RectTransform)card.Background.transform;
-                Label(cardRect, "槽位名", TownS7Controller.SlotLabel(slot), 10f, 3f, 160f, 24f, 15, Ink, TextAnchor.MiddleLeft, true);
-                card.Details = Label(cardRect, "详情", string.Empty, 10f, 26f, 304f, 26f, 12, Subtle, wrap: true);
-                card.Primary = PillButton(cardRect, "保存到此槽", "保存到此槽", 10f, 55f, 206f, 29f, () => _town.Save(slot), 13, CozyUiTheme.PositiveGreen);
+                Label(cardRect, "槽位名", TownS7Controller.SlotLabel(slot), 10f, 3f, 160f, 21f, 14, Ink, TextAnchor.MiddleLeft, true);
+                card.Details = Label(cardRect, "详情", string.Empty, 10f, 23f, 308f, 20f, 12, Subtle, wrap: true);
+                card.Primary = PillButton(cardRect, "保存到此槽", "保存到此槽", 10f, 45f, 208f, 27f, () => _town.Save(slot), 13, CozyUiTheme.PositiveGreen);
                 var saveLbl = card.Primary.GetComponentInChildren<Text>();
                 if (saveLbl != null) saveLbl.color = Color.white;
-                card.Delete = PillButton(cardRect, "删除", "删除", 224f, 55f, 90f, 29f, () => ConfirmDelete(slot), 12);
+                card.Delete = PillButton(cardRect, "删除", "删除", 226f, 45f, 92f, 27f, () => ConfirmDelete(slot), 12);
                 _saveCards[i] = card;
             }
         }
 
         private void BuildLoad()
         {
-            RectTransform root = Drawer(Panel.Load, "读取存档", TopLeft, 16f, 348, 452);
+            RectTransform root = Drawer(Panel.Load, "读取存档", TopLeft, 14f, 352, 386);
             for (int i = 0; i < _loadCards.Length; i++)
             {
                 string slot = TownS7Controller.SlotKeys[i];
                 var card = new SaveCard();
-                card.Background = CardBox(root, "Load_" + slot, 12f, 48f + 99f * i, 324f, 92f, i % 2 == 0 ? Card : Cream);
+                card.Background = CardBox(root, "Load_" + slot, 12f, 48f + 83f * i, 328f, 77f, i % 2 == 0 ? Card : Cream);
                 RectTransform cardRect = (RectTransform)card.Background.transform;
-                Label(cardRect, "槽位名", TownS7Controller.SlotLabel(slot), 10f, 3f, 160f, 24f, 15, Ink, TextAnchor.MiddleLeft, true);
-                card.Details = Label(cardRect, "详情", string.Empty, 10f, 26f, 304f, 26f, 12, Subtle, wrap: true);
-                card.Primary = PillButton(cardRect, "读取存档", "读取存档", 10f, 55f, 126f, 29f, () => _town.Load(slot), 13, CozyUiTheme.AccentSky);
-                card.Delete = PillButton(cardRect, "删除", "删除", 144f, 55f, 76f, 29f, () => ConfirmDelete(slot), 12);
-                card.Recover = PillButton(cardRect, "恢复备份", "恢复备份", 226f, 55f, 88f, 29f, () => _town.RecoverBackup(slot), 12);
+                Label(cardRect, "槽位名", TownS7Controller.SlotLabel(slot), 10f, 3f, 160f, 21f, 14, Ink, TextAnchor.MiddleLeft, true);
+                card.Details = Label(cardRect, "详情", string.Empty, 10f, 23f, 308f, 20f, 12, Subtle, wrap: true);
+                card.Primary = PillButton(cardRect, "读取存档", "读取存档", 10f, 45f, 128f, 27f, () => _town.Load(slot), 13, CozyUiTheme.AccentSky);
+                card.Delete = PillButton(cardRect, "删除", "删除", 146f, 45f, 76f, 27f, () => ConfirmDelete(slot), 12);
+                card.Recover = PillButton(cardRect, "恢复备份", "恢复备份", 228f, 45f, 90f, 27f, () => _town.RecoverBackup(slot), 12);
                 _loadCards[i] = card;
             }
         }
@@ -524,31 +767,37 @@ namespace TuanTuanTown.Sandbox.S7
 
         private void BuildInspector()
         {
-            RectTransform root = Drawer(Panel.Inspector, "建筑检视", TopRight, -329f, 313, 380);
-            _inspectTitle = Label(root, "标题", string.Empty, 13f, 46f, 287f, 30f, 18, Ink, TextAnchor.MiddleLeft, true);
-            _inspectStatus = Label(root, "状态", string.Empty, 13f, 79f, 287f, 25f, 13, Ink);
-            RectTransform track = (RectTransform)CardBox(root, "进度", 13f, 108f, 286f, 8f, Card).transform;
+            const float width = 313f;
+            RectTransform root = Block(_root, "BuildingInspector", TopRight, TopRight, new Vector2(-98f, -PanelTop), new Vector2(width, 256f));
+            _panels[Panel.Inspector] = root;
+            RectTransform header = CozyHudWidgets.RibbonHeader(root, string.Empty, width - 20f, 34f,
+                () => SetPanelOpen(Panel.Inspector, false), _iconSet);
+            _inspectTitle = header.Find("Title")?.GetComponent<Text>();
+            root.gameObject.SetActive(false);
+
+            _inspectStatus = Label(root, "状态", string.Empty, 13f, 50f, 287f, 24f, 13, Ink);
+            RectTransform track = (RectTransform)CardBox(root, "进度", 13f, 78f, 286f, 8f, Card).transform;
             _progress = CardBox(track, "进度值", 0f, 0f, 286f, 8f, Honey);
-            Label(root, "外观", "外观", 13f, 126f, 48f, 31f, 13, Ink);
+            Label(root, "外观", "外观", 13f, 96f, 48f, 31f, 13, Ink);
             for (int i = 0; i < _variants.Length; i++)
             {
                 int index = i;
                 _variants[i] = PillButton(root, "变体" + (char)('A' + index), ((char)('A' + index)).ToString(),
-                    60f + 57f * i, 126f, 52f, 31f, () => _town.SetVariant(_inspected, index), 13);
+                    60f + 57f * i, 96f, 52f, 31f, () => _town.SetVariant(_inspected, index), 13);
             }
 
-            _upgrade = PillButton(root, "升级", "升级", 13f, 166f, 96f, 32f, () => _town.Upgrade(_inspected), 13, Honey);
-            _relocate = PillButton(root, "搬迁", "搬迁", 115f, 166f, 88f, 32f, () => _town.Relocate(_inspected), 13);
-            PillButton(root, "拆除", "拆除", 209f, 166f, 90f, 32f, () => _town.Demolish(_inspected), 13);
-            _inspectCosts = Label(root, "费用", string.Empty, 13f, 200f, 286f, 40f, 13, Subtle, TextAnchor.UpperLeft, false, true);
-            _inspectJobs = Label(root, "岗位", string.Empty, 13f, 245f, 147f, 31f, 13, Ink);
-            _unassign = CozyHudWidgets.CircleGlyphButton(root, "减员", "−", TopLeft, TopLeft, new Vector2(163f, -245f), 31f,
+            _upgrade = PillButton(root, "升级", "升级", 13f, 136f, 96f, 32f, () => _town.Upgrade(_inspected), 13, Honey);
+            _relocate = PillButton(root, "搬迁", "搬迁", 115f, 136f, 88f, 32f, () => _town.Relocate(_inspected), 13);
+            PillButton(root, "拆除", "拆除", 209f, 136f, 90f, 32f, () => _town.Demolish(_inspected), 13);
+            _inspectCosts = Label(root, "费用", string.Empty, 13f, 170f, 286f, 38f, 13, Subtle, TextAnchor.UpperLeft, false, true);
+            _inspectJobs = Label(root, "岗位", string.Empty, 13f, 212f, 147f, 31f, 13, Ink);
+            _unassign = CozyHudWidgets.CircleGlyphButton(root, "减员", "−", TopLeft, TopLeft, new Vector2(163f, -212f), 31f,
                 Act(() => _town.Unassign(_inspected)), _iconSet);
-            _assign = CozyHudWidgets.CircleGlyphButton(root, "增员", "+", TopLeft, TopLeft, new Vector2(202f, -245f), 31f,
+            _assign = CozyHudWidgets.CircleGlyphButton(root, "增员", "+", TopLeft, TopLeft, new Vector2(202f, -212f), 31f,
                 Act(() => _town.Assign(_inspected)), _iconSet);
-            _fill = PillButton(root, "补满", "补满", 241f, 245f, 58f, 31f, () => _town.FillJobs(_inspected), 13);
-            _recruit = PillButton(root, "招募团子", "招募团子", 13f, 288f, 140f, 32f, () => _town.Recruit(out _, _inspected), 13, Honey);
-            _rally = PillButton(root, "召集团子", "召集团子", 159f, 288f, 140f, 32f, () => _town.Rally(_inspected), 13);
+            _fill = PillButton(root, "补满", "补满", 241f, 212f, 58f, 31f, () => _town.FillJobs(_inspected), 13);
+            _recruit = PillButton(root, "招募团子", "招募团子", 13f, 254f, 140f, 32f, () => _town.Recruit(out _, _inspected), 13, Honey);
+            _rally = PillButton(root, "召集团子", "召集团子", 159f, 254f, 140f, 32f, () => _town.Rally(_inspected), 13);
         }
 
         // ---------------------------------------------------------------------------------------
@@ -562,18 +811,290 @@ namespace TuanTuanTown.Sandbox.S7
                 new Vector2(204f, 104f), null, true, true);
             _tooltip = (RectTransform)panel.transform;
             _blockers.Add(_tooltip);
-            _tooltipTitle = Label(_tooltip, "名称", string.Empty, 12f, 8f, 66f, 24f, 15, Ink, TextAnchor.MiddleLeft, true);
-            _tooltipNote = Label(_tooltip, "构成", string.Empty, 80f, 10f, 112f, 20f, 11, Subtle, TextAnchor.MiddleLeft);
+            _tooltipTitle = Label(_tooltip, "名称", string.Empty, 12f, 8f, 92f, 24f, 15, Ink, TextAnchor.MiddleLeft, true);
+            _tooltipNote = Label(_tooltip, "构成", string.Empty, 56f, 10f, 140f, 20f, 11, Subtle, TextAnchor.MiddleLeft);
             _tooltipStock = Label(_tooltip, "库存", string.Empty, 12f, 34f, 180f, 20f, 13, Ink, TextAnchor.MiddleLeft);
             _tooltipStats = Label(_tooltip, "产耗", string.Empty, 12f, 56f, 180f, 20f, 13, Ink, TextAnchor.MiddleLeft);
             _tooltipHint = Label(_tooltip, "窗口", string.Empty, 12f, 78f, 180f, 20f, 11, Subtle, TextAnchor.MiddleLeft);
             _tooltip.gameObject.SetActive(false);
+
+            BuildWarehouseTooltip();
+        }
+
+        private void BuildWarehouseTooltip()
+        {
+            Image panel = CozyHudWidgets.Panel(_tooltipLayer, "WarehouseResourceTooltip", TopLeft, TopLeft,
+                Vector2.zero, new Vector2(WarehouseTooltipWidth, 186f), null, true, false);
+            _warehouseTooltip = panel.rectTransform;
+            var group = _warehouseTooltip.gameObject.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            group.interactable = false;
+
+            // Header bar: resource name + inline icon + tier badge
+            Image header = CardBox(_warehouseTooltip, "标题栏", 10f, 10f, WarehouseTooltipWidth - 20f, 34f, MilestoneCream);
+            RectTransform headerRect = header.rectTransform;
+            _warehouseTipTitle = Label(headerRect, "资源名", string.Empty, 12f, 0f, 170f, 34f, 15, Cocoa, TextAnchor.MiddleLeft, true);
+            _warehouseTipTierBg = Pill(headerRect, "等级徽章", WarehouseTooltipWidth - 20f - 78f, 6f, 70f, 22f, Honey, false);
+            _warehouseTipTier = Label(_warehouseTipTierBg.rectTransform, "等级", string.Empty, 4f, 0f, 62f, 22f, 11, Ink, TextAnchor.MiddleCenter, true);
+
+            // Stock line + subtle divider
+            _warehouseTipStock = Label(_warehouseTooltip, "库存摘要", string.Empty, 14f, 49f, WarehouseTooltipWidth - 28f, 20f, 12, Ink, TextAnchor.MiddleLeft, true);
+            CardBox(_warehouseTooltip, "分隔线", 12f, 72f, WarehouseTooltipWidth - 24f, 1f, CozyUiTheme.PillDivider);
+
+            // Acquisition section
+            Image srcTag = Pill(_warehouseTooltip, "获取标签", 12f, 80f, 64f, 20f, SourceTagBg, false);
+            Label(srcTag.rectTransform, "文本", "获取途径", 2f, 0f, 60f, 20f, 11, MilestoneMintInk, TextAnchor.MiddleCenter, true);
+            _warehouseTipSource = Label(_warehouseTooltip, "获取说明", string.Empty, 82f, 80f, WarehouseTooltipWidth - 94f, 44f, 12, Ink, TextAnchor.UpperLeft, false, wrap: true);
+            _warehouseTipSourceMetrics = ResolveTextLayoutMetrics(_warehouseTipSource);
+
+            // Usage section (repositioned dynamically right below source section)
+            _warehouseTipUsageBlock = CozyHudWidgets.CreateRect(_warehouseTooltip, "用途块", TopLeft, TopLeft,
+                new Vector2(0f, -130f), new Vector2(WarehouseTooltipWidth, 64f));
+            Image useTag = Pill(_warehouseTipUsageBlock, "用途标签", 12f, 0f, 64f, 20f, UsageTagBg, false);
+            Label(useTag.rectTransform, "文本", "主要用途", 2f, 0f, 60f, 20f, 11, MilestoneCaramel, TextAnchor.MiddleCenter, true);
+            _warehouseTipUsage = Label(_warehouseTipUsageBlock, "用途说明", string.Empty, 82f, 0f, WarehouseTooltipWidth - 94f, 56f, 12, Ink, TextAnchor.UpperLeft, false, wrap: true);
+            _warehouseTipUsageMetrics = ResolveTextLayoutMetrics(_warehouseTipUsage);
+
+            _warehouseTooltip.gameObject.SetActive(false);
+        }
+
+        private static ILayoutElement ResolveTextLayoutMetrics(Text label)
+        {
+            if (label == null) return null;
+            foreach (Transform child in label.transform)
+            {
+                if (child.TryGetComponent(out ILayoutElement metrics)) return metrics;
+            }
+            return label;
+        }
+
+        public void ShowWarehouseTooltip(int resourceIndex)
+        {
+            if (_warehouseTooltip == null || resourceIndex < 0 || resourceIndex >= _stockRows.Length || _stockRows[resourceIndex] == null) return;
+            if (!IsOpen(Panel.Warehouse)) return;
+
+            if (_hoveredWarehouseResource >= 0 && _hoveredWarehouseResource < _stockRows.Length && _stockRows[_hoveredWarehouseResource] != null)
+            {
+                _stockRows[_hoveredWarehouseResource].Background.color = _stockRows[_hoveredWarehouseResource].BaseColor;
+            }
+
+            _hoveredWarehouseResource = resourceIndex;
+            _stockRows[resourceIndex].Background.color = WarehouseHoverTint;
+            _warehouseTooltip.gameObject.SetActive(true);
+            _tooltipLayer.SetAsLastSibling();
+            _warehouseTooltip.SetAsLastSibling();
+            RefreshWarehouseTooltip();
+            PositionWarehouseTooltip();
+        }
+
+        public void HideWarehouseTooltip(int resourceIndex = -1)
+        {
+            if (resourceIndex >= 0 && _hoveredWarehouseResource != resourceIndex) return;
+            if (_hoveredWarehouseResource >= 0 && _hoveredWarehouseResource < _stockRows.Length && _stockRows[_hoveredWarehouseResource] != null)
+            {
+                _stockRows[_hoveredWarehouseResource].Background.color = _stockRows[_hoveredWarehouseResource].BaseColor;
+            }
+            _hoveredWarehouseResource = -1;
+            if (_warehouseTooltip != null && _warehouseTooltip.gameObject.activeSelf)
+                _warehouseTooltip.gameObject.SetActive(false);
+        }
+
+        private void RefreshWarehouseTooltip()
+        {
+            if (_warehouseTooltip == null || _hoveredWarehouseResource < 0 || !_warehouseTooltip.gameObject.activeSelf) return;
+            if (!IsOpen(Panel.Warehouse))
+            {
+                HideWarehouseTooltip();
+                return;
+            }
+
+            var type = (TownResourceType)_hoveredWarehouseResource;
+            var economy = _town.Economy;
+            int amount = economy.GetAmount(type);
+            int capacity = economy.GetCapacity(type);
+            GetWarehouseResourceGuide(type, out string tierLabel, out Color tierBg, out string sourceText, out string usageText);
+
+            _warehouseTipTitle.text = ResourceAmount.GetDisplayName(type);
+            _warehouseTipTier.text = tierLabel;
+            _warehouseTipTierBg.color = tierBg;
+            _warehouseTipStock.text = $"当前库存   {amount} / {capacity}";
+            _warehouseTipSource.text = sourceText;
+            _warehouseTipUsage.text = usageText;
+
+            float textWidth = WarehouseTooltipWidth - 94f;
+            float srcH = MeasureWrappedTextHeight(_warehouseTipSource, _warehouseTipSourceMetrics, textWidth, minHeight: 22f);
+            float useH = MeasureWrappedTextHeight(_warehouseTipUsage, _warehouseTipUsageMetrics, textWidth, minHeight: 22f);
+
+            _warehouseTipSource.rectTransform.sizeDelta = new Vector2(textWidth, srcH);
+            float usageTop = 80f + srcH + 10f;
+            _warehouseTipUsageBlock.anchoredPosition = new Vector2(0f, -usageTop);
+            _warehouseTipUsageBlock.sizeDelta = new Vector2(WarehouseTooltipWidth, useH + 4f);
+            _warehouseTipUsage.rectTransform.sizeDelta = new Vector2(textWidth, useH);
+
+            float totalH = usageTop + useH + 14f;
+            _warehouseTooltip.sizeDelta = new Vector2(WarehouseTooltipWidth, totalH);
+        }
+
+        private static float MeasureWrappedTextHeight(Text label, ILayoutElement metrics, float width, float minHeight)
+        {
+            if (label == null) return minHeight;
+            label.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+            label.rectTransform.ForceUpdateRectTransforms();
+            float preferred = metrics != null ? metrics.preferredHeight : label.preferredHeight;
+            if (preferred <= 1f && !string.IsNullOrEmpty(label.text))
+            {
+                int charsPerLine = Mathf.Max(8, Mathf.FloorToInt(width / Mathf.Max(8f, label.fontSize)));
+                int lines = Mathf.Max(1, Mathf.CeilToInt(label.text.Length / (float)charsPerLine));
+                preferred = lines * (label.fontSize + 5f);
+            }
+            return Mathf.Max(minHeight, Mathf.Ceil(preferred) + 4f);
+        }
+
+        private void PositionWarehouseTooltip()
+        {
+            if (_hoveredWarehouseResource < 0 || _warehouseTooltip == null || _tooltipLayer == null) return;
+            if (!_panels.TryGetValue(Panel.Warehouse, out var warehouseRect)) return;
+            var row = _stockRows[_hoveredWarehouseResource];
+            if (row == null || row.Rect == null) return;
+
+            float rootW = _tooltipLayer.rect.width > 1f ? _tooltipLayer.rect.width : 1280f;
+            float rootH = _tooltipLayer.rect.height > 1f ? _tooltipLayer.rect.height : 720f;
+            float tipW = _warehouseTooltip.sizeDelta.x;
+            float tipH = _warehouseTooltip.sizeDelta.y;
+
+            // Anchor directly to the right of the Warehouse drawer aligned with the hovered row.
+            float x = warehouseRect.anchoredPosition.x + warehouseRect.sizeDelta.x + 10f;
+            if (x + tipW > rootW - 10f) x = Mathf.Max(10f, warehouseRect.anchoredPosition.x - tipW - 10f);
+
+            float rowTopFromScreenTop = -warehouseRect.anchoredPosition.y - row.Rect.anchoredPosition.y;
+            float desiredTop = rowTopFromScreenTop - 18f;
+            float bottomLimit = rootH - 14f;
+            if (BuildBar != null && BuildBar.gameObject.activeInHierarchy)
+            {
+                float buildBarLeft = (rootW - BuildBarWidth) * 0.5f;
+                float buildBarRight = buildBarLeft + BuildBarWidth;
+                if (x + tipW > buildBarLeft - 6f && x < buildBarRight + 6f)
+                {
+                    bottomLimit = Mathf.Min(bottomLimit, rootH - BottomMargin - BuildBarHeight - 8f);
+                }
+            }
+            float maxTop = Mathf.Max(14f, bottomLimit - tipH);
+            float clampedTop = Mathf.Clamp(desiredTop, 14f, maxTop);
+            _warehouseTooltip.anchoredPosition = new Vector2(x, -clampedTop);
+        }
+
+        private static void GetWarehouseResourceGuide(TownResourceType type, out string tier, out Color tierColor, out string source, out string usage)
+        {
+            switch (type)
+            {
+                case TownResourceType.Wood:
+                    tier = "1★ 基础"; tierColor = MilestoneApricot;
+                    source = "「伐木营地」安排团子采集（无需原料）。";
+                    usage = "建造与升级 1★~2★ 建筑、招募团子、解锁 2★ 河畔农区，以及在「建材加工坊」加工木板。";
+                    break;
+                case TownResourceType.Wheat:
+                    tier = "1★ 基础"; tierColor = MilestoneApricot;
+                    source = "「麦田农场」种植收获（无需原料）。";
+                    usage = "在「温馨面包房」烘焙软绵面包、在「手作杂货坊」制作手作饰品，以及交付商队订单。";
+                    break;
+                case TownResourceType.Bread:
+                    tier = "1★ 食物"; tierColor = MilestoneApricot;
+                    source = "「温馨面包房」烘焙产出（消耗 小麦×2）。";
+                    usage = "团子日常主食（恢复饱食与心情）、招募团子、小卖部零售、商队订单，以及制作奶茶与暖心料理。";
+                    break;
+                case TownResourceType.Gold:
+                    tier = "1★ 货币"; tierColor = Honey;
+                    source = "各生产建筑附带产出、「镇长广场」、「团子小卖部」零售、商队订单、「露天温泉」与「抓娃娃游乐厅」。";
+                    usage = "建造与升级全部建筑、招募团子、解锁新片区与研究院科技。";
+                    break;
+                case TownResourceType.Stone:
+                    tier = "1★ 基础"; tierColor = MilestoneApricot;
+                    source = "「采石小站」开采产出（无需原料）。";
+                    usage = "建造仓库/工坊/果园与「露天温泉」、解锁 2★ 河畔农区，以及在「建材加工坊」烧制石砖。";
+                    break;
+                case TownResourceType.Plank:
+                    tier = "2★ 建材"; tierColor = CozyUiTheme.FromHex("#DCEEFF");
+                    source = "「建材加工坊」精加工产出（消耗 原木×2、石块×2）。";
+                    usage = "建造 2★~5★ 建筑与摩天轮奇观、解锁 3★/4★ 片区，以及制作手作饰品、盲盒与高阶工艺品。";
+                    break;
+                case TownResourceType.Brick:
+                    tier = "2★ 建材"; tierColor = CozyUiTheme.FromHex("#DCEEFF");
+                    source = "「建材加工坊」烧制产出（消耗 原木×2、石块×2）。";
+                    usage = "建造 2★~5★ 建筑与摩天轮奇观、解锁 3★/4★ 片区，以及在「精致工艺厂」烧制高阶建材。";
+                    break;
+                case TownResourceType.Strawberry:
+                    tier = "2★ 农产"; tierColor = CozyUiTheme.FromHex("#FFDCE5");
+                    source = "「草莓果园」采摘收获（无需原料）。";
+                    usage = "「街角咖啡馆」产出爱心与照料、小卖部零售、商队订单，以及制作奶茶、料理、奶油蛋糕与豪华便当。";
+                    break;
+                case TownResourceType.Milk:
+                    tier = "3★ 农产"; tierColor = CozyUiTheme.FromHex("#DCEEFF");
+                    source = "「奶牛牧场」新鲜挤取（无需原料）。";
+                    usage = "用于制作鲜草奶茶、暖心料理、招牌奶油蛋糕与豪华大福便当，也可交付商队订单。";
+                    break;
+                case TownResourceType.MilkTea:
+                    tier = "3★ 饮品"; tierColor = CozyUiTheme.FromHex("#FFDCE5");
+                    source = "「甜点奶茶店」调制（消耗 鲜草莓×2、鲜牛奶×1、软绵面包×1）。";
+                    usage = "团子高阶饮品与照料（恢复饱食与心情）、「团子小卖部」高价零售及商队订单。";
+                    break;
+                case TownResourceType.WarmMeal:
+                    tier = "3★ 美食"; tierColor = CozyUiTheme.FromHex("#FFE3C2");
+                    source = "「暖心大食堂」烹饪（消耗 软绵面包×2、鲜牛奶×1、鲜草莓×1）。";
+                    usage = "团子丰盛主餐（大幅恢复饱食、体力与心情）、商队订单，以及 4★ 升级制作豪华大福便当。";
+                    break;
+                case TownResourceType.CraftGoods:
+                    tier = "2★ 商品"; tierColor = CozyUiTheme.FromHex("#F0E0FF");
+                    source = "「手作杂货坊」制作（消耗 木板×1、小麦×1）。";
+                    usage = "「团子小卖部」零售、商队订单、3★ 合成团子盲盒，以及 4★ 增产「精致工艺厂」高阶配方。";
+                    break;
+                case TownResourceType.BlindBox:
+                    tier = "3★ 商品"; tierColor = CozyUiTheme.FromHex("#F0E0FF");
+                    source = "「手作杂货坊」3★ 高阶配方（消耗 手作饰品×3、木板×1）。";
+                    usage = "「团子小卖部」高溢价零售、商队订单，以及供给「抓娃娃游乐厅」产出高额金币与爱心。";
+                    break;
+                case TownResourceType.HappyHeart:
+                    tier = "1★ 幸福"; tierColor = CozyUiTheme.FromHex("#FFDCE5");
+                    source = "「团子小卖部」零售、「街角咖啡馆」、「露天温泉」、「抓娃娃游乐厅」及商队订单奖励。";
+                    usage = "建造「团子研究院」、解锁全部 4 项实用科技、解锁 4★ 片区及达成各星级晋升目标。";
+                    break;
+                case TownResourceType.StainedGlass:
+                    tier = "4★ 工艺"; tierColor = CozyUiTheme.FromHex("#E6DCFF");
+                    source = "「精致工艺厂」烧制（消耗 木板×2、石砖×2，可搭手作饰品增产）。";
+                    usage = "建造「花园别墅」、「抓娃娃游乐厅」与「梦想摩天轮」奇观，也可小卖部高价零售或交付订单。";
+                    break;
+                case TownResourceType.FineComponent:
+                    tier = "4★ 工艺"; tierColor = CozyUiTheme.FromHex("#E6DCFF");
+                    source = "「精致工艺厂」装配（消耗 木板×2、石砖×2，可搭手作饰品增产）。";
+                    usage = "奠基并推进 5★ 奇观「梦想摩天轮」各阶段建造，也可小卖部高价零售或交付订单。";
+                    break;
+                case TownResourceType.FireworkPack:
+                    tier = "4★ 庆典"; tierColor = CozyUiTheme.FromHex("#FFDCE5");
+                    source = "「精致工艺厂」制作（消耗 木板×2、石砖×2，可搭手作饰品增产）。";
+                    usage = "推进「梦想摩天轮」终局竣工与全镇烟花庆典，也可在「团子小卖部」高价零售。";
+                    break;
+                case TownResourceType.CreamCake:
+                    tier = "4★ 奢品"; tierColor = CozyUiTheme.FromHex("#FFDCE5");
+                    source = "「甜点奶茶店」4★ 高阶配方（消耗 鲜草莓×2、鲜牛奶×2、软绵面包×1）。";
+                    usage = "顶级治愈甜点（极大恢复饱食与心情）、「团子小卖部」高价零售及高星商队订单。";
+                    break;
+                case TownResourceType.DeluxeBento:
+                    tier = "4★ 奢品"; tierColor = CozyUiTheme.FromHex("#FFE3C2");
+                    source = "「暖心大食堂」4★ 高阶配方（消耗 暖心料理×2、鲜草莓×1、鲜牛奶×1）。";
+                    usage = "顶级丰盛主食（全面恢复饱食、体力与心情）、「团子小卖部」最高溢价零售及高星商队订单。";
+                    break;
+                default:
+                    tier = "特产"; tierColor = MilestoneApricot;
+                    source = "由团团镇对应工坊或建筑产出。";
+                    usage = "用于城镇建设、团子生活或商队贸易。";
+                    break;
+            }
         }
 
         private void ShowTooltip(int index)
         {
             if (_tooltip == null || index < 0 || index >= _resources.Length || _resources[index] == null) return;
             _hovered = index;
+            _tooltipLayer?.SetAsLastSibling();
             _tooltip.gameObject.SetActive(true);
             _tooltip.SetAsLastSibling();
             PositionTooltip();
@@ -582,6 +1103,7 @@ namespace TuanTuanTown.Sandbox.S7
 
         private void HideTooltip(int index = -1)
         {
+            if (index < 0) HideWarehouseTooltip();
             if (_tooltip == null) return;
             if (index >= 0 && _hovered != index) return;
             _hovered = -1;
@@ -748,11 +1270,21 @@ namespace TuanTuanTown.Sandbox.S7
 
             if (IsOpen(Panel.Warehouse))
             {
-                for (int i = 0; i < _stock.Length; i++)
+                for (int i = 0; i < _stockRows.Length; i++)
                 {
-                    if (_stock[i] == null) continue;
+                    var row = _stockRows[i];
+                    if (row == null) continue;
                     var type = (TownResourceType)i;
-                    _stock[i].text = $"{ResourceAmount.GetDisplayName(type)}  {_town.Economy.GetAmount(type)} / {_town.Economy.GetCapacity(type)}";
+                    int amount = _town.Economy.GetAmount(type);
+                    int capacity = _town.Economy.GetCapacity(type);
+                    row.Current.text = amount.ToString();
+                    row.Capacity.text = capacity.ToString();
+                    bool capped = capacity < ResourceInventory.CurrencyCapacity && amount >= capacity && capacity > 0;
+                    row.Current.color = amount <= 0 ? Subtle : (capped ? MilestoneMintInk : Ink);
+                }
+                if (_warehouseTooltip != null && _warehouseTooltip.gameObject.activeSelf)
+                {
+                    RefreshWarehouseTooltip();
                 }
             }
 
@@ -791,15 +1323,16 @@ namespace TuanTuanTown.Sandbox.S7
 
             float contentHeight = Mathf.Max(0f, _goals.Count * (MilestoneRowHeight + MilestoneRowGap) - MilestoneRowGap);
             float listHeight = Mathf.Min(contentHeight, MilestoneListHeight);
-            _goalScroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, contentHeight);
-            _goalScroll.viewport.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, listHeight);
-            bool canScroll = contentHeight > listHeight;
+            if (!Mathf.Approximately(_goalScroll.content.sizeDelta.y, contentHeight))
+                _goalScroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, contentHeight);
+            if (!Mathf.Approximately(_goalScroll.viewport.sizeDelta.y, listHeight))
+                _goalScroll.viewport.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, listHeight);
+            bool canScroll = contentHeight > listHeight + 1f;
             _goalScroll.vertical = canScroll;
             _goalScrollbar.gameObject.SetActive(canScroll);
             if (_displayedGoalStar != star || !canScroll)
             {
-                _goalScroll.StopMovement();
-                _goalScroll.content.anchoredPosition = Vector2.zero;
+                _goalScroll.ResetScrollImmediate();
                 _displayedGoalStar = star;
             }
             _zoneCard.anchoredPosition = new Vector2(14f, -(MilestoneListTop + listHeight + 6f));
@@ -868,56 +1401,413 @@ namespace TuanTuanTown.Sandbox.S7
 
         private void RefreshOverview()
         {
-            _town.Economy.GetOverviewBuildingRows(_buildings);
-            _town.Economy.GetOverviewWorkerRows(_workers);
+            var economy = _town.Economy;
+            economy.GetOverviewBuildingRows(_buildings);
+            economy.GetOverviewWorkerRows(_workers);
+
             int idle = 0;
             foreach (var worker in _workers)
             {
                 if (!TownBuildingRegistry.IsAlive(worker.AssignedBuilding)) idle++;
             }
 
-            _overviewSummary.text = $"{_buildings.Count} 栋建筑 · {_workers.Count} 位员工 · {idle} 空闲";
-            CozyHudWidgets.SetButtonTint(_showBuildings, _workerView ? Card : Honey);
-            CozyHudWidgets.SetButtonTint(_showWorkers, _workerView ? Honey : Card);
-            int count = _workerView ? _workers.Count : _buildings.Count;
-            int lastPage = Mathf.Max(0, (count - 1) / OverviewPageSize);
-            _overviewPage = Mathf.Clamp(_overviewPage, 0, lastPage);
-            _overviewPager.text = $"{_overviewPage + 1} / {lastPage + 1}";
-            _prevOverview.interactable = _overviewPage > 0;
-            _nextOverview.interactable = _overviewPage < lastPage;
-            for (int i = 0; i < _rosterRows.Length; i++)
+            // Partition into real workplaces (production/retail/service with worker slots) vs pure facilities.
+            _workplaceRows.Clear();
+            _facilityRows.Clear();
+            int totalWorkAssigned = 0;
+            int totalWorkCapacity = 0;
+            for (int i = 0; i < _buildings.Count; i++)
             {
-                var row = _rosterRows[i];
-                int index = _overviewPage * OverviewPageSize + i;
-                row.Root.gameObject.SetActive(index < count);
-                if (index >= count) continue;
-                row.Add.gameObject.SetActive(!_workerView);
-                row.Remove.gameObject.SetActive(!_workerView);
-                if (_workerView)
+                var b = _buildings[i];
+                var rule = economy.Config != null ? economy.Config.FindRule(b.Building.BuildingId) : null;
+                bool isWorkplace = b.MaxWorkers > 0 && (rule == null || rule.hasRecipe || rule.isRetailStore);
+                if (isWorkplace)
                 {
-                    var worker = _workers[index];
-                    bool assigned = TownBuildingRegistry.IsAlive(worker.AssignedBuilding);
-                    row.Title.text = worker.DisplayName + "  ·  " + WorkerState(worker.AIStateName);
-                    row.Details.text = (assigned ? worker.AssignedBuilding.DisplayName : "待分配") +
-                        $"    饱腹 {worker.Satiety:0}  体力 {worker.Stamina:0}  心情 {worker.Mood:0}";
-                    row.Badge.text = assigned ? "在岗" : "空闲";
-                    row.BadgeBackground.color = assigned ? CozyUiTheme.PositiveGreen : CozyUiTheme.PillDivider;
-                    row.Badge.color = assigned ? HeaderText : Ink;
+                    _workplaceRows.Add(b);
+                    totalWorkAssigned += b.AssignedWorkerCount;
+                    totalWorkCapacity += b.MaxWorkers;
                 }
                 else
                 {
-                    var building = _buildings[index];
-                    row.Building = building.Building;
-                    row.Title.text = $"{building.DisplayName} · Lv{building.Level}";
-                    string status = building.ActiveWorkerCount > 0 && building.StatusText == "无在岗团子" ? "等待结算" : building.StatusText;
-                    row.Details.text = $"{building.AssignedWorkerCount}/{building.MaxWorkers} 岗位 · {status}";
-                    row.Badge.text = $"{building.ActiveWorkerCount} 在岗";
-                    row.BadgeBackground.color = building.ActiveWorkerCount > 0 ? CozyUiTheme.PositiveGreen : CozyUiTheme.PillDivider;
-                    row.Badge.color = building.ActiveWorkerCount > 0 ? HeaderText : Ink;
-                    row.Add.interactable = idle > 0 && building.AssignedWorkerCount < building.MaxWorkers && building.Building.IsConstructed;
-                    row.Remove.interactable = building.AssignedWorkerCount > 0;
+                    _facilityRows.Add(b);
                 }
             }
+
+            // Smart sort workplaces: bottlenecks first -> understaffed workshops -> staffed workshops -> TownPlaza last.
+            _workplaceRows.Sort((a, b) => CompareWorkplacePriority(economy, a, b));
+            _facilityRows.Sort((a, b) =>
+            {
+                int cmp = string.CompareOrdinal(a.Building.BuildingId, b.Building.BuildingId);
+                return cmp != 0 ? cmp : b.Level.CompareTo(a.Level);
+            });
+            _workers.Sort((a, b) =>
+            {
+                bool aAssigned = TownBuildingRegistry.IsAlive(a.AssignedBuilding);
+                bool bAssigned = TownBuildingRegistry.IsAlive(b.AssignedBuilding);
+                int cmp = aAssigned.CompareTo(bAssigned); // Idle workers shown first for easy discovery!
+                return cmp != 0 ? cmp : string.CompareOrdinal(a.DisplayName, b.DisplayName);
+            });
+
+            // Update top KPI pills & tab counters
+            _overviewSummary.text = $"岗位  {totalWorkAssigned} / {totalWorkCapacity}";
+            if (idle > 0)
+            {
+                _overviewIdleText.text = $"待分配  {idle} 只";
+                _overviewIdleBg.color = Honey;
+                _overviewIdleText.color = Ink;
+            }
+            else
+            {
+                _overviewIdleText.text = $"全员在岗 ({_workers.Count})";
+                _overviewIdleBg.color = SourceTagBg;
+                _overviewIdleText.color = MilestoneMintInk;
+            }
+
+            SetTabButtonState(_showBuildings, $"岗位排班 ({_workplaceRows.Count})", _overviewTab == OverviewTab.Workplaces);
+            SetTabButtonState(_showFacilities, $"设施建筑 ({_facilityRows.Count})", _overviewTab == OverviewTab.Facilities);
+            SetTabButtonState(_showWorkers, $"全部员工 ({_workers.Count})", _overviewTab == OverviewTab.Workers);
+
+            int count = _overviewTab == OverviewTab.Workplaces ? _workplaceRows.Count
+                : _overviewTab == OverviewTab.Facilities ? _facilityRows.Count
+                : _workers.Count;
+            while (_rosterRows.Count < count) _rosterRows.Add(CreateRosterRow(_rosterRows.Count));
+
+            for (int i = 0; i < _rosterRows.Count; i++)
+            {
+                var row = _rosterRows[i];
+                bool exists = i < count;
+                row.Root.gameObject.SetActive(exists);
+                if (!exists) continue;
+
+                bool isWorkers = _overviewTab == OverviewTab.Workers;
+                bool isFacilities = _overviewTab == OverviewTab.Facilities;
+                row.StepperRoot.gameObject.SetActive(!isWorkers && !isFacilities);
+                row.FacilityPillBg.gameObject.SetActive(isFacilities);
+                row.WorkerStatsRoot.gameObject.SetActive(isWorkers);
+
+                if (isWorkers)
+                {
+                    BindOverviewWorkerRow(row, _workers[i], i);
+                }
+                else if (isFacilities)
+                {
+                    BindOverviewFacilityRow(row, _facilityRows[i], economy, i);
+                }
+                else
+                {
+                    BindOverviewWorkplaceRow(row, _workplaceRows[i], economy, idle, i);
+                }
+            }
+
+            if (_overviewScroll != null)
+            {
+                float contentHeight = count > 0
+                    ? Mathf.Max(OverviewViewportHeight, count * (OverviewRowHeight + OverviewRowGap) - OverviewRowGap + 4f)
+                    : OverviewViewportHeight;
+                if (!Mathf.Approximately(_overviewScroll.content.sizeDelta.y, contentHeight))
+                    _overviewScroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, contentHeight);
+                bool canScroll = contentHeight > OverviewViewportHeight + 1f;
+                _overviewScroll.vertical = canScroll;
+                if (_overviewScrollbar != null) _overviewScrollbar.gameObject.SetActive(canScroll);
+                if (!canScroll) _overviewScroll.ResetScrollImmediate();
+            }
+        }
+
+        private static void SetTabButtonState(Button btn, string label, bool selected)
+        {
+            if (btn == null) return;
+            CozyHudWidgets.SetButtonTint(btn, selected ? Honey : Card);
+            Text txt = btn.GetComponentInChildren<Text>();
+            if (txt != null)
+            {
+                txt.text = label;
+                txt.color = selected ? Ink : Subtle;
+            }
+        }
+
+        private static int CompareWorkplacePriority(TownEconomyManager economy, OverviewBuildingRow a, OverviewBuildingRow b)
+        {
+            int rankA = GetWorkplaceSortBucket(economy, a);
+            int rankB = GetWorkplaceSortBucket(economy, b);
+            if (rankA != rankB) return rankA.CompareTo(rankB);
+            int prioA = economy.Config?.FindRule(a.Building.BuildingId)?.productionPriority ?? 50;
+            int prioB = economy.Config?.FindRule(b.Building.BuildingId)?.productionPriority ?? 50;
+            if (prioA != prioB) return prioA.CompareTo(prioB);
+            int nameCmp = string.CompareOrdinal(a.Building.BuildingId, b.Building.BuildingId);
+            return nameCmp != 0 ? nameCmp : a.Building.InstanceId.CompareTo(b.Building.InstanceId);
+        }
+
+        private static int GetWorkplaceSortBucket(TownEconomyManager economy, OverviewBuildingRow row)
+        {
+            if (!row.Building.IsConstructed) return 5;
+            if (row.Building.BuildingId == "B_TownPlaza") return 4;
+            bool missingInput = !string.IsNullOrEmpty(row.StatusText) && row.StatusText.Contains("缺");
+            if (missingInput) return 0; // Bottlenecks first!
+            if (row.AssignedWorkerCount == 0) return 1; // Unstaffed workshops next!
+            if (row.AssignedWorkerCount < row.MaxWorkers) return 2; // Partially staffed workshops
+            return 3; // Fully staffed
+        }
+
+        private void BindOverviewWorkplaceRow(RosterRow row, OverviewBuildingRow b, TownEconomyManager economy, int idle, int index)
+        {
+            row.Building = b.Building;
+            row.Worker = null;
+            row.CardBackground.color = index % 2 == 0 ? Card : Cream;
+
+            // 3D Building thumbnail
+            Sprite thumb = ResolveBuildingThumbnail(b.Building);
+            CozyUiTheme.StyleIconImage(row.ThumbIcon, thumb ?? CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.BuildTab), Color.white);
+            row.ThumbFrame.color = MilestoneCream;
+
+            row.Title.rectTransform.sizeDelta = new Vector2(146f, 22f);
+            row.Title.text = $"{b.DisplayName} · Lv{b.Level}";
+            row.BadgeBackground.rectTransform.anchoredPosition = new Vector2(210f, -7f);
+
+            bool constructed = b.Building.IsConstructed;
+            bool missingInput = !string.IsNullOrEmpty(b.StatusText) && b.StatusText.Contains("缺");
+            bool full = b.AssignedWorkerCount >= b.MaxWorkers && b.MaxWorkers > 0;
+            bool hasWorkers = b.AssignedWorkerCount > 0;
+
+            Color accentColor;
+            if (!constructed)
+            {
+                accentColor = CozyUiTheme.AccentSky;
+                SetRowBadge(row, "施工中", SkyTagBg, SkyTagInk);
+            }
+            else if (missingInput)
+            {
+                accentColor = SoftRed;
+                SetRowBadge(row, "缺原料", AlertCoralBg, AlertCoralInk);
+            }
+            else if (!hasWorkers)
+            {
+                accentColor = Honey;
+                SetRowBadge(row, "待派人", UsageTagBg, MilestoneCaramel);
+            }
+            else
+            {
+                accentColor = CozyUiTheme.PositiveGreen;
+                var rule = economy.Config?.FindRule(b.Building.BuildingId);
+                string activeTag = rule != null && rule.isRetailStore ? "营业中" : "生产中";
+                SetRowBadge(row, activeTag, SourceTagBg, MilestoneMintInk);
+            }
+            row.AccentBar.color = accentColor;
+
+            // Subtitle: exact bottleneck when stalled, otherwise crisp recipe/output with inline resource icons!
+            row.Details.rectTransform.sizeDelta = new Vector2(218f, 22f);
+            if (!constructed)
+            {
+                row.Details.text = "建造施工中 · 完工后自动开放排班";
+                row.Details.color = SkyTagInk;
+            }
+            else if (missingInput)
+            {
+                row.Details.text = b.StatusText;
+                row.Details.color = AlertCoralInk;
+            }
+            else
+            {
+                row.Details.text = FormatWorkplaceRecipeSummary(economy, b.Building.BuildingId);
+                row.Details.color = Subtle;
+            }
+
+            // Right unified stepper: [-]  assigned/max + bar  [+]
+            row.SlotCountText.text = $"{b.AssignedWorkerCount} / {b.MaxWorkers}";
+            row.SlotCountText.color = full ? MilestoneMintInk : (hasWorkers ? Ink : Subtle);
+            float fillRatio = b.MaxWorkers > 0 ? Mathf.Clamp01(b.AssignedWorkerCount / (float)b.MaxWorkers) : 0f;
+            row.SlotFillBar.rectTransform.sizeDelta = new Vector2(40f * fillRatio, 5f);
+            row.SlotFillBar.color = full ? CozyUiTheme.PositiveGreen : (hasWorkers ? Honey : CozyUiTheme.PillDivider);
+
+            bool canAdd = idle > 0 && b.AssignedWorkerCount < b.MaxWorkers && constructed;
+            bool canRemove = b.AssignedWorkerCount > 0;
+            row.Add.interactable = canAdd;
+            row.Remove.interactable = canRemove;
+            CozyHudWidgets.SetButtonTint(row.Add, canAdd ? Honey : Card);
+            CozyHudWidgets.SetButtonTint(row.Remove, Card);
+        }
+
+        private void BindOverviewFacilityRow(RosterRow row, OverviewBuildingRow b, TownEconomyManager economy, int index)
+        {
+            row.Building = b.Building;
+            row.Worker = null;
+            row.CardBackground.color = index % 2 == 0 ? Card : Cream;
+
+            Sprite thumb = ResolveBuildingThumbnail(b.Building);
+            CozyUiTheme.StyleIconImage(row.ThumbIcon, thumb ?? CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.Warehouse), Color.white);
+            row.ThumbFrame.color = MilestoneCream;
+
+            row.Title.rectTransform.sizeDelta = new Vector2(146f, 22f);
+            row.Title.text = $"{b.DisplayName} · Lv{b.Level}";
+            row.BadgeBackground.rectTransform.anchoredPosition = new Vector2(210f, -7f);
+
+            bool constructed = b.Building.IsConstructed;
+            row.AccentBar.color = constructed ? CozyUiTheme.AccentSky : Honey;
+            SetRowBadge(row, constructed ? "自动生效" : "施工中", constructed ? SkyTagBg : UsageTagBg, constructed ? SkyTagInk : MilestoneCaramel);
+
+            GetFacilityOverviewSummary(economy, b.Building.BuildingId, b.Level, out string desc, out string pillLabel, out Color pillBg, out Color pillInk);
+            row.Details.rectTransform.sizeDelta = new Vector2(218f, 22f);
+            row.Details.text = desc;
+            row.Details.color = Subtle;
+            row.FacilityPillBg.color = pillBg;
+            row.FacilityPillText.text = pillLabel;
+            row.FacilityPillText.color = pillInk;
+        }
+
+        private void BindOverviewWorkerRow(RosterRow row, ITownWorkerInfo worker, int index)
+        {
+            row.Building = null;
+            row.Worker = worker;
+            row.CardBackground.color = index % 2 == 0 ? Card : Cream;
+
+            bool assigned = TownBuildingRegistry.IsAlive(worker.AssignedBuilding);
+            bool alert = worker.AIStateName == nameof(TuanziAIState.SlackSleep) || worker.AIStateName == nameof(TuanziAIState.PoutStrike);
+
+            CozyUiTheme.StyleIconImage(row.ThumbIcon, CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.Population), Color.white);
+            row.ThumbFrame.color = alert ? AlertCoralBg : (assigned ? SourceTagBg : UsageTagBg);
+            row.AccentBar.color = alert ? SoftRed : (assigned ? CozyUiTheme.PositiveGreen : Honey);
+
+            row.Title.rectTransform.sizeDelta = new Vector2(126f, 22f);
+            row.Title.text = worker.DisplayName;
+            row.BadgeBackground.rectTransform.anchoredPosition = new Vector2(190f, -7f);
+
+            if (alert)
+                SetRowBadge(row, WorkerState(worker.AIStateName), AlertCoralBg, AlertCoralInk);
+            else if (assigned)
+                SetRowBadge(row, WorkerState(worker.AIStateName), SourceTagBg, MilestoneMintInk);
+            else
+                SetRowBadge(row, "空闲待派", UsageTagBg, MilestoneCaramel);
+
+            row.Details.rectTransform.sizeDelta = new Vector2(188f, 22f);
+            row.Details.text = assigned ? $"岗位：{worker.AssignedBuilding.DisplayName}" : "待分配 · 点「岗位排班」派工";
+            row.Details.color = assigned ? Subtle : MilestoneCaramel;
+
+            SetStatMeter(row, 0, worker.Satiety);
+            SetStatMeter(row, 1, worker.Stamina);
+            SetStatMeter(row, 2, worker.Mood);
+        }
+
+        private static void SetRowBadge(RosterRow row, string text, Color bg, Color ink)
+        {
+            row.Badge.text = text;
+            row.BadgeBackground.color = bg;
+            row.Badge.color = ink;
+        }
+
+        private static void SetStatMeter(RosterRow row, int idx, float value)
+        {
+            float clamped = Mathf.Clamp(value, 0f, 100f);
+            row.StatFills[idx].rectTransform.sizeDelta = new Vector2(74f * (clamped / 100f), 7f);
+            Color c = clamped >= 60f ? CozyUiTheme.PositiveGreen : (clamped >= 30f ? Honey : SoftRed);
+            row.StatFills[idx].color = c;
+            row.StatValues[idx].text = Mathf.RoundToInt(clamped).ToString();
+            row.StatValues[idx].color = clamped < 30f ? AlertCoralInk : Ink;
+        }
+
+        private Sprite ResolveBuildingThumbnail(ITownBuilding building)
+        {
+            if (building == null) return null;
+            if (building is PlacedBuildingInstance placed && placed.Definition != null && placed.Definition.thumbnail != null)
+                return placed.Definition.thumbnail;
+
+            string id = building.BuildingId;
+            if (string.IsNullOrEmpty(id)) return null;
+            if (_buildingThumbnailCache.TryGetValue(id, out Sprite cached)) return cached;
+
+            Sprite found = null;
+            if (_town != null && _town.GridBuilding != null && _town.GridBuilding.Catalog != null)
+            {
+                foreach (var def in _town.GridBuilding.Catalog.buildings)
+                {
+                    if (def != null && def.buildingId == id)
+                    {
+                        found = def.thumbnail;
+                        break;
+                    }
+                }
+            }
+            _buildingThumbnailCache[id] = found;
+            return found;
+        }
+
+        private static string FormatWorkplaceRecipeSummary(TownEconomyManager economy, string buildingId)
+        {
+            if (buildingId == "B_TownPlaza") return "产 金币 · 可招募与召集团子";
+            var rule = economy.Config != null ? economy.Config.FindRule(buildingId) : null;
+            if (rule == null) return "常规生产岗位";
+            if (rule.isRetailStore) return "零售库存货品 → 金币 · 快乐爱心";
+
+            bool useAdv = rule.advancedRecipeMinStar > 0
+                && economy.CurrentStarLevel >= rule.advancedRecipeMinStar
+                && rule.advancedOutputs != null && rule.advancedOutputs.Length > 0;
+            var ins = useAdv ? rule.advancedInputs : rule.inputs;
+            var outs = useAdv ? rule.advancedOutputs : rule.outputs;
+
+            string outStr = JoinDistinctResourceNames(outs, 2);
+            if (ins == null || ins.Length == 0)
+            {
+                return string.IsNullOrEmpty(outStr) ? "设施运作中" : "产出 " + outStr;
+            }
+            string inStr = JoinDistinctResourceNames(ins, 2);
+            return $"{inStr} → {outStr}";
+        }
+
+        private static string JoinDistinctResourceNames(ResourceAmount[] list, int maxItems)
+        {
+            if (list == null || list.Length == 0) return string.Empty;
+            var names = new List<string>(maxItems);
+            for (int i = 0; i < list.Length && names.Count < maxItems; i++)
+            {
+                string n = ResourceAmount.GetDisplayName(list[i].resource);
+                if (!names.Contains(n)) names.Add(n);
+            }
+            return string.Join(" ", names);
+        }
+
+        private static void GetFacilityOverviewSummary(TownEconomyManager economy, string buildingId, int level,
+            out string desc, out string pillLabel, out Color pillBg, out Color pillInk)
+        {
+            var rule = economy.Config != null ? economy.Config.FindRule(buildingId) : null;
+            if (rule != null && rule.populationCapBonus > 0)
+            {
+                int pop = rule.GetPopulationBonus(level);
+                desc = rule.staminaRecoveryBonus > 0.01f
+                    ? $"团子住所 · 提升人口并加快休息回体"
+                    : "团子温馨住所 · 无需排班自动生效";
+                pillLabel = $"人口上限 +{pop}";
+                pillBg = SourceTagBg;
+                pillInk = MilestoneMintInk;
+                return;
+            }
+            if (rule != null && rule.warehouseCapacityBonus > 0)
+            {
+                int cap = rule.GetWarehouseBonus(level);
+                desc = "扩展全镇 19 种物资库存上限";
+                pillLabel = $"仓容 +{cap}";
+                pillBg = UsageTagBg;
+                pillInk = MilestoneCaramel;
+                return;
+            }
+            if (buildingId == "B_ResearchInstitute")
+            {
+                desc = "解锁并管理 4 项实用减负科技";
+                pillLabel = "科研设施";
+                pillBg = SkyTagBg;
+                pillInk = SkyTagInk;
+                return;
+            }
+            if (buildingId == "B_DreamFerrisWheel")
+            {
+                desc = "5★ 梦想摩天轮奇观 · 盛大烟花地标";
+                pillLabel = "终局奇观";
+                pillBg = CozyUiTheme.FromHex("#F0E0FF");
+                pillInk = CozyUiTheme.FromHex("#6B3FA0");
+                return;
+            }
+
+            desc = "自动提供小镇设施加成";
+            pillLabel = "设施效果";
+            pillBg = SkyTagBg;
+            pillInk = SkyTagInk;
         }
 
         private static string WorkerState(string state)
@@ -1007,7 +1897,7 @@ namespace TuanTuanTown.Sandbox.S7
             int count = _town.Workforce.GetAssignedWorkerCount(building);
             int max = economy.GetMaxWorkers(building);
             float progress = building.IsConstructed ? production?.CycleProgress ?? 1f : building.ConstructionProgress;
-            _inspectTitle.text = $"{building.DisplayName}   Lv{building.CurrentLevel}";
+            if (_inspectTitle != null) _inspectTitle.text = $"{building.DisplayName} · Lv{building.CurrentLevel}";
             _inspectStatus.text = $"{(building.IsConstructed ? production?.StatusText ?? "已完工" : "施工中")}    {progress:P0}";
             _progress.rectTransform.sizeDelta = new Vector2(286f * Mathf.Clamp01(progress), 8f);
             for (int i = 0; i < _variants.Length; i++)
@@ -1030,6 +1920,10 @@ namespace TuanTuanTown.Sandbox.S7
             _recruit.gameObject.SetActive(plaza);
             _rally.gameObject.SetActive(plaza);
             _rally.interactable = economy.RallyCooldownRemaining <= 0f;
+            float targetHeight = plaza ? 298f : 256f;
+            RectTransform inspectorRoot = _panels[Panel.Inspector];
+            if (!Mathf.Approximately(inspectorRoot.sizeDelta.y, targetHeight))
+                inspectorRoot.sizeDelta = new Vector2(inspectorRoot.sizeDelta.x, targetHeight);
             if (plaza)
             {
                 string recruitCost = "招募费用  " + economy.FormatRecruitCost();

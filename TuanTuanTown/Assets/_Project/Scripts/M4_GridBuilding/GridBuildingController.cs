@@ -1317,6 +1317,32 @@ namespace TuanTuanTown.GridBuilding
             }
         }
 
+        private readonly RaycastHit[] _clickHits = new RaycastHit[32];
+
+        private bool IsRayOverFollowTarget(Ray ray)
+        {
+            int count = Physics.RaycastNonAlloc(ray, _clickHits, 250f, ~0, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < count; i++)
+            {
+                Collider col = _clickHits[i].collider;
+                if (col != null && col.GetComponentInParent<ICameraFollowTarget>() != null) return true;
+            }
+
+            int sphereCount = Physics.SphereCastNonAlloc(ray, 0.36f, _clickHits, 250f, ~0, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < sphereCount; i++)
+            {
+                Collider col = _clickHits[i].collider;
+                if (col == null) continue;
+                var target = col.GetComponentInParent<ICameraFollowTarget>();
+                if (target == null || target.FollowTransform == null) continue;
+                Vector3 center = target.FollowTransform.position + Vector3.up * 0.52f;
+                Vector3 toCenter = center - ray.origin;
+                float along = Vector3.Dot(toCenter, ray.direction);
+                if (along > 0f && (toCenter - ray.direction * along).magnitude <= 0.65f) return true;
+            }
+            return false;
+        }
+
         private void UpdateIdleSelectionClick(bool overUi)
         {
             Vector2 mousePos = Input.mousePosition;
@@ -1325,8 +1351,7 @@ namespace TuanTuanTown.GridBuilding
                 _selectionDownPos = null;
                 if (overUi || raycastCamera == null) return;
                 Ray downRay = raycastCamera.ScreenPointToRay(mousePos);
-                if (Physics.Raycast(downRay, out RaycastHit downHit, 250f) &&
-                    downHit.collider.GetComponentInParent<ICameraFollowTarget>() != null) return;
+                if (IsRayOverFollowTarget(downRay)) return;
                 _selectionDownPos = mousePos;
             }
 
@@ -1340,17 +1365,17 @@ namespace TuanTuanTown.GridBuilding
             if (!select) return;
 
             Ray ray = raycastCamera.ScreenPointToRay(mousePos);
+            if (IsRayOverFollowTarget(ray))
+            {
+                // Clicking / grabbing a Tuanzi (including working Tuanzis beside buildings) must not hijack into building selection.
+                return;
+            }
             if (Physics.Raycast(ray, out RaycastHit hit, 250f))
             {
                 var b = hit.collider.GetComponentInParent<PlacedBuildingInstance>();
                 if (b != null)
                 {
                     SelectBuilding(b);
-                    return;
-                }
-                if (hit.collider.GetComponentInParent<ICameraFollowTarget>() != null)
-                {
-                    // Clicking / grabbing a Tuanzi must not close the open building inspector.
                     return;
                 }
             }

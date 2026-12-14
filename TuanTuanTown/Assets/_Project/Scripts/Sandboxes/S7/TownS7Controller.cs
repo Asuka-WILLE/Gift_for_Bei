@@ -18,7 +18,13 @@ namespace TuanTuanTown.Sandbox.S7
     {
         public static IReadOnlyList<string> SlotKeys { get; } = Array.AsReadOnly(new[] { SaveLoadManager.QuicksaveSlot, "slot_1", "slot_2", "slot_3" });
         public static IReadOnlyList<float> Speeds { get; } = Array.AsReadOnly(new[] { 1f, 2f, 3f, 5f });
-        private static readonly string[] Names = { "糯米", "团仔", "布丁", "泡芙", "奶昔", "麻薯", "豆包", "汤圆", "可可", "桃桃", "芝芝", "栗子" };
+        private static readonly string[] Names =
+        {
+            "呆呆糯米", "笨笨团仔", "傻傻布丁", "唐唐泡芙",
+            "软软奶昔", "憨憨麻薯", "迷糊豆包", "圆圆汤圆",
+            "甜甜可可", "胖胖桃桃", "乖乖芝芝", "嘟嘟栗子",
+            "唐唐大福", "笨笨芋圆", "呆呆年糕", "傻傻曲奇"
+        };
 
         [SerializeField] private GridBuildingController gridBuilding;
         [SerializeField] private TownCameraController cameraController;

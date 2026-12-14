@@ -42,6 +42,7 @@ namespace TuanTuanTown.GrabPhysics
         // Active grab state
         private TuanziGrabbable _grabbedTarget;
         private readonly List<AnchorSample> _samples = new List<AnchorSample>(24);
+        private readonly RaycastHit[] _pickHits = new RaycastHit[32];
         private IGrabDropZone _hoveredZone;
         private Vector3 _currentCursorGroundPos;
         private Vector3 _predictedLandingPos;
@@ -164,19 +165,11 @@ namespace TuanTuanTown.GrabPhysics
                 {
                     _pendingTarget = null;
                 }
-                else
+                else if (TryPickGrabbableAtScreenPoint(Input.mousePosition, out TuanziGrabbable grabbable))
                 {
-                    Ray ray = raycastCamera.ScreenPointToRay(Input.mousePosition);
-                    if (Physics.Raycast(ray, out RaycastHit hit, 200f, GrabbableMask))
-                    {
-                        var grabbable = hit.collider.GetComponentInParent<TuanziGrabbable>();
-                        if (grabbable != null)
-                        {
-                            _pendingTarget = grabbable;
-                            _mouseDownTime = Time.unscaledTime;
-                            _mouseDownScreenPos = Input.mousePosition;
-                        }
-                    }
+                    _pendingTarget = grabbable;
+                    _mouseDownTime = Time.unscaledTime;
+                    _mouseDownScreenPos = Input.mousePosition;
                 }
             }
 
@@ -209,6 +202,58 @@ namespace TuanTuanTown.GrabPhysics
                     ReleaseGrabProgrammatic();
                 }
             }
+        }
+
+        /// <summary>
+        /// Picks a Tuanzi at the given screen point, penetrating building/decor pick colliders so
+        /// working Tuanzis standing at doorways, under awnings, or beside walls can always be grabbed.
+        /// </summary>
+        public bool TryPickGrabbableAtScreenPoint(Vector2 screenPos, out TuanziGrabbable picked)
+        {
+            picked = null;
+            UnityEngine.Camera cam = raycastCamera != null ? raycastCamera : UnityEngine.Camera.main;
+            if (cam == null) return false;
+
+            Ray ray = cam.ScreenPointToRay(screenPos);
+
+            // Pass 1: Direct raycast through all overlapping colliders (building boxes, fences, decor).
+            int hitCount = Physics.RaycastNonAlloc(ray, _pickHits, 200f, GrabbableMask, QueryTriggerInteraction.Collide);
+            float bestDist = float.MaxValue;
+            for (int i = 0; i < hitCount; i++)
+            {
+                Collider col = _pickHits[i].collider;
+                if (col == null) continue;
+                var candidate = col.GetComponentInParent<TuanziGrabbable>();
+                if (candidate != null && candidate.isActiveAndEnabled && _pickHits[i].distance < bestDist)
+                {
+                    bestDist = _pickHits[i].distance;
+                    picked = candidate;
+                }
+            }
+            if (picked != null) return true;
+
+            // Pass 2: Forgiving sphere-cast around the ray for zoomed-out clicks on hats/shoulders.
+            int sphereCount = Physics.SphereCastNonAlloc(ray, 0.36f, _pickHits, 200f, GrabbableMask, QueryTriggerInteraction.Collide);
+            float bestPerp = 0.65f;
+            for (int i = 0; i < sphereCount; i++)
+            {
+                Collider col = _pickHits[i].collider;
+                if (col == null) continue;
+                var candidate = col.GetComponentInParent<TuanziGrabbable>();
+                if (candidate == null || !candidate.isActiveAndEnabled) continue;
+
+                Vector3 center = candidate.transform.position + Vector3.up * 0.52f;
+                Vector3 toCenter = center - ray.origin;
+                float along = Vector3.Dot(toCenter, ray.direction);
+                if (along <= 0f) continue;
+                float perp = (toCenter - ray.direction * along).magnitude;
+                if (perp < bestPerp)
+                {
+                    bestPerp = perp;
+                    picked = candidate;
+                }
+            }
+            return picked != null;
         }
 
         // -------------------------------------------------------------------

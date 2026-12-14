@@ -37,18 +37,19 @@ namespace TuanTuanTown.Sandbox.S7
         private const float RowHeight = 46f;
         private const float PanelTop = 72f;
         private const float BottomMargin = 14f;
-        private const int BuildPageSize = 6;
-        private const float BuildBarHeight = 152f;
-        private const float CardWidth = 90f;
-        private const float CardHeight = 102f;
+        private const float BuildBarWidth = 664f;
+        private const float BuildBarHeight = 166f;
+        private const float BuildViewportWidth = 644f;
+        private const float BuildViewportHeight = 116f;
+        private const float CardWidth = 96f;
+        private const float CardHeight = 110f;
         private const float CardGap = 6f;
+        private const float CardTopInset = 4f;
         private const float TabWidth = 68f;
         private const float TabGap = 4f;
         private const float ChipStartX = 374f;
         private const float ChipWidth = 48f;
         private const float ChipGap = 4f;
-        private const float PagerButtonSize = 22f;
-        private const float PagerLabelWidth = 22f;
         private const float StatsMinSeconds = 5f;
         private const float StatsWindowSeconds = 30f;
         private const float ToastTop = 70f;
@@ -124,7 +125,7 @@ namespace TuanTuanTown.Sandbox.S7
         private readonly Button[] _tabs = new Button[TabNames.Length];
         private readonly Button[] _chips = new Button[4];
         private readonly Text[] _chipLabels = new Text[4];
-        private readonly BuildCard[] _cards = new BuildCard[BuildPageSize];
+        private readonly List<BuildCard> _cards = new List<BuildCard>(16);
         private readonly List<Notice> _notices = new List<Notice>();
         private readonly Dictionary<int, IncomeBucket> _incomeBuckets = new Dictionary<int, IncomeBucket>();
         private readonly List<int> _incomeFlushKeys = new List<int>();
@@ -140,12 +141,14 @@ namespace TuanTuanTown.Sandbox.S7
         private UnityEngine.Camera _worldCamera;
         private CanvasGroup _buildBarGroup;
         private RectTransform _expandBuildBar;
+        private CozyScrollRect _buildScroll;
+        private Scrollbar _buildScrollbar;
         private bool _buildBarExpanded = true;
         private float _buildBarVisibility = 1f;
         private int _screenWidth, _screenHeight;
-        private Text _starText, _populationText, _buildPage, _toolNote;
-        private Button _populationButton, _previousBuild, _nextBuild;
-        private int _tab, _starFilter, _category, _page;
+        private Text _starText, _populationText, _toolNote;
+        private Button _populationButton;
+        private int _tab, _starFilter, _category;
         private bool _decorSubset;
         private float _untilRefresh;
         private float _statsSeconds;
@@ -168,9 +171,10 @@ namespace TuanTuanTown.Sandbox.S7
             public Button Button;
             public Image Art, Lock, Frame;
             public Text Name, Detail;
-            public readonly Image[] CostIcons = new Image[4];
-            public readonly Text[] CostValues = new Text[4];
+            public readonly Image[] CostIcons = new Image[5];
+            public readonly Text[] CostValues = new Text[5];
             public Vector2 BasePosition;
+            public int ChoiceIndex;
         }
 
         private sealed class ResourceEntry
@@ -368,7 +372,7 @@ namespace TuanTuanTown.Sandbox.S7
             Icon(population.rectTransform, CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.Population), 8f, 5f, 18f);
             _populationText = Label(population.rectTransform, "人口", "0/0", 27f, 0f, 46f, 28f, 13, Ink, TextAnchor.MiddleCenter, true);
 
-            TopBar = BlockCapsule(_root, "资源胶囊", TopCenter, new Vector2(0f, -TopMargin), new Vector2(348f, RowHeight));
+            TopBar = BlockCapsule(_root, "资源胶囊", TopCenter, new Vector2(0f, -TopMargin), new Vector2(424f, RowHeight));
             for (int i = 0; i < _resources.Length; i++) BuildResourceItem(i);
 
             RectTransform right = BlockCapsule(_root, "右上组", TopRight, new Vector2(-TopMargin, -TopMargin), new Vector2(398f, RowHeight));
@@ -398,10 +402,10 @@ namespace TuanTuanTown.Sandbox.S7
                 Types = ResourceTypes[index]
             };
 
-            float x = 9f + index * 66f;
+            float x = 10f + index * 81f;
             if (index > 0) CardBox(TopBar, "资源分隔线", x - 1f, 11f, 1f, 24f, CozyUiTheme.PillDivider);
             Image hit = CozyHudWidgets.HitArea(TopBar, "资源" + entry.Name, TopLeft, TopLeft,
-                new Vector2(x, 0f), new Vector2(66f, RowHeight));
+                new Vector2(x, 0f), new Vector2(81f, RowHeight));
             entry.Rect = (RectTransform)hit.transform;
             var relay = hit.gameObject.AddComponent<CozyHoverRelay>();
             int captured = index;
@@ -409,7 +413,7 @@ namespace TuanTuanTown.Sandbox.S7
             relay.OnExit = () => HideTooltip(captured);
 
             Icon(entry.Rect, CozyUiTheme.GetResourceIcon(_iconSet, ResourceIcons[index]), 4f, 13f, 20f);
-            entry.Value = Label(entry.Rect, "数量", "0", 26f, 0f, 39f, RowHeight, 15, Ink, TextAnchor.MiddleLeft, true);
+            entry.Value = Label(entry.Rect, "数量", "0", 26f, 0f, 53f, RowHeight, 15, Ink, TextAnchor.MiddleLeft, true);
             _resources[index] = entry;
         }
 
@@ -517,9 +521,9 @@ namespace TuanTuanTown.Sandbox.S7
 
         private void BuildBottomBar()
         {
-            BuildBar = Block(_root, "建造栏", BottomCenter, BottomCenter, new Vector2(0f, BottomMargin), new Vector2(658f, BuildBarHeight));
+            BuildBar = Block(_root, "建造栏", BottomCenter, BottomCenter, new Vector2(0f, BottomMargin), new Vector2(BuildBarWidth, BuildBarHeight));
             _buildBarGroup = BuildBar.gameObject.AddComponent<CanvasGroup>();
-            PillButton(BuildBar, "收起建造栏", "收起", 586f, 6f, 62f, 30f, ToggleBuildBar, 12, Honey);
+            PillButton(BuildBar, "收起建造栏", "收起", BuildBarWidth - 72f, 6f, 62f, 30f, ToggleBuildBar, 12, Honey);
 
             Button expand = CozyHudWidgets.IconPillButton(_root, "展开建造栏", "展开建造工具箱", null,
                 BottomCenter, BottomCenter, new Vector2(0f, BottomMargin), new Vector2(148f, 36f),
@@ -544,16 +548,34 @@ namespace TuanTuanTown.Sandbox.S7
                 _chipLabels[i] = Label((RectTransform)chip.transform, "筛选文本", string.Empty, 3f, 0f, ChipWidth - 6f, 30f, 12, Ink, TextAnchor.MiddleCenter, true);
             }
 
-            _toolNote = Label(BuildBar, "工具提示", string.Empty, ChipStartX, 6f, 198f, 30f, 12, Subtle, TextAnchor.MiddleRight);
+            _toolNote = Label(BuildBar, "工具提示", string.Empty, ChipStartX, 6f, 206f, 30f, 12, Subtle, TextAnchor.MiddleRight);
 
-            for (int i = 0; i < BuildPageSize; i++) CreateCard(i);
+            // Horizontal CozyScrollRect replacing legacy 1/2 pagination: jitter-free wheel & drag scrolling.
+            RectTransform viewport = CozyHudWidgets.HitArea(BuildBar, "卡片视口", TopLeft, TopLeft,
+                new Vector2(10f, -39f), new Vector2(BuildViewportWidth, BuildViewportHeight)).rectTransform;
+            viewport.gameObject.AddComponent<RectMask2D>();
+            _buildScroll = viewport.gameObject.AddComponent<CozyScrollRect>();
+            _buildScroll.viewport = viewport;
+            _buildScroll.content = CozyHudWidgets.CreateRect(viewport, "卡片列表", TopLeft, TopLeft,
+                Vector2.zero, new Vector2(BuildViewportWidth, BuildViewportHeight));
+            _buildScroll.horizontal = true;
+            _buildScroll.vertical = false;
+            _buildScroll.movementType = ScrollRect.MovementType.Clamped;
+            _buildScroll.inertia = true;
+            _buildScroll.decelerationRate = 0.08f;
+            _buildScroll.WheelStepPixels = CardWidth + CardGap;
 
-            float pagerX = 16f + BuildPageSize * CardWidth + (BuildPageSize - 1) * CardGap;
-            _previousBuild = CozyHudWidgets.CircleGlyphButton(BuildBar, "上一页", "‹", TopLeft, TopLeft,
-                new Vector2(pagerX, -80f), PagerButtonSize, Act(() => ChangeBuildPage(-1)), _iconSet);
-            _buildPage = Label(BuildBar, "页码", "1/1", pagerX + PagerButtonSize, 80f, PagerLabelWidth, PagerButtonSize, 11, Ink, TextAnchor.MiddleCenter, true);
-            _nextBuild = CozyHudWidgets.CircleGlyphButton(BuildBar, "下一页", "›", TopLeft, TopLeft,
-                new Vector2(pagerX + PagerButtonSize + PagerLabelWidth, -80f), PagerButtonSize, Act(() => ChangeBuildPage(1)), _iconSet);
+            Image track = CardBox(BuildBar, "建造滚动条", 14f, BuildBarHeight - 9f, BuildBarWidth - 28f, 6f, CozyUiTheme.SoftRecess, true);
+            RectTransform slidingArea = CozyHudWidgets.CreateStretched(track.rectTransform, "滑动区");
+            Image handle = CardBox(slidingArea, "滑块", 0f, 0f, 0f, 0f, Honey, true);
+            _buildScrollbar = track.gameObject.AddComponent<Scrollbar>();
+            _buildScrollbar.handleRect = handle.rectTransform;
+            _buildScrollbar.targetGraphic = handle;
+            _buildScrollbar.direction = Scrollbar.Direction.LeftToRight;
+            _buildScroll.horizontalScrollbar = _buildScrollbar;
+            _buildScroll.horizontalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+
+            for (int i = 0; i < 8; i++) _cards.Add(CreateCard(i));
         }
 
         public void ToggleBuildBar()
@@ -583,52 +605,51 @@ namespace TuanTuanTown.Sandbox.S7
             }
         }
 
-        private void CreateCard(int index)
+        private BuildCard CreateCard(int index)
         {
-            int item = index;
-            var card = new BuildCard();
-            Image background = CozyHudWidgets.Card(BuildBar, "卡片" + index, TopLeft, TopLeft,
-                new Vector2(10f + index * (CardWidth + CardGap), -42f), new Vector2(CardWidth, CardHeight), Card, false, true);
+            var card = new BuildCard { ChoiceIndex = index };
+            Vector2 basePos = new Vector2(2f + index * (CardWidth + CardGap), -CardTopInset);
+            Image background = CozyHudWidgets.Card(_buildScroll.content, "卡片" + index, TopLeft, TopLeft,
+                basePos, new Vector2(CardWidth, CardHeight), Card, false, true);
             card.Root = (RectTransform)background.transform;
-            card.BasePosition = card.Root.anchoredPosition;
-            card.Button = CozyHudWidgets.AttachButton(card.Root, Act(() => ActivateCard(item)), Card);
+            card.BasePosition = basePos;
+            card.Button = CozyHudWidgets.AttachButton(card.Root, Act(() => ActivateCard(card.ChoiceIndex)), Card);
 
-            Image recess = CardBox(card.Root, "缩略图底座", 13f, 4f, 64f, 58f, CozyUiTheme.SoftRecess);
-            RectTransform art = CozyHudWidgets.CreateRect(recess.rectTransform, "缩略图", Center, Center, Vector2.zero, new Vector2(56f, 56f));
+            Image recess = CardBox(card.Root, "缩略图底座", (CardWidth - 64f) * 0.5f, 4f, 64f, 50f, CozyUiTheme.SoftRecess);
+            RectTransform art = CozyHudWidgets.CreateRect(recess.rectTransform, "缩略图", Center, Center, Vector2.zero, new Vector2(54f, 46f));
             card.Art = art.gameObject.AddComponent<Image>();
             card.Art.raycastTarget = false;
             card.Art.preserveAspect = true;
 
-            Image lockBadge = CozyHudWidgets.Circle(card.Root, "锁定", TopLeft, TopLeft, new Vector2(58f, -4f), 22f, Cream, true, false);
+            Image lockBadge = CozyHudWidgets.Circle(card.Root, "锁定", TopLeft, TopLeft, new Vector2(CardWidth - 26f, -4f), 22f, Cream, true, false);
             Icon((RectTransform)lockBadge.transform, CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.Lock), 3f, 3f, 16f);
             card.Lock = lockBadge;
             card.Lock.gameObject.SetActive(false);
 
-            card.Name = Label(card.Root, "名称", string.Empty, 4f, 63f, 82f, 19f, 12, Ink, TextAnchor.MiddleCenter, true);
-            card.Detail = Label(card.Root, "说明", string.Empty, 4f, 82f, 82f, 17f, 11, Subtle, TextAnchor.MiddleCenter);
+            card.Name = Label(card.Root, "名称", string.Empty, 4f, 55f, CardWidth - 8f, 19f, 12, Ink, TextAnchor.MiddleCenter, true);
+            card.Detail = Label(card.Root, "说明", string.Empty, 4f, 77f, CardWidth - 8f, 26f, 11, Subtle, TextAnchor.MiddleCenter);
             for (int i = 0; i < card.CostIcons.Length; i++)
             {
-                card.CostIcons[i] = Icon(card.Root, CozyUiTheme.GetResourceIcon(_iconSet, TownResourceType.Wood), 0f, 0f, 14f);
-                card.CostValues[i] = Label(card.Root, "费用", string.Empty, 0f, 0f, 14f, 17f, 11, Ink, TextAnchor.MiddleLeft, true);
+                card.CostIcons[i] = Icon(card.Root, CozyUiTheme.GetResourceIcon(_iconSet, TownResourceType.Wood), 0f, 0f, 13f);
+                card.CostValues[i] = Label(card.Root, "费用", string.Empty, 0f, 0f, 26f, 16f, 11, Ink, TextAnchor.MiddleLeft, true);
                 card.CostIcons[i].gameObject.SetActive(false);
                 card.CostValues[i].gameObject.SetActive(false);
             }
             card.Frame = CozyUiTheme.MakeHighlightFrame(card.Root, "选中框", new Vector2(CardWidth, CardHeight));
             card.Frame.gameObject.SetActive(false);
-            _cards[index] = card;
+            if (_root != null) SetLayerRecursively(card.Root, _root.gameObject.layer);
+            return card;
         }
 
-        private void ActivateCard(int item)
+        private void ActivateCard(int index)
         {
-            int index = _page * BuildPageSize + item;
-            if (index >= _choices[_category].Count) return;
+            if (index < 0 || index >= _choices[_category].Count) return;
             _choices[_category][index].Activate();
         }
 
         public void SelectCategory(int category)
         {
             _category = Mathf.Clamp(category, 0, _choices.Length - 1);
-            _page = 0;
             if (_category <= 2)
             {
                 _tab = 0;
@@ -662,6 +683,7 @@ namespace TuanTuanTown.Sandbox.S7
                 _tab = 4;
             }
 
+            _buildScroll?.ResetScrollImmediate();
             RefreshBuildBar();
         }
 
@@ -670,7 +692,7 @@ namespace TuanTuanTown.Sandbox.S7
             _tab = Mathf.Clamp(tab, 0, TabNames.Length - 1);
             int buildCat = _starFilter == 3 ? 8 : _starFilter;
             _category = _tab == 0 ? buildCat : _tab == 1 ? 4 : _tab == 2 ? (_decorSubset ? 3 : 5) : _tab == 3 ? 6 : 7;
-            _page = 0;
+            _buildScroll?.ResetScrollImmediate();
             RefreshBuildBar();
         }
 
@@ -693,17 +715,9 @@ namespace TuanTuanTown.Sandbox.S7
             }
         }
 
-        private void ChangeBuildPage(int delta)
-        {
-            _page = Mathf.Clamp(_page + delta, 0, LastBuildPage);
-            RefreshBuildBar();
-        }
-
-        private int LastBuildPage => Mathf.Max(0, (_choices[_category].Count - 1) / BuildPageSize);
-
         private void RefreshBuildBar()
         {
-            if (BuildBar == null || _choices[_category] == null) return;
+            if (BuildBar == null || _choices[_category] == null || _buildScroll == null) return;
             var economy = _town.Economy;
             var grid = _town.GridBuilding;
 
@@ -725,21 +739,27 @@ namespace TuanTuanTown.Sandbox.S7
                 _toolNote.text = grid.CurrentMode == BuildToolMode.None ? "拖拽团子抓抛" : "R 旋转 · 右键取消";
 
             int count = _choices[_category].Count;
-            int lastPage = LastBuildPage;
-            _page = Mathf.Clamp(_page, 0, lastPage);
-            for (int i = 0; i < BuildPageSize; i++)
+            while (_cards.Count < count) _cards.Add(CreateCard(_cards.Count));
+
+            for (int i = 0; i < _cards.Count; i++)
             {
                 var card = _cards[i];
-                int index = _page * BuildPageSize + i;
-                bool exists = index < count;
+                bool exists = i < count;
                 card.Root.gameObject.SetActive(exists);
                 if (!exists) continue;
-                RefreshCard(card, _choices[_category][index], economy);
+                card.ChoiceIndex = i;
+                RefreshCard(card, _choices[_category][i], economy);
             }
 
-            _buildPage.text = $"{_page + 1}/{lastPage + 1}";
-            _previousBuild.interactable = _page > 0;
-            _nextBuild.interactable = _page < lastPage;
+            float contentWidth = count > 0
+                ? Mathf.Max(BuildViewportWidth, 4f + count * CardWidth + Mathf.Max(0, count - 1) * CardGap)
+                : BuildViewportWidth;
+            if (!Mathf.Approximately(_buildScroll.content.sizeDelta.x, contentWidth))
+                _buildScroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, contentWidth);
+            bool canScroll = contentWidth > BuildViewportWidth + 1f;
+            _buildScroll.horizontal = canScroll;
+            if (_buildScrollbar != null) _buildScrollbar.gameObject.SetActive(canScroll);
+            if (!canScroll) _buildScroll.ResetScrollImmediate();
         }
 
         private string[] ChipLabels(out int count)
@@ -815,7 +835,6 @@ namespace TuanTuanTown.Sandbox.S7
                 cost = economy.GetBuildCost(choice.Building.buildingId, 1);
                 showCosts = cost.Length > 0;
                 if (!showCosts) detail = "免费";
-                LayoutCostPairs(card, cost.Length);
             }
 
             for (int i = 0; i < card.CostIcons.Length; i++)
@@ -830,6 +849,7 @@ namespace TuanTuanTown.Sandbox.S7
                 bool missing = !economy.FreeBuildMode && economy.GetAmount(item.resource) < item.amount;
                 card.CostValues[i].color = missing ? SoftRed : Ink;
             }
+            if (showCosts) LayoutCostPairs(card, cost);
 
             card.Detail.gameObject.SetActive(!showCosts);
             if (!showCosts)
@@ -839,24 +859,82 @@ namespace TuanTuanTown.Sandbox.S7
             }
         }
 
-        private static void LayoutCostPairs(BuildCard card, int pairs)
+        private static void LayoutCostPairs(BuildCard card, ResourceAmount[] cost)
         {
-            pairs = Mathf.Clamp(pairs, 1, card.CostIcons.Length);
-            float pitch = pairs >= 3 ? (CardWidth - 8f) / pairs : 34f;
-            float iconSize = pairs >= 4 ? 10f : pairs == 3 ? 13f : 14f;
-            int fontSize = pairs >= 4 ? 10 : 11;
-            float startX = (CardWidth - pitch * pairs) * 0.5f;
-            for (int i = 0; i < card.CostIcons.Length; i++)
+            int count = Mathf.Min(cost.Length, card.CostIcons.Length);
+            if (count <= 0) return;
+
+            if (count <= 2)
             {
-                float x = startX + i * pitch;
-                RectTransform iconRect = (RectTransform)card.CostIcons[i].transform;
-                iconRect.sizeDelta = new Vector2(iconSize, iconSize);
-                iconRect.anchoredPosition = new Vector2(x, -(84f + (14f - iconSize) * 0.5f));
-                RectTransform valueRect = card.CostValues[i].rectTransform;
-                valueRect.sizeDelta = new Vector2(Mathf.Max(8f, pitch - iconSize - 1f), 17f);
-                valueRect.anchoredPosition = new Vector2(x + iconSize + 1f, -82f);
-                card.CostValues[i].fontSize = fontSize;
+                // Single balanced row vertically centered in the cost slot with uniform icon-to-number & pair gaps.
+                LayoutCostRow(card, cost, 0, count, rowY: 83f, rowH: 16f, iconSize: 13f, iconGap: 3f, pairGap: 10f, fontSize: 11);
+                return;
             }
+
+            if (count <= 4)
+            {
+                // Clean 2-column x 2-row grid: uniform 12px icons, fixed 3px icon-number gap, crisp vertical alignment.
+                const float iconSize = 12f;
+                const float iconGap = 3f;
+                const float rowH = 15f;
+                const int fontSize = 11;
+                const float col0X = 8f;
+                const float col1X = 52f;
+                const float valueW = 28f;
+                for (int i = 0; i < count; i++)
+                {
+                    int row = i / 2;
+                    int col = i % 2;
+                    float x = col == 0 ? col0X : col1X;
+                    float y = row == 0 ? 75f : 91f;
+                    PlaceCostPair(card, i, x, y, rowH, iconSize, iconGap, valueW, fontSize);
+                }
+                return;
+            }
+
+            // 5-item wonder foundation: put the 2 widest costs (e.g. Gold 150 + Plank 20) on row 0,
+            // and the remaining 3 compact costs on row 1 so both rows stay centered with clean margins.
+            LayoutCostRow(card, cost, 0, 2, rowY: 75f, rowH: 15f, iconSize: 11f, iconGap: 2.5f, pairGap: 10f, fontSize: 10);
+            LayoutCostRow(card, cost, 2, count - 2, rowY: 91f, rowH: 15f, iconSize: 11f, iconGap: 2f, pairGap: 5f, fontSize: 10);
+        }
+
+        private static void LayoutCostRow(BuildCard card, ResourceAmount[] cost, int start, int len,
+            float rowY, float rowH, float iconSize, float iconGap, float pairGap, int fontSize)
+        {
+            float digitW = fontSize * 0.62f;
+            float pairsSumW = 0f;
+            var widths = new float[len];
+            for (int k = 0; k < len; k++)
+            {
+                string s = cost[start + k].amount.ToString();
+                float valW = Mathf.Max(9f, s.Length * digitW + 2f);
+                widths[k] = valW;
+                pairsSumW += iconSize + iconGap + valW;
+            }
+
+            float effectiveGap = len > 1
+                ? Mathf.Min(pairGap, Mathf.Max(2f, (CardWidth - 8f - pairsSumW) / (len - 1)))
+                : 0f;
+            float totalW = pairsSumW + Mathf.Max(0, len - 1) * effectiveGap;
+            float x = Mathf.Max(4f, (CardWidth - totalW) * 0.5f);
+            for (int k = 0; k < len; k++)
+            {
+                PlaceCostPair(card, start + k, x, rowY, rowH, iconSize, iconGap, widths[k] + 2f, fontSize);
+                x += iconSize + iconGap + widths[k] + effectiveGap;
+            }
+        }
+
+        private static void PlaceCostPair(BuildCard card, int i, float x, float y, float rowH,
+            float iconSize, float iconGap, float valueW, int fontSize)
+        {
+            RectTransform iconRect = (RectTransform)card.CostIcons[i].transform;
+            iconRect.sizeDelta = new Vector2(iconSize, iconSize);
+            iconRect.anchoredPosition = new Vector2(x, -(y + (rowH - iconSize) * 0.5f));
+
+            RectTransform valueRect = card.CostValues[i].rectTransform;
+            valueRect.sizeDelta = new Vector2(valueW, rowH);
+            valueRect.anchoredPosition = new Vector2(x + iconSize + iconGap, -y);
+            card.CostValues[i].fontSize = fontSize;
         }
 
         private static void SetArt(Image image, Sprite sprite, Color tint, bool sliced)
@@ -966,6 +1044,11 @@ namespace TuanTuanTown.Sandbox.S7
 
             _debug?.Tick(delta);
             if (_tooltip != null && _tooltip.gameObject.activeSelf) RefreshTooltip();
+            if (_warehouseTooltip != null && _warehouseTooltip.gameObject.activeSelf)
+            {
+                RefreshWarehouseTooltip();
+                PositionWarehouseTooltip();
+            }
 
             _untilRefresh -= delta;
             if (_untilRefresh <= 0f) Refresh();
@@ -995,7 +1078,7 @@ namespace TuanTuanTown.Sandbox.S7
                     entry.Pulse = 1f;
                 }
 
-                entry.Value.text = amount.ToString();
+                entry.Value.text = FormatCompactAmount(amount);
             }
 
             _starText.text = economy.CurrentStarLevel.ToString();
@@ -1009,6 +1092,12 @@ namespace TuanTuanTown.Sandbox.S7
             RefreshPanels();
             RefreshSystemMenu();
             LayoutToasts();
+        }
+
+        private static string FormatCompactAmount(int amount)
+        {
+            if (amount >= 100000) return $"{amount / 10000f:0.#}万";
+            return amount.ToString();
         }
 
         private void ResetResourceStats()
@@ -1173,10 +1262,10 @@ namespace TuanTuanTown.Sandbox.S7
                     hasGoldOrHeart = true;
             }
 
-            const float padX = 10f;
+            const float padX = 12f;
             const float iconSize = 19f;
-            const float iconGap = 4f;
-            const float itemGap = 10f;
+            const float iconGap = 5f;
+            const float itemGap = 12f;
             const float pillH = 30f;
 
             float cursorX = padX;
@@ -1187,7 +1276,7 @@ namespace TuanTuanTown.Sandbox.S7
             for (int i = 0; i < entries.Count; i++)
             {
                 valueStrings[i] = positiveSign ? $"+{entries[i].Value}" : $"×{entries[i].Value}";
-                valueWidths[i] = Mathf.Max(22f, valueStrings[i].Length * 9.5f + 4f);
+                valueWidths[i] = Mathf.Max(18f, valueStrings[i].Length * 8.6f + 2f);
                 cursorX += iconSize + iconGap + valueWidths[i];
                 if (i + 1 < entries.Count) cursorX += itemGap;
             }
@@ -1228,7 +1317,7 @@ namespace TuanTuanTown.Sandbox.S7
             if (position.HasValue)
             {
                 string trimmed = Shorten(value, 18);
-                float estWidth = Mathf.Clamp(trimmed.Length * 13.5f + 28f, 84f, 240f);
+                float estWidth = Mathf.Clamp(trimmed.Length * 14.5f + 32f, 88f, 276f);
                 Image pill = CozyHudWidgets.Pill(_feedbackLayer, "浮动胶囊", TopLeft, TopLeft,
                     Vector2.zero, new Vector2(estWidth, 30f), warning ? NoticeWarning : Cream, true, false);
                 var group = pill.gameObject.AddComponent<CanvasGroup>();
@@ -1238,6 +1327,17 @@ namespace TuanTuanTown.Sandbox.S7
                 notice.Group = group;
                 notice.Label = Label(pill.rectTransform, "浮动提示", trimmed, 10f, 0f, estWidth - 20f, 30f, 13,
                     warning ? Cocoa : Ink, TextAnchor.MiddleCenter, true);
+                foreach (Transform child in notice.Label.transform)
+                {
+                    if (!child.TryGetComponent(out ILayoutElement metrics)) continue;
+                    float measured = Mathf.Clamp(Mathf.Ceil(metrics.preferredWidth) + 24f, 88f, 300f);
+                    if (measured > estWidth)
+                    {
+                        pill.rectTransform.sizeDelta = new Vector2(measured, 30f);
+                        notice.Label.rectTransform.sizeDelta = new Vector2(measured - 20f, 30f);
+                    }
+                    break;
+                }
             }
             else
             {

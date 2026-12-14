@@ -51,19 +51,19 @@ float4 GardenCover(int id, float2 p, float pixel, float field, float grain)
 float4 Lagoon(float2 p, float pixel)
 {
     float t = _Time.y;
-    float2 flow = p+float2(t*.09,-t*.12);
+    float2 flow = p+float2(t*.11,-t*.15);
     float swell = TTNoise(flow*1.66);
-    float wave = sin(13.*p.y+4.*swell+t*1.35);
-    float lace = abs(TTNoise(flow*3.1+.44*wave)-TTNoise(p*2.4-t*.17));
-    float glint = (1.-smoothstep(.006,.042+pixel,lace))*smoothstep(.27,.78,swell);
+    float wave = sin(13.*p.y+4.*swell+t*1.45);
+    float lace = abs(TTNoise(flow*3.1+.44*wave)-TTNoise(p*2.4-t*.19));
+    float glint = (1.-smoothstep(.006,.042+pixel,lace))*smoothstep(.25,.76,swell);
     float ripple = TTStep(p).g;
     float depth = TTNoise(p*.69+2.);
     float bed = TTNoise((p+wave*.026)*8.);
-    float3 pool = lerp(float3(.015,.272,.433),float3(.114,.74,.756),swell);
-    pool = lerp(pool,float3(.29,.894,.753),depth*.57);
-    pool += (.14*bed-.052)*smoothstep(.28,.89,depth);
-    pool += float3(.043,.048,.041)*sin(13.*lace)*swell;
-    pool += float3(.50,.51,.46)*(glint*lerp(.23,.67,1.-smoothstep(.01,.05,pixel))+.065*smoothstep(.89,1.,wave)+ripple*.94);
+    float3 pool = lerp(float3(.024,.345,.545),float3(.138,.80,.825),swell);
+    pool = lerp(pool,float3(.32,.93,.80),depth*.54);
+    pool += (.14*bed-.048)*smoothstep(.28,.89,depth);
+    pool += float3(.048,.055,.046)*sin(13.*lace)*swell;
+    pool += float3(.52,.54,.48)*(glint*lerp(.25,.70,1.-smoothstep(.01,.05,pixel))+.072*smoothstep(.88,1.,wave)+ripple*.94);
     return float4(pool,.021*swell+.006*wave+.016*ripple);
 }
 
@@ -135,6 +135,12 @@ float4 EvalGroundSurface(int id, float2 p, float pixel)
         float dune = sin(22.*p.y+3.*sin(p.x*2.8+field)+field*3.);
         float3 soil = lerp(float3(.33,.143,.054),float3(.73,.404,.164),field);
         float height = field*.025;
+        if (id==7)
+        {
+            float terrace = .5 - .5 * cos((p.x * 1.15 + p.y * 0.85) * 3.14159 + field * 2.2);
+            soil = lerp(soil, float3(.82,.53,.24), terrace * .32);
+            height += .012 * terrace;
+        }
         if (id==5)
         {
             soil = lerp(float3(.69,.426,.166),float3(1.,.821,.475),field)*(.98+.047*dune);

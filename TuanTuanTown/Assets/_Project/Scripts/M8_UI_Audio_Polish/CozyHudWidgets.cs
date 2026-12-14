@@ -409,4 +409,178 @@ namespace TuanTuanTown.UIAudioPolish
 
         private void OnDisable() => OnExit?.Invoke();
     }
+
+    /// <summary>
+    /// Jitter-free uGUI <see cref="ScrollRect"/> replacement for both horizontal and vertical lists:
+    /// * Handles mouse wheel smoothly on horizontal-only lists (mapping vertical wheel to X) AND vertical-only lists.
+    /// * Early-exits when already at a boundary and scrolling further past it (zero edge twitching).
+    /// * Clamps content immediately during drag and inertial deceleration so edges stay rock-solid.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class CozyScrollRect : ScrollRect
+    {
+        public float WheelStepPixels = 102f;
+        public float WheelSmoothRate = 18f;
+
+        private bool _wheelSmoothing;
+        private bool _isDragging;
+        private Vector2 _targetPos;
+
+        public void ResetScrollImmediate()
+        {
+            _wheelSmoothing = false;
+            StopMovement();
+            if (content != null)
+            {
+                content.anchoredPosition = Vector2.zero;
+                _targetPos = Vector2.zero;
+            }
+        }
+
+        public override void OnScroll(PointerEventData data)
+        {
+            if (!IsActive() || content == null || viewport == null) return;
+
+            if (horizontal && !vertical)
+            {
+                float maxOffset = content.rect.width - viewport.rect.width;
+                if (maxOffset <= 1f) return;
+
+                float delta = Mathf.Abs(data.scrollDelta.x) > Mathf.Abs(data.scrollDelta.y)
+                    ? -data.scrollDelta.x
+                    : data.scrollDelta.y;
+                if (Mathf.Approximately(delta, 0f)) return;
+
+                float currentX = _wheelSmoothing ? _targetPos.x : content.anchoredPosition.x;
+                float clampedCurrent = Mathf.Clamp(currentX, -maxOffset, 0f);
+                float nextX = Mathf.Clamp(clampedCurrent + delta * WheelStepPixels, -maxOffset, 0f);
+                if (Mathf.Abs(nextX - clampedCurrent) < 0.05f)
+                {
+                    ClampContentImmediate();
+                    return;
+                }
+
+                velocity = Vector2.zero;
+                _targetPos = new Vector2(nextX, content.anchoredPosition.y);
+                _wheelSmoothing = true;
+                return;
+            }
+
+            if (vertical && !horizontal)
+            {
+                float maxOffset = content.rect.height - viewport.rect.height;
+                if (maxOffset <= 1f) return;
+
+                float delta = -data.scrollDelta.y;
+                if (Mathf.Approximately(delta, 0f)) return;
+
+                float currentY = _wheelSmoothing ? _targetPos.y : content.anchoredPosition.y;
+                float clampedCurrent = Mathf.Clamp(currentY, 0f, maxOffset);
+                float nextY = Mathf.Clamp(clampedCurrent + delta * WheelStepPixels, 0f, maxOffset);
+                if (Mathf.Abs(nextY - clampedCurrent) < 0.05f)
+                {
+                    ClampContentImmediate();
+                    return;
+                }
+
+                velocity = Vector2.zero;
+                _targetPos = new Vector2(content.anchoredPosition.x, nextY);
+                _wheelSmoothing = true;
+                return;
+            }
+
+            base.OnScroll(data);
+            ClampContentImmediate();
+        }
+
+        public override void OnBeginDrag(PointerEventData eventData)
+        {
+            _wheelSmoothing = false;
+            _isDragging = true;
+            base.OnBeginDrag(eventData);
+        }
+
+        public override void OnDrag(PointerEventData eventData)
+        {
+            base.OnDrag(eventData);
+            ClampContentImmediate();
+        }
+
+        public override void OnEndDrag(PointerEventData eventData)
+        {
+            _isDragging = false;
+            base.OnEndDrag(eventData);
+            ClampContentImmediate();
+        }
+
+        protected override void LateUpdate()
+        {
+            if (_wheelSmoothing && !_isDragging && content != null && viewport != null)
+            {
+                Vector2 pos = content.anchoredPosition;
+                Vector2 target = ClampToBounds(_targetPos);
+                _targetPos = target;
+
+                float t = 1f - Mathf.Exp(-WheelSmoothRate * Time.unscaledDeltaTime);
+                if (horizontal && !vertical)
+                {
+                    pos.x = Mathf.Lerp(pos.x, target.x, t);
+                    if (Mathf.Abs(pos.x - target.x) < 0.25f)
+                    {
+                        pos.x = target.x;
+                        _wheelSmoothing = false;
+                    }
+                }
+                else if (vertical && !horizontal)
+                {
+                    pos.y = Mathf.Lerp(pos.y, target.y, t);
+                    if (Mathf.Abs(pos.y - target.y) < 0.25f)
+                    {
+                        pos.y = target.y;
+                        _wheelSmoothing = false;
+                    }
+                }
+
+                content.anchoredPosition = ClampToBounds(pos);
+                velocity = Vector2.zero;
+            }
+
+            base.LateUpdate();
+            ClampContentImmediate();
+        }
+
+        private Vector2 ClampToBounds(Vector2 pos)
+        {
+            if (content == null || viewport == null) return pos;
+            if (horizontal)
+            {
+                float maxX = Mathf.Max(0f, content.rect.width - viewport.rect.width);
+                pos.x = Mathf.Clamp(pos.x, -maxX, 0f);
+            }
+            if (vertical)
+            {
+                float maxY = Mathf.Max(0f, content.rect.height - viewport.rect.height);
+                pos.y = Mathf.Clamp(pos.y, 0f, maxY);
+            }
+            return pos;
+        }
+
+        private void ClampContentImmediate()
+        {
+            if (content == null || viewport == null) return;
+            Vector2 pos = content.anchoredPosition;
+            Vector2 clamped = ClampToBounds(pos);
+            if (!Mathf.Approximately(clamped.x, pos.x))
+            {
+                pos.x = clamped.x;
+                velocity = new Vector2(0f, velocity.y);
+            }
+            if (!Mathf.Approximately(clamped.y, pos.y))
+            {
+                pos.y = clamped.y;
+                velocity = new Vector2(velocity.x, 0f);
+            }
+            content.anchoredPosition = pos;
+        }
+    }
 }

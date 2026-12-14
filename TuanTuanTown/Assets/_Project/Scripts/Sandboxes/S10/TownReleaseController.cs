@@ -31,6 +31,7 @@ namespace TuanTuanTown.Sandbox.S10
         private TownProgressionTracker _progression;
         private PhotoModeController _photoMode;
         private TownS10HudOverlay _s10Hud;
+        private TownScenicVista _scenicVista;
 
         private Vector3 _initialCamPivot;
         private float _initialCamDistance;
@@ -101,6 +102,9 @@ namespace TuanTuanTown.Sandbox.S10
             _s10Hud.Build(this, Hud, UiIconSet);
             Hud.ApplyCanvasLayer();
 
+            _scenicVista = FindObjectOfType<TownScenicVista>();
+            _scenicVista?.BindToGrid(GridBuilding);
+
             // Wire PointerOverUIChecker and single-owner Esc handling so Pause/Photo/Overlays never fight underlying inputs.
             if (GridBuilding != null)
             {
@@ -111,6 +115,10 @@ namespace TuanTuanTown.Sandbox.S10
             {
                 CameraController.PointerOverUIChecker = IsScreenPointOverReleaseUi;
                 CameraController.AllowEscapeStopFollow = false;
+                CameraController.SetPitchLimits(7f, 68f);
+                CameraController.SetDioramaFov(39f);
+                if (CameraController.ControlledCamera != null && CameraController.ControlledCamera.farClipPlane < 1350f)
+                    CameraController.ControlledCamera.farClipPlane = 1350f;
             }
             if (GodHand != null) GodHand.PointerOverUIChecker = IsScreenPointOverReleaseUi;
 
@@ -194,6 +202,7 @@ namespace TuanTuanTown.Sandbox.S10
             }
 
             Economy?.RefreshDerived();
+            _scenicVista?.RefreshClearableMounds(GridBuilding);
             FrameCameraOnCurrentTown();
             if (CameraController != null)
             {
@@ -272,7 +281,7 @@ namespace TuanTuanTown.Sandbox.S10
             CameraController.ResetToHomeView();
             CameraController.SetTargetPivot(center);
             CameraController.SetYawDegrees(-8f);
-            CameraController.SetZoomNormalized(0.86f);
+            CameraController.SetZoomNormalized(0.66f);
             CameraController.SnapImmediate();
         }
 
@@ -570,6 +579,7 @@ namespace TuanTuanTown.Sandbox.S10
         {
             if (evt.Success)
             {
+                _scenicVista?.RefreshClearableMounds(GridBuilding);
                 SyncProgressionFromLiveTown();
                 _s10Hud?.Refresh();
             }

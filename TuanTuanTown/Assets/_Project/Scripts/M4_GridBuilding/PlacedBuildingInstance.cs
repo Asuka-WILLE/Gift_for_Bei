@@ -12,7 +12,7 @@ namespace TuanTuanTown.GridBuilding
     /// construction fence phase, Q-elastic bounce pop-in, and NavMesh carving.
     /// </summary>
     [DisallowMultipleComponent]
-    public class PlacedBuildingInstance : MonoBehaviour, ITownBuilding, ITownBuildingDropZoneVisual
+    public class PlacedBuildingInstance : MonoBehaviour, ITownBuilding, ITownBuildingDropZoneVisual, ITownBuildingInterior
     {
         [SerializeField, HideInInspector] private int instanceId;
         [SerializeField, HideInInspector] private BuildingDefinitionSO definition;
@@ -27,6 +27,7 @@ namespace TuanTuanTown.GridBuilding
         [SerializeField, HideInInspector] private GameObject _selectionRing;
         [SerializeField, HideInInspector] private BoxCollider _pickCollider;
         [SerializeField, HideInInspector] private NavMeshModifierVolume _navObstacle;
+        [SerializeField, HideInInspector] private BuildingInteriorView _interiorView;
 
         public int InstanceId { get => instanceId; private set => instanceId = value; }
         public BuildingDefinitionSO Definition { get => definition; private set => definition = value; }
@@ -61,6 +62,64 @@ namespace TuanTuanTown.GridBuilding
         public float DropZoneRingMaxDiameter => definition != null ? definition.dropZoneRingMaxDiameter : 0f;
         public Vector3 FootprintWorldSize => WorldFootprintSize;
         public GameObject GameObject => gameObject;
+
+        // ITownBuildingInterior implementation (M0_Core decoupled contract)
+        public BuildingInteriorView InteriorView => EnsureInteriorView();
+        public Vector3 DoorThresholdWorldPosition => EnsureInteriorView().DoorThresholdWorldPosition;
+        public bool HasVisibleInterior => IsConstructed && !_hiddenForRelocation && EnsureInteriorView().HasVisibleInterior;
+        public int WorkerInsideCount => _interiorView != null ? _interiorView.WorkerInsideCount : 0;
+
+        public bool TryReserveWorkStation(object worker, out WorkStationSlot slot)
+        {
+            return EnsureInteriorView().TryReserveWorkStation(worker, out slot);
+        }
+
+        public void ReleaseWorkStation(object worker)
+        {
+            if (_interiorView != null) _interiorView.ReleaseWorkStation(worker);
+        }
+
+        public void NotifyWorkerEnteredInterior(object worker)
+        {
+            EnsureInteriorView().NotifyWorkerEnteredInterior(worker);
+        }
+
+        public void NotifyWorkerExitedInterior(object worker)
+        {
+            if (_interiorView != null) _interiorView.NotifyWorkerExitedInterior(worker);
+        }
+
+        public void SetWorkerInsideCount(int count)
+        {
+            EnsureInteriorView().SetWorkerInsideCount(count);
+        }
+
+        public void SetInspectCutaway(bool active)
+        {
+            EnsureInteriorView().SetInspectCutaway(active);
+        }
+
+        private BuildingInteriorView EnsureInteriorView()
+        {
+            if (_interiorView == null)
+            {
+                _interiorView = gameObject.GetComponent<BuildingInteriorView>();
+                if (_interiorView == null) _interiorView = gameObject.AddComponent<BuildingInteriorView>();
+                _interiorView.Initialize(this);
+                if (_activeModelGo != null) _interiorView.BindExteriorModel(_activeModelGo);
+            }
+            return _interiorView;
+        }
+
+        private void Start()
+        {
+            if (definition != null)
+            {
+                var iv = EnsureInteriorView();
+                iv.Initialize(this);
+                if (_activeModelGo != null) iv.BindExteriorModel(_activeModelGo);
+            }
+        }
 
         private void OnEnable()
         {
@@ -199,6 +258,9 @@ namespace TuanTuanTown.GridBuilding
                 _selectionRing.transform.SetParent(transform, false);
                 _selectionRing.SetActive(false);
             }
+
+            var interior = EnsureInteriorView();
+            interior.Initialize(this);
         }
 
         public void ApplyTransform(Vector3 worldCenter, int rotationSteps)
@@ -213,6 +275,7 @@ namespace TuanTuanTown.GridBuilding
             PrimaryOrigin = newPrimaryOrigin;
             ApplyTransform(worldCenter, newRotationSteps);
             UpdatePhysicsAndNavBounds();
+            if (_interiorView != null) _interiorView.OnBuildingPlacementUpdated();
             PlayBouncePop();
         }
 
@@ -298,12 +361,14 @@ namespace TuanTuanTown.GridBuilding
                 _fenceRoot.gameObject.SetActive(true);
                 _fenceRoot.localScale = new Vector3(1f, 0.25f, 1f);
             }
+            if (_interiorView != null) _interiorView.OnBuildingHiddenOrUnderConstruction();
         }
 
         public void SetSelected(bool selected)
         {
             _isSelected = selected;
             if (_selectionRing != null) _selectionRing.SetActive(selected && !_hiddenForRelocation);
+            if (_interiorView != null) _interiorView.SetInspectCutaway(selected && !_hiddenForRelocation && IsConstructed);
         }
 
         public void SetHiddenForRelocation(bool hidden)
@@ -314,6 +379,15 @@ namespace TuanTuanTown.GridBuilding
             if (_pickCollider != null) _pickCollider.enabled = !hidden;
             if (_navObstacle != null) _navObstacle.enabled = !hidden;
             if (_selectionRing != null) _selectionRing.SetActive(_isSelected && !hidden);
+            if (_interiorView != null)
+            {
+                if (hidden) _interiorView.OnBuildingHiddenOrUnderConstruction();
+                else
+                {
+                    _interiorView.Initialize(this);
+                    if (_activeModelGo != null) _interiorView.BindExteriorModel(_activeModelGo);
+                }
+            }
         }
 
         public void RehydrateRuntime(int assignedId, GridBuildingConfigSO config, System.Action<PlacedBuildingInstance> onCompleted)
@@ -332,6 +406,10 @@ namespace TuanTuanTown.GridBuilding
                 ConstructionProgress = 1f;
                 if (_fenceRoot != null) _fenceRoot.gameObject.SetActive(false);
                 if (_visualRoot != null) _visualRoot.localScale = Vector3.one;
+                if (_interiorView != null && _activeModelGo != null)
+                {
+                    _interiorView.BindExteriorModel(_activeModelGo);
+                }
             }
             if (isActiveAndEnabled && definition != null && instanceId > 0)
             {
@@ -419,6 +497,10 @@ namespace TuanTuanTown.GridBuilding
             {
                 childColliders[i].enabled = false;
             }
+
+            var interior = EnsureInteriorView();
+            interior.Initialize(this);
+            interior.BindExteriorModel(_activeModelGo);
         }
 
         private void UpdatePhysicsAndNavBounds()

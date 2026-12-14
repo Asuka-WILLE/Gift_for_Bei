@@ -340,8 +340,145 @@ namespace TuanTuanTown.UIAudioPolish
             if (sdfFont == null) return go.AddComponent<Text>();
 
             var label = go.AddComponent<CozySdfLabel>();
-            label.Initialize(sdfFont, iconSet.overrideBoldSdfFont);
+            label.Initialize(sdfFont, iconSet.overrideBoldSdfFont, iconSet.resourceSpriteAsset);
             return label;
+        }
+
+        // ---------------------------------------------------------------------------------------
+        // 4B. Unified inline cozy icons (<sprite name="*"> after resources, stats, plants, weather)
+        // ---------------------------------------------------------------------------------------
+
+        private readonly struct InlineTagRule
+        {
+            public readonly string Keyword;
+            public readonly string SpriteTag;
+            public readonly string ForbiddenFollowing;
+
+            public InlineTagRule(string keyword, string spriteName, string forbiddenFollowing = null)
+            {
+                Keyword = keyword;
+                SpriteTag = "<sprite name=\"" + spriteName + "\">";
+                ForbiddenFollowing = forbiddenFollowing;
+            }
+
+            public InlineTagRule(string keyword, TownResourceType type, string forbiddenFollowing = null)
+                : this(keyword, "res_" + type, forbiddenFollowing)
+            {
+            }
+        }
+
+        // Ordered longest-first so full names match before shorter aliases; forbiddenFollowing prevents
+        // injecting icons inside building/profession/tint names like 「温馨面包房」「蘑菇小木屋」「晴空宝宝蓝」.
+        private static readonly InlineTagRule[] InlineIconRules =
+        {
+            // 19 Resources (full official names + safe short aliases)
+            new InlineTagRule("豪华大福便当", TownResourceType.DeluxeBento),
+            new InlineTagRule("招牌奶油蛋糕", TownResourceType.CreamCake),
+            new InlineTagRule("庆典烟花包", TownResourceType.FireworkPack),
+            new InlineTagRule("彩绘玻璃", TownResourceType.StainedGlass),
+            new InlineTagRule("精致构件", TownResourceType.FineComponent),
+            new InlineTagRule("软绵面包", TownResourceType.Bread),
+            new InlineTagRule("鲜草奶茶", TownResourceType.MilkTea),
+            new InlineTagRule("暖心料理", TownResourceType.WarmMeal),
+            new InlineTagRule("手作饰品", TownResourceType.CraftGoods),
+            new InlineTagRule("团子盲盒", TownResourceType.BlindBox),
+            new InlineTagRule("快乐爱心", TownResourceType.HappyHeart),
+            new InlineTagRule("奶油蛋糕", TownResourceType.CreamCake),
+            new InlineTagRule("豪华便当", TownResourceType.DeluxeBento),
+            new InlineTagRule("鲜草莓", TownResourceType.Strawberry),
+            new InlineTagRule("鲜牛奶", TownResourceType.Milk),
+            new InlineTagRule("原木", TownResourceType.Wood),
+            new InlineTagRule("小麦", TownResourceType.Wheat),
+            new InlineTagRule("金币", TownResourceType.Gold),
+            new InlineTagRule("石块", TownResourceType.Stone),
+            new InlineTagRule("木板", TownResourceType.Plank),
+            new InlineTagRule("石砖", TownResourceType.Brick),
+            new InlineTagRule("爱心", TownResourceType.HappyHeart),
+            new InlineTagRule("草莓", TownResourceType.Strawberry, "果园田"),
+            new InlineTagRule("牛奶", TownResourceType.Milk, "牧场厂"),
+            new InlineTagRule("面包", TownResourceType.Bread, "房师店"),
+            new InlineTagRule("奶茶", TownResourceType.MilkTea, "店师立牌"),
+            new InlineTagRule("料理", TownResourceType.WarmMeal, "店师"),
+            new InlineTagRule("盲盒", TownResourceType.BlindBox, "店"),
+
+            // 6 Head Plants (草莓 already covered above via res_Strawberry)
+            new InlineTagRule("经典嫩芽", "plant_Sprout"),
+            new InlineTagRule("幸运四叶草", "plant_Clover"),
+            new InlineTagRule("元气小雏菊", "plant_Daisy"),
+            new InlineTagRule("波点小蘑菇", "plant_Mushroom"),
+            new InlineTagRule("灿烂向日葵", "plant_Sunflower"),
+            new InlineTagRule("四叶草", "plant_Clover"),
+            new InlineTagRule("小雏菊", "plant_Daisy"),
+            new InlineTagRule("向日葵", "plant_Sunflower"),
+            new InlineTagRule("嫩芽", "plant_Sprout"),
+            new InlineTagRule("蘑菇", "plant_Mushroom", "小屋木"),
+
+            // 3 Tuanzi Stats (饱食 / 体力 / 心情)
+            new InlineTagRule("饱食度", "stat_Satiety"),
+            new InlineTagRule("饱食", "stat_Satiety"),
+            new InlineTagRule("饱腹", "stat_Satiety"),
+            new InlineTagRule("体力", "stat_Stamina"),
+            new InlineTagRule("心情值", "stat_Mood"),
+            new InlineTagRule("心情", "stat_Mood"),
+
+            // 3 Weather States (晴天 / 太阳小雨 / 俏皮微风 / 顽皮大风)
+            new InlineTagRule("太阳小雨", "weather_SunShower"),
+            new InlineTagRule("俏皮微风", "weather_Wind"),
+            new InlineTagRule("顽皮大风", "weather_Wind"),
+            new InlineTagRule("晴天", "weather_Sunny"),
+            new InlineTagRule("· 晴", "weather_Sunny", "雨空"),
+        };
+
+        /// <summary>
+        /// Appends inline TMP sprite tags immediately after every resource, stat, head-plant, or weather keyword.
+        /// Skips strings that already contain &lt;sprite tags and avoids matching inside building/profession names.
+        /// </summary>
+        public static string DecorateResourceIcons(string value)
+        {
+            if (string.IsNullOrEmpty(value) || value.IndexOf("<sprite", StringComparison.Ordinal) >= 0)
+                return value ?? string.Empty;
+
+            System.Text.StringBuilder sb = null;
+            int len = value.Length;
+            int i = 0;
+            while (i < len)
+            {
+                bool matched = false;
+                for (int r = 0; r < InlineIconRules.Length; r++)
+                {
+                    var rule = InlineIconRules[r];
+                    int kwLen = rule.Keyword.Length;
+                    if (i + kwLen > len) continue;
+                    if (string.CompareOrdinal(value, i, rule.Keyword, 0, kwLen) != 0) continue;
+
+                    if (!string.IsNullOrEmpty(rule.ForbiddenFollowing) && i + kwLen < len)
+                    {
+                        char nextChar = value[i + kwLen];
+                        if (rule.ForbiddenFollowing.IndexOf(nextChar) >= 0) continue;
+                    }
+
+                    if (sb == null)
+                    {
+                        sb = new System.Text.StringBuilder(len + 64);
+                        if (i > 0) sb.Append(value, 0, i);
+                    }
+                    sb.Append("<nobr>");
+                    sb.Append(rule.Keyword);
+                    sb.Append(rule.SpriteTag);
+                    sb.Append("</nobr>");
+                    i += kwLen;
+                    matched = true;
+                    break;
+                }
+
+                if (!matched)
+                {
+                    sb?.Append(value[i]);
+                    i++;
+                }
+            }
+
+            return sb != null ? sb.ToString() : value;
         }
 
         /// <summary>Auto-sized label (defaults to a 200 x (fontSize + 10) rect).</summary>
@@ -653,7 +790,8 @@ namespace TuanTuanTown.UIAudioPolish
             float s = width / 1.208f;
             return p =>
             {
-                Vector2 q = (p - c) / s;
+                // IconCanvas is y-down while SdHeart is y-up (tip at 0, lobes at +1), so flip y.
+                Vector2 q = new Vector2((p.x - c.x) / s, -(p.y - c.y) / s);
                 q.y += 0.552f; // center the heart bounding box on c
                 return SdHeart(q) * s;
             };
@@ -1168,15 +1306,19 @@ namespace TuanTuanTown.UIAudioPolish
 
         private TMP_FontAsset _sdfFont;
         private TMP_FontAsset _boldSdfFont;
+        private TMP_SpriteAsset _spriteAsset;
         private TextMeshProUGUI _tmp;
         private Material _outlineMaterial;
         private Color _outlineColor;
         private float _outlineThickness;
+        private string _lastRawText;
+        private string _lastDecoratedText;
 
-        internal void Initialize(TMP_FontAsset font, TMP_FontAsset boldFont)
+        internal void Initialize(TMP_FontAsset font, TMP_FontAsset boldFont, TMP_SpriteAsset spriteAsset = null)
         {
             _sdfFont = font;
             _boldSdfFont = boldFont;
+            _spriteAsset = spriteAsset;
             EnsureTmp();
             SetVerticesDirty();
         }
@@ -1269,9 +1411,20 @@ namespace TuanTuanTown.UIAudioPolish
                 ApplyOutline(fontAsset);
             }
             if (_tmp.richText != supportRichText) _tmp.richText = supportRichText;
+            if (_spriteAsset != null && _tmp.spriteAsset != _spriteAsset) _tmp.spriteAsset = _spriteAsset;
 
-            string value = text ?? string.Empty;
-            if (_tmp.text != value) _tmp.text = value;
+            string raw = text ?? string.Empty;
+            string rendered = raw;
+            if (supportRichText && _spriteAsset != null)
+            {
+                if (!string.Equals(raw, _lastRawText, StringComparison.Ordinal))
+                {
+                    _lastRawText = raw;
+                    _lastDecoratedText = CozyUiTheme.DecorateResourceIcons(raw);
+                }
+                rendered = _lastDecoratedText ?? raw;
+            }
+            if (_tmp.text != rendered) _tmp.text = rendered;
             if (!Mathf.Approximately(_tmp.fontSize, fontSize)) _tmp.fontSize = fontSize;
             if (_tmp.color != color) _tmp.color = color;
 

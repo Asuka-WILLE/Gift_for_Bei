@@ -80,6 +80,7 @@ namespace TuanTuanTown.Sandbox.S8
             _root = baseHud.RootRect;
 
             BuildWorldStatusPill();
+            _baseHud.SetLeftDrawerTop(110f);
             BuildActiveEventBanner();
             BuildTechTreePanel();
             if (includeSandboxConsole)

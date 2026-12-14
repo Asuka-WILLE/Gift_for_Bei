@@ -3,12 +3,17 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using TMPro;
+using TuanTuanTown.Core;
 using TuanTuanTown.GridBuilding;
+using TuanTuanTown.TuanziVisual;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.TextCore;
 using Debug = UnityEngine.Debug;
 using Object = UnityEngine.Object;
 
@@ -33,6 +38,10 @@ namespace TuanTuanTown.Editor
         public const string IconFolder = "Assets/_Project/Art/UI/Icons";
         public const string ThumbnailFolder = "Assets/_Project/Art/UI/Thumbnails";
         public const string IconSetAssetPath = "Assets/_Project/ScriptableObjects/CozyUiIconSet.asset";
+        public const string InlineAtlasPath = "Assets/_Project/Art/UI/T_ResourceInlineAtlas.png";
+        public const string InlineSpriteAssetPath = "Assets/_Project/Art/UI/CozyResourceSpriteAsset.asset";
+        public const string AppIconPath = "Assets/_Project/Art/UI/AppIcon_Tuanzi.png";
+        public const string TuanziPrefabPath = "Assets/_Project/Prefabs/Characters/PF_Tuanzi_Base.prefab";
 
         public const string CatalogS7Path = "Assets/_Project/ScriptableObjects/Pack2/GridBuildingCatalog_S7.asset";
         public const string CatalogPack1Path = "Assets/_Project/ScriptableObjects/Pack1/GridBuildingCatalog_Pack1.asset";
@@ -75,6 +84,28 @@ namespace TuanTuanTown.Editor
             Debug.Log("[ThumbnailBaker] BatchMode bake finished.");
         }
 
+        public static void BakeIconsFromBatchMode()
+        {
+            Debug.Log("[ThumbnailBaker] BatchMode icons-only bake starting...");
+            EnsureFolder(IconFolder);
+            EnsureFolder(Path.GetDirectoryName(IconSetAssetPath)?.Replace('\\', '/'));
+            int iconCount = BakeIcons();
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[ThumbnailBaker] BatchMode icons-only bake finished ({iconCount} icons).");
+        }
+
+        [MenuItem("TuanTuanTown/Art/Bake Inline Resource Icons & Tuanzi App Icon", false, 33)]
+        public static void BakeIconsAndAppIconFromBatchMode()
+        {
+            Debug.Log("[ThumbnailBaker] BatchMode inline resource atlas + Tuanzi app icon bake starting...");
+            EnsureFolder(IconFolder);
+            EnsureFolder(Path.GetDirectoryName(IconSetAssetPath)?.Replace('\\', '/'));
+            int iconCount = BakeIcons();
+            bool appOk = BakeTuanziAppIcon();
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[ThumbnailBaker] BatchMode bake finished ({iconCount} icons, appIcon={appOk}).");
+        }
+
         // ---------------------------------------------------------------------------------------
         // 2. Step A - 64x64 flat cozy icons
         // ---------------------------------------------------------------------------------------
@@ -103,9 +134,479 @@ namespace TuanTuanTown.Editor
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             ConfigureSpriteImporters(CollectIconPaths(specs));
 
-            BindIconSet(specs);
-            Debug.Log($"[ThumbnailBaker] Step A: wrote {specs.Count} icons to {IconFolder} and bound {IconSetAssetPath}.");
+            TMP_SpriteAsset inlineAsset = BakeInlineResourceSpriteAsset();
+            BindIconSet(specs, inlineAsset);
+            Debug.Log($"[ThumbnailBaker] Step A: wrote {specs.Count} icons to {IconFolder}, inline sprite asset={inlineAsset != null}, and bound {IconSetAssetPath}.");
             return specs.Count;
+        }
+
+        private static TMP_SpriteAsset BakeInlineResourceSpriteAsset()
+        {
+            const int cols = 6;
+            const int rows = 5;
+            const int tile = IconSize; // 64
+            int atlasW = cols * tile;  // 384
+            int atlasH = rows * tile;  // 320
+
+            EnsureFolder(Path.GetDirectoryName(InlineAtlasPath)?.Replace('\\', '/'));
+            var atlasPixels = new Color32[atlasW * atlasH];
+            for (int i = 0; i < atlasPixels.Length; i++) atlasPixels[i] = new Color32(255, 255, 255, 0);
+
+            var entries = new List<(string name, Action<IconPainter> draw)>(32);
+            TownResourceType[] types = (TownResourceType[])Enum.GetValues(typeof(TownResourceType));
+            for (int i = 0; i < types.Length; i++)
+            {
+                TownResourceType resType = types[i];
+                entries.Add(("res_" + resType, p => DrawResourceByType(p, resType)));
+            }
+
+            // 3 Tuanzi stats (饱食 / 体力 / 心情)
+            entries.Add(("stat_Satiety", DrawStatSatiety));
+            entries.Add(("stat_Stamina", DrawStatStamina));
+            entries.Add(("stat_Mood", DrawStatMood));
+
+            // 5 additional head plants (草莓 shares res_Strawberry)
+            entries.Add(("plant_Sprout", DrawPlantSprout));
+            entries.Add(("plant_Clover", DrawPlantClover));
+            entries.Add(("plant_Daisy", DrawPlantDaisy));
+            entries.Add(("plant_Mushroom", DrawPlantMushroom));
+            entries.Add(("plant_Sunflower", DrawPlantSunflower));
+
+            // 3 Cozy weather icons (晴 / 太阳小雨 / 顽皮大风)
+            entries.Add(("weather_Sunny", DrawWeatherSunny));
+            entries.Add(("weather_SunShower", DrawWeatherSunShower));
+            entries.Add(("weather_Wind", DrawWeatherWind));
+
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var painter = new IconPainter();
+                entries[i].draw(painter);
+                Texture2D tileTex = painter.ToTexture();
+                Color32[] tilePixels = tileTex.GetPixels32();
+                Object.DestroyImmediate(tileTex);
+
+                int col = i % cols;
+                int row = i / cols;
+                int originX = col * tile;
+                int originY = (rows - 1 - row) * tile; // Texture2D y=0 is bottom
+
+                for (int y = 0; y < tile; y++)
+                {
+                    int dstRow = (originY + y) * atlasW + originX;
+                    int srcRow = y * tile;
+                    for (int x = 0; x < tile; x++)
+                    {
+                        atlasPixels[dstRow + x] = tilePixels[srcRow + x];
+                    }
+                }
+            }
+
+            var atlasTex = new Texture2D(atlasW, atlasH, TextureFormat.RGBA32, false);
+            atlasTex.SetPixels32(atlasPixels);
+            atlasTex.Apply(false, false);
+            File.WriteAllBytes(Path.GetFullPath(InlineAtlasPath), atlasTex.EncodeToPNG());
+            Object.DestroyImmediate(atlasTex);
+
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+            var importer = AssetImporter.GetAtPath(InlineAtlasPath) as TextureImporter;
+            if (importer != null)
+            {
+                importer.textureType = TextureImporterType.Default;
+                importer.sRGBTexture = true;
+                importer.alphaIsTransparency = true;
+                importer.mipmapEnabled = false;
+                importer.filterMode = FilterMode.Bilinear;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.npotScale = TextureImporterNPOTScale.None;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.SaveAndReimport();
+            }
+
+            Texture2D importedAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>(InlineAtlasPath);
+            if (importedAtlas == null)
+            {
+                Debug.LogError($"[ThumbnailBaker] Failed to load inline resource atlas at {InlineAtlasPath}.");
+                return null;
+            }
+
+            TMP_SpriteAsset spriteAsset = AssetDatabase.LoadAssetAtPath<TMP_SpriteAsset>(InlineSpriteAssetPath);
+            if (spriteAsset == null)
+            {
+                spriteAsset = ScriptableObject.CreateInstance<TMP_SpriteAsset>();
+                spriteAsset.name = "CozyResourceSpriteAsset";
+                AssetDatabase.CreateAsset(spriteAsset, InlineSpriteAssetPath);
+            }
+
+            Shader spriteShader = Shader.Find("TextMeshPro/Sprite");
+            if (spriteShader == null)
+            {
+                Debug.LogError("[ThumbnailBaker] Shader 'TextMeshPro/Sprite' not found.");
+                return spriteAsset;
+            }
+
+            Material mat = spriteAsset.material;
+            if (mat == null)
+            {
+                mat = new Material(spriteShader) { name = "CozyResourceSpriteMaterial" };
+                AssetDatabase.AddObjectToAsset(mat, spriteAsset);
+                spriteAsset.material = mat;
+            }
+            else if (mat.shader != spriteShader)
+            {
+                mat.shader = spriteShader;
+            }
+
+            mat.SetTexture(ShaderUtilities.ID_MainTex, importedAtlas);
+            spriteAsset.spriteSheet = importedAtlas;
+
+            // Set m_Version = "1.1.0" so TMP never triggers legacy upgrade path on Awake().
+            var assetSo = new SerializedObject(spriteAsset);
+            SerializedProperty versionProp = assetSo.FindProperty("m_Version");
+            if (versionProp != null) versionProp.stringValue = "1.1.0";
+            SerializedProperty faceInfoProp = assetSo.FindProperty("m_FaceInfo");
+            if (faceInfoProp != null)
+            {
+                SerializedProperty pointSizeProp = faceInfoProp.FindPropertyRelative("m_PointSize");
+                if (pointSizeProp != null) pointSizeProp.intValue = 0; // auto-scale to active font ascentLine
+            }
+            assetSo.ApplyModifiedPropertiesWithoutUndo();
+
+            spriteAsset.spriteGlyphTable.Clear();
+            spriteAsset.spriteCharacterTable.Clear();
+
+            for (int i = 0; i < entries.Count; i++)
+            {
+                int col = i % cols;
+                int row = i / cols;
+                int originX = col * tile;
+                int originY = (rows - 1 - row) * tile;
+
+                var glyphRect = new GlyphRect(originX, originY, tile, tile);
+                // Optically sized & vertically centered for CJK text: crisp 1.40x scale with clean left gap.
+                var metrics = new GlyphMetrics(tile, tile, 5f, 56f, 72f);
+                var glyph = new TMP_SpriteGlyph((uint)i, metrics, glyphRect, 1.40f, 0);
+                spriteAsset.spriteGlyphTable.Add(glyph);
+
+                var character = new TMP_SpriteCharacter(0xE000u + (uint)i, spriteAsset, glyph)
+                {
+                    name = entries[i].name,
+                    scale = 1.0f
+                };
+                spriteAsset.spriteCharacterTable.Add(character);
+            }
+
+            spriteAsset.UpdateLookupTables();
+            EditorUtility.SetDirty(mat);
+            EditorUtility.SetDirty(spriteAsset);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[ThumbnailBaker] Baked {entries.Count} unified inline glyphs -> {InlineSpriteAssetPath} ({atlasW}x{atlasH}).");
+            return spriteAsset;
+        }
+
+        private static bool BakeTuanziAppIcon()
+        {
+            const int iconDim = 512;
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(TuanziPrefabPath);
+            if (prefab == null)
+            {
+                Debug.LogError($"[ThumbnailBaker] Tuanzi prefab not found at {TuanziPrefabPath}.");
+                return false;
+            }
+
+            EnsureFolder(Path.GetDirectoryName(AppIconPath)?.Replace('\\', '/'));
+
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                Debug.LogWarning("[ThumbnailBaker] App icon baking cancelled (unsaved scene changes).");
+                return false;
+            }
+
+            SceneSetup[] previousSetup = EditorSceneManager.GetSceneManagerSetup();
+            Texture2D rawRender = null;
+
+            try
+            {
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                RenderSettings.fog = false;
+                RenderSettings.ambientMode = AmbientMode.Trilight;
+                RenderSettings.ambientSkyColor = Hex("#FFF9F0");
+                RenderSettings.ambientEquatorColor = Hex("#FFF4E6");
+                RenderSettings.ambientGroundColor = Hex("#DDEFD6");
+                RenderSettings.ambientIntensity = 1.05f;
+
+                var root = new GameObject("__TuanziAppIconStage");
+                CreateDirectionalLight(root.transform, "Key_FrontWarm", new Vector3(26f, -24f, 0f), Hex("#FFF6E6"), 1.25f);
+                CreateDirectionalLight(root.transform, "Fill_SideCool", new Vector3(18f, 140f, 0f), Hex("#E8F5FF"), 0.55f);
+                CreateDirectionalLight(root.transform, "Rim_BackGlow", new Vector3(-20f, 175f, 0f), Hex("#FFEED4"), 0.35f);
+
+                GameObject instance = Object.Instantiate(prefab, root.transform);
+                instance.transform.localPosition = Vector3.zero;
+                instance.transform.localRotation = Quaternion.identity;
+
+                // Ensure cute Happy expression (^‿^) and classic milky-white candy tint
+                var expr = instance.GetComponentInChildren<TuanziExpressionController>(true);
+                if (expr != null)
+                {
+                    expr.ApplyAll();
+                    expr.SetExpression(TuanziExpressionController.TuanziExpression.Happy);
+                    expr.SetBodyTint(TuanziExpressionController.GetPresetColor(TuanziExpressionController.CandyTintPreset.MilkyWhite));
+                    expr.SetDeform(6f, 0f, 18f); // slightly plump & happy cheeks!
+                }
+
+                // Determine exact face-forward direction from faceDecalRenderer vs bodyRenderer
+                Vector3 faceDir = Vector3.forward;
+                if (expr != null && expr.BodyRenderer != null && expr.FaceDecalRenderer != null)
+                {
+                    Vector3 delta = expr.FaceDecalRenderer.bounds.center - expr.BodyRenderer.bounds.center;
+                    delta.y = 0f;
+                    if (delta.sqrMagnitude > 0.0001f) faceDir = delta.normalized;
+                }
+
+                // Rotate the Tuanzi so its face points straight toward -Z (plus a gentle 10 deg charming tilt)
+                float currentYaw = Mathf.Atan2(faceDir.x, faceDir.z) * Mathf.Rad2Deg;
+                instance.transform.rotation = Quaternion.Euler(0f, 180f - currentYaw + 10f, 0f);
+
+                // Measure bounds after rotation
+                if (!TryCollectRenderers(instance, out List<Renderer> renderers, out Bounds bounds))
+                {
+                    Debug.LogError("[ThumbnailBaker] Tuanzi prefab has no renderers.");
+                    return false;
+                }
+
+                // Frame upper body + head + sprout generously inside the squircle avatar
+                var camGo = new GameObject("__AppIconCamera");
+                camGo.transform.SetParent(root.transform, false);
+                var cam = camGo.AddComponent<global::UnityEngine.Camera>();
+                cam.orthographic = false;
+                cam.fieldOfView = 26f;
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+                cam.allowHDR = false;
+                cam.allowMSAA = true;
+                cam.useOcclusionCulling = false;
+                cam.nearClipPlane = 0.05f;
+                cam.farClipPlane = 50f;
+
+                var camData = camGo.AddComponent<UniversalAdditionalCameraData>();
+                camData.renderType = CameraRenderType.Base;
+                camData.renderPostProcessing = false;
+                camData.renderShadows = false;
+                camData.antialiasing = AntialiasingMode.None;
+
+                // Focus slightly above center so the head + green sprout sit nicely in the badge
+                Vector3 focus = new Vector3(bounds.center.x, bounds.min.y + bounds.size.y * 0.56f, bounds.center.z);
+                float radius = Mathf.Max(bounds.extents.x, bounds.extents.y * 0.96f);
+                float dist = (radius / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad)) * 1.18f;
+                Vector3 camOffset = Quaternion.Euler(9f, 0f, 0f) * new Vector3(0f, 0f, -dist);
+                cam.transform.position = focus + camOffset;
+                cam.transform.LookAt(focus, Vector3.up);
+
+                var rt = new RenderTexture(iconDim, iconDim, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB)
+                {
+                    antiAliasing = 8,
+                    name = "__AppIconRT"
+                };
+                rt.Create();
+
+                cam.targetTexture = rt;
+                cam.Render();
+
+                RenderTexture prev = RenderTexture.active;
+                RenderTexture.active = rt;
+                rawRender = new Texture2D(iconDim, iconDim, TextureFormat.RGBA32, false);
+                rawRender.ReadPixels(new Rect(0f, 0f, iconDim, iconDim), 0, 0);
+                rawRender.Apply(false, false);
+                RenderTexture.active = prev;
+                cam.targetTexture = null;
+
+                rt.Release();
+                Object.DestroyImmediate(rt);
+                Object.DestroyImmediate(root);
+            }
+            finally
+            {
+                bool restore = previousSetup.Length > 0;
+                bool anyLoaded = false;
+                for (int i = 0; restore && i < previousSetup.Length; i++)
+                {
+                    if (string.IsNullOrEmpty(previousSetup[i].path)) restore = false;
+                    if (previousSetup[i].isLoaded) anyLoaded = true;
+                }
+                if (restore && anyLoaded) EditorSceneManager.RestoreSceneManagerSetup(previousSetup);
+            }
+
+            if (rawRender == null) return false;
+
+            // Composite the 3D Tuanzi render onto a cozy warm-pastel squircle app badge with soft rim & shadow
+            Texture2D finalIcon = CompositeTuanziAppIcon(rawRender, iconDim);
+            Object.DestroyImmediate(rawRender);
+
+            File.WriteAllBytes(Path.GetFullPath(AppIconPath), finalIcon.EncodeToPNG());
+            Object.DestroyImmediate(finalIcon);
+
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+            var importer = AssetImporter.GetAtPath(AppIconPath) as TextureImporter;
+            if (importer != null)
+            {
+                importer.textureType = TextureImporterType.Default;
+                importer.sRGBTexture = true;
+                importer.alphaIsTransparency = true;
+                importer.mipmapEnabled = false;
+                importer.isReadable = true;
+                importer.filterMode = FilterMode.Bilinear;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.npotScale = TextureImporterNPOTScale.None;
+                importer.maxTextureSize = iconDim;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.SaveAndReimport();
+            }
+
+            Texture2D iconTex = AssetDatabase.LoadAssetAtPath<Texture2D>(AppIconPath);
+            if (iconTex == null)
+            {
+                Debug.LogError($"[ThumbnailBaker] Failed to load baked app icon at {AppIconPath}.");
+                return false;
+            }
+
+            // Assign to Default icon and Standalone (Windows/macOS/Linux) application icons
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { iconTex }, IconKind.Any);
+            int[] standaloneSizes = PlayerSettings.GetIconSizes(NamedBuildTarget.Standalone, IconKind.Application);
+            if (standaloneSizes != null && standaloneSizes.Length > 0)
+            {
+                var icons = new Texture2D[standaloneSizes.Length];
+                for (int i = 0; i < icons.Length; i++) icons[i] = iconTex;
+                PlayerSettings.SetIcons(NamedBuildTarget.Standalone, icons, IconKind.Application);
+            }
+            else
+            {
+                PlayerSettings.SetIcons(NamedBuildTarget.Standalone, new[] { iconTex }, IconKind.Application);
+            }
+
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[ThumbnailBaker] Baked Tuanzi app icon ({iconDim}x{iconDim}) -> {AppIconPath} and assigned to PlayerSettings.");
+            return true;
+        }
+
+        private static Texture2D CompositeTuanziAppIcon(Texture2D subject, int dim)
+        {
+            Color[] fg = subject.GetPixels();
+            var outPixels = new Color[dim * dim];
+
+            Color bgTop = Hex("#FFF4D4");     // sunny cream
+            Color bgMid = Hex("#FFE0B2");     // warm peach-apricot
+            Color bgBot = Hex("#C8EBBE");     // cozy meadow mint
+            Color sunGlow = Hex("#FFFDF2");   // soft halo behind Tuanzi
+            Color innerRim = Hex("#FFFDF6");  // crisp cream inner ring
+            Color outerRim = Hex("#C98A4B");  // cozy honey-wood frame
+            Color dropColor = Hex("#7A5236"); // warm cocoa shadow behind mochi body
+
+            float half = dim * 0.5f;
+            float outerHalf = dim * 0.468f;
+            float outerRad = dim * 0.225f;
+            float innerRimWidth = dim * 0.024f;
+            float outerRimWidth = dim * 0.022f;
+
+            // Precompute a soft blurred silhouette alpha for a gentle drop shadow behind the Tuanzi
+            var shadowAlpha = new float[dim * dim];
+            const int blurRad = 12;
+            const int shadowOffY = -10; // shift downward in y-up space
+            for (int y = 0; y < dim; y++)
+            {
+                int sy0 = Mathf.Clamp(y - shadowOffY, 0, dim - 1);
+                for (int x = 0; x < dim; x++)
+                {
+                    float sum = 0f;
+                    int count = 0;
+                    for (int dy = -blurRad; dy <= blurRad; dy += 3)
+                    {
+                        int ny = Mathf.Clamp(sy0 + dy, 0, dim - 1);
+                        int rowOffset = ny * dim;
+                        for (int dx = -blurRad; dx <= blurRad; dx += 3)
+                        {
+                            int nx = Mathf.Clamp(x + dx, 0, dim - 1);
+                            sum += fg[rowOffset + nx].a;
+                            count++;
+                        }
+                    }
+                    shadowAlpha[y * dim + x] = (sum / count) * 0.28f;
+                }
+            }
+
+            Vector2 center = new Vector2(half, half);
+            Vector2 glowCenter = new Vector2(half, dim * 0.54f);
+            Vector2 badgeHalf = new Vector2(outerHalf, outerHalf);
+
+            for (int y = 0; y < dim; y++)
+            {
+                float v = y / (float)(dim - 1); // 0=bottom, 1=top
+                for (int x = 0; x < dim; x++)
+                {
+                    var p = new Vector2(x + 0.5f, y + 0.5f);
+                    float dOuter = SdRoundBox(p, center, badgeHalf, outerRad);
+                    float mask = Mathf.Clamp01(0.5f - dOuter);
+                    if (mask <= 0.001f)
+                    {
+                        outPixels[y * dim + x] = new Color(0f, 0f, 0f, 0f);
+                        continue;
+                    }
+
+                    // Soft vertical meadow-to-sunshine gradient
+                    Color bg = v < 0.34f
+                        ? Color.Lerp(bgBot, bgMid, Mathf.SmoothStep(0f, 1f, v / 0.34f))
+                        : Color.Lerp(bgMid, bgTop, Mathf.SmoothStep(0f, 1f, (v - 0.34f) / 0.66f));
+
+                    // Warm radial glow centered behind the Tuanzi face
+                    float radial = Mathf.Clamp01(1f - Vector2.Distance(p, glowCenter) / (dim * 0.40f));
+                    bg = Color.Lerp(bg, sunGlow, radial * radial * 0.58f);
+
+                    // Subtle polka-dot cozy sparkle accents in top corners
+                    float dDot1 = SdCircle(p, new Vector2(dim * 0.19f, dim * 0.80f), dim * 0.026f);
+                    float dDot2 = SdCircle(p, new Vector2(dim * 0.82f, dim * 0.78f), dim * 0.022f);
+                    float dDot3 = SdCircle(p, new Vector2(dim * 0.78f, dim * 0.85f), dim * 0.012f);
+                    float dotAlpha = Mathf.Max(
+                        Mathf.Clamp01(0.5f - dDot1) * 0.55f,
+                        Mathf.Max(Mathf.Clamp01(0.5f - dDot2) * 0.55f, Mathf.Clamp01(0.5f - dDot3) * 0.65f));
+                    bg = Color.Lerp(bg, Color.white, dotAlpha);
+
+                    // Drop shadow behind Tuanzi
+                    float sh = shadowAlpha[y * dim + x];
+                    Color col = Color.Lerp(bg, dropColor, sh);
+
+                    // Blend 3D Tuanzi render over background
+                    Color f = fg[y * dim + x];
+                    if (f.a > 0.001f)
+                    {
+                        // Unpremultiply safety not needed since ReadPixels gives straight alpha from solid clear (0,0,0,0),
+                        // wait: URP writes straight RGB * alpha into RT when alpha blending! Correct dark fringes softly:
+                        float a = Mathf.Clamp01(f.a);
+                        col = new Color(
+                            f.r + col.r * (1f - a),
+                            f.g + col.g * (1f - a),
+                            f.b + col.b * (1f - a),
+                            1f);
+                    }
+
+                    // Crisp inner cream ring + cozy honey-wood outer frame on top so edges stay ultra-clean at 16x16
+                    float dInnerRim = dOuter + outerRimWidth;
+                    float dInnerEdge = dInnerRim + innerRimWidth;
+                    if (dInnerEdge > -1.5f)
+                    {
+                        float creamBand = Mathf.Clamp01(0.5f + dInnerEdge);
+                        col = Color.Lerp(col, innerRim, creamBand * 0.92f);
+                        float woodBand = Mathf.Clamp01(0.5f + dInnerRim);
+                        col = Color.Lerp(col, outerRim, woodBand);
+                    }
+
+                    outPixels[y * dim + x] = new Color(Mathf.Clamp01(col.r), Mathf.Clamp01(col.g), Mathf.Clamp01(col.b), mask);
+                }
+            }
+
+            var tex = new Texture2D(dim, dim, TextureFormat.RGBA32, false);
+            tex.SetPixels(outPixels);
+            tex.Apply(false, false);
+            return tex;
         }
 
         private static List<string> CollectIconPaths(List<IconSpec> specs)
@@ -157,7 +658,7 @@ namespace TuanTuanTown.Editor
             ("saveDisk", "Icon_UI_Save.png")
         };
 
-        private static void BindIconSet(List<IconSpec> specs)
+        private static void BindIconSet(List<IconSpec> specs, TMP_SpriteAsset inlineSpriteAsset = null)
         {
             Type iconSetType = FindType(IconSetTypeName);
             if (iconSetType == null)
@@ -186,6 +687,12 @@ namespace TuanTuanTown.Editor
             for (int i = 0; i < UiIconSlots.Length; i++)
             {
                 bound += BindIconSlot(so, UiIconSlots[i].field, IconFolder + "/" + UiIconSlots[i].file);
+            }
+
+            if (inlineSpriteAsset != null)
+            {
+                SerializedProperty spriteAssetProp = so.FindProperty("resourceSpriteAsset");
+                if (spriteAssetProp != null) spriteAssetProp.objectReferenceValue = inlineSpriteAsset;
             }
 
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -1050,6 +1557,211 @@ namespace TuanTuanTown.Editor
             p.Draw(Circle(new Vector2(19.5f, 33f), 1.6f), CoralLight);
         }
 
+        private static void DrawStainedGlass(IconPainter p)
+        {
+            p.Draw(Circle(new Vector2(32f, 32f), 22f), Hex("#4E607A"), Hex("#2E3B4E"), 2.0f);
+            p.Draw(Circle(new Vector2(24f, 24f), 8f), Hex("#6BE5F2"));
+            p.Draw(Circle(new Vector2(40f, 24f), 8f), Hex("#FF8FB1"));
+            p.Draw(Circle(new Vector2(24f, 40f), 8f), Hex("#FFD95A"));
+            p.Draw(Circle(new Vector2(40f, 40f), 8f), Hex("#B088F9"));
+            p.Draw(Circle(new Vector2(32f, 32f), 6.5f), Hex("#FFF7D6"), Hex("#2E3B4E"), 1.2f);
+        }
+
+        private static void DrawFineComponent(IconPainter p)
+        {
+            p.Draw(Circle(new Vector2(32f, 32f), 20f), Hex("#E8B44C"), Hex("#9E6D22"), 2.0f);
+            p.Draw(Circle(new Vector2(32f, 32f), 9f), Hex("#FAF4E6"), Hex("#9E6D22"), 1.8f);
+            p.Draw(Box(new Vector2(32f, 10f), new Vector2(4.5f, 4.5f), 1.5f), Hex("#E8B44C"), Hex("#9E6D22"), 1.2f);
+            p.Draw(Box(new Vector2(32f, 54f), new Vector2(4.5f, 4.5f), 1.5f), Hex("#E8B44C"), Hex("#9E6D22"), 1.2f);
+            p.Draw(Box(new Vector2(10f, 32f), new Vector2(4.5f, 4.5f), 1.5f), Hex("#E8B44C"), Hex("#9E6D22"), 1.2f);
+            p.Draw(Box(new Vector2(54f, 32f), new Vector2(4.5f, 4.5f), 1.5f), Hex("#E8B44C"), Hex("#9E6D22"), 1.2f);
+        }
+
+        private static void DrawFireworkPack(IconPainter p)
+        {
+            p.Draw(Box(new Vector2(32f, 38f), new Vector2(10f, 14f), 3f), Hex("#E85458"), Hex("#962B30"), 1.8f);
+            p.Draw(Box(new Vector2(32f, 38f), new Vector2(10f, 3.5f), 1f), Hex("#FFF3D1"));
+            p.Draw(Circle(new Vector2(32f, 20f), 11f), Hex("#FFD44D"), Hex("#B87B18"), 1.6f);
+            p.Draw(Circle(new Vector2(20f, 16f), 4f), Hex("#76F0D8"));
+            p.Draw(Circle(new Vector2(45f, 17f), 4f), Hex("#FF8FB1"));
+        }
+
+        private static void DrawCreamCake(IconPainter p)
+        {
+            p.Draw(Box(new Vector2(32f, 40f), new Vector2(20f, 12f), 5f), Hex("#FFF5DE"), Hex("#C79E68"), 1.8f);
+            p.Draw(Box(new Vector2(32f, 31f), new Vector2(21f, 5.5f), 3.5f), Hex("#FFB3C8"), Hex("#D16686"), 1.5f);
+            p.Draw(Circle(new Vector2(32f, 20f), 7f), Hex("#E63B4E"), Hex("#8F1D2C"), 1.5f);
+        }
+
+        private static void DrawDeluxeBento(IconPainter p)
+        {
+            p.Draw(Box(new Vector2(32f, 34f), new Vector2(22f, 17f), 5f), Hex("#8A4E32"), Hex("#4A2918"), 2.0f);
+            p.Draw(Box(new Vector2(32f, 34f), new Vector2(18f, 13f), 3f), Hex("#FAF4E6"));
+            p.Draw(Circle(new Vector2(23f, 33f), 6.5f), Hex("#FFD25A"));
+            p.Draw(Circle(new Vector2(39f, 31f), 6f), Hex("#FF8CA8"));
+            p.Draw(Circle(new Vector2(39f, 40f), 5f), Hex("#7AD674"));
+        }
+
+        private static void DrawResourceByType(IconPainter p, TownResourceType type)
+        {
+            switch (type)
+            {
+                case TownResourceType.Wood: DrawWood(p); break;
+                case TownResourceType.Wheat: DrawWheat(p); break;
+                case TownResourceType.Bread: DrawBread(p); break;
+                case TownResourceType.Gold: DrawGold(p); break;
+                case TownResourceType.Stone: DrawStone(p); break;
+                case TownResourceType.Plank: DrawPlank(p); break;
+                case TownResourceType.Brick: DrawBrick(p); break;
+                case TownResourceType.Strawberry: DrawStrawberry(p); break;
+                case TownResourceType.Milk: DrawMilk(p); break;
+                case TownResourceType.MilkTea: DrawMilkTea(p); break;
+                case TownResourceType.WarmMeal: DrawWarmMeal(p); break;
+                case TownResourceType.CraftGoods: DrawCraftGoods(p); break;
+                case TownResourceType.BlindBox: DrawBlindBox(p); break;
+                case TownResourceType.HappyHeart: DrawHappyHeart(p); break;
+                case TownResourceType.StainedGlass: DrawStainedGlass(p); break;
+                case TownResourceType.FineComponent: DrawFineComponent(p); break;
+                case TownResourceType.FireworkPack: DrawFireworkPack(p); break;
+                case TownResourceType.CreamCake: DrawCreamCake(p); break;
+                case TownResourceType.DeluxeBento: DrawDeluxeBento(p); break;
+            }
+        }
+
+        // --- Cozy inline stat icons (饱食 / 体力 / 心情) ---
+        private static void DrawStatSatiety(IconPainter p)
+        {
+            // Cute cozy rice ball (onigiri) with nori wrap: instantly recognizable for 饱食/饱腹
+            p.Draw(RoundPoly(9f,
+                new Vector2(32f, 14f), new Vector2(51f, 47f), new Vector2(13f, 47f)),
+                Cream, Ink, 2.2f);
+            p.Draw(Box(new Vector2(32f, 46f), new Vector2(11.5f, 9f), 2.5f), Hex("#3D4B3A"), Ink, 1.4f);
+            p.Draw(Circle(new Vector2(26f, 29f), 2.1f), Ink);
+            p.Draw(Circle(new Vector2(38f, 29f), 2.1f), Ink);
+            p.Draw(Ellipse(new Vector2(21f, 33f), new Vector2(3.2f, 1.9f)), Pink);
+            p.Draw(Ellipse(new Vector2(43f, 33f), new Vector2(3.2f, 1.9f)), Pink);
+        }
+
+        private static void DrawStatStamina(IconPainter p)
+        {
+            // Crisp golden lightning bolt (⚡) for 体力
+            p.Draw(Poly(
+                new Vector2(37f, 7f), new Vector2(15f, 35f), new Vector2(30f, 35f),
+                new Vector2(25f, 57f), new Vector2(49f, 28f), new Vector2(34f, 28f)),
+                Hex("#FFD644"), Hex("#C77F16"), 2.1f);
+            p.Draw(Capsule(new Vector2(31f, 17f), new Vector2(23f, 29f), 1.8f), Hex("#FFF6C4"));
+        }
+
+        private static void DrawStatMood(IconPainter p)
+        {
+            // Cheerful sunshine smiley face (😊) for 心情
+            p.Draw(Circle(new Vector2(32f, 32f), 23f), Hex("#FFE066"), Hex("#C78322"), 2.1f);
+            p.Draw(Circle(new Vector2(25f, 20f), 3.4f), Hex("#FFF7C2"));
+            p.Draw(Polyline(2.0f, new Vector2(19f, 29f), new Vector2(23f, 25.5f), new Vector2(27f, 29f)), Ink);
+            p.Draw(Polyline(2.0f, new Vector2(37f, 29f), new Vector2(41f, 25.5f), new Vector2(45f, 29f)), Ink);
+            p.Draw(Ellipse(new Vector2(18f, 36f), new Vector2(4.2f, 2.5f)), Hex("#FF8EA3"));
+            p.Draw(Ellipse(new Vector2(46f, 36f), new Vector2(4.2f, 2.5f)), Hex("#FF8EA3"));
+            p.Draw(Polyline(2.0f, new Vector2(24f, 38f), new Vector2(32f, 43.5f), new Vector2(40f, 38f)), Ink);
+        }
+
+        // --- Cozy inline head plant icons (嫩芽 / 四叶草 / 小雏菊 / 蘑菇 / 向日葵) ---
+        private static void DrawPlantSprout(IconPainter p)
+        {
+            p.Draw(Capsule(new Vector2(32f, 54f), new Vector2(32f, 28f), 3.0f), Hex("#58B947"), Hex("#2F7D2C"), 1.6f);
+            p.Draw(RotBox(new Vector2(21f, 23f), new Vector2(11.5f, 6.8f), 6.5f, 28f), Hex("#7BE05A"), Hex("#2F7D2C"), 1.8f);
+            p.Draw(RotBox(new Vector2(43f, 23f), new Vector2(11.5f, 6.8f), 6.5f, -28f), Hex("#69D149"), Hex("#2F7D2C"), 1.8f);
+            p.Draw(Capsule(new Vector2(17f, 21f), new Vector2(25f, 25f), 1.2f), Hex("#C9F7A8"));
+            p.Draw(Capsule(new Vector2(47f, 21f), new Vector2(39f, 25f), 1.2f), Hex("#C9F7A8"));
+        }
+
+        private static void DrawPlantClover(IconPainter p)
+        {
+            p.Draw(Capsule(new Vector2(32f, 36f), new Vector2(35f, 56f), 2.5f), Hex("#3E9E47"), Hex("#22682B"), 1.5f);
+            p.Draw(Circle(new Vector2(32f, 18f), 10.5f), Hex("#57C95B"), Hex("#22682B"), 1.8f);
+            p.Draw(Circle(new Vector2(32f, 42f), 10.5f), Hex("#57C95B"), Hex("#22682B"), 1.8f);
+            p.Draw(Circle(new Vector2(20f, 30f), 10.5f), Hex("#6BD667"), Hex("#22682B"), 1.8f);
+            p.Draw(Circle(new Vector2(44f, 30f), 10.5f), Hex("#6BD667"), Hex("#22682B"), 1.8f);
+            p.Draw(Circle(new Vector2(32f, 30f), 4.5f), Hex("#B4F5A4"));
+        }
+
+        private static void DrawPlantDaisy(IconPainter p)
+        {
+            var petals = new List<Func<Vector2, float>>();
+            for (int i = 0; i < 8; i++)
+            {
+                float a = (i * 45f) * Mathf.Deg2Rad;
+                petals.Add(Circle(new Vector2(32f + Mathf.Cos(a) * 14f, 32f + Mathf.Sin(a) * 14f), 8.2f));
+            }
+            p.Draw(Union(petals.ToArray()), Hex("#FFFDF8"), Hex("#6D5544"), 2.0f);
+            p.Draw(Circle(new Vector2(32f, 32f), 9.5f), Hex("#FFD24C"), Hex("#C78322"), 1.7f);
+            p.Draw(Circle(new Vector2(29.5f, 29.5f), 2.6f), Hex("#FFF6C4"));
+        }
+
+        private static void DrawPlantMushroom(IconPainter p)
+        {
+            p.Draw(Box(new Vector2(32f, 44f), new Vector2(10.5f, 11.5f), 5.5f), Cream, Ink, 2.0f);
+            p.Draw(Union(
+                Ellipse(new Vector2(32f, 26f), new Vector2(23f, 16f)),
+                Box(new Vector2(32f, 33f), new Vector2(22f, 6f), 5f)),
+                Hex("#EE534F"), Hex("#9A2524"), 2.0f);
+            p.Draw(Circle(new Vector2(21f, 24f), 4.6f), Cream);
+            p.Draw(Circle(new Vector2(42f, 23f), 4.2f), Cream);
+            p.Draw(Circle(new Vector2(32f, 17f), 3.6f), Cream);
+            p.Draw(Circle(new Vector2(33f, 31f), 3.1f), Cream);
+        }
+
+        private static void DrawPlantSunflower(IconPainter p)
+        {
+            var petals = new List<Func<Vector2, float>>();
+            for (int i = 0; i < 10; i++)
+            {
+                float a = (i * 36f) * Mathf.Deg2Rad;
+                petals.Add(Circle(new Vector2(32f + Mathf.Cos(a) * 16.5f, 32f + Mathf.Sin(a) * 16.5f), 7.2f));
+            }
+            p.Draw(Union(petals.ToArray()), Hex("#FFD038"), Hex("#C77F16"), 1.6f);
+            p.Draw(Circle(new Vector2(32f, 32f), 11.5f), Hex("#7A4929"), Hex("#4A2B17"), 1.8f);
+            p.Draw(Circle(new Vector2(28f, 29f), 2.0f), Hex("#B37648"));
+            p.Draw(Circle(new Vector2(35f, 34f), 1.8f), Hex("#B37648"));
+        }
+
+        // --- Cozy inline weather icons (晴天 / 太阳小雨 / 顽皮大风) ---
+        private static void DrawWeatherSunny(IconPainter p)
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * 45f * Mathf.Deg2Rad;
+                Vector2 aPt = new Vector2(32f + Mathf.Cos(a) * 17f, 32f + Mathf.Sin(a) * 17f);
+                Vector2 bPt = new Vector2(32f + Mathf.Cos(a) * 24.5f, 32f + Mathf.Sin(a) * 24.5f);
+                p.Draw(Capsule(aPt, bPt, 2.5f), Hex("#FFB833"), Hex("#C97512"), 1.1f);
+            }
+            p.Draw(Circle(new Vector2(32f, 32f), 13.5f), Hex("#FFE055"), Hex("#C97512"), 1.9f);
+            p.Draw(Circle(new Vector2(28f, 28f), 3.5f), Hex("#FFF8C9"));
+        }
+
+        private static void DrawWeatherSunShower(IconPainter p)
+        {
+            p.Draw(Circle(new Vector2(44f, 20f), 10.5f), Hex("#FFD84D"), Hex("#C97512"), 1.6f);
+            p.Draw(Union(
+                Circle(new Vector2(22f, 31f), 10.5f),
+                Circle(new Vector2(34f, 27f), 12f),
+                Circle(new Vector2(44f, 33f), 8.5f),
+                Box(new Vector2(32f, 35f), new Vector2(18f, 7f), 5f)),
+                Hex("#F7FBFF"), Hex("#5E86AD"), 1.8f);
+            p.Draw(Capsule(new Vector2(22f, 47f), new Vector2(19f, 54f), 2.1f), Hex("#5AB4F5"), Hex("#2F6FA3"), 1.0f);
+            p.Draw(Capsule(new Vector2(33f, 47f), new Vector2(30f, 54f), 2.1f), Hex("#5AB4F5"), Hex("#2F6FA3"), 1.0f);
+            p.Draw(Capsule(new Vector2(44f, 47f), new Vector2(41f, 54f), 2.1f), Hex("#5AB4F5"), Hex("#2F6FA3"), 1.0f);
+        }
+
+        private static void DrawWeatherWind(IconPainter p)
+        {
+            p.Draw(Capsule(new Vector2(10f, 24f), new Vector2(42f, 24f), 2.8f), Hex("#7DD3C6"), Hex("#3B8C82"), 1.4f);
+            p.Draw(Circle(new Vector2(44f, 19f), 5.5f), Hex("#7DD3C6"), Hex("#3B8C82"), 1.4f);
+            p.Erase(Circle(new Vector2(43f, 19f), 2.5f));
+            p.Draw(Capsule(new Vector2(12f, 35f), new Vector2(50f, 35f), 2.8f), Hex("#69C2E8"), Hex("#377A9E"), 1.4f);
+            p.Draw(Capsule(new Vector2(16f, 46f), new Vector2(40f, 46f), 2.6f), Hex("#8FE0A5"), Hex("#3F8F57"), 1.4f);
+            p.Draw(RotBox(new Vector2(49f, 45f), new Vector2(6.5f, 3.8f), 3.6f, -25f), Hex("#6BD667"), Hex("#2C7834"), 1.3f);
+        }
+
         private static void DrawStar(IconPainter p)
         {
             p.Draw(Star(new Vector2(32f, 33f), 25f, 11f, 5, -90f), Honey, HoneyDark, 2f);
@@ -1441,7 +2153,8 @@ namespace TuanTuanTown.Editor
             float s = width / 1.208f;
             return p =>
             {
-                Vector2 q = (p - c) / s;
+                // IconPainter is y-down while SdHeart is y-up (tip at 0, lobes at +1), so flip y.
+                Vector2 q = new Vector2((p.x - c.x) / s, -(p.y - c.y) / s);
                 q.y += 0.552f;
                 return SdHeart(q) * s;
             };

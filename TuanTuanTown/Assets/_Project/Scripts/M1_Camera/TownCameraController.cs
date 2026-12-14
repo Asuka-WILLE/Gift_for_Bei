@@ -58,12 +58,17 @@ namespace TuanTuanTown.Camera
         // Double-click detection
         private float _lastLeftClickTime = -10f;
         private Vector2 _lastLeftClickPos;
+        private readonly RaycastHit[] _followHits = new RaycastHit[32];
 
         private bool _initialized;
         private bool _eventsBound;
         private Vector2? _boundsMinOverride;
         private Vector2? _boundsMaxOverride;
         private float _maxDistanceOverride = -1f;
+        private float _minManualPitchOverride = -1f;
+        private float _maxManualPitchOverride = -1f;
+        private float _dioramaFovOverride = -1f;
+        private UnityEngine.Camera _uiOverlayCamera;
 
         // S9 Cinematic Orbit mode (driven via M0_Core.CameraCinematicOrbitRequestEvent)
         private bool _isCinematicOrbit;
@@ -94,9 +99,9 @@ namespace TuanTuanTown.Camera
         private float MaxDistance => _maxDistanceOverride > 0f ? Mathf.Max(MinDistance, _maxDistanceOverride) : (config != null ? config.maxDistance : 26f);
         private float ZoomInPitch => config != null ? config.zoomInPitch : 30f;
         private float ZoomOutPitch => config != null ? config.zoomOutPitch : 48f;
-        private float MinManualPitch => config != null ? config.minManualPitch : 18f;
-        private float MaxManualPitch => config != null ? config.maxManualPitch : 65f;
-        private float DioramaFov => config != null ? config.dioramaFov : 35f;
+        private float MinManualPitch => _minManualPitchOverride > 0f ? _minManualPitchOverride : (config != null ? config.minManualPitch : 18f);
+        private float MaxManualPitch => _maxManualPitchOverride > 0f ? _maxManualPitchOverride : (config != null ? config.maxManualPitch : 65f);
+        private float DioramaFov => _dioramaFovOverride > 0f ? _dioramaFovOverride : (config != null ? config.dioramaFov : 35f);
         private float FollowFov => config != null ? config.followFov : 33f;
         private Vector2 BoundsMin => _boundsMinOverride ?? (config != null ? config.boundsMin : fallbackBoundsMin);
         private Vector2 BoundsMax => _boundsMaxOverride ?? (config != null ? config.boundsMax : fallbackBoundsMax);
@@ -185,12 +190,36 @@ namespace TuanTuanTown.Camera
             }
         }
 
+        public void SetDioramaFov(float fov)
+        {
+            _dioramaFovOverride = Mathf.Clamp(fov, 26f, 52f);
+            if (_initialized && !IsFollowing)
+            {
+                _targetFov = DioramaFov;
+                _currentFov = _targetFov;
+                ApplyPoseToCamera();
+            }
+        }
+
+        public void SetPitchLimits(float minPitch, float maxPitch)
+        {
+            _minManualPitchOverride = Mathf.Clamp(minPitch, 4f, 45f);
+            _maxManualPitchOverride = Mathf.Clamp(maxPitch, _minManualPitchOverride + 5f, 80f);
+            if (_initialized)
+            {
+                _targetPitch = Mathf.Clamp(_targetPitch, MinManualPitch, MaxManualPitch);
+                _currentPitch = Mathf.Clamp(_currentPitch, MinManualPitch, MaxManualPitch);
+            }
+        }
+
         private void OnMapBoundsChanged(MapBoundsChangedEvent evt) => ApplyZoneBounds(evt.WorldMin, evt.WorldMax, evt.UnlockedTier);
 
         private void ApplyZoneBounds(Vector2 min, Vector2 max, int tier)
         {
             Vector2 inset = Vector2.Min(Vector2.one * 2f, (max - min) * 0.5f);
-            SetBounds(min + inset, max - inset, 58f + (tier - 1) * 14f);
+            float span = Mathf.Max(max.x - min.x, max.y - min.y);
+            float maxDist = Mathf.Max(58f + (tier - 1) * 14f, span * 0.72f);
+            SetBounds(min + inset, max - inset, maxDist);
         }
 
         public void EnsureInitialized()
@@ -263,13 +292,23 @@ namespace TuanTuanTown.Camera
             if (!isDoubleClick || targetCamera == null) return;
 
             Ray ray = targetCamera.ScreenPointToRay(mousePos);
-            if (Physics.Raycast(ray, out RaycastHit hit, 200f, FollowRaycastMask))
+            int count = Physics.RaycastNonAlloc(ray, _followHits, 200f, FollowRaycastMask, QueryTriggerInteraction.Collide);
+            ICameraFollowTarget bestTarget = null;
+            float bestDist = float.MaxValue;
+            for (int i = 0; i < count; i++)
             {
-                var followable = hit.collider.GetComponentInParent<ICameraFollowTarget>();
-                if (followable != null)
+                Collider col = _followHits[i].collider;
+                if (col == null) continue;
+                var followable = col.GetComponentInParent<ICameraFollowTarget>();
+                if (followable != null && _followHits[i].distance < bestDist)
                 {
-                    StartFollow(followable);
+                    bestDist = _followHits[i].distance;
+                    bestTarget = followable;
                 }
+            }
+            if (bestTarget != null)
+            {
+                StartFollow(bestTarget);
             }
         }
 
@@ -293,8 +332,9 @@ namespace TuanTuanTown.Camera
                 Vector3 rightFlat = yawRot * Vector3.right;
                 Vector3 moveDir = (forwardFlat * v + rightFlat * h).normalized;
 
-                // Scale pan speed gracefully with zoom distance
-                float zoomScale = Mathf.Lerp(0.55f, 1.85f, GetZoomNormalized());
+                // Scale pan speed gracefully with zoom distance across huge expanded valley maps
+                float maxZoomScale = Mathf.Max(2.55f, MaxDistance / 34f);
+                float zoomScale = Mathf.Lerp(0.60f, maxZoomScale, GetZoomNormalized());
                 _targetPivot = ClampPivot(_targetPivot + moveDir * (KeyboardPanSpeed * zoomScale * dt));
             }
 
@@ -336,7 +376,8 @@ namespace TuanTuanTown.Camera
                 }
                 else
                 {
-                    _targetDistance = Mathf.Clamp(_targetDistance - scroll * ScrollZoomSensitivity, MinDistance, MaxDistance);
+                    float zoomStep = ScrollZoomSensitivity * Mathf.Clamp(_targetDistance / 28f, 0.85f, 3.0f);
+                    _targetDistance = Mathf.Clamp(_targetDistance - scroll * zoomStep, MinDistance, MaxDistance);
                 }
             }
 
@@ -439,7 +480,8 @@ namespace TuanTuanTown.Camera
 
             if (dt > 0f)
             {
-                Vector3 sampleVelocity = Vector3.ClampMagnitude(appliedDelta / dt, 40f);
+                float maxVel = Mathf.Max(40f, _currentDistance * 0.9f);
+                Vector3 sampleVelocity = Vector3.ClampMagnitude(appliedDelta / dt, maxVel);
                 _panVelocity = Vector3.Lerp(_panVelocity, sampleVelocity, 1f - Mathf.Exp(-20f * dt));
             }
         }
@@ -511,9 +553,21 @@ namespace TuanTuanTown.Camera
             Quaternion rotation = Quaternion.Euler(_currentPitch, _currentYaw, 0f);
             Vector3 offset = rotation * new Vector3(0f, 0f, -_currentDistance);
 
-            targetCamera.transform.position = _currentPivot + offset;
+            Vector3 camPos = _currentPivot + offset;
+            if (camPos.y < 1.8f) camPos.y = 1.8f;
+            targetCamera.transform.position = camPos;
             targetCamera.transform.rotation = rotation;
             targetCamera.fieldOfView = _currentFov;
+
+            if (_uiOverlayCamera == null && targetCamera.transform.childCount > 0)
+            {
+                var child = targetCamera.transform.Find("UI Overlay Camera");
+                if (child != null) _uiOverlayCamera = child.GetComponent<UnityEngine.Camera>();
+            }
+            if (_uiOverlayCamera != null)
+            {
+                _uiOverlayCamera.fieldOfView = _currentFov;
+            }
         }
 
         private void OnGameWillRestore(GameWillRestoreEvent evt)

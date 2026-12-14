@@ -53,6 +53,10 @@ namespace TuanTuanTown.UIAudioPolish
         [Tooltip("可选的真实粗体 SDF 字体，用于标题和粗体标签。")]
         public TMP_FontAsset overrideBoldSdfFont;
 
+        [Header("Inline Resource Icons (TMP Sprite Asset)")]
+        [Tooltip("包含全部 19 种资源图标的 TMP_SpriteAsset，用于在任意文本中资源名称后自动附带对应图标。")]
+        public TMP_SpriteAsset resourceSpriteAsset;
+
         [Header("Resource Icons (14 TownResourceType)")]
         public Sprite wood;
         public Sprite wheat;

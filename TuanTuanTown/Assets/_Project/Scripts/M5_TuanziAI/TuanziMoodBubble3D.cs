@@ -50,21 +50,24 @@ namespace TuanTuanTown.TuanziAI
         private const string DynamicTextShaderName = "TuanTuanTown/DynamicText";
 
         private const float BaseAnchorY = 1.92f;
-        private const float PillWidth = 1.44f;
-        private const float PillHeight = 0.38f;
-        private const float IconSize = 0.24f;
-        private const float PillLeftPad = 0.11f;
-        private const float PillRightPad = 0.13f;
-        private const float IconTextGap = 0.07f;
-        private const float MinPillWidth = 0.88f;
-        private const float MaxPillWidth = 1.96f;
+        private const float PillWidth = 1.48f;
+        private const float PillHeight = 0.42f;
+        private const float PillVisualCenterY = 0.06f * PillHeight; // Matches uv.y = 0.56 body center in TuanTuan_SpeechBubble.shader
+        private const float IconSize = 0.23f;
+        private const float PillSidePad = 0.16f;
+        private const float IconTextGap = 0.065f;
+        private const float UsablePillWidthRatio = 0.90f; // Inside shader's 0.94 capsule width minus border & endcap inset
+        private const float MinPillWidth = 1.02f;
+        private const float MaxPillWidth = 3.95f;
         private const float PopInDuration = 0.22f;
         private const float BobAmplitude = 0.032f;
         private const float BobFrequencyRad = 3.4f;
-        private const float MaxQuipLocalWidth = MaxPillWidth - PillLeftPad - IconSize - IconTextGap - PillRightPad;
+        private const float MaxUsableContentWidth = MaxPillWidth * UsablePillWidthRatio - PillSidePad * 2f;
+        private const float MaxQuipLocalWidth = MaxUsableContentWidth - IconSize - IconTextGap;
 
         private const int BubbleFontSize = 56;
-        private const float TextCharacterSize = 0.037f;
+        private const float TextCharacterSize = 0.0315f;
+        private const float TextVerticalCenterBiasPx = 7.5f;
 
         private const int AtlasWidth = 512;
         private const int AtlasHeight = 256;
@@ -74,9 +77,9 @@ namespace TuanTuanTown.TuanziAI
 
         private static readonly Vector3 RootBaseLocalPos = new Vector3(0f, BaseAnchorY, 0f);
         private static readonly Vector3 PillLocalScale = new Vector3(PillWidth, PillHeight, 1f);
-        private static readonly Vector3 IconLocalPos = new Vector3(-PillWidth * 0.5f + PillLeftPad + IconSize * 0.5f, 0.015f, -0.012f);
+        private static readonly Vector3 IconLocalPos = new Vector3(-PillWidth * 0.5f + PillSidePad + IconSize * 0.5f, PillVisualCenterY, -0.012f);
         private static readonly Vector3 IconLocalScale = new Vector3(IconSize, IconSize, 1f);
-        private static readonly Vector3 TextLocalPos = new Vector3(-PillWidth * 0.5f + PillLeftPad + IconSize + IconTextGap, 0.010f, -0.014f);
+        private static readonly Vector3 TextLocalPos = new Vector3(0.08f, PillVisualCenterY, -0.014f);
         private static readonly Color QuipTextColor = new Color(0.24f, 0.18f, 0.16f, 1f);
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
@@ -479,8 +482,8 @@ namespace TuanTuanTown.TuanziAI
             quipTextMesh.fontSize = BubbleFontSize;
             quipTextMesh.characterSize = TextCharacterSize;
             quipTextMesh.fontStyle = FontStyle.Bold;
-            quipTextMesh.anchor = TextAnchor.MiddleLeft;
-            quipTextMesh.alignment = TextAlignment.Left;
+            quipTextMesh.anchor = TextAnchor.MiddleCenter;
+            quipTextMesh.alignment = TextAlignment.Center;
             quipTextMesh.color = QuipTextColor;
 
             textRenderer = go.GetComponent<MeshRenderer>();
@@ -787,16 +790,39 @@ namespace TuanTuanTown.TuanziAI
         private void ApplyDynamicBubbleLayout(string text)
         {
             float rawTextWidth = MeasureQuipWidthUnits(text);
-            float fit = (rawTextWidth > MaxQuipLocalWidth && rawTextWidth > 1e-4f)
-                ? Mathf.Clamp(MaxQuipLocalWidth / rawTextWidth, 0.65f, 1f)
+            float iconScale = 1f;
+            float iconW = IconSize;
+            float gap = IconTextGap;
+            float maxTextW = Mathf.Max(0.25f, MaxUsableContentWidth - iconW - gap);
+
+            float fit = (rawTextWidth > maxTextW && rawTextWidth > 1e-4f)
+                ? Mathf.Clamp(maxTextW / rawTextWidth, 0.42f, 1f)
                 : 1f;
+
+            // Gently harmonize icon size on very long sentences so icon & text stay balanced inside the pill.
+            if (fit < 0.85f)
+            {
+                iconScale = Mathf.Lerp(1f, fit, 0.35f);
+                iconW = IconSize * iconScale;
+                gap = IconTextGap * iconScale;
+                maxTextW = Mathf.Max(0.25f, MaxUsableContentWidth - iconW - gap);
+                fit = (rawTextWidth > maxTextW && rawTextWidth > 1e-4f)
+                    ? Mathf.Clamp(maxTextW / rawTextWidth, 0.40f, 1f)
+                    : 1f;
+            }
+
             float fittedTextWidth = rawTextWidth * fit;
 
-            float pillW = Mathf.Clamp(
-                PillLeftPad + IconSize + IconTextGap + fittedTextWidth + PillRightPad,
-                MinPillWidth,
-                MaxPillWidth);
+            // Keep symmetric outer margin inside the shader's usable pill interior so icon & text can never overflow.
+            float contentW = iconW + gap + fittedTextWidth;
+            float requiredPillW = (contentW + PillSidePad * 2f) / UsablePillWidthRatio;
+            float pillW = Mathf.Clamp(requiredPillW, MinPillWidth, MaxPillWidth);
             _currentPillWidth = pillW;
+
+            float contentLeft = -contentW * 0.5f;
+            float iconX = contentLeft + iconW * 0.5f;
+            float textCenterX = contentLeft + iconW + gap + fittedTextWidth * 0.5f;
+            float textCenterY = PillVisualCenterY + ComputeTextVerticalOffsetUnits(text, fit);
 
             if (pillRenderer != null)
             {
@@ -804,14 +830,58 @@ namespace TuanTuanTown.TuanziAI
             }
             if (iconRenderer != null)
             {
-                iconRenderer.transform.localPosition = new Vector3(-pillW * 0.5f + PillLeftPad + IconSize * 0.5f, 0.015f, -0.012f);
-                iconRenderer.transform.localScale = IconLocalScale;
+                iconRenderer.transform.localPosition = new Vector3(iconX, PillVisualCenterY, -0.012f);
+                iconRenderer.transform.localScale = new Vector3(iconW, iconW, 1f);
             }
             if (quipTextMesh != null)
             {
-                quipTextMesh.transform.localPosition = new Vector3(-pillW * 0.5f + PillLeftPad + IconSize + IconTextGap, 0.010f, -0.014f);
+                quipTextMesh.anchor = TextAnchor.MiddleCenter;
+                quipTextMesh.alignment = TextAlignment.Center;
+                quipTextMesh.transform.localPosition = new Vector3(textCenterX, textCenterY, -0.014f);
                 quipTextMesh.transform.localScale = new Vector3(fit, fit, 1f);
             }
+        }
+
+        private static float ComputeTextVerticalOffsetUnits(string text, float fit)
+        {
+            // Unity TextMesh MiddleCenter anchors on full line-height (including extra top/bottom leading),
+            // which pushes CJK/YaHei glyphs visibly downward. Compensate proportionally to actual scale.
+            float unitPerPx = 0.1f * TextCharacterSize * fit;
+            if (_sharedFont == null || string.IsNullOrEmpty(text))
+            {
+                return TextVerticalCenterBiasPx * unitPerPx;
+            }
+
+            int effectiveFontSize = _sharedFont.dynamic ? BubbleFontSize : 0;
+            int minY = int.MaxValue;
+            int maxY = int.MinValue;
+            bool hasGlyph = false;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char ch = text[i];
+                if (ch == ' ' || ch == '\r' || ch == '\n') continue;
+                if (_sharedFont.GetCharacterInfo(ch, out CharacterInfo ci, effectiveFontSize, FontStyle.Bold))
+                {
+                    if (ci.minY < minY) minY = ci.minY;
+                    if (ci.maxY > maxY) maxY = ci.maxY;
+                    hasGlyph = true;
+                }
+            }
+
+            if (!hasGlyph || _sharedFont.lineHeight <= 0)
+            {
+                return TextVerticalCenterBiasPx * unitPerPx;
+            }
+
+            // TextMesh places baseline at -ascent from line top and shifts Middle anchor up by lineHeight * 0.5.
+            // Ink midpoint relative to MiddleCenter origin is: 0.5*lineHeight - ascent + 0.5*(minY + maxY).
+            // Shifting by the negation aligns the visual glyph ink midpoint onto PillVisualCenterY.
+            float lineScale = _sharedFont.fontSize > 0 ? (float)BubbleFontSize / _sharedFont.fontSize : 1f;
+            float ascentPx = _sharedFont.ascent * lineScale;
+            float lineHeightPx = _sharedFont.lineHeight * lineScale;
+            float inkMidPx = 0.5f * lineHeightPx - ascentPx + 0.5f * (minY + maxY);
+            float compensationPx = Mathf.Clamp(-inkMidPx, -12f, 18f);
+            return compensationPx * unitPerPx;
         }
 
         private static float MeasureQuipWidthUnits(string text)
@@ -835,23 +905,25 @@ namespace TuanTuanTown.TuanziAI
 
                 if (_sharedFont.GetCharacterInfo(ch, out CharacterInfo ci, effectiveFontSize, FontStyle.Bold))
                 {
-                    linePx += ci.advance;
+                    float minAdvance = ch > 127 ? BubbleFontSize * 0.92f : (ch == ' ' ? BubbleFontSize * 0.30f : BubbleFontSize * 0.42f);
+                    linePx += Mathf.Max(ci.advance, minAdvance);
                 }
                 else
                 {
-                    linePx += BubbleFontSize * (ch > 127 ? 1.0f : 0.55f);
+                    linePx += BubbleFontSize * (ch > 127 ? 1.02f : 0.56f);
                 }
             }
 
             if (linePx > maxLinePx) maxLinePx = linePx;
-            return maxLinePx * 0.1f * TextCharacterSize;
+            // 1.06x safety factor accounts for bold glyph bearings & kerning overhang on dynamic OS fonts.
+            return maxLinePx * 0.1f * TextCharacterSize * 1.06f;
         }
 
         private static Vector3 ComputeTextFitScale(string text)
         {
             float widthUnits = MeasureQuipWidthUnits(text);
             if (widthUnits <= MaxQuipLocalWidth || widthUnits <= 1e-4f) return Vector3.one;
-            float fit = Mathf.Clamp(MaxQuipLocalWidth / widthUnits, 0.65f, 1f);
+            float fit = Mathf.Clamp(MaxQuipLocalWidth / widthUnits, 0.42f, 1f);
             return new Vector3(fit, fit, 1f);
         }
 

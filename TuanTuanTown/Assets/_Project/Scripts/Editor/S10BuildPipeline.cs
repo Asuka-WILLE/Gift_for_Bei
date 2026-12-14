@@ -33,6 +33,12 @@ namespace TuanTuanTown.Editor
             "TuanTuanTown/SpeechBubble",
             "TuanTuanTown/MoodIcon",
             "TuanTuanTown/DynamicText",
+            "TuanTuanTown/CozySkyDome",
+            "TuanTuanTown/CozyLandscape",
+            "TuanTuanTown/CozyWater",
+            "TuanTuanTown/CozyWaterfall",
+            "TuanTuanTown/CozyVistaLit",
+            "TuanTuanTown/CutawayShell",
             "Sprites/Default",
             "UI/Default",
             "Unlit/Color"
@@ -274,6 +280,7 @@ namespace TuanTuanTown.Editor
                 Directory.Delete(doNotShipDir, recursive: true);
             }
 
+            File.SetLastWriteTime(ReleaseExePath, DateTime.Now);
             Debug.Log($"[S10Build] Build SUCCEEDED -> {ReleaseExePath} ({summary.totalSize / (1024 * 1024)} MB total, {summary.totalTime.TotalSeconds:F1}s, 0 Errors).");
         }
     }

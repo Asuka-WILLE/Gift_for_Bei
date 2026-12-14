@@ -26,7 +26,12 @@ namespace TuanTuanTown.UIAudioPolish
         private static readonly Vector2 TopLeft = new Vector2(0f, 1f);
         private static readonly Vector2 Center = new Vector2(0.5f, 0.5f);
         private static readonly string[] TabLabels = { "成就墙", "建筑", "资源", "18职业", "6植物", "5事件", "4科技" };
-        private const int ItemsPerPage = 8; // 2 columns x 4 rows
+        private const float CardWidth = 368f;
+        private const float CardHeight = 78f;
+        private const float ColGap = 12f;
+        private const float RowGap = 8f;
+        private const float ViewportWidth = CardWidth * 2f + ColGap;
+        private const float ViewportHeight = 374f;
 
         private sealed class CardUi
         {
@@ -47,14 +52,12 @@ namespace TuanTuanTown.UIAudioPolish
         private RectTransform _scrimRoot;
         private RectTransform _root;
         private Text _headerSummary;
-        private Text _pageText;
-        private Button _prevBtn;
-        private Button _nextBtn;
+        private CozyScrollRect _scrollRect;
+        private Scrollbar _scrollbar;
         private readonly Button[] _tabButtons = new Button[TabLabels.Length];
-        private readonly List<CardUi> _cards = new List<CardUi>(ItemsPerPage);
+        private readonly List<CardUi> _cards = new List<CardUi>(24);
 
         private TabMode _activeTab = TabMode.Achievements;
-        private int _page;
         private bool _built;
 
         public RectTransform PanelRoot => _root;
@@ -100,67 +103,89 @@ namespace TuanTuanTown.UIAudioPolish
                     new Vector2(tabW, 32f), 13, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
             }
 
-            const float cardW = 376f;
-            const float cardH = 78f;
-            const float colGap = 12f;
-            const float rowGap = 8f;
-            Sprite star = CozyUiTheme.StarMask;
-            Sprite check = CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.Check);
-            for (int i = 0; i < ItemsPerPage; i++)
-            {
-                int col = i % 2;
-                int row = i / 2;
-                float x = 14f + col * (cardW + colGap);
-                float y = 104f + row * (cardH + rowGap);
+            // Vertical CozyScrollRect replacing legacy 1/2 pagination: jitter-free wheel & drag scrolling.
+            RectTransform viewport = CozyHudWidgets.HitArea(_root, "EncyclopediaViewport", TopLeft, TopLeft,
+                new Vector2(14f, -102f), new Vector2(ViewportWidth, ViewportHeight)).rectTransform;
+            viewport.gameObject.AddComponent<RectMask2D>();
+            _scrollRect = viewport.gameObject.AddComponent<CozyScrollRect>();
+            _scrollRect.viewport = viewport;
+            _scrollRect.content = CozyHudWidgets.CreateRect(viewport, "EncyclopediaContent", TopLeft, TopLeft,
+                Vector2.zero, new Vector2(ViewportWidth, ViewportHeight));
+            _scrollRect.horizontal = false;
+            _scrollRect.vertical = true;
+            _scrollRect.movementType = ScrollRect.MovementType.Clamped;
+            _scrollRect.inertia = true;
+            _scrollRect.decelerationRate = 0.08f;
+            _scrollRect.WheelStepPixels = CardHeight + RowGap;
 
-                Image bg = CozyHudWidgets.Card(_root, "EntryCard_" + i, TopLeft, TopLeft,
-                    new Vector2(x, -y), new Vector2(cardW, cardH));
-                RectTransform rect = bg.rectTransform;
-
-                Image badge = CozyHudWidgets.Pill(rect, "Badge", TopLeft, TopLeft,
-                    new Vector2(12f, -10f), new Vector2(88f, 24f), CozyUiTheme.HighlightHoney);
-                Image badgeStar = CozyHudWidgets.Icon(badge.rectTransform, "Star", star, TopLeft, TopLeft,
-                    new Vector2(6f, -5f), 14f, CozyUiTheme.HeaderText);
-                Text badgeTxt = CozyHudWidgets.Label(badge.rectTransform, "BadgeTxt", "", Center, Center,
-                    new Vector2(7f, 0f), new Vector2(68f, 24f), 12, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
-
-                Text title = CozyHudWidgets.Label(rect, "Title", "", TopLeft, TopLeft,
-                    new Vector2(110f, -9f), new Vector2(166f, 26f), 14, CozyUiTheme.InkText, TextAnchor.MiddleLeft, true, _iconSet);
-                Image statusBg = CozyHudWidgets.Pill(rect, "StatusBadge", TopLeft, TopLeft,
-                    new Vector2(282f, -10f), new Vector2(82f, 24f), CozyUiTheme.PositiveGreen);
-                Image statusCheck = CozyHudWidgets.Icon(statusBg.rectTransform, "Check", check, TopLeft, TopLeft, new Vector2(10f, -5f), 14f);
-                Text status = CozyHudWidgets.Label(statusBg.rectTransform, "Status", "", Center, Center,
-                    Vector2.zero, new Vector2(60f, 24f), 12, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
-                Text desc = CozyHudWidgets.Label(rect, "Desc", "", TopLeft, TopLeft,
-                    new Vector2(12f, -39f), new Vector2(cardW - 24f, 34f), 12, CozyUiTheme.HeaderCocoa,
-                    TextAnchor.UpperLeft, false, _iconSet, wrap: true);
-
-                _cards.Add(new CardUi
-                {
-                    Root = rect,
-                    Bg = bg,
-                    BadgeBg = badge,
-                    BadgeStar = badgeStar,
-                    BadgeText = badgeTxt,
-                    Title = title,
-                    Desc = desc,
-                    StatusBg = statusBg,
-                    StatusCheck = statusCheck,
-                    Status = status
-                });
-            }
-
-            // Bottom Pager
-            _prevBtn = CozyHudWidgets.CircleGlyphButton(_root, "PrevPage", "‹", TopLeft, TopLeft,
-                new Vector2(width * 0.5f - 78f, -(height - 38f)), 28f, () => ChangePage(-1), _iconSet);
-            _pageText = CozyHudWidgets.Label(_root, "PageText", "1 / 1", TopLeft, TopLeft,
-                new Vector2(width * 0.5f - 44f, -(height - 38f)), new Vector2(88f, 28f), 13, CozyUiTheme.InkText,
-                TextAnchor.MiddleCenter, true, _iconSet);
-            _nextBtn = CozyHudWidgets.CircleGlyphButton(_root, "NextPage", "›", TopLeft, TopLeft,
-                new Vector2(width * 0.5f + 50f, -(height - 38f)), 28f, () => ChangePage(1), _iconSet);
+            Image track = CozyHudWidgets.Card(_root, "EncyclopediaScrollbar", TopLeft, TopLeft,
+                new Vector2(width - 18f, -102f), new Vector2(6f, ViewportHeight), CozyUiTheme.SoftRecess, false, true);
+            RectTransform slidingArea = CozyHudWidgets.CreateStretched(track.rectTransform, "SlidingArea");
+            Image handle = CozyHudWidgets.Card(slidingArea, "Handle", TopLeft, TopLeft, Vector2.zero, Vector2.zero, CozyUiTheme.HighlightHoney, false, true);
+            _scrollbar = track.gameObject.AddComponent<Scrollbar>();
+            _scrollbar.handleRect = handle.rectTransform;
+            _scrollbar.targetGraphic = handle;
+            _scrollbar.direction = Scrollbar.Direction.BottomToTop;
+            _scrollRect.verticalScrollbar = _scrollbar;
+            _scrollRect.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
 
             _tracker.ProgressionChanged += Refresh;
             SetOpen(false);
+        }
+
+        private CardUi CreateEntryCard(int index)
+        {
+            int col = index % 2;
+            int row = index / 2;
+            float x = col * (CardWidth + ColGap);
+            float y = row * (CardHeight + RowGap);
+
+            Image bg = CozyHudWidgets.Card(_scrollRect.content, "EntryCard_" + index, TopLeft, TopLeft,
+                new Vector2(x, -y), new Vector2(CardWidth, CardHeight));
+            RectTransform rect = bg.rectTransform;
+
+            Sprite star = CozyUiTheme.StarMask;
+            Sprite check = CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.Check);
+
+            Image badge = CozyHudWidgets.Pill(rect, "Badge", TopLeft, TopLeft,
+                new Vector2(12f, -10f), new Vector2(88f, 24f), CozyUiTheme.HighlightHoney);
+            Image badgeStar = CozyHudWidgets.Icon(badge.rectTransform, "Star", star, TopLeft, TopLeft,
+                new Vector2(6f, -5f), 14f, CozyUiTheme.HeaderText);
+            Text badgeTxt = CozyHudWidgets.Label(badge.rectTransform, "BadgeTxt", "", Center, Center,
+                new Vector2(7f, 0f), new Vector2(68f, 24f), 12, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
+
+            Text title = CozyHudWidgets.Label(rect, "Title", "", TopLeft, TopLeft,
+                new Vector2(108f, -9f), new Vector2(160f, 26f), 14, CozyUiTheme.InkText, TextAnchor.MiddleLeft, true, _iconSet);
+            Image statusBg = CozyHudWidgets.Pill(rect, "StatusBadge", TopLeft, TopLeft,
+                new Vector2(CardWidth - 94f, -10f), new Vector2(82f, 24f), CozyUiTheme.PositiveGreen);
+            Image statusCheck = CozyHudWidgets.Icon(statusBg.rectTransform, "Check", check, TopLeft, TopLeft, new Vector2(10f, -5f), 14f);
+            Text status = CozyHudWidgets.Label(statusBg.rectTransform, "Status", "", Center, Center,
+                Vector2.zero, new Vector2(60f, 24f), 12, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
+            Text desc = CozyHudWidgets.Label(rect, "Desc", "", TopLeft, TopLeft,
+                new Vector2(12f, -39f), new Vector2(CardWidth - 24f, 34f), 12, CozyUiTheme.HeaderCocoa,
+                TextAnchor.UpperLeft, false, _iconSet, wrap: true);
+
+            SetLayerRecursively(rect, _root.gameObject.layer);
+
+            return new CardUi
+            {
+                Root = rect,
+                Bg = bg,
+                BadgeBg = badge,
+                BadgeStar = badgeStar,
+                BadgeText = badgeTxt,
+                Title = title,
+                Desc = desc,
+                StatusBg = statusBg,
+                StatusCheck = statusCheck,
+                Status = status
+            };
+        }
+
+        private static void SetLayerRecursively(Transform node, int layer)
+        {
+            node.gameObject.layer = layer;
+            foreach (Transform child in node) SetLayerRecursively(child, layer);
         }
 
         private void OnDestroy()
@@ -185,14 +210,7 @@ namespace TuanTuanTown.UIAudioPolish
         public void SelectTab(TabMode tab)
         {
             _activeTab = tab;
-            _page = 0;
-            Refresh();
-        }
-
-        private void ChangePage(int delta)
-        {
-            int totalPages = Mathf.Max(1, Mathf.CeilToInt(GetActiveEntryCount() / (float)ItemsPerPage));
-            _page = Mathf.Clamp(_page + delta, 0, totalPages - 1);
+            _scrollRect?.ResetScrollImmediate();
             Refresh();
         }
 
@@ -216,18 +234,16 @@ namespace TuanTuanTown.UIAudioPolish
             if (!_root.gameObject.activeSelf) return;
 
             var entries = BuildCurrentTabItems();
-            int totalPages = Mathf.Max(1, Mathf.CeilToInt(entries.Count / (float)ItemsPerPage));
-            _page = Mathf.Clamp(_page, 0, totalPages - 1);
+            while (_cards.Count < entries.Count) _cards.Add(CreateEntryCard(_cards.Count));
 
-            for (int i = 0; i < ItemsPerPage; i++)
+            for (int i = 0; i < _cards.Count; i++)
             {
                 var card = _cards[i];
-                int idx = _page * ItemsPerPage + i;
-                bool exists = idx < entries.Count;
+                bool exists = i < entries.Count;
                 card.Root.gameObject.SetActive(exists);
                 if (!exists) continue;
 
-                var item = entries[idx];
+                var item = entries[i];
                 card.Bg.color = item.Unlocked ? CozyUiTheme.CardHover : CozyUiTheme.FromHex("#F3F0EB");
                 card.BadgeBg.color = item.Unlocked ? CozyUiTheme.HighlightHoney : CozyUiTheme.SoftRecess;
                 card.BadgeStar.gameObject.SetActive(item.Unlocked);
@@ -242,9 +258,14 @@ namespace TuanTuanTown.UIAudioPolish
                 card.Status.text = item.Unlocked ? "已收录" : "未发现";
             }
 
-            if (_pageText != null) _pageText.text = $"{_page + 1} / {totalPages}";
-            if (_prevBtn != null) _prevBtn.interactable = _page > 0;
-            if (_nextBtn != null) _nextBtn.interactable = _page < totalPages - 1;
+            int rows = (entries.Count + 1) / 2;
+            float contentHeight = rows > 0 ? Mathf.Max(ViewportHeight, rows * (CardHeight + RowGap) - RowGap + 4f) : ViewportHeight;
+            if (!Mathf.Approximately(_scrollRect.content.sizeDelta.y, contentHeight))
+                _scrollRect.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, contentHeight);
+            bool canScroll = contentHeight > ViewportHeight + 1f;
+            _scrollRect.vertical = canScroll;
+            if (_scrollbar != null) _scrollbar.gameObject.SetActive(canScroll);
+            if (!canScroll) _scrollRect.ResetScrollImmediate();
         }
 
         private struct DisplayRow
@@ -253,21 +274,6 @@ namespace TuanTuanTown.UIAudioPolish
             public string Title;
             public string Description;
             public bool Unlocked;
-        }
-
-        private int GetActiveEntryCount()
-        {
-            switch (_activeTab)
-            {
-                case TabMode.Achievements: return TownProgressionTracker.Achievements.Length;
-                case TabMode.Buildings: return TownProgressionTracker.BuildingCatalog.Length;
-                case TabMode.Resources: return Enum.GetValues(typeof(TownResourceType)).Length;
-                case TabMode.Professions: return TownProgressionTracker.ProfessionCatalog.Length;
-                case TabMode.Plants: return TownProgressionTracker.PlantCatalog.Length;
-                case TabMode.Events: return TownProgressionTracker.EventCatalog.Length;
-                case TabMode.Techs: return TownProgressionTracker.TechCatalog.Length;
-                default: return 0;
-            }
         }
 
         private List<DisplayRow> BuildCurrentTabItems()

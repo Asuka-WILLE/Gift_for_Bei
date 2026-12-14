@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_Pack4_CutawayGlow
+  m_Shader: {fileID: 4800000, guid: 86093787ae3efdf4d9e600cb4a3a6613, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AmbientLift: 0.1
+    - _CutawayAmount: 0
+    - _EmissionStrength: 1.65
+    - _InlaidBase: 0
+    - _RimIntensity: 0.14
+    - _RimPower: 3.3
+    - _RoofAlpha: 0.24
+    - _RoofRimAlpha: 0.4
+    - _ShadowFeather: 0.36
+    - _ShadowReceiveStrength: 0.38
+    - _ShadowThreshold: 0.12
+    - _SpecIntensity: 0.045
+    - _SpecPower: 20
+    m_Colors:
+    - _BaseColor: {r: 1, g: 0.9, b: 0.56, a: 1}
+    - _CutawayCenterWS: {r: 0, g: 0, b: 0, a: 0}
+    - _CutawayEdgeColor: {r: 0.85, g: 0.65, b: 0.42999998, a: 1}
+    - _CutawayForwardWS: {r: 0, g: 0, b: 1, a: 0}
+    - _CutawayParams: {r: 3, g: 2.2, b: 3, a: 5.5}
+    - _CutawayRightWS: {r: 1, g: 0, b: 0, a: 0}
+    - _CutawayWallColor: {r: 0.96999997, g: 0.92, b: 0.82, a: 1}
+    - _EmissionColor: {r: 1, g: 0.84, b: 0.42, a: 1}
+    - _RimColor: {r: 1, g: 0.98999995, b: 0.96999997, a: 1}
+    - _ShadowColor: {r: 0.8, g: 0.8399999, b: 0.91, a: 1}
+    - _SpecColorSoft: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []

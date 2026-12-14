@@ -199,12 +199,12 @@ namespace TuanTuanTown.Editor
             SetRelativeBool(settings, "AfterOpaque", false);
             SetRelativeInt(settings, "Source", 1);                      // DepthNormals
             SetRelativeInt(settings, "NormalSamples", 1);               // Medium
-            SetRelativeFloat(settings, "Intensity", 0.86f);
-            SetRelativeFloat(settings, "DirectLightingStrength", 0.57f);
-            SetRelativeFloat(settings, "Radius", 0.62f);
+            SetRelativeFloat(settings, "Intensity", 0.68f);
+            SetRelativeFloat(settings, "DirectLightingStrength", 0.52f);
+            SetRelativeFloat(settings, "Radius", 0.54f);
             SetRelativeInt(settings, "Samples", 1);                     // Medium
             SetRelativeInt(settings, "BlurQuality", 0);                 // High
-            SetRelativeFloat(settings, "Falloff", 100f);
+            SetRelativeFloat(settings, "Falloff", 360f);
             SetRelativeInt(settings, "SampleCount", -1);
 
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -219,13 +219,16 @@ namespace TuanTuanTown.Editor
                 return;
             }
 
-            if (urpAsset.shadowDistance < 75f) urpAsset.shadowDistance = 75f;
+            if (urpAsset.shadowDistance < 140f) urpAsset.shadowDistance = 140f;
             urpAsset.msaaSampleCount = 4;
 
             var so = new SerializedObject(urpAsset);
             SetPropBool(so, "m_MainLightShadowsSupported", true);
             SetPropBool(so, "m_SoftShadowsSupported", true);
             SetPropInt(so, "m_MainLightShadowmapResolution", 2048);
+            SetPropInt(so, "m_ShadowCascadeCount", 4);
+            var cascade4 = so.FindProperty("m_Cascade4Split");
+            if (cascade4 != null) cascade4.vector3Value = new Vector3(0.08f, 0.22f, 0.48f);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             EditorUtility.SetDirty(urpAsset);
@@ -252,24 +255,24 @@ namespace TuanTuanTown.Editor
 
             var colorAdjustments = GetOrAddVolumeComponent<ColorAdjustments>(profile);
             colorAdjustments.postExposure.overrideState = true;
-            colorAdjustments.postExposure.value = 0.34f;
+            colorAdjustments.postExposure.value = 0.36f;
             colorAdjustments.contrast.overrideState = true;
             colorAdjustments.contrast.value = 4f;
             colorAdjustments.saturation.overrideState = true;
-            colorAdjustments.saturation.value = 16f;
+            colorAdjustments.saturation.value = 18f;
 
             // High threshold: only SoftToonGlow emissive lamp windows bloom, white blind-box walls stay crisp.
             var bloom = GetOrAddVolumeComponent<Bloom>(profile);
             bloom.threshold.overrideState = true;
-            bloom.threshold.value = 1.15f;
+            bloom.threshold.value = 1.12f;
             bloom.intensity.overrideState = true;
-            bloom.intensity.value = 0.15f;
+            bloom.intensity.value = 0.18f;
             bloom.scatter.overrideState = true;
             bloom.scatter.value = 0.65f;
 
             var vignette = GetOrAddVolumeComponent<Vignette>(profile);
             vignette.intensity.overrideState = true;
-            vignette.intensity.value = 0.07f;
+            vignette.intensity.value = 0.045f;
             vignette.smoothness.overrideState = true;
             vignette.smoothness.value = 0.45f;
             vignette.color.overrideState = true;
@@ -312,19 +315,22 @@ namespace TuanTuanTown.Editor
             float playableHalfDepthMeters,
             float fogStart = 42f,
             float fogEnd = 112f,
-            bool placePerimeterNature = true)
+            bool placePerimeterNature = true,
+            bool useValleyVista = false,
+            TuanTuanTown.GridBuilding.GridBuildingCatalogSO vistaCatalog = null,
+            bool isMainMenuVista = false)
         {
             ApplyUrpRendererAndPostProcess();
             var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(PostProcessProfilePath);
 
-            // --- Warm sun + three-point ambient + pastel fog ---
+            // --- Warm sun + three-point ambient + sky/fog ---
             if (sun != null)
             {
                 sun.type = LightType.Directional;
-                sun.color = new Color(1.0f, 0.949f, 0.847f, 1f);      // #FFF2D8 warm sun
-                sun.intensity = 1.28f;
+                sun.color = useValleyVista ? new Color(1.0f, 0.96f, 0.89f, 1f) : new Color(1.0f, 0.949f, 0.847f, 1f);
+                sun.intensity = useValleyVista ? 1.50f : 1.28f;
                 sun.shadows = LightShadows.Soft;
-                sun.shadowStrength = 0.72f;
+                sun.shadowStrength = useValleyVista ? 0.74f : 0.72f;
                 sun.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
             }
             else
@@ -333,18 +339,39 @@ namespace TuanTuanTown.Editor
             }
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.863f, 0.933f, 1.000f, 1f);      // #DCEEFF
-            RenderSettings.ambientEquatorColor = new Color(0.961f, 0.937f, 0.878f, 1f);  // #F5EFE0
-            RenderSettings.ambientGroundColor = new Color(0.435f, 0.561f, 0.388f, 1f);   // #6F8F63
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.831f, 0.925f, 0.980f, 1f);             // #D4ECFA
-            RenderSettings.fogStartDistance = fogStart;
-            RenderSettings.fogEndDistance = fogEnd;
+            if (useValleyVista)
+            {
+                RenderSettings.ambientSkyColor = new Color(0.557f, 0.792f, 1.000f, 1f);     // #8ECAFF clear sky blue
+                RenderSettings.ambientEquatorColor = new Color(1.000f, 0.965f, 0.902f, 1f); // #FFF6E6 sunlit cream
+                RenderSettings.ambientGroundColor = new Color(0.345f, 0.478f, 0.275f, 1f);  // #587A46 meadow green
+                RenderSettings.fog = true;
+                RenderSettings.fogMode = FogMode.Linear;
+                RenderSettings.fogColor = new Color(0.659f, 0.871f, 1.000f, 1f);            // #A8DEFF clear aerial blue
+                RenderSettings.fogStartDistance = fogStart;
+                RenderSettings.fogEndDistance = fogEnd;
+                RenderSettings.skybox = TownVistaLandscapeBuilder.EnsureSkyDomeMaterial();
+                TuanTuanTown.WorldLoop.DayNightCycleController.ResetShaderGlobals();
+            }
+            else
+            {
+                RenderSettings.ambientSkyColor = new Color(0.863f, 0.933f, 1.000f, 1f);      // #DCEEFF
+                RenderSettings.ambientEquatorColor = new Color(0.961f, 0.937f, 0.878f, 1f);  // #F5EFE0
+                RenderSettings.ambientGroundColor = new Color(0.435f, 0.561f, 0.388f, 1f);   // #6F8F63
+                RenderSettings.fog = true;
+                RenderSettings.fogMode = FogMode.Linear;
+                RenderSettings.fogColor = new Color(0.831f, 0.925f, 0.980f, 1f);             // #D4ECFA
+                RenderSettings.fogStartDistance = fogStart;
+                RenderSettings.fogEndDistance = fogEnd;
+            }
 
-            // --- Camera post-processing ---
+            // --- Camera post-processing & skybox ---
             if (mainCamera != null)
             {
+                if (useValleyVista)
+                {
+                    mainCamera.clearFlags = CameraClearFlags.Skybox;
+                    mainCamera.farClipPlane = Mathf.Max(mainCamera.farClipPlane, 950f);
+                }
                 var camData = mainCamera.GetUniversalAdditionalCameraData();
                 if (camData != null)
                 {
@@ -357,15 +384,59 @@ namespace TuanTuanTown.Editor
             // --- Scene global volume ---
             EnsureGlobalVolume(profile);
 
-            // --- Floating diorama island base (+ optional perimeter nature) ---
-            BuildEnvironment(
-                planeWidthMeters * 0.5f,
-                planeDepthMeters * 0.5f,
-                playableHalfWidthMeters,
-                playableHalfDepthMeters,
-                placePerimeterNature);
+            // --- Environment (either expansive countryside valley vista or legacy floating diorama island) ---
+            if (useValleyVista)
+            {
+                BuildValleyVistaEnvironment(
+                    planeWidthMeters * 0.5f,
+                    planeDepthMeters * 0.5f,
+                    playableHalfWidthMeters,
+                    playableHalfDepthMeters,
+                    vistaCatalog,
+                    isMainMenuVista);
+            }
+            else
+            {
+                BuildEnvironment(
+                    planeWidthMeters * 0.5f,
+                    planeDepthMeters * 0.5f,
+                    playableHalfWidthMeters,
+                    playableHalfDepthMeters,
+                    placePerimeterNature);
+            }
 
             AssetDatabase.SaveAssets();
+        }
+
+        private static void BuildValleyVistaEnvironment(
+            float planeHalfWidth,
+            float planeHalfDepth,
+            float playableHalfWidth,
+            float playableHalfDepth,
+            TuanTuanTown.GridBuilding.GridBuildingCatalogSO catalog,
+            bool isMainMenu)
+        {
+            var scene = SceneManager.GetActiveScene();
+            if (scene.IsValid())
+            {
+                foreach (var rootGo in scene.GetRootGameObjects())
+                {
+                    if (rootGo != null && rootGo.name == EnvironmentRootName)
+                    {
+                        Object.DestroyImmediate(rootGo);
+                    }
+                }
+            }
+
+            var envRoot = new GameObject(EnvironmentRootName).transform;
+            if (isMainMenu)
+            {
+                TownVistaLandscapeBuilder.BuildMainMenuVista(envRoot, planeHalfWidth, planeHalfDepth, catalog);
+            }
+            else
+            {
+                TownVistaLandscapeBuilder.BuildTownValleyVista(envRoot, planeHalfWidth, planeHalfDepth, playableHalfWidth, playableHalfDepth, catalog);
+            }
         }
 
         private static void EnsureGlobalVolume(VolumeProfile profile)

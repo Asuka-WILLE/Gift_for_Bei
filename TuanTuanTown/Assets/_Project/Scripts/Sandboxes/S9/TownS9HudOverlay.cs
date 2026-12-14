@@ -75,6 +75,7 @@ namespace TuanTuanTown.Sandbox.S9
             _root = baseHud.RootRect;
 
             BuildWonderStatusPill();
+            _baseHud.SetLeftDrawerTop(148f);
             BuildWonderConstructionPanel();
             BuildCelebrationBanner();
             BuildGraduationCard();

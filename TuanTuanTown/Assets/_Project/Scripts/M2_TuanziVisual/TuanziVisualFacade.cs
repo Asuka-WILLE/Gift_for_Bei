@@ -32,6 +32,9 @@ namespace TuanTuanTown.TuanziVisual
         [SerializeField] private TuanziSocketRig socketRig;
         [SerializeField] private Animator animator;
         private TuanziWorkMotionDriver _workMotionDriver;
+        private TuanziWalkGaitStyle _walkGaitStyle = TuanziWalkGaitStyle.BouncyHop;
+        private float _walkGaitPhaseOffset = -1f;
+        private bool _hasWalkGaitOverride;
 
         public Transform FollowTransform => transform;
         public Vector3 FollowOffset => cameraFollowOffset;
@@ -40,6 +43,20 @@ namespace TuanTuanTown.TuanziVisual
         public TuanziSocketRig SocketRig => socketRig;
         public Animator Animator => animator;
         public TuanziWorkMotionDriver WorkMotionDriver => EnsureWorkMotionDriver();
+        public TuanziWalkGaitStyle WalkGaitStyle => _workMotionDriver != null ? _workMotionDriver.WalkGaitStyle : _walkGaitStyle;
+
+        // Exposed skeletal & held-prop pivots for expressive indoor/station motion
+        public Transform PelvisPivot => EnsureWorkMotionDriver()?.PelvisPivot;
+        public Transform SpinePivot => EnsureWorkMotionDriver()?.SpinePivot;
+        public Transform HeadPivot => EnsureWorkMotionDriver()?.HeadPivot ?? socketRig?.SocketHead;
+        public Transform ArmUpperLPivot => EnsureWorkMotionDriver()?.ArmUpperLPivot;
+        public Transform ArmUpperRPivot => EnsureWorkMotionDriver()?.ArmUpperRPivot;
+        public Transform HandRPropPivot => socketRig != null && socketRig.SocketHandR != null
+            ? socketRig.SocketHandR
+            : EnsureWorkMotionDriver()?.HandRPropPivot;
+        public Transform HandLPropPivot => socketRig != null && socketRig.SocketHandL != null
+            ? socketRig.SocketHandL
+            : EnsureWorkMotionDriver()?.HandLPropPivot;
 
         private void Awake()
         {
@@ -94,15 +111,84 @@ namespace TuanTuanTown.TuanziVisual
                     _workMotionDriver = gameObject.AddComponent<TuanziWorkMotionDriver>();
                 }
             }
-            if (_workMotionDriver != null) _workMotionDriver.EnsureBonesBound();
+            if (_workMotionDriver != null)
+            {
+                _workMotionDriver.EnsureBonesBound();
+                if (_hasWalkGaitOverride)
+                {
+                    _workMotionDriver.SetWalkGaitStyle(_walkGaitStyle, _walkGaitPhaseOffset);
+                    _hasWalkGaitOverride = false;
+                }
+            }
             return _workMotionDriver;
+        }
+
+        public void SetWalkGaitStyle(TuanziWalkGaitStyle gait, float phaseOffset = -1f)
+        {
+            _walkGaitStyle = gait;
+            _walkGaitPhaseOffset = phaseOffset;
+            var driver = EnsureWorkMotionDriver(allowEditMode: true);
+            if (driver != null)
+            {
+                driver.SetWalkGaitStyle(gait, phaseOffset);
+                _hasWalkGaitOverride = false;
+            }
+            else
+            {
+                _hasWalkGaitOverride = true;
+            }
+        }
+
+        public void SetLocomotionMotion(bool isMoving, float actualSpeed, float referenceSpeed, bool isTired)
+        {
+            if (!isMoving && _workMotionDriver == null) return;
+            var driver = EnsureWorkMotionDriver(allowEditMode: isMoving);
+            if (driver != null) driver.SetLocomotionMotion(isMoving, actualSpeed, referenceSpeed, isTired);
         }
 
         public void SetWorkMotion(bool active, TuanziWorkMotionStyle style, float speedMultiplier = 1f)
         {
             if (!active && _workMotionDriver == null) return;
-            var driver = EnsureWorkMotionDriver();
+            var driver = EnsureWorkMotionDriver(allowEditMode: active);
             if (driver != null) driver.SetWorkMotion(active, style, speedMultiplier);
+        }
+
+        public void SetWorkStationMotion(
+            bool active,
+            WorkStationKind stationKind,
+            TuanziWorkMotionStyle fallbackStyle,
+            float speedMultiplier = 1f,
+            Vector3? propAnchorWorldPos = null)
+        {
+            if (!active && _workMotionDriver == null) return;
+            var driver = EnsureWorkMotionDriver(allowEditMode: active);
+            if (driver != null) driver.SetWorkStationMotion(active, stationKind, fallbackStyle, speedMultiplier, propAnchorWorldPos);
+        }
+
+        public void SetIndoorWalkStep(bool active, float phaseSeconds)
+        {
+            if (!active && _workMotionDriver == null) return;
+            var driver = EnsureWorkMotionDriver(allowEditMode: active);
+            if (driver != null) driver.SetIndoorWalkStep(active, phaseSeconds);
+        }
+
+        public void StepWorkMotionEditMode(float dt)
+        {
+            if (!Application.isPlaying && _workMotionDriver != null)
+            {
+                _workMotionDriver.StepManualInEditMode(dt);
+            }
+        }
+
+        public void SetAdditiveWorkPoseOffset(Vector3 charPosOffset, Vector3 charEulerDeg)
+        {
+            var driver = EnsureWorkMotionDriver();
+            if (driver != null) driver.SetAdditiveWorkPoseOffset(charPosOffset, charEulerDeg);
+        }
+
+        public void ClearAdditiveWorkPoseOffset()
+        {
+            if (_workMotionDriver != null) _workMotionDriver.ClearAdditiveWorkPoseOffset();
         }
 
         public void StopWorkMotionImmediate()
@@ -117,7 +203,9 @@ namespace TuanTuanTown.TuanziVisual
             {
                 StopWorkMotionImmediate();
             }
-            else if (state != TuanziAnimState.Work && _workMotionDriver != null)
+            else if (state != TuanziAnimState.Work &&
+                     state != TuanziAnimState.Slack_Sleep &&
+                     _workMotionDriver != null)
             {
                 _workMotionDriver.SetWorkMotion(false, _workMotionDriver.CurrentStyle);
             }

@@ -4,7 +4,23 @@
 
 ---
 
-## [未发布] — 2026-12-13
+## [v1.1.0] — 超大地图与五分区村落、Pack4 室内与半透明屋顶、20 套职业专属动作与 6 种个性步态（2026-12-14）
+
+### Added
+- **超大四级地图与真实五分区村落群**：初始 1 级建造区扩展至 `64×56` 格（`128m × 112m`），满级总地图扩展至 `148×124` 格（`296m × 248m`），兼容旧版 `68×56` 与 `108×92` 存档自动居中迁移；默认开局与随机新局同步重构为 19 栋建筑·五分区真实村落（中心广场、西侧民居村落、东侧 5 店商业街、南侧农田果园、北侧工坊天文台）与 `780m` 远景山谷（三段瀑布、蜿蜒河流、3 座木桥、远景风车村落、晴朗蓝天与满月银河星空）。
+- **新增 Pack4 室内与地标资产库 + 三 Pass 柔雾半透明屋顶**：在不改动原有 532 个 Pack1–3 预制件与 3 张共享材质的前提下，新增 19 套精致建筑内景预制件与 6 座村落地标（注册于 `Resources/Pack4InteriorRegistry.asset`）；新增 `TuanTuanTown/CutawayShell` 三 Pass 半透明屋顶着色器，远景保持 100% 实心屋顶，视角放低或拉近时屋顶平滑转为无重影磨砂半透明（不再消失），清晰呈现室内工位与家具。
+- **团子真正入室工位作业与 3D 零穿模保障**：新增 `M0_Core.ITownBuildingInterior` 解耦契约与 `TuanziAIController.IndoorWork` 三段式无障碍入室寻路（`正门门槛 → 室内通道点 → 专属工位`），全量 19 栋建筑 37 个工位通过 3D 三角面-圆柱体防穿模审计（0 穿模）。
+- **20 套职业/工位专属动作 & 6 种个性化走路姿势与非统一速度**：细分农民挥镰收割、果园采摘、牧场挤奶喂草、杂货铺理货摆货、仓库搬箱堆叠与清册盘点、面包炉推铲烘焙、案台揉面、食堂颠锅、咖啡手冲拉花、奶茶摇摇杯、伐木锯木、采石挥镐、工艺打磨、科研观星、抓娃娃机微操等 20 套动作；为团子引入 6 种性格步态（`BouncyHop / WaddleDuck / BriskHustle / LeisureStroll / MarchProud / TiptoeSneak`）与 `0.80× ~ 1.24×` 差异化个体步速。
+- **GitHub Release 附带免安装可直玩包**：除源码压缩包外，同步打包提供 Windows 64 位绿色免安装直玩压缩包（解压双击 `呆呆萌萌团团镇.exe` 即可游玩）。
+
+### Verified
+- `S10AutomatedReview.CaptureWorldUpgradeShowcase`：20/20 职业动作、22/22 工位映射、6/6 走路步态、19 栋建筑 37 工位 **0 穿模**、11 张实机验收截图全部通过；
+- `S10`（224.3 FPS）、`S9`（256.3 FPS）、`ReviewSurfaces`、`VerifyPicnicMenu` 全部 **0 Error**；
+- `S10BuildPipeline.BuildWindowsRelease` 打包 0 Error，输出独立可执行文件 `呆呆萌萌团团镇.exe`。
+
+---
+
+## [v1.0.10] — 地表自然过渡、光照调优、野餐主菜单与新音频（2026-12-13）
 
 详见[更新说明、实机对比与复查方法](Docs/Update_2026-12-13.md)。
 
@@ -23,6 +39,38 @@
 ### 回归检查
 
 - [地表交界对比](ReviewCaptures/地表交界对比.html)覆盖地图边缘、狭窄岸线、正反斜向涂刷以及 66 种地表配对。新增 60 个画面采样点，检查泥路与水道的接头。
+
+---
+
+## [v1.0.9] — 全界面 UI 排版重构、行内资源图标、小团子游戏头像、气泡居中防溢出与工作团子可拖动全面打磨（2026-12-11）
+
+### Fixed
+- **小团子 3D 对话气泡精准居中与超长文案防溢出**（[`TuanziMoodBubble3D.cs`](TuanTuanTown/Assets/_Project/Scripts/M5_TuanziAI/TuanziMoodBubble3D.cs) / [`TuanTuan_SpeechBubble.shader`](TuanTuanTown/Assets/_Project/Art/Shaders/TuanTuan_SpeechBubble.shader)）：按 `TuanTuan_SpeechBubble.shader` 真实胶囊中心（`uv.y = 0.56`）与字体 `CharacterInfo` 墨迹中点动态补偿文字纵坐标；将最大气泡宽度放宽至 `3.95`、移除 `0.78` 最小缩放硬下限并严格按胶囊有效内宽自适应缩放图标与文本，彻底根治 19 字及以上事件提示（如神秘旅人）超出气泡边框的问题。
+- **快乐爱心与鲜草莓图标上下颠倒修复**（[`CozyUiTheme.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/CozyUiTheme.cs) / [`TuanTuanThumbnailBaker.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/TuanTuanThumbnailBaker.cs) / [`Icon_Res_HappyHeart.png`](TuanTuanTown/Assets/_Project/Art/UI/Icons/Icon_Res_HappyHeart.png) / [`Icon_Res_Strawberry.png`](TuanTuanTown/Assets/_Project/Art/UI/Icons/Icon_Res_Strawberry.png)）：修正 `Heart()` SDF 在 y-down 画布空间漏翻转的问题并重新烘焙图标资产。
+- **建造栏资源消耗排版与间距统一**（[`TownS7Hud.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S7/TownS7Hud.cs)）：重构卡片资源费用区为 1~2 项单行等距、3~4 项 2×2 齐整双列、5 项奇观 2+3 均衡双行排版。
+- **左侧抽屉定位与平滑滑入动效**（[`TownS7Hud.Panels.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S7/TownS7Hud.Panels.cs) / [`TownS8HudOverlay.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S8/TownS8HudOverlay.cs) / [`TownS9HudOverlay.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S9/TownS9HudOverlay.cs)）：统一定位于「摩天轮 0/3」下方与底部建造栏上方之间，替换为无过冲、无高度跳变的 `EaseOutQuart` 滑入淡出动效。
+- **滚动栏边缘防抽搐、精简建筑面板与工作团子可拖动**（[`CozyHudWidgets.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/CozyHudWidgets.cs) / [`GodHandGrabber.cs`](TuanTuanTown/Assets/_Project/Scripts/M3_GrabPhysics/GodHandGrabber.cs) / [`GridBuildingController.cs`](TuanTuanTown/Assets/_Project/Scripts/M4_GridBuilding/GridBuildingController.cs) / [`TownCameraController.cs`](TuanTuanTown/Assets/_Project/Scripts/M1_Camera/TownCameraController.cs)）：引入 `CozyScrollRect` 消除边界抽搐；移除建筑检视多余标题并右对齐；抓手与点选射线穿透建筑碰撞箱，工作中的团子可直接抓起拖动。
+
+### Changed
+- **8 套差异化 3D 工作动作与随机萌名/头顶植物恢复**（[`TuanziWorkMotionDriver.cs`](TuanTuanTown/Assets/_Project/Scripts/M2_TuanziVisual/TuanziWorkMotionDriver.cs) / [`TuanziVisualFacade.cs`](TuanTuanTown/Assets/_Project/Scripts/M2_TuanziVisual/TuanziVisualFacade.cs) / [`TuanziAIController.cs`](TuanTuanTown/Assets/_Project/Scripts/M5_TuanziAI/TuanziAIController.cs) / [`TuanziCustomizePanel.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S10/TuanziCustomizePanel.cs) / [`TownS7Controller.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S7/TownS7Controller.cs)）：
+  - 新增 `TuanziWorkMotionDriver` 程序化骨骼动作层，按建筑与职业自动分配 **8 套风格迥异的工作动作**（`挥锤敲打`、`揉面翻炒`、`弯腰采收`、`摇摇奶茶`、`精细雕琢`、`挥手招揽`、`灵感科研`、`欢呼蹦跳`），附带同岗随机错相与长时工作穿插的伸懒腰/骄傲点头小动作，被抓起时瞬间零延迟切回惊恐挣扎；
+  - 「随机萌名」与新团子招募词库升级为 20 种可爱修饰词（含高权重 `呆呆 / 笨笨 / 傻傻 / 唐唐`）× 24 种点心词根组合；
+  - 换装屋再次点击已选头顶植物（如 `嫩芽`）可直接恢复职业默认装扮与职业帽。
+- **「总览排班」面板全面重构**（[`TownS7Hud.Panels.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S7/TownS7Hud.Panels.cs)）：
+  - 顶部升级为醒目 KPI 胶囊栏（`岗位 X/Y` + 有空闲时亮蜂蜜色 `待分配 N 只` / 满编时薄荷绿 `全员在岗` + `一键智能排班`）；
+  - 拆分为 `岗位排班` / `设施建筑` / `全部员工` 三栏视图：`岗位排班` 仅列真实生产/零售岗位并按「缺原料 → 空岗待派人 → 未满编 → 满编 → 镇长广场」智能置顶，每卡包含状态色条、3D 建筑缩略图、单状态徽章、带行内资源图标的配方/缺料说明及整合进度条的 `[− 1/3 +]` 步进胶囊；
+  - `设施建筑` 清晰展示住宅/仓库/研究院/奇观设施加成（`人口上限 +4`、`仓容 +60`、`科研设施`），移除无意义 `0 在岗` 与 `- / +` 按钮；
+  - `全部员工` 置顶空闲团子并展示头像、状态徽章、岗位与 `饱 / 体 / 心` 三条独立彩色进度条；点击任意卡片均可平滑定位相机。
+- **全游戏统一行内 Emoji/图标规范与「团子换装与起名屋」净化**（[`CozyUiTheme.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/CozyUiTheme.cs) / [`CozyUiIconSetSO.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/CozyUiIconSetSO.cs) / [`TuanTuanThumbnailBaker.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/TuanTuanThumbnailBaker.cs) / [`TuanziCustomizePanel.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S10/TuanziCustomizePanel.cs) / [`CozyResourceSpriteAsset.asset`](TuanTuanTown/Assets/_Project/Art/UI/CozyResourceSpriteAsset.asset)）：
+  - 将行内图集升级为 384×320 **30 种统一图标**（19 种资源 + `饱食/体力/心情` 3 项状态 + `嫩芽/四叶草/小雏菊/蘑菇/草莓/向日葵` 6 种头顶植物 + `晴/太阳小雨/顽皮大风` 3 种天气），全界面文字后自动规范附加对应图标并带 `<nobr>` 防换行拆分，严格屏蔽建筑名与染色名误匹配；
+  - 净化玩家界面测试/开发用语（移除「自动存入 JSON 存档」），删去换装屋多余的「改名」按钮并加宽输入框，支持点击文本框直接编辑、实时预览与自动保存；同步给总览排班「全部员工」的 `饱/体/心` 指标加上一致的行内图标。
+- **游戏应用/窗口图标更换为小团子头像**（[`AppIcon_Tuanzi.png`](TuanTuanTown/Assets/_Project/Art/UI/AppIcon_Tuanzi.png) / [`ProjectSettings.asset`](TuanTuanTown/ProjectSettings/ProjectSettings.asset)）：从 `PF_Tuanzi_Base.prefab` 3D 实景渲染开心笑脸与顶芽特写，合成 512×512 暖色圆角木框头像并绑定至 Default 与 Standalone Windows 图标。
+- **全界面移除 `1/2` 翻页，升级为滚轮/拖拽滚动栏**（[`TownS7Hud.cs`](TuanTuanTown/Assets/_Project/Scripts/Sandboxes/S7/TownS7Hud.cs) / [`EncyclopediaAchievementPanel.cs`](TuanTuanTown/Assets/_Project/Scripts/M8_UI_Audio_Polish/EncyclopediaAchievementPanel.cs)）与 **仓库悬停资源百科提示**。
+
+### Verified
+- [`S10AutomatedReview.UiPolish.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S10AutomatedReview.UiPolish.cs) 11 张 1280×720 URP 实机截图与专项断言全通过；
+- `S5` / `S7` / `S10` 全量回归 **ALL CHECKS PASSED（0 Error）**；
+- Win64 独立包 `Builds/TuanTuanTown_Win64/TuanTuanTown.exe` 重打包 0 Error，独立运行 7 秒冒烟测试 0 异常。
 
 ---
 

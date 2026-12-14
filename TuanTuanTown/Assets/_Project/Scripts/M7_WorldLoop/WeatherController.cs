@@ -108,6 +108,7 @@ namespace TuanTuanTown.WorldLoop
         public void StepSimulation(float simDt)
         {
             if (!_initialized) Initialize(config);
+            FollowActiveCamera();
             if (simDt <= 0f) return;
 
             if (config == null || config.autoCycleWeather)
@@ -393,6 +394,23 @@ namespace TuanTuanTown.WorldLoop
 
             if (rain) SyncLotusUmbrellas();
             else ClearAllUmbrellas();
+        }
+
+        private void FollowActiveCamera()
+        {
+            var cam = Camera.main;
+            if (cam == null) return;
+            Vector3 forward = cam.transform.forward;
+            float dist = cam.transform.position.y / Mathf.Max(0.22f, -forward.y);
+            Vector3 target = cam.transform.position + forward * Mathf.Clamp(dist, 4f, 95f);
+            if (_rainParticles != null)
+            {
+                _rainParticles.transform.position = new Vector3(target.x, 16f, target.z);
+            }
+            if (_windParticles != null)
+            {
+                _windParticles.transform.position = new Vector3(target.x - 28f, 3.2f, target.z);
+            }
         }
 
         private void EnsureParticleSystems()

@@ -367,21 +367,35 @@ namespace TuanTuanTown.GridBuilding
             _foundations.Rebuild(_controller);
             RectInt unlocked = grid.UnlockedPrimaryRect;
             int scale = GridConstants.SubCellsPerPrimary;
-            int sx0 = Mathf.Max(0, unlocked.x * scale);
-            int sz0 = Mathf.Max(0, unlocked.y * scale);
-            int sx1 = Mathf.Min(grid.SubWidth, (unlocked.x + unlocked.width) * scale);
-            int sz1 = Mathf.Min(grid.SubHeight, (unlocked.y + unlocked.height) * scale);
+            int ux0 = unlocked.x * scale;
+            int uz0 = unlocked.y * scale;
+            int ux1 = (unlocked.x + unlocked.width) * scale;
+            int uz1 = (unlocked.y + unlocked.height) * scale;
+            int sx0 = 0;
+            int sz0 = 0;
+            int sx1 = grid.SubWidth;
+            int sz1 = grid.SubHeight;
 
             Vector3 origin = grid.Origin;
-            float dens = Mathf.Clamp01(density * 2.65f);
+            int totalSubCells = grid.SubWidth * grid.SubHeight;
+            float baseDens = Mathf.Clamp01(density * 2.65f);
+            float unlockedScale = totalSubCells > 40000
+                ? 0.46f
+                : (totalSubCells > 16000 ? Mathf.Clamp(16000f / totalSubCells, 0.38f, 1f) : 1f);
+            float outerScale = totalSubCells > 40000
+                ? 0.14f
+                : unlockedScale * 0.48f;
             float sMin = Mathf.Max(0.1f, minScale);
             float sMax = Mathf.Max(sMin, maxScale);
+            const int MaxTotalFoliageInstances = 14000;
 
             for (int sz = sz0; sz < sz1; sz++)
             {
                 int pz = sz / scale;
+                bool inUnlockedZ = sz >= uz0 && sz < uz1;
                 for (int sx = sx0; sx < sx1; sx++)
                 {
+                    if (_counts[0] + _counts[1] + _counts[2] >= MaxTotalFoliageInstances) break;
                     int px = sx / scale;
                     byte groundId = paint.GetCellMaterial(new Vector2Int(px, pz));
                     if (groundId > 4) continue; // Meadow, flowering ground and low moss.
@@ -389,13 +403,15 @@ namespace TuanTuanTown.GridBuilding
                     TownGridData.SubCellData cell = grid.GetSubCell(sx, sz);
                     if (cell.BaseKind != GridOccupantKind.Empty || cell.RoadOverlayInstanceId != 0) continue;
 
+                    bool inUnlocked = inUnlockedZ && sx >= ux0 && sx < ux1;
                     bool verge = sx > 0 && sz > 0 && sx+1 < grid.SubWidth && sz+1 < grid.SubHeight &&
                         (grid.GetSubCell(sx+1,sz).BaseKind != GridOccupantKind.Empty ||
                          grid.GetSubCell(sx-1,sz).BaseKind != GridOccupantKind.Empty ||
                          grid.GetSubCell(sx,sz+1).BaseKind != GridOccupantKind.Empty ||
                          grid.GetSubCell(sx,sz-1).BaseKind != GridOccupantKind.Empty);
                     float patch = Rand01(sx/3, sz/3, 9);
-                    if (Rand01(sx, sz, 1) >= dens * (verge ? 1.28f : .42f + .83f*patch)) continue;
+                    float cellDens = baseDens * (inUnlocked ? unlockedScale : outerScale);
+                    if (Rand01(sx, sz, 1) >= cellDens * (verge ? 1.28f : .42f + .83f*patch)) continue;
 
                     float jx = 0.12f + Rand01(sx, sz, 2) * 0.76f;
                     float jz = 0.12f + Rand01(sx, sz, 3) * 0.76f;

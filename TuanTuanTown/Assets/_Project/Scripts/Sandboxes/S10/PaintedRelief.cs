@@ -61,7 +61,7 @@ namespace TuanTuanTown.Sandbox.S10
                     for (int col = 0; col < columns; col++)
                         Slab(x + 2f*col/columns, z + 2f*row/3, 2f/columns, 2f/3);
                 }
-                else if (id == 6 || id == 5 || id == 4 || id == 10)
+                else if (id == 6 || id == 5 || id == 4 || id == 7 || id == 10 || id == 11)
                     Mound(x,z,id,cell,town,paint);
                 else Flat(x,z,x+2,z+2);
             }
@@ -129,8 +129,15 @@ namespace TuanTuanTown.Sandbox.S10
             for (int i = 0; i <= columns; i++)
             {
                 float px = x + 2f*i/columns, pz = z + 2f*j/rows;
-                float h = id == 6 ? .021f*(1-Mathf.Cos(j*Mathf.PI/3))
-                    : Mathf.PerlinNoise(px*1.6f+129,pz*1.6f+75)*(id == 10 ? .052f : .035f);
+                float h;
+                if (id == 6)
+                    h = .021f * (1 - Mathf.Cos(j * Mathf.PI / 3));
+                else if (id == 11)
+                    h = -0.095f;
+                else if (id == 7)
+                    h = Mathf.PerlinNoise(px * 0.45f + 41f, pz * 0.45f + 19f) * 0.135f;
+                else
+                    h = Mathf.PerlinNoise(px * 1.6f + 129, pz * 1.6f + 75) * (id == 10 ? .052f : .035f);
                 if (!CanRaise(i,j,columns,rows)) h = 0;
                 int a = _points.Count;
                 Point(px,pz,h);

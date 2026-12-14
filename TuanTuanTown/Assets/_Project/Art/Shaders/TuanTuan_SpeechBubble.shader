@@ -4,7 +4,7 @@ Shader "TuanTuanTown/SpeechBubble"
     {
         [MainColor] _BaseColor ("Bubble Fill Color", Color) = (1.0, 0.99, 0.96, 0.96)
         _BorderColor ("Bubble Border Color", Color) = (0.45, 0.34, 0.28, 0.95)
-        _Aspect ("Pill Aspect Ratio (W/H)", Range(1.0, 6.0)) = 3.4
+        _Aspect ("Pill Aspect Ratio (W/H)", Range(1.0, 12.0)) = 3.4
         _CornerRadius ("Corner Radius", Range(0.05, 0.48)) = 0.34
         _BorderThickness ("Border Thickness", Range(0.01, 0.12)) = 0.045
         _TailSize ("Bottom Tail Size", Range(0.0, 0.25)) = 0.14

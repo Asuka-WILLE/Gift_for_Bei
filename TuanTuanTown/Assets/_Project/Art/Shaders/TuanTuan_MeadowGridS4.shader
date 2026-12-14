@@ -156,14 +156,10 @@ Shader "TuanTuanTown/MeadowGridS4"
                     baseGround = lerp(baseGround, _PrimaryGridColor.rgb, priMask * _PrimaryGridOpacity);
                 }
 
-                // Keep a grassy apron beyond the buildable area and recede into mist.
-                // Attenuate micro-relief and specular as well as pigment at the far edge.
-                float haze = smoothstep(.12,5.7,distanceToTown+(TTNoise(wp*.43)-.5)*1.35);
-                half mist = TTNoise(wp*.13);
-                half3 outerCol = lerp(_OuterMeadowTint.rgb*.79,half3(.49,.72,.56),mist*.6);
-                baseGround = lerp(baseGround,outerCol,haze);
-                N = normalize(lerp(N,float3(0,1,0),haze));
-                finish *= 1.-haze;
+                // Keep full crisp surface detail and normals across all zones and outer meadow!
+                // Apply only a subtle, crisp non-blurring tint outside the currently unlocked build area.
+                float outsideSoft = smoothstep(0.0, 2.2, distanceToTown);
+                baseGround = lerp(baseGround, baseGround * half3(0.93h, 0.97h, 0.95h), outsideSoft * 0.42h);
 
                 // Buildable boundary hint: only a faint hint while in build mode (no solid yellow frame)
                 float borderBand = 1.0 - smoothstep(0.06, 0.22, borderDistance);

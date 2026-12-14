@@ -28,7 +28,7 @@ namespace TuanTuanTown.GridBuilding
         private void OnEnable()
         {
             EnsureInitialized();
-            if (UsesZones && TownZoneServiceRegistry.Current != this) PublishZoneBounds();
+            if (UsesZones && !ReferenceEquals(TownZoneServiceRegistry.Current, this)) PublishZoneBounds();
         }
 
         private void OnDisable() => UnregisterServices();
@@ -153,18 +153,32 @@ namespace TuanTuanTown.GridBuilding
                 }
                 if (_zoneStakes[i] == null)
                 {
-                    var stake = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    var stake = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                     stake.name = $"ZoneBoundaryStake_{i + 1}";
                     stake.transform.SetParent(transform, false);
+                    stake.transform.localScale = new Vector3(0.18f, 0.38f, 0.18f);
                     stake.GetComponent<Collider>().enabled = false;
                     stake.AddComponent<NavMeshModifier>().ignoreFromBuild = true;
-                    stake.transform.localScale = new Vector3(0.32f, 0.9f, 0.32f);
+
+                    var cap = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    cap.name = "Finial";
+                    cap.transform.SetParent(stake.transform, false);
+                    cap.transform.localPosition = new Vector3(0f, 1.05f, 0f);
+                    cap.transform.localScale = new Vector3(1.35f, 0.45f, 1.35f);
+                    var capCol = cap.GetComponent<Collider>();
+                    if (capCol != null)
+                    {
+                        if (Application.isPlaying) Destroy(capCol);
+                        else DestroyImmediate(capCol);
+                    }
+
                     _zoneStakes[i] = stake.transform;
                 }
                 float x = (i & 1) == 0 ? min.x : max.x;
                 float z = (i & 2) == 0 ? min.y : max.y;
-                _zoneStakes[i].position = new Vector3(x, _grid.Origin.y + 0.45f, z);
-                _zoneStakes[i].GetComponent<Renderer>().sharedMaterial = material;
+                _zoneStakes[i].position = new Vector3(x, _grid.Origin.y + 0.38f, z);
+                foreach (var r in _zoneStakes[i].GetComponentsInChildren<Renderer>(true))
+                    r.sharedMaterial = material;
                 _zoneStakes[i].gameObject.SetActive(true);
             }
         }
@@ -192,6 +206,22 @@ namespace TuanTuanTown.GridBuilding
                 oldH = core.height;
                 offsetX = core.x;
                 offsetZ = core.y;
+            }
+            else if (cells.Length == 108 * 92 && curW >= 108 && curH >= 92)
+            {
+                // Previous Release 108x92 grid (origin -108,-92) loaded into Mega Release 148x124 grid (origin -148,-124) -> (+20, +16) main cells
+                oldW = 108;
+                oldH = 92;
+                offsetX = (curW - oldW) / 2;
+                offsetZ = (curH - oldH) / 2;
+            }
+            else if (cells.Length == 68 * 56 && curW >= 68 && curH >= 56)
+            {
+                // Formal S9/S10 68x56 grid (origin -68,-56) loaded into Mega Release 148x124 grid (origin -148,-124) -> (+40, +34) main cells
+                oldW = 68;
+                oldH = 56;
+                offsetX = (curW - oldW) / 2;
+                offsetZ = (curH - oldH) / 2;
             }
             else if (cells.Length == 56 * 44 && curW >= 56 && curH >= 44)
             {

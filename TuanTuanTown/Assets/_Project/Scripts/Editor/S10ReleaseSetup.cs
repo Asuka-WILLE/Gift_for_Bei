@@ -31,6 +31,8 @@ namespace TuanTuanTown.Editor
     {
         public const string MainMenuScenePath = "Assets/_Project/Scenes/MainMenu.unity";
         public const string TownReleaseScenePath = "Assets/_Project/Scenes/Town_Release.unity";
+        public const string ReleaseGridConfigPath = "Assets/_Project/ScriptableObjects/GridBuildingConfig_Release.asset";
+        public const string ReleaseGridCatalogPath = "Assets/_Project/ScriptableObjects/Pack3/GridBuildingCatalog_Release.asset";
 
         [MenuItem("TuanTuanTown/S10/2. Build MainMenu & Town_Release Scenes", false, 121)]
         public static void BuildAll()
@@ -38,6 +40,7 @@ namespace TuanTuanTown.Editor
             S10AudioSetup.SetupAudioAssets();
             S10BuildPipeline.EnsureAlwaysIncludedShaders();
             CozyUiFontSetup.BakeCozyFont();
+            Pack4InteriorAssetBuilder.BuildAllPack4Assets();
 
             var pack2 = S7SandboxSetup.Asset<GridBuildingCatalogSO>(S7SandboxSetup.Pack2CatalogPath);
             var props = pack2.decorations.Select(d => d.decorId).ToArray();
@@ -82,11 +85,11 @@ namespace TuanTuanTown.Editor
             var cameraGo = new GameObject("Main Camera", typeof(UnityEngine.Camera), typeof(AudioListener), typeof(UniversalAdditionalCameraData));
             cameraGo.tag = "MainCamera";
             var cam = cameraGo.GetComponent<UnityEngine.Camera>();
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.81f, 0.91f, 0.98f);
+            cam.clearFlags = CameraClearFlags.Skybox;
+            cam.backgroundColor = new Color(0.66f, 0.87f, 1.0f);
             cam.fieldOfView = 38f;
             cam.nearClipPlane = 0.2f;
-            cam.farClipPlane = 200f;
+            cam.farClipPlane = 950f;
             cam.GetUniversalAdditionalCameraData().antialiasing = AntialiasingMode.None;
             AddUiOverlayCamera(cam);
 
@@ -97,9 +100,12 @@ namespace TuanTuanTown.Editor
                 planeDepthMeters: 84f,
                 playableHalfWidthMeters: 30f,
                 playableHalfDepthMeters: 30f,
-                fogStart: 42f,
-                fogEnd: 125f,
-                placePerimeterNature: true);
+                fogStart: 260f,
+                fogEnd: 950f,
+                placePerimeterNature: true,
+                useValleyVista: true,
+                vistaCatalog: catalog,
+                isMainMenuVista: true);
 
             var stageRoot = new GameObject("MiniatureStage").transform;
             BuildStagePaving(catalog, stageRoot);
@@ -178,20 +184,67 @@ namespace TuanTuanTown.Editor
         // Town_Release.unity: Complete 1★~5★ Playable Release Town
         // -------------------------------------------------------------------
 
+        private static GridBuildingCatalogSO EnsureReleaseGridCatalog()
+        {
+            var s9Catalog = S7SandboxSetup.Asset<GridBuildingCatalogSO>(S9AssetImporter.S9GridCatalogPath);
+            var s9Config = S7SandboxSetup.Asset<GridBuildingConfigSO>(S9AssetImporter.S9GridConfigPath);
+
+            var releaseConfig = AssetDatabase.LoadAssetAtPath<GridBuildingConfigSO>(ReleaseGridConfigPath);
+            if (releaseConfig == null)
+            {
+                releaseConfig = ScriptableObject.CreateInstance<GridBuildingConfigSO>();
+                AssetDatabase.CreateAsset(releaseConfig, ReleaseGridConfigPath);
+            }
+            EditorUtility.CopySerialized(s9Config, releaseConfig);
+            releaseConfig.name = "GridBuildingConfig_Release";
+            releaseConfig.primaryGridWidth = 148;
+            releaseConfig.primaryGridHeight = 124;
+            releaseConfig.gridOrigin = new Vector3(-148f, 0f, -124f);
+            releaseConfig.enableMultiZoneUnlocks = true;
+            releaseConfig.zoneTiers = new[]
+            {
+                new ZoneTierSpec("1★ 中央草地核心区", 42, 34, 64, 56),
+                new ZoneTierSpec("2★ 河畔肥沃农区", 28, 23, 92, 78),
+                new ZoneTierSpec("3★ 林间矿山工坊区", 14, 12, 120, 100),
+                new ZoneTierSpec("4★~5★ 商业街与奇观高地", 0, 0, 148, 124),
+            };
+            releaseConfig.navBoundsSize = new Vector3(312f, 16f, 264f);
+            releaseConfig.navVoxelSize = 0.20f;
+            releaseConfig.navTileSize = 64;
+            EditorUtility.SetDirty(releaseConfig);
+
+            var releaseCatalog = AssetDatabase.LoadAssetAtPath<GridBuildingCatalogSO>(ReleaseGridCatalogPath);
+            if (releaseCatalog == null)
+            {
+                releaseCatalog = ScriptableObject.CreateInstance<GridBuildingCatalogSO>();
+                AssetDatabase.CreateAsset(releaseCatalog, ReleaseGridCatalogPath);
+            }
+            releaseCatalog.config = releaseConfig;
+            releaseCatalog.grassTile2mPrefab = s9Catalog.grassTile2mPrefab;
+            releaseCatalog.buildings = new List<BuildingDefinitionSO>(s9Catalog.buildings);
+            releaseCatalog.roadStyles = new List<RoadStyleDefinitionSO>(s9Catalog.roadStyles);
+            releaseCatalog.decorations = new List<DecorDefinitionSO>(s9Catalog.decorations);
+            releaseCatalog.accessories = new List<AccessoryEntry>(s9Catalog.accessories);
+            releaseCatalog.groundMaterials = new List<GroundMaterialEntry>(s9Catalog.groundMaterials);
+            EditorUtility.SetDirty(releaseCatalog);
+            return releaseCatalog;
+        }
+
         private static void BuildTownReleaseScene(string[] props)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var catalog = S7SandboxSetup.Asset<GridBuildingCatalogSO>(S9AssetImporter.S9GridCatalogPath);
+            var catalog = EnsureReleaseGridCatalog();
             var worldConfig = S8SandboxSetup.EnsureWorldLoopConfig();
             var audioBank = S7SandboxSetup.Asset<TownAudioBankSO>(S10AudioSetup.AudioBankAssetPath);
             var iconSet = AssetDatabase.LoadAssetAtPath<CozyUiIconSetSO>(TuanTuanThumbnailBaker.IconSetAssetPath);
             var sun = SetupSunlight();
 
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.name = "Meadow 148 × 124";
-            ground.transform.localScale = new Vector3(14.8f, 1f, 12.4f);
+            ground.name = "Meadow 320 × 272";
+            ground.transform.localScale = new Vector3(32.0f, 1f, 27.2f);
             var groundRenderer = ground.GetComponent<Renderer>();
             groundRenderer.sharedMaterial = S7SandboxSetup.Asset<Material>(S4AssetImporter.MeadowS4MatPath);
+            groundRenderer.shadowCastingMode = ShadowCastingMode.Off;
             Object.DestroyImmediate(ground.GetComponent<MeshCollider>());
             var collider = ground.AddComponent<BoxCollider>();
             collider.center = new Vector3(0f, -0.05f, 0f);
@@ -200,10 +253,10 @@ namespace TuanTuanTown.Editor
             var cameraObject = new GameObject("Main Camera", typeof(UnityEngine.Camera), typeof(AudioListener), typeof(UniversalAdditionalCameraData));
             cameraObject.tag = "MainCamera";
             var camera = cameraObject.GetComponent<UnityEngine.Camera>();
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.81f, 0.91f, 0.98f);
+            camera.clearFlags = CameraClearFlags.Skybox;
+            camera.backgroundColor = new Color(0.66f, 0.87f, 1.0f);
             camera.nearClipPlane = 0.2f;
-            camera.farClipPlane = 240f;
+            camera.farClipPlane = 1350f;
             camera.GetUniversalAdditionalCameraData().antialiasing = AntialiasingMode.None;
             var cameraController = cameraObject.AddComponent<TownCameraController>();
             cameraController.SetConfig(S7SandboxSetup.Asset<TownCameraConfig>(S4SandboxSetup.S4CameraConfigPath));
@@ -220,13 +273,16 @@ namespace TuanTuanTown.Editor
             CozyDioramaLightingSetup.ApplyToScene(
                 sun,
                 camera,
-                planeWidthMeters: 148f,
-                planeDepthMeters: 124f,
-                playableHalfWidthMeters: 68f,
-                playableHalfDepthMeters: 56f,
-                fogStart: 58f,
-                fogEnd: 175f,
-                placePerimeterNature: true);
+                planeWidthMeters: 320f,
+                planeDepthMeters: 272f,
+                playableHalfWidthMeters: 148f,
+                playableHalfDepthMeters: 124f,
+                fogStart: 420f,
+                fogEnd: 1550f,
+                placePerimeterNature: true,
+                useValleyVista: true,
+                vistaCatalog: catalog,
+                isMainMenuVista: false);
 
             var workforce = new GameObject("Workforce").AddComponent<TownWorkforceCoordinator>();
             workforce.Configure(
@@ -413,44 +469,56 @@ namespace TuanTuanTown.Editor
         private static Light SetupSunlight()
         {
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.85f, 0.93f, 1f);
-            RenderSettings.ambientEquatorColor = new Color(0.95f, 0.96f, 0.92f);
-            RenderSettings.ambientGroundColor = new Color(0.66f, 0.76f, 0.59f);
+            RenderSettings.ambientSkyColor = new Color(0.557f, 0.792f, 1.00f);
+            RenderSettings.ambientEquatorColor = new Color(1.00f, 0.965f, 0.902f);
+            RenderSettings.ambientGroundColor = new Color(0.345f, 0.478f, 0.275f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.81f, 0.91f, 0.96f);
-            RenderSettings.fogStartDistance = 54f;
-            RenderSettings.fogEndDistance = 165f;
+            RenderSettings.fogColor = new Color(0.659f, 0.871f, 1.00f);
+            RenderSettings.fogStartDistance = 225f;
+            RenderSettings.fogEndDistance = 840f;
             var sun = new GameObject("Soft Sunlight").AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.95f, 0.84f);
-            sun.intensity = 1.12f;
+            sun.color = new Color(1f, 0.96f, 0.89f);
+            sun.intensity = 1.50f;
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.68f;
+            sun.shadowStrength = 0.74f;
             sun.transform.rotation = Quaternion.Euler(47f, -36f, 0f);
             return sun;
         }
 
         private static void PopulateReleaseStarter(GridBuildingController grid)
         {
-            var report = TownUrbanPlanner.PopulatePlannedStarterTown(grid, 6, 6);
-            if (!report.Passed || report.TotalBuildings != 11)
-                throw new InvalidOperationException($"开局城镇需要 11 栋接路建筑。{report.SummaryText}");
+            var report = TownUrbanPlanner.PopulateReleaseStorybookVillage(grid);
+            if (!report.Passed || report.TotalBuildings < 19)
+                throw new InvalidOperationException($"开局村落需要 19 栋接路建筑。{report.SummaryText}");
+            TownUrbanPlanner.PopulateScenicReleaseTerrain(grid);
         }
 
         private static string[] SpawnReleaseResidents(GridBuildingController grid, GameObject prefab, Transform root)
         {
-            string[] names = { "木工芽芽", "麦田笨笨", "烘焙糖糖", "采石团团", "咖啡奶泡", "店员豆包", "镇民糯米", "镇民布丁" };
-            string[] jobs = { "B_LumberCamp", "B_WheatFarm", "B_CozyBakery", "B_StoneQuarry", "B_CornerCafe", "B_ConvenienceStore", "", "" };
+            // Tuanzis[0] ("烘焙糖糖" at B_CozyBakery) spawns right near the town center so ReviewSurfaces footfall checks see it!
+            string[] names =
+            {
+                "烘焙糖糖", "咖啡奶泡", "店员豆包", "奶茶布丁", "食堂暖暖",
+                "麦田笨笨", "果园莓莓", "牧场奶球", "木工芽芽", "采石团团",
+                "手作绒绒", "镇长泡芙", "镇民糯米", "镇民麻薯"
+            };
+            string[] jobs =
+            {
+                "B_CozyBakery", "B_CornerCafe", "B_ConvenienceStore", "B_MilkTeaShop", "B_WarmCanteen",
+                "B_WheatFarm", "B_StrawberryOrchard", "B_DairyRanch", "B_LumberCamp", "B_StoneQuarry",
+                "B_CraftWorkshop", "B_TownPlaza", "", ""
+            };
             var buildings = grid.GetAllBuildings().ToLookup(building => building.BuildingId);
             for (int i = 0; i < names.Length; i++)
             {
                 bool hasJob = !string.IsNullOrEmpty(jobs[i]);
                 string landmarkId = hasJob ? jobs[i] : "B_TownPlaza";
-                var landmark = buildings[landmarkId].Single();
+                var landmark = buildings[landmarkId].First();
                 Vector2Int doorCell = TownUrbanPlanner.GetFrontDoorPrimaryCell(landmark);
                 Vector3 desired = grid.Grid.GetPrimaryFootprintWorldCenter(doorCell, Vector2Int.one);
-                if (!hasJob) desired += landmark.transform.right * (i == jobs.Length - 2 ? -0.85f : 0.85f);
+                if (!hasJob) desired += landmark.transform.right * (i == jobs.Length - 2 ? -0.95f : 0.95f);
                 if (!TuanziAIController.TryFindNearestWalkablePosition(desired, grid.CurrentWorldMin, grid.CurrentWorldMax, out var safe) ||
                     (safe - desired).sqrMagnitude > GridConstants.PrimaryCellSize * GridConstants.PrimaryCellSize)
                     throw new InvalidOperationException($"No nearby NavMesh spawn for {names[i]} at {landmarkId} ({desired}).");

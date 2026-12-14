@@ -41,10 +41,22 @@ namespace TuanTuanTown.Sandbox.S10
             (TuanziExpressionController.CandyTintPreset.LavenderMochi, "芋泥淡紫")
         };
 
-        private static readonly string[] CuteRandomNames =
+        // Signature goofy-cute modifiers (呆呆/笨笨/傻傻/唐唐 appear with higher weight for extra charm!)
+        private static readonly string[] CuteNamePrefixes =
         {
-            "糯米团", "草莓泡芙", "芋圆波波", "奶油布丁", "蜂蜜麻薯", "抹茶团仔",
-            "桃桃奶昔", "可可豆包", "芝芝汤圆", "柚子酥酥", "奶盖芽芽", "栗子糖糖"
+            "呆呆", "笨笨", "傻傻", "唐唐",
+            "呆呆", "笨笨", "傻傻", "唐唐",
+            "憨憨", "迷糊", "软软", "胖胖", "圆圆", "懒懒",
+            "团团", "乖乖", "糯糯", "甜甜", "皮皮", "嘟嘟",
+            "懵懵", "萌萌", "糊涂", "晃晃"
+        };
+
+        private static readonly string[] CuteNameRoots =
+        {
+            "糯米", "泡芙", "芋圆", "布丁", "麻薯", "团仔",
+            "奶昔", "豆包", "汤圆", "奶盖", "栗子", "曲奇",
+            "小饼", "奶糖", "大福", "年糕", "米糕", "脆脆",
+            "豆豆", "糖糖", "桃桃", "芝芝", "可可", "柚子"
         };
 
         private TownReleaseController _town;
@@ -59,7 +71,8 @@ namespace TuanTuanTown.Sandbox.S10
         private Text _followBtnLabel;
         private readonly Button[] _plantButtons = new Button[PlantChoices.Length];
         private readonly Image[] _tintRings = new Image[TintChoices.Length];
-        private int _randomCursor;
+        private int _lastPrefixIndex = -1;
+        private int _lastRootIndex = -1;
         private bool _built;
 
         public RectTransform PanelRoot => _root;
@@ -74,8 +87,8 @@ namespace TuanTuanTown.Sandbox.S10
             _town = town;
             _iconSet = iconSet;
 
-            const float width = 318f;
-            const float height = 432f;
+            const float width = 334f;
+            const float height = 434f;
             Image panel = CozyHudWidgets.Panel(canvasRoot, "S10_TuanziCustomizePanel", TopRight, TopRight,
                 new Vector2(-98f, -72f), new Vector2(width, height), CozyUiTheme.PanelCream, true, true);
             _root = panel.rectTransform;
@@ -89,23 +102,23 @@ namespace TuanTuanTown.Sandbox.S10
                 new Vector2(46f, -48f), new Vector2(width - 92f, 28f), 14, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleCenter, true, _iconSet);
             CozyHudWidgets.CircleGlyphButton(_root, "NextTuanzi", "›", TopLeft, TopLeft, new Vector2(width - 40f, -48f), 28f, () => CycleResident(1), _iconSet);
 
-            // Stats card
+            // Stats card (auto-decorated with inline stat icons after 饱食 / 体力 / 心情)
             Image statsCard = CozyHudWidgets.Card(_root, "StatsCard", TopLeft, TopLeft,
                 new Vector2(12f, -82f), new Vector2(width - 24f, 32f), CozyUiTheme.CardCream, false, false);
             _statsLabel = CozyHudWidgets.Label((RectTransform)statsCard.transform, "StatsText", "", TopLeft, TopLeft,
-                new Vector2(8f, 0f), new Vector2(width - 40f, 32f), 11, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
+                new Vector2(6f, 0f), new Vector2(width - 36f, 32f), 11, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
 
-            // Custom Name section
-            CozyHudWidgets.Label(_root, "NameSec", "自定义起名（自动存入 JSON 存档）", TopLeft, TopLeft,
+            // Custom Name section: click text box directly to rename (no extra "改名" button, no dev jargon)
+            CozyHudWidgets.Label(_root, "NameSec", "团子昵称（点击下方输入框直接修改）", TopLeft, TopLeft,
                 new Vector2(12f, -120f), new Vector2(width - 24f, 20f), 12, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleLeft, true, _iconSet);
 
             Image inputBg = CozyHudWidgets.Card(_root, "NameInputBg", TopLeft, TopLeft,
-                new Vector2(12f, -144f), new Vector2(166f, 32f), CozyUiTheme.FromHex("#FFFFFF"), false, true);
+                new Vector2(12f, -144f), new Vector2(226f, 32f), CozyUiTheme.FromHex("#FFFFFF"), false, true);
             var inputRect = (RectTransform)inputBg.transform;
-            Text placeholder = CozyHudWidgets.Label(inputRect, "Placeholder", "输入新名字…", TopLeft, TopLeft,
-                new Vector2(8f, 0f), new Vector2(150f, 32f), 13, CozyUiTheme.SubtleText, TextAnchor.MiddleLeft, false, _iconSet);
+            Text placeholder = CozyHudWidgets.Label(inputRect, "Placeholder", "点击输入团子昵称…", TopLeft, TopLeft,
+                new Vector2(10f, 0f), new Vector2(206f, 32f), 13, CozyUiTheme.SubtleText, TextAnchor.MiddleLeft, false, _iconSet);
             Text inputText = CozyHudWidgets.Label(inputRect, "Text", "", TopLeft, TopLeft,
-                new Vector2(8f, 0f), new Vector2(150f, 32f), 13, CozyUiTheme.InkText, TextAnchor.MiddleLeft, true, _iconSet);
+                new Vector2(10f, 0f), new Vector2(206f, 32f), 13, CozyUiTheme.InkText, TextAnchor.MiddleLeft, true, _iconSet);
             inputText.supportRichText = false;
             _nameInput = inputRect.gameObject.AddComponent<InputField>();
             _nameInput.targetGraphic = inputBg;
@@ -114,24 +127,24 @@ namespace TuanTuanTown.Sandbox.S10
             _nameInput.characterLimit = 12;
             _nameInput.caretColor = CozyUiTheme.HeaderCocoa;
             _nameInput.selectionColor = CozyUiTheme.FromHex("#EBA946", 0.35f);
-            _nameInput.onEndEdit.AddListener(val => ApplyCustomName(val));
+            _nameInput.onValueChanged.AddListener(val => PreviewCustomName(val));
+            _nameInput.onEndEdit.AddListener(val => ApplyCustomName(val, silentIfUnchanged: true));
 
-            MakePillBtn(_root, "ApplyNameBtn", "改名", 184f, 144f, 54f, 32f, () => ApplyCustomName(_nameInput.text), CozyUiTheme.HighlightHoney);
-            MakePillBtn(_root, "RandNameBtn", "随机萌名", 242f, 144f, 64f, 32f, ApplyRandomName, CozyUiTheme.CardCream);
+            MakePillBtn(_root, "RandNameBtn", "随机萌名", 244f, 144f, 78f, 32f, ApplyRandomName, CozyUiTheme.HighlightHoney);
 
-            // 6 Head Plants section
-            CozyHudWidgets.Label(_root, "PlantSec", "头顶植物更换（6 种精选）", TopLeft, TopLeft,
+            // 6 Head Plants section (clicking an already-active plant toggles back to the profession's default outfit)
+            CozyHudWidgets.Label(_root, "PlantSec", "头顶植物（再点已选项恢复职业装扮）", TopLeft, TopLeft,
                 new Vector2(12f, -186f), new Vector2(width - 24f, 20f), 12, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleLeft, true, _iconSet);
 
             for (int i = 0; i < PlantChoices.Length; i++)
             {
                 int col = i % 3;
                 int row = i / 3;
-                float x = 12f + col * 100f;
+                float x = 12f + col * 105f;
                 float y = 210f + row * 34f;
                 TuanziPlantId plantId = PlantChoices[i].id;
-                _plantButtons[i] = MakePillBtn(_root, "Plant_" + plantId, PlantChoices[i].label, x, y, 96f, 28f,
-                    () => ApplyPlant(plantId), CozyUiTheme.CardCream);
+                _plantButtons[i] = MakePillBtn(_root, "Plant_" + plantId, PlantChoices[i].label, x, y, 100f, 28f,
+                    () => ToggleOrApplyPlant(plantId), CozyUiTheme.CardCream);
             }
 
             // 6 Candy Pastel Body Tints section
@@ -142,15 +155,15 @@ namespace TuanTuanTown.Sandbox.S10
             {
                 int col = i % 3;
                 int row = i / 3;
-                float x = 12f + col * 100f;
+                float x = 12f + col * 105f;
                 float y = 308f + row * 36f;
                 var preset = TintChoices[i].preset;
                 Button button = CozyHudWidgets.IconPillButton(_root, "Tint_" + preset, string.Empty, null,
-                    TopLeft, TopLeft, new Vector2(x, -y), new Vector2(90f, 30f), () => ApplyCandyTint(preset), _iconSet);
+                    TopLeft, TopLeft, new Vector2(x, -y), new Vector2(100f, 30f), () => ApplyCandyTint(preset), _iconSet);
                 var rect = (RectTransform)button.transform;
                 Text label = button.GetComponentInChildren<Text>();
                 label.rectTransform.anchoredPosition = new Vector2(28f, 0f);
-                label.rectTransform.sizeDelta = new Vector2(58f, 30f);
+                label.rectTransform.sizeDelta = new Vector2(68f, 30f);
                 label.fontSize = 10;
                 label.text = TintChoices[i].label;
                 _tintRings[i] = CozyHudWidgets.Circle(rect, "SwatchBorder", TopLeft, TopLeft, new Vector2(5f, -4f), 22f, CozyUiTheme.PillDivider);
@@ -195,19 +208,74 @@ namespace TuanTuanTown.Sandbox.S10
             }
         }
 
-        public void ApplyCustomName(string newName)
+        private void PreviewCustomName(string draft)
+        {
+            if (_target == null || _targetHeaderLabel == null) return;
+            string cleaned = (draft ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(cleaned)) return;
+            if (cleaned.Length > 12) cleaned = cleaned.Substring(0, 12);
+            _targetHeaderLabel.text = $"{cleaned} · {GetProfessionLabel(_target.CurrentProfession)}";
+        }
+
+        public void ApplyCustomName(string newName, bool silentIfUnchanged = false)
         {
             EnsureValidTarget(_target);
             if (_target == null) return;
             string cleaned = (newName ?? string.Empty).Trim();
-            if (string.IsNullOrEmpty(cleaned)) return;
+            if (string.IsNullOrEmpty(cleaned))
+            {
+                if (_nameInput != null) _nameInput.SetTextWithoutNotify(_target.DisplayName);
+                Refresh();
+                return;
+            }
             if (cleaned.Length > 12) cleaned = cleaned.Substring(0, 12);
+            if (silentIfUnchanged && string.Equals(cleaned, _target.DisplayName, StringComparison.Ordinal))
+            {
+                if (_nameInput != null) _nameInput.SetTextWithoutNotify(cleaned);
+                return;
+            }
 
             _target.VisualFacade.SetDisplayName(cleaned);
             if (_nameInput != null) _nameInput.SetTextWithoutNotify(cleaned);
             int tintIdx = FindNearestTintPresetIndex(_target.BodyTint);
             EventBus.Publish(new TuanziCustomizedEvent(_target.gameObject, cleaned, (int)_target.CurrentPlant, tintIdx));
             _town.Feedback(true, $"已为团子起名「{cleaned}」！");
+            Refresh();
+        }
+
+        public void ToggleOrApplyPlant(TuanziPlantId plantId)
+        {
+            EnsureValidTarget(_target);
+            if (_target == null) return;
+
+            bool wearingHeadHat = _target.Wardrobe != null && _target.Wardrobe.HasEquippedAccessoryOnSocket("Head");
+            bool isCurrentlyActivePlant = _target.CurrentPlant == plantId && !wearingHeadHat;
+            if (isCurrentlyActivePlant)
+            {
+                RestoreProfessionDefaultOutfit();
+                return;
+            }
+
+            ApplyPlant(plantId);
+        }
+
+        public void RestoreProfessionDefaultOutfit()
+        {
+            EnsureValidTarget(_target);
+            if (_target == null) return;
+
+            _target.SetPlant(TuanziPlantId.Default);
+            if (_target.Wardrobe != null)
+            {
+                string buildingId = TownBuildingRegistry.IsAlive(_target.AssignedBuilding)
+                    ? _target.AssignedBuilding.BuildingId
+                    : null;
+                _target.Wardrobe.EquipProfession(_target.CurrentProfession, buildingId, forceRefresh: true);
+            }
+
+            int tintIdx = FindNearestTintPresetIndex(_target.BodyTint);
+            EventBus.Publish(new TuanziCustomizedEvent(_target.gameObject, _target.DisplayName, (int)TuanziPlantId.Default, tintIdx));
+            _town.Feedback(true, $"「{_target.DisplayName}」已恢复职业默认装扮！");
             Refresh();
         }
 
@@ -252,9 +320,10 @@ namespace TuanTuanTown.Sandbox.S10
                 _statsLabel.text = $"饱食 {_target.Satiety:0}%  ·  体力 {_target.Stamina:0}%  ·  心情 {_target.Mood:0}%";
             }
 
+            bool wearingHeadHat = _target.Wardrobe != null && _target.Wardrobe.HasEquippedAccessoryOnSocket("Head");
             for (int i = 0; i < PlantChoices.Length; i++)
             {
-                bool active = _target.CurrentPlant == PlantChoices[i].id;
+                bool active = !wearingHeadHat && _target.CurrentPlant == PlantChoices[i].id;
                 CozyHudWidgets.SetButtonTint(_plantButtons[i], active ? CozyUiTheme.HighlightHoney : CozyUiTheme.CardCream);
             }
 
@@ -277,7 +346,28 @@ namespace TuanTuanTown.Sandbox.S10
 
         private void ApplyRandomName()
         {
-            string pick = CuteRandomNames[_randomCursor++ % CuteRandomNames.Length];
+            string current = _target != null ? _target.DisplayName : string.Empty;
+            string pick = current;
+
+            for (int attempt = 0; attempt < 12; attempt++)
+            {
+                int pIdx = UnityEngine.Random.Range(0, CuteNamePrefixes.Length);
+                int rIdx = UnityEngine.Random.Range(0, CuteNameRoots.Length);
+                if (pIdx == _lastPrefixIndex && CuteNamePrefixes.Length > 1)
+                    pIdx = (pIdx + 1) % CuteNamePrefixes.Length;
+                if (rIdx == _lastRootIndex && CuteNameRoots.Length > 1)
+                    rIdx = (rIdx + 1) % CuteNameRoots.Length;
+
+                string candidate = CuteNamePrefixes[pIdx] + CuteNameRoots[rIdx];
+                if (!string.Equals(candidate, current, StringComparison.Ordinal))
+                {
+                    _lastPrefixIndex = pIdx;
+                    _lastRootIndex = rIdx;
+                    pick = candidate;
+                    break;
+                }
+            }
+
             ApplyCustomName(pick);
         }
 

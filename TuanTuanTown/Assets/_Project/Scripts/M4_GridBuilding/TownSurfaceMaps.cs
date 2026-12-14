@@ -18,7 +18,7 @@ namespace TuanTuanTown.GridBuilding
             var grid = town.Grid;
             _origin = grid.Origin;
             float width = Mathf.Max(grid.PrimaryWidth, grid.PrimaryHeight) * GridConstants.PrimaryCellSize;
-            int size = Mathf.Clamp(Mathf.NextPowerOfTwo(Mathf.CeilToInt(width * 8)), 256, 1024);
+            int size = Mathf.Clamp(Mathf.NextPowerOfTwo(Mathf.CeilToInt(width * 8)), 256, 2048);
             if (!_map || size != _size)
             {
                 Release();

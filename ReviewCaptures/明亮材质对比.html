@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>呆呆萌萌团团镇 · 地表材质与日照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf7ed;color:#44372d;font:16px/1.6 "Microsoft YaHei",sans-serif}main{max-width:1328px;padding:16px 24px;margin:auto}header,nav,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header,footer{justify-content:space-between}h1{font-size:clamp(18px,3vw,25px);margin:0}p{font-size:14px;color:#766656;margin:6px 0}
+nav{margin:10px 0;gap:6px}button{border:1px solid #ded4bf;color:inherit;background:#fffdf8;padding:5px 12px;cursor:pointer;border-radius:30px;font:inherit;font-size:14px}button[aria-pressed=true]{background:#306346;color:white;border-color:#306346}
+figure{--split:42%;margin:0;position:relative;border-radius:15px;overflow:hidden;aspect-ratio:16/9;box-shadow:0 6px 25px #7666561c}
+img,input{position:absolute;height:100%;width:100%;inset:0;margin:0;display:block}
+#old{clip-path:inset(0 calc(100% - var(--split)) 0 0)}input{opacity:0;cursor:ew-resize;z-index:5}
+figure:focus-within{outline:3px solid #ef855c;outline-offset:4px}
+#bar{position:absolute;left:var(--split);height:100%;width:3px;background:white;box-shadow:0 0 8px #34251c45}#bar:before{content:"‹  ›";position:absolute;top:50%;width:44px;line-height:44px;font-size:22px;text-align:center;transform:translate(-50%,-50%);border-radius:50%;background:white;color:#306346}
+span{position:absolute;top:15px;background:#30281ecc;color:white;padding:4px 13px;border-radius:25px;font-size:13px}#before{left:15px}#after{right:15px}
+.single #old,.single input,.single #bar,.single #before{display:none}
+footer{padding:10px 0}a{color:#306346;text-decoration-thickness:1px;font-size:14px}
+</style>
+<main>
+<header><h1>呆呆萌萌团团镇 · 地表材质与日照</h1><p id="hint">左右拖动白线，或用方向键查看同一机位的新旧画面</p></header>
+<nav aria-label="场景"></nav>
+<figure><img id="fresh" alt="新版画面"><img id="old" alt="原版画面"><span id="before">原版</span><span id="after">新版</span><div id="bar"></div><input type="range" aria-label="旧版画面宽度" min="0" max="100" value="42"></figure>
+<footer><p id="note"></p><a id="full">查看新版原图 ↗</a></footer>
+</main>
+<script>
+const scenes=[["Palette","地表图鉴","上排是草地、三叶草、樱花和秋叶。中排是苔藓、沙地、耕土和泥地。下排是庭院石、薄荷砖、积雪和浅水。"],["Day","晴天","看红屋顶、绿篱、木棚和建筑投下的阴影。"],["Garden","庭院石与瓷砖","天然石面有色差和细小凹坑，薄荷砖在边缘有一圈薄釉。"],["Flowers","花草","看零散的落花、三叶草和立在草丛里的小花。"],["Soil","耕土","沟垄在阳光下形成朝向不同的亮面和暗面。"],["Shore","水边","水面有波光，雪地有偏蓝的阴影。"],["Roads","道路","比较木栈道、卵石和铺砖表面的光泽。"],["RoadCatalog","道路全览","10 种道路，每种连续铺设三格。",true],["Pavers","步道近景","观察木板和石子的纹理与阴影。",true],["Near","石径","观察草丛、石块边缘和砖路的衔接。"],["Cottage","蘑菇屋","看门前的栅栏、檐下的阴影和墙脚。"],["Resident","居民","看白团子身上的明暗变化和脚底接触。"],["Rain","太阳雨","雨天的草地、砖块和脚下水纹。"],["Dusk","黄昏","傍晚的屋顶和田间小路。"],["Night","夜晚","冷色地面衬托路灯和门前的暖光。"],["Map","俯视","远看不同地块和建筑的关系。"]];
+const $=id=>document.getElementById(id), frame=document.querySelector('figure'), slider=document.querySelector('input'), nav=document.querySelector('nav');
+slider.oninput=()=>frame.style.setProperty('--split',slider.value+'%');
+scenes.forEach(([file,title,note,single])=>{
+const btn=document.createElement('button');btn.textContent=title;nav.append(btn);
+btn.onclick=()=>{for(const b of nav.children)b.setAttribute('aria-pressed',b===btn);
+frame.classList.toggle('single',!!single);
+$('fresh').src=$('full').href='Sunlit/'+file+'.png';
+if(!single)$('old').src='SunlitBefore/'+file+'.png';
+$('note').textContent=note;
+$('hint').textContent=single?'新版场景 · 1280 × 720':'左右拖动白线，或用方向键查看同一机位的新旧画面';
+};});
+nav.firstChild.click();
+</script>
+</html>

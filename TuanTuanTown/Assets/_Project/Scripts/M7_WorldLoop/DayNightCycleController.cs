@@ -17,6 +17,12 @@ namespace TuanTuanTown.WorldLoop
         private static readonly int WorldLoopActiveId = Shader.PropertyToID("_TTT_WorldLoopActive");
         private static readonly int NightGlowFactorId = Shader.PropertyToID("_TTT_NightGlowFactor");
         private static readonly int DayNightTintId = Shader.PropertyToID("_TTT_DayNightTint");
+        private static readonly int SkySunDirId = Shader.PropertyToID("_TTT_SkySunDir");
+        private static readonly int SkyMoonDirId = Shader.PropertyToID("_TTT_SkyMoonDir");
+        private static readonly int SkyNightWeightId = Shader.PropertyToID("_TTT_SkyNightWeight");
+        private static readonly int SkyDuskWeightId = Shader.PropertyToID("_TTT_SkyDuskWeight");
+        private static readonly int SkyCloudCoverId = Shader.PropertyToID("_TTT_SkyCloudCover");
+        private static readonly int SkyWindSpeedId = Shader.PropertyToID("_TTT_SkyWindSpeed");
 
         [SerializeField] private WorldLoopConfigSO config;
         [SerializeField] private Light sunLight;
@@ -41,6 +47,9 @@ namespace TuanTuanTown.WorldLoop
         private Color _baseAmbientGround;
         private bool _baseFog;
         private Color _baseFogColor;
+        private float _baseFogStart;
+        private float _baseFogEnd;
+        private Material _baseSkybox;
         private Color _baseCamBg;
         private Color _baseSunColor;
         private float _baseSunIntensity;
@@ -165,6 +174,9 @@ namespace TuanTuanTown.WorldLoop
                 RenderSettings.ambientGroundColor = _baseAmbientGround;
                 RenderSettings.fog = _baseFog;
                 RenderSettings.fogColor = _baseFogColor;
+                RenderSettings.fogStartDistance = _baseFogStart;
+                RenderSettings.fogEndDistance = _baseFogEnd;
+                RenderSettings.skybox = _baseSkybox;
                 if (mainCamera != null) mainCamera.backgroundColor = _baseCamBg;
                 if (sunLight != null)
                 {
@@ -186,6 +198,9 @@ namespace TuanTuanTown.WorldLoop
             _baseAmbientGround = RenderSettings.ambientGroundColor;
             _baseFog = RenderSettings.fog;
             _baseFogColor = RenderSettings.fogColor;
+            _baseFogStart = RenderSettings.fogStartDistance;
+            _baseFogEnd = RenderSettings.fogEndDistance;
+            _baseSkybox = RenderSettings.skybox;
             if (mainCamera != null) _baseCamBg = mainCamera.backgroundColor;
             if (sunLight != null)
             {
@@ -201,6 +216,14 @@ namespace TuanTuanTown.WorldLoop
             Shader.SetGlobalFloat(WorldLoopActiveId, 0f);
             Shader.SetGlobalFloat(NightGlowFactorId, 1f);
             Shader.SetGlobalColor(DayNightTintId, Color.white);
+            Vector3 defSun = new Vector3(0.45f, 0.62f, 0.64f).normalized;
+            Vector3 defMoon = new Vector3(-0.28f, 0.36f, 0.89f).normalized;
+            Shader.SetGlobalVector(SkySunDirId, new Vector4(defSun.x, defSun.y, defSun.z, 0f));
+            Shader.SetGlobalVector(SkyMoonDirId, new Vector4(defMoon.x, defMoon.y, defMoon.z, 0f));
+            Shader.SetGlobalFloat(SkyNightWeightId, 0f);
+            Shader.SetGlobalFloat(SkyDuskWeightId, 0f);
+            Shader.SetGlobalFloat(SkyCloudCoverId, 0.28f);
+            Shader.SetGlobalFloat(SkyWindSpeedId, 1f);
         }
 
         public void SetWeatherVisualContext(WorldWeatherType weather, bool rainbowBoost)
@@ -279,7 +302,7 @@ namespace TuanTuanTown.WorldLoop
 
         public void RefreshStreetLampLights(bool force)
         {
-            int maxLights = config != null ? Mathf.Clamp(config.maxDynamicLampLights, 0, 16) : 8;
+            int maxLights = Mathf.Clamp(config != null ? Mathf.Max(config.maxDynamicLampLights, 12) : 16, 0, 16);
             if (!force && _lampLights.Count > 0)
             {
                 // Prune any destroyed lamp lights
@@ -300,17 +323,24 @@ namespace TuanTuanTown.WorldLoop
                 }
             }
 
-            for (int i = 0; i < allTransforms.Length && _lampLights.Count < maxLights; i++)
+            var candidates = new List<Transform>(32);
+            for (int i = 0; i < allTransforms.Length; i++)
             {
                 Transform tr = allTransforms[i];
                 if (tr == null || !tr.gameObject.activeInHierarchy) continue;
                 string n = tr.name;
                 if (!n.StartsWith("E_Lamp_", System.StringComparison.Ordinal)) continue;
                 if (existingOwners.Contains(tr)) continue;
-
-                // Ensure we attach only to the visual or root lamp object once
                 if (tr.parent != null && tr.parent.name.StartsWith("E_Lamp_", System.StringComparison.Ordinal)) continue;
+                candidates.Add(tr);
+            }
 
+            Vector3 refPos = mainCamera != null ? mainCamera.transform.position : Vector3.zero;
+            candidates.Sort((a, b) => (a.position - refPos).sqrMagnitude.CompareTo((b.position - refPos).sqrMagnitude));
+
+            for (int i = 0; i < candidates.Count && _lampLights.Count < maxLights; i++)
+            {
+                Transform tr = candidates[i];
                 var lightGo = new GameObject("_S8_LampPointLight");
                 lightGo.transform.SetParent(tr, false);
                 lightGo.transform.localPosition = new Vector3(0f, 2.35f, 0f);
@@ -437,52 +467,65 @@ namespace TuanTuanTown.WorldLoop
             float nightWeight = EvaluateNightWeight(_normalizedTime);
             float duskWeight = EvaluateDuskWeight(_normalizedTime);
 
-            // Keyframe palettes (kept warm, pastel, readable — white mochi never turns muddy!)
-            Color daySun = new Color(1.00f, 0.95f, 0.85f, 1f);
-            Color duskSun = new Color(1.00f, 0.68f, 0.44f, 1f);
-            Color nightMoon = new Color(0.56f, 0.68f, 0.96f, 1f);
+            // Keyframe palettes (sunny crystal-clear day, warm golden dusk, clear starry night)
+            Color daySun = new Color(1.00f, 0.96f, 0.89f, 1f);
+            Color duskSun = new Color(1.00f, 0.68f, 0.38f, 1f);
+            Color nightMoon = new Color(0.50f, 0.65f, 0.98f, 1f);
 
             Color sunCol = Color.Lerp(daySun, nightMoon, nightWeight);
             sunCol = Color.Lerp(sunCol, duskSun, duskWeight * 0.85f);
 
-            float sunIntensity = Mathf.Lerp(1.46f, 0.64f, nightWeight);
-            sunIntensity = Mathf.Lerp(sunIntensity, 1.02f, duskWeight * 0.5f);
+            float sunIntensity = Mathf.Lerp(1.54f, 0.68f, nightWeight);
+            sunIntensity = Mathf.Lerp(sunIntensity, 1.08f, duskWeight * 0.5f);
 
-            Color daySky = new Color(0.86f, 0.93f, 1.00f, 1f);
-            Color duskSky = new Color(0.95f, 0.74f, 0.62f, 1f);
-            Color nightSky = new Color(0.24f, 0.30f, 0.48f, 1f);
+            Color daySky = new Color(0.557f, 0.792f, 1.00f, 1f);
+            Color duskSky = new Color(0.92f, 0.72f, 0.64f, 1f);
+            Color nightSky = new Color(0.118f, 0.173f, 0.314f, 1f);
 
-            Color dayEq = new Color(0.96f, 0.94f, 0.88f, 1f);
-            Color duskEq = new Color(0.96f, 0.76f, 0.58f, 1f);
-            Color nightEq = new Color(0.28f, 0.33f, 0.46f, 1f);
+            Color dayEq = new Color(1.00f, 0.965f, 0.902f, 1f);
+            Color duskEq = new Color(0.98f, 0.78f, 0.60f, 1f);
+            Color nightEq = new Color(0.149f, 0.204f, 0.329f, 1f);
 
-            Color dayGround = new Color(0.44f, 0.56f, 0.39f, 1f);
-            Color nightGround = new Color(0.18f, 0.22f, 0.32f, 1f);
+            Color dayGround = new Color(0.345f, 0.478f, 0.275f, 1f);
+            Color nightGround = new Color(0.075f, 0.102f, 0.173f, 1f);
 
-            Color dayFog = new Color(0.83f, 0.93f, 0.98f, 1f);
-            Color duskFog = new Color(0.94f, 0.77f, 0.66f, 1f);
-            Color nightFog = new Color(0.17f, 0.22f, 0.36f, 1f);
+            Color dayFog = new Color(0.659f, 0.871f, 1.00f, 1f);
+            Color duskFog = new Color(0.96f, 0.78f, 0.64f, 1f);
+            Color nightFog = new Color(0.047f, 0.090f, 0.196f, 1f);
 
             Color ambSky = Color.Lerp(Color.Lerp(daySky, nightSky, nightWeight), duskSky, duskWeight * 0.75f);
             Color ambEq = Color.Lerp(Color.Lerp(dayEq, nightEq, nightWeight), duskEq, duskWeight * 0.75f);
             Color ambGround = Color.Lerp(dayGround, nightGround, nightWeight);
             Color fogCol = Color.Lerp(Color.Lerp(dayFog, nightFog, nightWeight), duskFog, duskWeight * 0.72f);
 
-            Color dayTint = new Color(1.14f, 1.1f, 1.055f, 1f);
-            Color duskTint = new Color(1.16f, 0.91f, 0.76f, 1f);
-            Color nightTint = new Color(0.46f, 0.55f, 0.81f, 1f);
+            Color dayTint = new Color(1.13f, 1.095f, 1.045f, 1f);
+            Color duskTint = new Color(1.16f, 0.91f, 0.75f, 1f);
+            Color nightTint = new Color(0.47f, 0.56f, 0.84f, 1f);
             Color worldTint = Color.Lerp(Color.Lerp(dayTint, nightTint, nightWeight), duskTint, duskWeight * 0.7f);
+
+            bool hasSky = RenderSettings.skybox != null;
+            float fogStart = Mathf.Lerp(hasSky ? 420f : 115f, hasSky ? 440f : 120f, nightWeight);
+            float fogEnd = Mathf.Lerp(hasSky ? 1550f : 320f, hasSky ? 1600f : 340f, nightWeight);
+            fogStart = Mathf.Lerp(fogStart, hasSky ? 360f : 95f, duskWeight * 0.6f);
+            fogEnd = Mathf.Lerp(fogEnd, hasSky ? 1320f : 290f, duskWeight * 0.6f);
+            float cloudCover = 0.28f;
+            float skyWindSpeed = 1.0f;
 
             // Weather atmosphere nuance
             if (_weatherHint == WorldWeatherType.SunShower)
             {
-                fogCol = Color.Lerp(fogCol, new Color(0.76f, 0.86f, 0.93f, 1f), 0.32f);
-                worldTint *= new Color(0.94f, 0.98f, 1.02f, 1f);
-                sunIntensity *= 0.90f;
+                fogCol = Color.Lerp(fogCol, new Color(0.68f, 0.84f, 0.96f, 1f), 0.30f);
+                worldTint *= new Color(0.95f, 0.98f, 1.02f, 1f);
+                sunIntensity *= 0.92f;
+                cloudCover = 0.62f;
+                fogStart = hasSky ? 260f : 80f;
+                fogEnd = hasSky ? 920f : 220f;
             }
             else if (_weatherHint == WorldWeatherType.PlayfulWind)
             {
-                fogCol = Color.Lerp(fogCol, new Color(0.88f, 0.95f, 0.96f, 1f), 0.16f);
+                fogCol = Color.Lerp(fogCol, new Color(0.76f, 0.92f, 0.99f, 1f), 0.16f);
+                cloudCover = 0.42f;
+                skyWindSpeed = 2.6f;
             }
 
             if (_rainbowBoostActive)
@@ -495,7 +538,7 @@ namespace TuanTuanTown.WorldLoop
             {
                 sunLight.color = sunCol;
                 sunLight.intensity = sunIntensity;
-                sunLight.shadowStrength = Mathf.Lerp(0.72f, 0.42f, nightWeight);
+                sunLight.shadowStrength = Mathf.Lerp(0.74f, 0.44f, nightWeight);
 
                 // Smooth continuous arc without wrap discontinuity
                 float pitch = Mathf.Lerp(48f, 34f, nightWeight) - duskWeight * 16f;
@@ -508,23 +551,36 @@ namespace TuanTuanTown.WorldLoop
             RenderSettings.ambientEquatorColor = ambEq;
             RenderSettings.ambientGroundColor = ambGround;
             RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = fogCol;
+            RenderSettings.fogStartDistance = fogStart;
+            RenderSettings.fogEndDistance = fogEnd;
 
             if (mainCamera != null)
             {
                 mainCamera.backgroundColor = fogCol;
             }
 
-            // Global shader uniforms for shared Pack1/Pack2 materials & terrain (zero asset mutation!)
+            // Global shader uniforms for shared Pack1/Pack2 materials, terrain & CozySkyDome
             float dayGlow = config != null ? config.dayNightGlowStrength : 0.08f;
-            float nightGlow = config != null ? Mathf.Max(2.35f, config.nightGlowStrength) : 2.35f;
+            float nightGlow = config != null ? Mathf.Max(2.45f, config.nightGlowStrength) : 2.45f;
             float glowStrength = Mathf.Lerp(dayGlow, nightGlow, Mathf.Clamp01(nightWeight * 1.15f + duskWeight * 0.45f));
             CurrentNightGlowFactor = glowStrength;
             CurrentDayNightTint = worldTint;
 
+            Vector3 sunDir = sunLight != null ? -sunLight.transform.forward.normalized : new Vector3(0.45f, 0.62f, 0.64f).normalized;
+            float moonAz = -10f + (_normalizedTime - 0.85f) * 28f;
+            Vector3 moonDir = (Quaternion.Euler(-14.5f, moonAz, 0f) * Vector3.forward).normalized;
+
             Shader.SetGlobalFloat(WorldLoopActiveId, 1f);
             Shader.SetGlobalFloat(NightGlowFactorId, glowStrength);
             Shader.SetGlobalColor(DayNightTintId, worldTint);
+            Shader.SetGlobalVector(SkySunDirId, new Vector4(sunDir.x, sunDir.y, sunDir.z, 0f));
+            Shader.SetGlobalVector(SkyMoonDirId, new Vector4(moonDir.x, moonDir.y, moonDir.z, 0f));
+            Shader.SetGlobalFloat(SkyNightWeightId, nightWeight);
+            Shader.SetGlobalFloat(SkyDuskWeightId, duskWeight);
+            Shader.SetGlobalFloat(SkyCloudCoverId, cloudCover);
+            Shader.SetGlobalFloat(SkyWindSpeedId, skyWindSpeed);
 
             // Streetlamp warm PointLights fade smoothly in at dusk/night
             float lampTargetIntensity = Mathf.Max(3.4f, config != null ? config.streetLampLightIntensity : 3.4f) *
