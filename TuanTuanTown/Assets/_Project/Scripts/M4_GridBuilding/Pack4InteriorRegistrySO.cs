@@ -41,6 +41,12 @@ namespace TuanTuanTown.GridBuilding
         [Header("Persisted Pack4 Village Centerpiece Landmarks")]
         public List<LandmarkPrefabEntry> villageLandmarks = new List<LandmarkPrefabEntry>();
 
+        [Header("Persisted Interactive Hinged Door Assemblies")]
+        public GameObject doorAssemblyPrefab;
+        public GameObject doorArchAssemblyPrefab;
+        public GameObject doorOutwardAssemblyPrefab;
+        public GameObject doorArchOutwardAssemblyPrefab;
+
         private Dictionary<string, GameObject> _stageLookup;
 
         public GameObject FindInteriorStagePrefab(string interiorKey)

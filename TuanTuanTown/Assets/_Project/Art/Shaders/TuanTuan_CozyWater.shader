@@ -102,6 +102,9 @@ Shader "TuanTuanTown/CozyWater"
                 float caustic = (1.0 - smoothstep(0.02, 0.11, ripple)) * 0.42;
                 float bankFoam = (1.0 - smoothstep(0.02, 0.18, edgeDist + (n2 - 0.5) * 0.10)) * 0.72;
                 float crestFoam = smoothstep(0.55, 0.92, input.color.r + (n1 - 0.5) * 0.28) * 0.85;
+                float farWater = smoothstep(45.,145.,distance(input.positionWS,_WorldSpaceCameraPos));
+                float glint = TTNoise(wp*float2(.24,.78) + float2(-t*.3,t*.32));
+                caustic = lerp(caustic, smoothstep(.73,.84,glint)*.54, farWater);
                 float foam = saturate(caustic + bankFoam + crestFoam);
 
                 Light mainLight = GetMainLight();
@@ -121,6 +124,7 @@ Shader "TuanTuanTown/CozyWater"
                 col += saturate((half3)mainLight.color) * (spec * 0.65h);
 
                 float alpha = saturate(_Alpha * smoothstep(0.0, 0.09, edgeDist + 0.03) + foam * 0.25);
+                alpha *= smoothstep(0.,.032,edgeDist);
                 col = MixFog(col, input.fogFactor);
                 return half4(col, (half)alpha);
             }

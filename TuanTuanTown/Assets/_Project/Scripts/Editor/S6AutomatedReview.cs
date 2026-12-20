@@ -469,8 +469,8 @@ namespace TuanTuanTown.Editor
             int bread0 = econ.GetAmount(TownResourceType.Bread);
             int gold0 = econ.GetAmount(TownResourceType.Gold);
 
-            // Step 12 seconds (0.1s increments): all 3 buildings complete cycles!
-            for (int i = 0; i < 120; i++)
+            // Step 15 seconds (0.1s increments): includes real hinged doorway transit + 2 completed cycles for all 3 buildings!
+            for (int i = 0; i < 150; i++)
             {
                 lumberWorker.StepSimulation(0.1f);
                 farmWorker.StepSimulation(0.1f);

@@ -29,19 +29,19 @@ namespace TuanTuanTown.UIAudioPolish
         public static readonly Color CardCream = FromHex("#FFF5E6");
         public static readonly Color CardHover = FromHex("#FFFBF2");
         public static readonly Color BorderWood = FromHex("#E2CBB0");
-        public static readonly Color HeaderCocoa = FromHex("#7E5438");
+        public static readonly Color HeaderCocoa = FromHex("#603C27");
         public static readonly Color HeaderRibbon = FromHex("#FFEBC7");
         public static readonly Color HeaderText = FromHex("#FFFDF8");
         public static readonly Color InkText = FromHex("#4B3324");
-        public static readonly Color SubtleText = FromHex("#8A705B");
-        public static readonly Color HighlightHoney = FromHex("#FFB74D");
+        public static readonly Color SubtleText = FromHex("#826147");
+        public static readonly Color HighlightHoney = FromHex("#FFC960");
         public static readonly Color HighlightBorder = FromHex("#E38D1E");
-        public static readonly Color PositiveGreen = FromHex("#5AC485");
+        public static readonly Color PositiveGreen = FromHex("#388969");
         public static readonly Color WarningCoral = FromHex("#F1786A");
         public static readonly Color AccentSakura = FromHex("#FF90AE");
         public static readonly Color AccentSky = FromHex("#6DC3F5");
         public static readonly Color SoftRecess = FromHex("#F3E7D4");
-        public static readonly Color ScrimWarm = FromHex("#3A271B", 0.44f);
+        public static readonly Color ScrimWarm = FromHex("#332C23", 0.48f);
         public static readonly Color ShadowBrown = FromHex("#573D2A", 0.16f);
         public static readonly Color PillDivider = FromHex("#E8D8C2");
 
@@ -566,6 +566,8 @@ namespace TuanTuanTown.UIAudioPolish
         /// <summary>Resource icon from the icon set, or a procedural SDF fallback when the slot is empty.</summary>
         public static Sprite GetResourceIcon(CozyUiIconSetSO iconSet, TownResourceType type)
         {
+            Sprite art = JournalUi.Art("res_" + type);
+            if (art != null) return art;
             Sprite sprite = iconSet != null ? iconSet.GetResourceIcon(type) : null;
             return sprite != null ? sprite : GetFallbackResourceIcon(type);
         }

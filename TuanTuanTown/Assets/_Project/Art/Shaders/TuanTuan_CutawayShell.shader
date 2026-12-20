@@ -36,6 +36,10 @@ Shader "TuanTuanTown/CutawayShell"
         _CutawayParams ("HalfW, CutWallH, HalfD, BuildH", Vector) = (3.0, 2.2, 3.0, 5.5)
         _CutawayWallColor ("Interior Wall Plaster", Color) = (0.97, 0.92, 0.82, 1)
         _CutawayEdgeColor ("Cut Cross-Section Trim", Color) = (0.85, 0.65, 0.43, 1)
+        _InteriorFloorY ("Interior Floor World Y", Float) = 0.22
+        _InteriorMidCapCutY ("Optional Internal Horizontal Cap Discard Y", Float) = -10.0
+        _DoorCutoutPos ("Door Local Pos (xyz, w=active)", Vector) = (0, 0.22, -1.5, 0)
+        _DoorCutoutSize ("Door Size (halfW, height, halfD, arch)", Vector) = (0.46, 1.38, 0.72, 1)
     }
 
     HLSLINCLUDE
@@ -74,6 +78,42 @@ Shader "TuanTuanTown/CutawayShell"
         float ramp = smoothstep(-halfD * 0.08, halfD * 0.34, lz);
         float targetCutY = lerp(minCutY, cutWallH, ramp);
         return ly - targetCutY;
+    }
+
+    bool IsInsideDoorwayPortal(
+        float3 positionWS,
+        float3 center,
+        float3 backAxis,
+        float3 rightAxis,
+        float4 doorPos,
+        float4 doorSize)
+    {
+        if (doorPos.w <= 0.01)
+            return false;
+
+        float3 rel = positionWS - center;
+        float lx = dot(rel, rightAxis);
+        float ly = rel.y;
+        float lz = dot(rel, backAxis);
+
+        float dx = abs(lx - doorPos.x);
+        float dz = abs(lz - doorPos.z);
+        float dy = ly - doorPos.y;
+
+        if (dy < -0.005 || dy > doorSize.y)
+            return false;
+        if (dz > doorSize.z)
+            return false;
+
+        float halfW = doorSize.x;
+        if (doorSize.w > 0.5 && dy > doorSize.y * 0.65)
+        {
+            float archSpan = max(0.05, doorSize.y * 0.35);
+            float u = saturate((dy - doorSize.y * 0.65) / archSpan);
+            halfW *= sqrt(max(0.0, 1.0 - u * u));
+        }
+
+        return dx < halfW;
     }
     ENDHLSL
 
@@ -142,6 +182,10 @@ Shader "TuanTuanTown/CutawayShell"
                 UNITY_DEFINE_INSTANCED_PROP(float4, _CutawayForwardWS)
                 UNITY_DEFINE_INSTANCED_PROP(float4, _CutawayRightWS)
                 UNITY_DEFINE_INSTANCED_PROP(float4, _CutawayParams)
+                UNITY_DEFINE_INSTANCED_PROP(float, _InteriorFloorY)
+                UNITY_DEFINE_INSTANCED_PROP(float, _InteriorMidCapCutY)
+                UNITY_DEFINE_INSTANCED_PROP(float4, _DoorCutoutPos)
+                UNITY_DEFINE_INSTANCED_PROP(float4, _DoorCutoutSize)
             UNITY_INSTANCING_BUFFER_END(Props)
 
             struct Attributes
@@ -186,8 +230,20 @@ Shader "TuanTuanTown/CutawayShell"
                 float cutAmount = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayAmount);
                 float3 cutCenter = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayCenterWS).xyz;
                 float3 cutBack = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayForwardWS).xyz;
-                float minFrontCutY = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayRightWS).w;
+                float4 rightProp = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayRightWS);
+                float minFrontCutY = rightProp.w;
                 float4 cutParams = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayParams);
+
+                if (IsInsideDoorwayPortal(
+                    input.positionWS,
+                    cutCenter,
+                    cutBack,
+                    rightProp.xyz,
+                    UNITY_ACCESS_INSTANCED_PROP(Props, _DoorCutoutPos),
+                    UNITY_ACCESS_INSTANCED_PROP(Props, _DoorCutoutSize)))
+                {
+                    discard;
+                }
 
                 float clipDist = EvaluateCutawaySignedDist(input.positionWS, cutAmount, cutCenter, cutBack, minFrontCutY, cutParams);
                 clip(-clipDist);
@@ -202,6 +258,17 @@ Shader "TuanTuanTown/CutawayShell"
                 float faceSign = IS_FRONT_VFACE(frontFace, 1.0, -1.0);
                 bool isInsideBackface = faceSign < 0.0;
                 float3 N = normalize(input.normalWS) * faceSign;
+                float midCapCutY = UNITY_ACCESS_INSTANCED_PROP(Props, _InteriorMidCapCutY);
+                if (midCapCutY > -1.0 && abs(input.positionWS.y - midCapCutY) < 0.025 && abs(N.y) > 0.96)
+                {
+                    float3 relCap = input.positionWS - cutCenter;
+                    float capLx = abs(dot(relCap, rightProp.xyz));
+                    float capLz = abs(dot(relCap, cutBack));
+                    if (capLx < cutParams.x && capLz < cutParams.z)
+                    {
+                        discard;
+                    }
+                }
                 float3 V = normalize(GetWorldSpaceViewDir(input.positionWS));
 
                 half3 worldTint = _TTT_WorldLoopActive > 0.5h ? _TTT_DayNightTint.rgb : half3(1.0h, 1.0h, 1.0h);
@@ -216,11 +283,28 @@ Shader "TuanTuanTown/CutawayShell"
                     return half4(glowCol, 1.0h);
                 }
 
+                half interiorAo = 1.0h;
                 if (isInsideBackface)
                 {
-                    half wainscot = smoothstep(0.65h, 0.92h, (half)input.positionWS.y);
+                    float interiorFloorY = UNITY_ACCESS_INSTANCED_PROP(Props, _InteriorFloorY);
+                    float relFloorH = input.positionWS.y - interiorFloorY;
+                    half wainscot = smoothstep(0.42h, 0.68h, (half)relFloorH);
                     half3 timberTrim = _CutawayEdgeColor.rgb * half3(0.92h, 0.86h, 0.78h);
                     albedo = lerp(timberTrim, _CutawayWallColor.rgb, wainscot);
+
+                    // Subtle architectural interior AO (floor baseboard, ceiling cove, vertical wall corners)
+                    float3 relRoom = input.positionWS - cutCenter;
+                    float roomH = max(1.8, cutParams.y - interiorFloorY + 0.35);
+                    half floorAo = lerp(0.86h, 1.0h, smoothstep(0.0h, 0.22h, (half)relFloorH));
+                    half ceilProx = smoothstep((half)(roomH * 0.72), (half)(roomH * 1.15), (half)relFloorH);
+                    half downwardCeil = saturate(-(half)N.y);
+                    half ceilAo = lerp(1.0h, 0.84h, saturate(ceilProx * 0.65h + downwardCeil * 0.45h));
+                    float absLx = abs(dot(relRoom, rightProp.xyz));
+                    float absLz = abs(dot(relRoom, cutBack));
+                    half cornerX = smoothstep((half)(cutParams.x * 0.55), (half)(cutParams.x * 0.98), (half)absLx);
+                    half cornerZ = smoothstep((half)(cutParams.z * 0.55), (half)(cutParams.z * 0.98), (half)absLz);
+                    half cornerAo = lerp(1.0h, 0.88h, cornerX * cornerZ);
+                    interiorAo = floorAo * ceilAo * cornerAo;
                 }
 
                 // Subtle soft cream edge softening at the lower boundary (no bright orange wireframe)
@@ -256,10 +340,12 @@ Shader "TuanTuanTown/CutawayShell"
                 half3 diffuse = albedo * shadeRamp * lightTint + albedo * (_AmbientLift * 0.20h * hemi);
                 diffuse *= worldTint;
 
-                if (isInsideBackface && cutAmount > 0.05)
+                if (isInsideBackface)
                 {
-                    half nightBoost = _TTT_WorldLoopActive > 0.5h ? saturate(_TTT_NightGlowFactor * 0.45h) : 0.12h;
-                    diffuse += albedo * half3(1.0h, 0.86h, 0.62h) * (nightBoost * 0.35h * (half)cutAmount);
+                    diffuse *= interiorAo;
+                    half nightBoost = _TTT_WorldLoopActive > 0.5h ? saturate(_TTT_NightGlowFactor * 0.45h) : 0.14h;
+                    half boostWeight = lerp(0.28h, 0.35h, smoothstep(0.0h, 1.0h, saturate((half)cutAmount)));
+                    diffuse += albedo * half3(1.0h, 0.86h, 0.62h) * (nightBoost * boostWeight) * interiorAo;
                 }
 
                 float3 H = normalize(L + V);
@@ -304,6 +390,10 @@ Shader "TuanTuanTown/CutawayShell"
                 UNITY_DEFINE_INSTANCED_PROP(float4, _CutawayForwardWS)
                 UNITY_DEFINE_INSTANCED_PROP(float4, _CutawayRightWS)
                 UNITY_DEFINE_INSTANCED_PROP(float4, _CutawayParams)
+                UNITY_DEFINE_INSTANCED_PROP(float, _InteriorFloorY)
+                UNITY_DEFINE_INSTANCED_PROP(float, _InteriorMidCapCutY)
+                UNITY_DEFINE_INSTANCED_PROP(float4, _DoorCutoutPos)
+                UNITY_DEFINE_INSTANCED_PROP(float4, _DoorCutoutSize)
             UNITY_INSTANCING_BUFFER_END(Props)
 
             struct Attributes
@@ -333,12 +423,25 @@ Shader "TuanTuanTown/CutawayShell"
             half4 frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                float3 cutCenter = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayCenterWS).xyz;
+                float3 cutBack = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayForwardWS).xyz;
+                float4 rightProp = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayRightWS);
+                if (IsInsideDoorwayPortal(
+                    input.positionWS,
+                    cutCenter,
+                    cutBack,
+                    rightProp.xyz,
+                    UNITY_ACCESS_INSTANCED_PROP(Props, _DoorCutoutPos),
+                    UNITY_ACCESS_INSTANCED_PROP(Props, _DoorCutoutSize)))
+                {
+                    discard;
+                }
                 float clipDist = EvaluateCutawaySignedDist(
                     input.positionWS,
                     UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayAmount),
-                    UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayCenterWS).xyz,
-                    UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayForwardWS).xyz,
-                    UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayRightWS).w,
+                    cutCenter,
+                    cutBack,
+                    rightProp.w,
                     UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayParams));
                 clip(clipDist - 0.0005);
                 return 0;
@@ -399,6 +502,10 @@ Shader "TuanTuanTown/CutawayShell"
                 UNITY_DEFINE_INSTANCED_PROP(float4, _CutawayForwardWS)
                 UNITY_DEFINE_INSTANCED_PROP(float4, _CutawayRightWS)
                 UNITY_DEFINE_INSTANCED_PROP(float4, _CutawayParams)
+                UNITY_DEFINE_INSTANCED_PROP(float, _InteriorFloorY)
+                UNITY_DEFINE_INSTANCED_PROP(float, _InteriorMidCapCutY)
+                UNITY_DEFINE_INSTANCED_PROP(float4, _DoorCutoutPos)
+                UNITY_DEFINE_INSTANCED_PROP(float4, _DoorCutoutSize)
             UNITY_INSTANCING_BUFFER_END(Props)
 
             struct Attributes
@@ -443,8 +550,20 @@ Shader "TuanTuanTown/CutawayShell"
                 float cutAmount = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayAmount);
                 float3 cutCenter = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayCenterWS).xyz;
                 float3 cutBack = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayForwardWS).xyz;
-                float minFrontCutY = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayRightWS).w;
+                float4 rightProp = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayRightWS);
+                float minFrontCutY = rightProp.w;
                 float4 cutParams = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayParams);
+
+                if (IsInsideDoorwayPortal(
+                    input.positionWS,
+                    cutCenter,
+                    cutBack,
+                    rightProp.xyz,
+                    UNITY_ACCESS_INSTANCED_PROP(Props, _DoorCutoutPos),
+                    UNITY_ACCESS_INSTANCED_PROP(Props, _DoorCutoutSize)))
+                {
+                    discard;
+                }
 
                 float clipDist = EvaluateCutawaySignedDist(input.positionWS, cutAmount, cutCenter, cutBack, minFrontCutY, cutParams);
                 clip(clipDist - 0.0005);
@@ -538,6 +657,10 @@ Shader "TuanTuanTown/CutawayShell"
                 UNITY_DEFINE_INSTANCED_PROP(float4, _CutawayForwardWS)
                 UNITY_DEFINE_INSTANCED_PROP(float4, _CutawayRightWS)
                 UNITY_DEFINE_INSTANCED_PROP(float4, _CutawayParams)
+                UNITY_DEFINE_INSTANCED_PROP(float, _InteriorFloorY)
+                UNITY_DEFINE_INSTANCED_PROP(float, _InteriorMidCapCutY)
+                UNITY_DEFINE_INSTANCED_PROP(float4, _DoorCutoutPos)
+                UNITY_DEFINE_INSTANCED_PROP(float4, _DoorCutoutSize)
             UNITY_INSTANCING_BUFFER_END(Props)
 
             struct Attributes
@@ -585,15 +708,28 @@ Shader "TuanTuanTown/CutawayShell"
             half4 ShadowPassFragment(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                float3 cutCenter = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayCenterWS).xyz;
+                float3 cutBack = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayForwardWS).xyz;
+                float4 rightProp = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayRightWS);
+                if (IsInsideDoorwayPortal(
+                    input.positionWS,
+                    cutCenter,
+                    cutBack,
+                    rightProp.xyz,
+                    UNITY_ACCESS_INSTANCED_PROP(Props, _DoorCutoutPos),
+                    UNITY_ACCESS_INSTANCED_PROP(Props, _DoorCutoutSize)))
+                {
+                    discard;
+                }
                 float cutAmount = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayAmount);
                 if (cutAmount > 0.25)
                 {
                     float clipDist = EvaluateCutawaySignedDist(
                         input.positionWS,
                         cutAmount,
-                        UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayCenterWS).xyz,
-                        UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayForwardWS).xyz,
-                        UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayRightWS).w,
+                        cutCenter,
+                        cutBack,
+                        rightProp.w,
                         UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayParams));
                     clip(-clipDist);
                 }
@@ -628,6 +764,10 @@ Shader "TuanTuanTown/CutawayShell"
                 UNITY_DEFINE_INSTANCED_PROP(float4, _CutawayForwardWS)
                 UNITY_DEFINE_INSTANCED_PROP(float4, _CutawayRightWS)
                 UNITY_DEFINE_INSTANCED_PROP(float4, _CutawayParams)
+                UNITY_DEFINE_INSTANCED_PROP(float, _InteriorFloorY)
+                UNITY_DEFINE_INSTANCED_PROP(float, _InteriorMidCapCutY)
+                UNITY_DEFINE_INSTANCED_PROP(float4, _DoorCutoutPos)
+                UNITY_DEFINE_INSTANCED_PROP(float4, _DoorCutoutSize)
             UNITY_INSTANCING_BUFFER_END(Props)
 
             struct Attributes
@@ -657,12 +797,25 @@ Shader "TuanTuanTown/CutawayShell"
             half4 DepthOnlyFragment(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                float3 cutCenter = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayCenterWS).xyz;
+                float3 cutBack = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayForwardWS).xyz;
+                float4 rightProp = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayRightWS);
+                if (IsInsideDoorwayPortal(
+                    input.positionWS,
+                    cutCenter,
+                    cutBack,
+                    rightProp.xyz,
+                    UNITY_ACCESS_INSTANCED_PROP(Props, _DoorCutoutPos),
+                    UNITY_ACCESS_INSTANCED_PROP(Props, _DoorCutoutSize)))
+                {
+                    discard;
+                }
                 float clipDist = EvaluateCutawaySignedDist(
                     input.positionWS,
                     UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayAmount),
-                    UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayCenterWS).xyz,
-                    UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayForwardWS).xyz,
-                    UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayRightWS).w,
+                    cutCenter,
+                    cutBack,
+                    rightProp.w,
                     UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayParams));
                 clip(-clipDist);
                 return 0;
@@ -692,6 +845,10 @@ Shader "TuanTuanTown/CutawayShell"
                 UNITY_DEFINE_INSTANCED_PROP(float4, _CutawayForwardWS)
                 UNITY_DEFINE_INSTANCED_PROP(float4, _CutawayRightWS)
                 UNITY_DEFINE_INSTANCED_PROP(float4, _CutawayParams)
+                UNITY_DEFINE_INSTANCED_PROP(float, _InteriorFloorY)
+                UNITY_DEFINE_INSTANCED_PROP(float, _InteriorMidCapCutY)
+                UNITY_DEFINE_INSTANCED_PROP(float4, _DoorCutoutPos)
+                UNITY_DEFINE_INSTANCED_PROP(float4, _DoorCutoutSize)
             UNITY_INSTANCING_BUFFER_END(Props)
 
             struct Attributes
@@ -725,17 +882,42 @@ Shader "TuanTuanTown/CutawayShell"
             half4 DepthNormalsFragment(Varyings input, FRONT_FACE_TYPE frontFace : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                float3 cutCenter = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayCenterWS).xyz;
+                float3 cutBack = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayForwardWS).xyz;
+                float4 rightProp = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayRightWS);
+                if (IsInsideDoorwayPortal(
+                    input.positionWS,
+                    cutCenter,
+                    cutBack,
+                    rightProp.xyz,
+                    UNITY_ACCESS_INSTANCED_PROP(Props, _DoorCutoutPos),
+                    UNITY_ACCESS_INSTANCED_PROP(Props, _DoorCutoutSize)))
+                {
+                    discard;
+                }
                 float clipDist = EvaluateCutawaySignedDist(
                     input.positionWS,
                     UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayAmount),
-                    UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayCenterWS).xyz,
-                    UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayForwardWS).xyz,
-                    UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayRightWS).w,
+                    cutCenter,
+                    cutBack,
+                    rightProp.w,
                     UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayParams));
                 clip(-clipDist);
 
                 float faceSign = IS_FRONT_VFACE(frontFace, 1.0, -1.0);
                 float3 normalWS = normalize(input.normalWS) * faceSign;
+                float midCapCutY = UNITY_ACCESS_INSTANCED_PROP(Props, _InteriorMidCapCutY);
+                if (midCapCutY > -1.0 && abs(input.positionWS.y - midCapCutY) < 0.025 && abs(normalWS.y) > 0.96)
+                {
+                    float3 relCap = input.positionWS - cutCenter;
+                    float4 cutParams = UNITY_ACCESS_INSTANCED_PROP(Props, _CutawayParams);
+                    float capLx = abs(dot(relCap, rightProp.xyz));
+                    float capLz = abs(dot(relCap, cutBack));
+                    if (capLx < cutParams.x && capLz < cutParams.z)
+                    {
+                        discard;
+                    }
+                }
                 #if defined(_GBUFFER_NORMALS_OCT)
                     float2 octNormalWS = PackNormalOctQuadEncode(normalWS);
                     float2 remappedOctNormalWS = saturate(octNormalWS * 0.5 + 0.5);

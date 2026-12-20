@@ -163,11 +163,11 @@ Shader "TuanTuanTown/CozySkyDome"
                 // 1. Sky Base Gradient (Linear space for rich URP ACES output)
                 // -----------------------------------------------------------------
                 half3 dayZenith  = half3(0.065h, 0.305h, 0.820h);
-                half3 dayMid     = half3(0.180h, 0.545h, 0.945h);
+                half3 dayMid     = half3(0.115h, 0.473h, 0.96h);
                 half3 dayHoriz   = half3(0.620h, 0.855h, 0.995h);
 
                 half3 duskZenith = half3(0.105h, 0.165h, 0.510h);
-                half3 duskMid    = half3(0.840h, 0.380h, 0.270h);
+                half3 duskMid    = half3(0.58h, 0.34h, 0.54h);
                 half3 duskHoriz  = half3(1.000h, 0.720h, 0.390h);
 
                 half3 nightZenith = half3(0.008h, 0.016h, 0.068h);
@@ -178,8 +178,8 @@ Shader "TuanTuanTown/CozySkyDome"
                 half3 midSky = lerp(lerp(dayMid, nightMid, (half)nightW), duskMid, (half)(duskW * 0.85));
                 half3 horiz  = lerp(lerp(dayHoriz, nightHoriz, (half)nightW), duskHoriz, (half)(duskW * 0.85));
 
-                float tMid = smoothstep(-0.04, 0.32, y);
-                float tTop = smoothstep(0.22, 0.88, y);
+                float tMid = smoothstep(-0.025, 0.208, y);
+                float tTop = smoothstep(0.12, 0.81, y);
                 half3 sky = lerp(horiz, midSky, (half)tMid);
                 sky = lerp(sky, zenith, (half)tTop);
 
@@ -276,7 +276,7 @@ Shader "TuanTuanTown/CozySkyDome"
                     float cBillow = SkyFbm(skyUV * 2.90 + float2(cDetail, cBase) * 0.55);
                     float shape = cBase * 0.58 + cDetail * 0.28 + cBillow * 0.14;
 
-                    float threshold = lerp(0.65, 0.43, cloudCover);
+                    float threshold = lerp(0.603, 0.43, cloudCover);
                     float density = smoothstep(threshold, threshold + 0.09, shape) * cloudMask;
                     float puffShade = smoothstep(threshold + 0.01, threshold + 0.14, cDetail * 0.65 + cBillow * 0.35);
 
@@ -290,7 +290,26 @@ Shader "TuanTuanTown/CozySkyDome"
                     half3 cShade = lerp(lerp(cloudDayShade, cloudNight, (half)nightW), cloudDuskShd, (half)(duskW * 0.82));
                     half3 cloudCol = lerp(cShade, cLit, (half)puffShade);
 
-                    float cloudOpacity = density * lerp(0.88, 0.10, nightW);
+                    // Low banks of sunlit cumulus in the gaps between ridges.
+                    // Wrap the angular cells at the seam, and drift with the weather.
+                    float az = atan2(dir.z,dir.x) * (18. / 6.2831853) + _Time.y*.009*windSpd;
+                    float cell = floor(az);
+                    float seed = SkyHash21(float2(cell - 18.*floor(cell/18.),12.7));
+                    float variant = frac(seed*19.38);
+                    float2 q = float2(frac(az)-.5, (y-.105-variant*.14)*2.86);
+                    float scale = lerp(.47,1.11,frac(seed*8.29));
+                    q /= scale;
+                    q.y *= lerp(.97,1.58,frac(seed*51.4));
+                    q.x *= variant > .52 ? -1. : 1.;
+                    float base = length(q*float2(.49,2.65))-.144;
+                    float lobes = min(length(q-float2(-.13,.045))-.105, length(q-float2(.025,.048+.07*variant))-(.108+.044*variant));
+                    lobes = min(lobes, length(q-float2(.172,.04))-(.073+.045*frac(seed*24.64)));
+                    float puff = min(base,lobes) + .045*(cBillow-.5) + .022*(cDetail-.5);
+                    float cotton = (1.-smoothstep(-.009,.005,puff))*smoothstep(.13,.34,seed);
+                    float bright = smoothstep(-.03,.12,q.y+.14*puff+.042*cDetail);
+                    cloudCol = lerp(cloudCol,lerp(cShade*.90,cLit,bright),cotton*.92);
+                    density = max(density,cotton);
+                    float cloudOpacity = density * lerp(0.94, 0.075, nightW);
                     sky = lerp(sky, cloudCol, (half)cloudOpacity);
                 }
 

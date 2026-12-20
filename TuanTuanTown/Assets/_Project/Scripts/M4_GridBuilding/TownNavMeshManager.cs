@@ -158,6 +158,7 @@ namespace TuanTuanTown.GridBuilding
             ReleaseOwnedNavMeshData();
 
             var sw = Stopwatch.StartNew();
+            Physics.SyncTransforms();
             navMeshSurface.BuildNavMesh();
             sw.Stop();
             if (Application.isPlaying && config != null && config.HasZoneTiers)
@@ -200,6 +201,7 @@ namespace TuanTuanTown.GridBuilding
             NavMesh.SetAreaCost(GridConstants.RoadAreaIndex, config != null ? Mathf.Max(1.0f, config.roadAreaCost) : 1.0f);
             _activeUpdateData = navMeshSurface.navMeshData;
             _asyncStopwatch.Restart();
+            Physics.SyncTransforms();
             _activeAsyncUpdate = navMeshSurface.UpdateNavMesh(_activeUpdateData);
         }
 

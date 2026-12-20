@@ -21,6 +21,7 @@ namespace TuanTuanTown.UIAudioPolish
         private CozyUiIconSetSO _iconSet;
         private Action<bool> _setGameplayHudVisible;
         private Canvas _photoCanvas;
+        private CanvasScaler _photoScaler;
         private RectTransform _controlBar;
         private Image _flashOverlay;
         private RectTransform _toastCard;
@@ -64,10 +65,11 @@ namespace TuanTuanTown.UIAudioPolish
             }
             _photoCanvas.sortingOrder = 260;
 
-            var scaler = go.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1280f, 720f);
-            scaler.matchWidthOrHeight = 0.5f;
+            _photoScaler = go.GetComponent<CanvasScaler>();
+            _photoScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            _photoScaler.referenceResolution = TownAudioSettings.GetHudReferenceResolution();
+            _photoScaler.matchWidthOrHeight = 0.5f;
+            TownAudioSettings.UiScaleChanged += OnUiScaleChanged;
 
             var root = (RectTransform)go.transform;
 
@@ -77,16 +79,18 @@ namespace TuanTuanTown.UIAudioPolish
             _flashOverlay.color = new Color(1f, 0.99f, 0.95f, 0f);
             _flashOverlay.raycastTarget = false;
 
-            Image bar = CozyHudWidgets.Pill(root, "PhotoControlBar", BottomCenter, BottomCenter,
-                new Vector2(0f, 18f), new Vector2(354f, 46f), CozyUiTheme.FromHex("#FFFDF8", 0.90f), true, true);
+            Image bar = CozyHudWidgets.Panel(root, "PhotoControlBar", BottomCenter, BottomCenter,
+                new Vector2(0f, 18f), new Vector2(418f, 60f), CozyUiTheme.PanelCream, true, true);
             _controlBar = bar.rectTransform;
 
-            CozyHudWidgets.IconPillButton(_controlBar, "SnapPhotoBtn", "拍摄高清留念 (Space)", null, TopLeft, TopLeft,
-                new Vector2(8f, -6f), new Vector2(210f, 34f), () => CaptureCleanPhoto(out _),
-                _iconSet, 14, CozyUiTheme.AccentSky);
+            JournalUi.Icon(_controlBar, "art_camera", 14, 9, 38);
+            var snap = CozyHudWidgets.IconPillButton(_controlBar, "SnapPhotoBtn", "拍摄高清留念 (Space)", null, TopLeft, TopLeft,
+                new Vector2(63f, -9f), new Vector2(210f, 38f), () => CaptureCleanPhoto(out _),
+                _iconSet, 14, JournalUi.Mint);
+            snap.GetComponentInChildren<Text>().color = Color.white;
             CozyHudWidgets.IconPillButton(_controlBar, "ExitPhotoBtn", "退出拍照 (H)", null, TopLeft, TopLeft,
-                new Vector2(226f, -6f), new Vector2(120f, 34f), ExitPhotoMode,
-                _iconSet, 13, CozyUiTheme.HeaderText);
+                new Vector2(282f, -9f), new Vector2(120f, 38f), ExitPhotoMode,
+                _iconSet, 13, JournalUi.Sand);
 
             Image toast = CozyHudWidgets.Pill(root, "PhotoSavedToast", BottomCenter, BottomCenter,
                 new Vector2(0f, 74f), new Vector2(492f, 34f), CozyUiTheme.HeaderRibbon, true);
@@ -96,6 +100,19 @@ namespace TuanTuanTown.UIAudioPolish
             _toastCard.gameObject.SetActive(false);
 
             _controlBar.gameObject.SetActive(false);
+        }
+
+        private void OnDestroy()
+        {
+            TownAudioSettings.UiScaleChanged -= OnUiScaleChanged;
+        }
+
+        private void OnUiScaleChanged(int _)
+        {
+            if (_photoScaler != null)
+            {
+                _photoScaler.referenceResolution = TownAudioSettings.GetHudReferenceResolution();
+            }
         }
 
         private void Update()

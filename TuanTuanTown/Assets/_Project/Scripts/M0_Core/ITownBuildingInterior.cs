@@ -70,8 +70,82 @@ namespace TuanTuanTown.Core
     /// </summary>
     public interface ITownBuildingInterior
     {
-        /// <summary>World-space doorway threshold on the front face of the building (y = 0).</summary>
+        /// <summary>World-space doorway threshold on the front face of the building (y = 0, NavMesh plane).</summary>
         Vector3 DoorThresholdWorldPosition { get; }
+
+        /// <summary>True physical threshold sill top surface in world space (real Y elevation, separate from y = 0 NavMesh threshold).</summary>
+        Vector3 DoorThresholdSurfaceWorldPosition { get; }
+
+        /// <summary>Aligned outdoor NavMesh approach stand position directly in front of the door (~0.85m outside door plane, y = 0).</summary>
+        Vector3 DoorOuterStandWorldPosition { get; }
+
+        /// <summary>
+        /// True physical doorstep operation stand position in world space with real step surface Y elevation,
+        /// positioned strictly outside any outward-swinging door arc on the latch side.
+        /// </summary>
+        Vector3 DoorOuterStepStandWorldPosition { get; }
+
+        /// <summary>
+        /// Safe latch-side yield stand position on the extended Pack4 stone landing deck for outward-swinging doors
+        /// (seated 100% on the flat upper landing with &gt;=0.18m foot margin and clear of the 0..85 deg door sweep).
+        /// For inward-swinging doors, equals <see cref="DoorOuterStepStandWorldPosition"/>.
+        /// </summary>
+        Vector3 DoorOuterYieldWorldPosition { get; }
+
+        /// <summary>Guaranteed straight-in interior foyer clearance point behind the doorframe.</summary>
+        Vector3 DoorInnerFoyerWorldPosition { get; }
+
+        /// <summary>
+        /// Safe indoor exit-waiting position strictly outside the inward-swinging door leaf sweep radius
+        /// (R_leaf + &gt;=0.30m from hinge) and clear of all workstations/furniture.
+        /// For outward-swinging doors, equals <see cref="DoorInnerFoyerWorldPosition"/>.
+        /// </summary>
+        Vector3 DoorInnerWaitWorldPosition { get; }
+
+        /// <summary>Live world position of the interactive doorknob on the swinging door leaf.</summary>
+        Vector3 DoorHandleWorldPosition { get; }
+
+        /// <summary>True when the front door is hinged on the right jamb (looking inward from outside).</summary>
+        bool DoorHingeOnRight { get; }
+
+        /// <summary>True when the front door swings outward toward the street/courtyard rather than inward.</summary>
+        bool DoorSwingsOutward { get; }
+
+        /// <summary>Exact world-space top surface Y of the building interior floor behind the doorway.</summary>
+        float DoorFloorHeightY { get; }
+
+        /// <summary>True when this building has an interactive hinged exterior door.</summary>
+        bool HasAnimatedDoor { get; }
+
+        /// <summary>True when the door leaf has swung wide enough for collision-free Tuanzi passage.</summary>
+        bool IsDoorClearForPassage { get; }
+
+        /// <summary>Monotonically incremented when building placement/level layout changes.</summary>
+        int InteriorLayoutVersion { get; }
+
+        /// <summary>Current normalized door open fraction [0 = closed, 1 = open].</summary>
+        float DoorOpenFraction { get; }
+
+        /// <summary>Attempts to acquire exclusive doorway passage right for <paramref name="requester"/>.</summary>
+        bool TryAcquireDoorPassage(object requester);
+
+        /// <summary>Releases any held doorway passage right for <paramref name="requester"/>.</summary>
+        void ReleaseDoorPassage(object requester);
+
+        /// <summary>Requests the building front door to swing open for <paramref name="requester"/>.</summary>
+        void RequestDoorOpen(object requester);
+
+        /// <summary>Releases a door-open request held by <paramref name="requester"/>.</summary>
+        void ReleaseDoorOpen(object requester);
+
+        /// <summary>Immediately snaps the door open fraction (used by deterministic QA/EditMode static setups).</summary>
+        void SnapDoorState(float openFraction);
+
+        /// <summary>
+        /// Deterministically steps the door swing animation by <paramref name="dt"/> seconds toward its active request target
+        /// at the unified PlayMode/EditMode angular timeline speed.
+        /// </summary>
+        void StepDoorAnimation(float dt);
 
         /// <summary>True when this building provides a visible interior / cutaway stage with workstation slots.</summary>
         bool HasVisibleInterior { get; }

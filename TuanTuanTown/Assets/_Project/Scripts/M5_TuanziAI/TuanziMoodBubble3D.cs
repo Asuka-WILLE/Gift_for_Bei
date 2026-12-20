@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TuanTuanTown.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -114,6 +115,8 @@ namespace TuanTuanTown.TuanziAI
         private MaterialPropertyBlock _textMpb;
 
         private bool _isVisible;
+        private bool _hiddenForFirstPerson;
+        private bool _firstPersonEventSubscribed;
         private string _currentText = string.Empty;
         private BubbleIcon _currentIcon = BubbleIcon.Sparkle;
         private BubbleTone _currentTone = BubbleTone.Neutral;
@@ -126,7 +129,8 @@ namespace TuanTuanTown.TuanziAI
         private Vector3 _popScale = Vector3.one;
         private int _lastSteppedFrame = -1;
 
-        public bool IsVisible => _isVisible;
+        public bool IsVisible => _isVisible && !_hiddenForFirstPerson;
+        public bool IsHiddenForFirstPerson => _hiddenForFirstPerson;
         public string CurrentText => _currentText;
         public BubbleIcon CurrentIcon => _currentIcon;
 
@@ -137,6 +141,11 @@ namespace TuanTuanTown.TuanziAI
 
         private void OnEnable()
         {
+            if (!_firstPersonEventSubscribed)
+            {
+                EventBus.Subscribe<CameraFirstPersonChangedEvent>(OnCameraFirstPersonChanged);
+                _firstPersonEventSubscribed = true;
+            }
             for (int i = 0; i < ActiveInstances.Count; i++)
             {
                 if (ReferenceEquals(ActiveInstances[i], this)) return;
@@ -146,6 +155,15 @@ namespace TuanTuanTown.TuanziAI
 
         private void OnDisable()
         {
+            if (_firstPersonEventSubscribed)
+            {
+                EventBus.Unsubscribe<CameraFirstPersonChangedEvent>(OnCameraFirstPersonChanged);
+                _firstPersonEventSubscribed = false;
+            }
+            if (_hiddenForFirstPerson)
+            {
+                SetFirstPersonHidden(false);
+            }
             for (int i = ActiveInstances.Count - 1; i >= 0; i--)
             {
                 if (ReferenceEquals(ActiveInstances[i], this) || ActiveInstances[i] == null)
@@ -155,9 +173,45 @@ namespace TuanTuanTown.TuanziAI
             }
         }
 
+        private void OnDestroy()
+        {
+            if (_firstPersonEventSubscribed)
+            {
+                EventBus.Unsubscribe<CameraFirstPersonChangedEvent>(OnCameraFirstPersonChanged);
+                _firstPersonEventSubscribed = false;
+            }
+            _hiddenForFirstPerson = false;
+        }
+
+        private void OnCameraFirstPersonChanged(CameraFirstPersonChangedEvent evt)
+        {
+            bool isTarget = evt.Active && evt.Target != null && evt.Target.FollowTransform == transform;
+            SetFirstPersonHidden(isTarget);
+        }
+
+        /// <summary>Hides or restores this Tuanzi's 3D speech bubble while observed in First-Person View.</summary>
+        public void SetFirstPersonHidden(bool hidden)
+        {
+            if (_hiddenForFirstPerson == hidden) return;
+            _hiddenForFirstPerson = hidden;
+
+            if (bubbleRoot != null)
+            {
+                bool shouldShow = _isVisible && !_hiddenForFirstPerson;
+                if (bubbleRoot.gameObject.activeSelf != shouldShow)
+                {
+                    bubbleRoot.gameObject.SetActive(shouldShow);
+                }
+                if (shouldShow)
+                {
+                    FaceCamera(null);
+                }
+            }
+        }
+
         private void LateUpdate()
         {
-            if (!Application.isPlaying || !_isVisible || bubbleRoot == null) return;
+            if (!Application.isPlaying || !_isVisible || _hiddenForFirstPerson || bubbleRoot == null) return;
 
             if (_lastSteppedFrame != Time.frameCount)
             {
@@ -211,7 +265,7 @@ namespace TuanTuanTown.TuanziAI
             _bobElapsed = 0f;
             _popScale = Vector3.one;
 
-            bubbleRoot.gameObject.SetActive(true);
+            bubbleRoot.gameObject.SetActive(!_hiddenForFirstPerson);
             bubbleRoot.localPosition = RootBaseLocalPos;
             bubbleRoot.localScale = Vector3.one;
 
@@ -290,6 +344,12 @@ namespace TuanTuanTown.TuanziAI
                     HideBubble();
                     return;
                 }
+            }
+
+            if (_hiddenForFirstPerson)
+            {
+                if (bubbleRoot.gameObject.activeSelf) bubbleRoot.gameObject.SetActive(false);
+                return;
             }
 
             if (stepDt > 0f)

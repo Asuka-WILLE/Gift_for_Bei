@@ -12,11 +12,17 @@ namespace TuanTuanTown.Editor
 {
     public static partial class S10AutomatedReview
     {
+        public static void JournalMenuBuild()
+        {
+            VerifyPicnicMenu();
+            BuildJournalPlayer("JournalMenu_Win64");
+        }
+
         // Run in batch mode with a graphics device. All saves belong to this test.
         public static void VerifyPicnicMenu()
         {
             var temp = Path.Combine(Path.GetTempPath(), "PicnicMenu-" + Guid.NewGuid().ToString("N"));
-            var output = Path.GetFullPath(Path.Combine(Application.dataPath, "../../ReviewCaptures/MenuPicnic"));
+            var output = Path.GetFullPath(Path.Combine(Application.dataPath, "../../ReviewCaptures/JournalMenu"));
             Directory.CreateDirectory(output);
             var result = VerifyMainMenuStage(temp, (index, camera) =>
             {
@@ -24,6 +30,8 @@ namespace TuanTuanTown.Editor
                 var root = ctrl.MenuCanvas;
                 var art = root.GetComponentsInChildren<RawImage>(true);
                 Require(art.All(a => a.texture != null), "Missing menu artwork");
+                foreach (string key in new[] { "journal_cover", "journal_village", "journal_postcard", "journal_play" })
+                    Require(Resources.Load<Texture2D>("CreamJournal/" + key) != null, "Missing " + key);
                 Button Find(string id) => root.GetComponentsInChildren<Button>(true).Single(b => b.name == id);
                 Require(Find("BtnNew").gameObject.activeSelf, "New game must remain available");
                 Action<string> shot = name =>
@@ -33,9 +41,26 @@ namespace TuanTuanTown.Editor
                     Debug.Log($"[Picnic] {name}, UI coverage {coverage:P1}");
                 };
                 shot("01_Continue");
+                Capture(camera, Path.Combine(output, "Wide.png"), 1680, 720);
+                Capture(camera, Path.Combine(output, "Tablet.png"), 1024, 768);
+                Capture(camera, Path.Combine(output, "HD.png"), 1920, 1080);
+                Find("BtnRecent").onClick.Invoke();
+                Require(ctrl.IsSavesDrawerOpen, "Save postcard did not open the drawer");
+                ctrl.SetSavesDrawerOpen(false);
                 Find("BtnSaves").onClick.Invoke();
                 Require(ctrl.IsSavesDrawerOpen, "Missing saves drawer");
                 shot("02_Saves");
+
+                // Move only the isolated review save to simulate a missing primary.
+                var store = new TownSaveStorage(Path.Combine(temp, "MenuSaves"));
+                var path = store.InspectSlot("slot_1").filePath;
+                File.Copy(path, path + ".bak", true);
+                File.Delete(path);
+                ctrl.RefreshContinueAndSlots();
+                Require(ctrl.LatestValidSlotKey == null, "Backup cannot be resumed directly");
+                var recover = root.GetComponentsInChildren<Button>().Single(b => b.name == "RecoverBtn");
+                recover.onClick.Invoke();
+                Require(ctrl.LatestValidSlotKey == "slot_1", "Missing primary was not recovered");
                 ctrl.SetSavesDrawerOpen(false);
                 Find("BtnSettings").onClick.Invoke();
                 Require(ctrl.SettingsModal.IsOpen, "Missing settings");

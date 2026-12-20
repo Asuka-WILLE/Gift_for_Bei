@@ -43,6 +43,39 @@ namespace TuanTuanTown.Camera
         private float _savedDioramaDistance;
         private float _savedDioramaYaw;
 
+        // First-Person pure-observation mode (no player movement control)
+        private const float FirstPersonFov = 68f;
+        private const float FirstPersonNearClip = 0.05f;
+        private const float FirstPersonMinEyeY = 0.35f;
+        private const float FirstPersonMaxYawOffset = 85f;
+        private const float FirstPersonMinPitchOffset = -22f;
+        private const float FirstPersonMaxPitchOffset = 38f;
+        private const float FirstPersonProbeRadius = 0.13f;
+        private readonly RaycastHit[] _fpColHits = new RaycastHit[32];
+        private readonly Collider[] _fpOverlapCols = new Collider[32];
+        private SphereCollider _fpProbeCollider;
+        private bool _hasLastSafeFpEyePos;
+        private Vector3 _lastSafeFpEyePos;
+        [Header("First-Person Comfort")]
+        [SerializeField, Range(0f, 1.5f)] private float firstPersonMotionComfortScale = 1f;
+        private IFirstPersonViewTarget _firstPersonTarget;
+        private bool _hasSavedDioramaPoseForFp;
+        private Vector3 _savedFpDioramaPivot;
+        private float _savedFpDioramaDistance;
+        private float _savedFpDioramaYaw;
+        private float _savedFpDioramaPitch;
+        private float _savedNearClipPlane = 0.2f;
+        private bool _hasSavedNearClip;
+        private Vector3 _fpCurrentEyePos;
+        private Vector3 _fpMotionPosition;
+        private Vector3 _fpMotionEuler;
+        private float _fpCurrentYaw;
+        private float _fpCurrentPitch;
+        private float _fpLookYawOffset;
+        private float _fpLookPitchOffset;
+        private bool _fpRightLooking;
+        private Vector2 _fpLastLookMousePos;
+
         // Drag pan state
         private const float PanDragThresholdSquared = 6f * 6f;
         private const float PanGlideDamping = 10f;
@@ -80,8 +113,17 @@ namespace TuanTuanTown.Camera
 
         public UnityEngine.Camera ControlledCamera => targetCamera;
         public bool IsFollowing => _followTarget != null && _followTarget.FollowTransform != null;
+        public bool IsFirstPersonView => _firstPersonTarget != null && _firstPersonTarget.FollowTransform != null;
         public bool IsCinematicOrbit => _isCinematicOrbit;
         public ICameraFollowTarget CurrentFollowTarget => _followTarget;
+        public IFirstPersonViewTarget CurrentFirstPersonTarget => _firstPersonTarget;
+        public float FirstPersonLookYawOffset => _fpLookYawOffset;
+        public float FirstPersonLookPitchOffset => _fpLookPitchOffset;
+        public float FirstPersonMotionComfortScale
+        {
+            get => firstPersonMotionComfortScale;
+            set => firstPersonMotionComfortScale = Mathf.Clamp(value, 0f, 1.5f);
+        }
         public Vector3 PivotPosition => _currentPivot;
         public float CurrentDistance => _currentDistance;
         public float CurrentYaw => _currentYaw;
@@ -133,6 +175,7 @@ namespace TuanTuanTown.Camera
         private void OnDisable()
         {
             ClearMouseGestures();
+            if (_firstPersonTarget != null) StopFirstPersonView(false);
             if (_isCinematicOrbit)
             {
                 _isCinematicOrbit = false;
@@ -151,6 +194,8 @@ namespace TuanTuanTown.Camera
 
         private void OnDestroy()
         {
+            if (_firstPersonTarget != null) StopFirstPersonView(false);
+            DestroyFirstPersonProbeCollider();
             UnbindEvents();
         }
 
@@ -262,6 +307,36 @@ namespace TuanTuanTown.Camera
         private void LateUpdate()
         {
             EnsureInitialized();
+
+            if (_firstPersonTarget != null)
+            {
+                bool deadTarget = (_firstPersonTarget is UnityEngine.Object fpObj && fpObj == null) ||
+                                  _firstPersonTarget.FollowTransform == null ||
+                                  !_firstPersonTarget.FollowTransform.gameObject.activeInHierarchy;
+                if (deadTarget)
+                {
+                    StopFirstPersonView(false);
+                }
+                else
+                {
+                    float dt = Time.unscaledDeltaTime;
+                    if (InputEnabled && !_isCinematicOrbit)
+                    {
+                        HandleFirstPersonObservationInput(dt);
+                    }
+                    else
+                    {
+                        _fpRightLooking = false;
+                    }
+                    if (_firstPersonTarget != null &&
+                        !(_firstPersonTarget is UnityEngine.Object fpObjAfter && fpObjAfter == null) &&
+                        _firstPersonTarget.FollowTransform != null)
+                    {
+                        StepFirstPersonInternal(dt, snap: false);
+                        return;
+                    }
+                }
+            }
 
             if (InputEnabled && !_isCinematicOrbit)
             {
@@ -492,8 +567,364 @@ namespace TuanTuanTown.Camera
             _leftPanPending = false;
             _isLeftGroundDragging = false;
             _orbitButton = -1;
+            _fpRightLooking = false;
             _panVelocity = Vector3.zero;
             _lastLeftClickTime = float.NegativeInfinity;
+        }
+
+        private void HandleFirstPersonObservationInput(float dt)
+        {
+            // Pure observation: strictly ignore WASD/Arrows/Q/E/R/Scroll/LeftDrag/DoubleClick.
+            if (AllowEscapeStopFollow && Input.GetKeyDown(KeyCode.Escape))
+            {
+                StopFirstPersonView(false);
+                return;
+            }
+
+            Vector2 mousePos = Input.mousePosition;
+            bool overUi = PointerOverUIChecker?.Invoke(mousePos) == true;
+
+            if (!Input.GetMouseButton(1)) _fpRightLooking = false;
+            if (!overUi && Input.GetMouseButtonDown(1))
+            {
+                _fpRightLooking = true;
+                _fpLastLookMousePos = mousePos;
+            }
+
+            if (_fpRightLooking)
+            {
+                Vector2 delta = mousePos - _fpLastLookMousePos;
+                _fpLastLookMousePos = mousePos;
+                _fpLookYawOffset = Mathf.Clamp(
+                    _fpLookYawOffset + delta.x * MouseOrbitSensitivity,
+                    -FirstPersonMaxYawOffset,
+                    FirstPersonMaxYawOffset);
+                _fpLookPitchOffset = Mathf.Clamp(
+                    _fpLookPitchOffset - delta.y * MousePitchSensitivity,
+                    FirstPersonMinPitchOffset,
+                    FirstPersonMaxPitchOffset);
+            }
+            else if (dt > 0f)
+            {
+                float spring = 1f - Mathf.Exp(-2.2f * dt);
+                _fpLookYawOffset = Mathf.Lerp(_fpLookYawOffset, 0f, spring);
+                _fpLookPitchOffset = Mathf.Lerp(_fpLookPitchOffset, 0f, spring);
+            }
+        }
+
+        private void ComputeFirstPersonDesiredPose(out Vector3 eyePos, out float baseYaw)
+        {
+            Transform follow = _firstPersonTarget.FollowTransform;
+            Transform anchor = _firstPersonTarget.FirstPersonEyeAnchor != null
+                ? _firstPersonTarget.FirstPersonEyeAnchor
+                : follow;
+            Vector3 desired = anchor.position + follow.rotation * _firstPersonTarget.FirstPersonEyeLocalOffset;
+            if (desired.y < FirstPersonMinEyeY) desired.y = FirstPersonMinEyeY;
+            eyePos = desired;
+
+            Vector3 fwd = follow.forward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
+            else fwd.Normalize();
+            baseYaw = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
+        }
+
+        private void StepFirstPersonInternal(float dt, bool snap)
+        {
+            if (_firstPersonTarget == null ||
+                (_firstPersonTarget is UnityEngine.Object fpObj && fpObj == null) ||
+                _firstPersonTarget.FollowTransform == null ||
+                targetCamera == null)
+            {
+                if (_firstPersonTarget != null) StopFirstPersonView(false);
+                return;
+            }
+
+            FirstPersonViewContext.IsFirstPersonActive = true;
+            FirstPersonViewContext.ActiveTargetTransform = _firstPersonTarget.FollowTransform;
+
+            ComputeFirstPersonDesiredPose(out Vector3 desiredEye, out float desiredYaw);
+            float desiredPitch = Mathf.Clamp(6f + _fpLookPitchOffset, FirstPersonMinPitchOffset, FirstPersonMaxPitchOffset);
+
+            if (snap || dt <= 0f)
+            {
+                _fpCurrentEyePos = desiredEye;
+                _fpCurrentYaw = desiredYaw;
+                _fpCurrentPitch = desiredPitch;
+                _currentFov = FirstPersonFov;
+            }
+            else
+            {
+                float alphaH = 1f - Mathf.Exp(-22f * dt);
+                float alphaY = 1f - Mathf.Exp(-7.5f * dt);
+                float alphaYaw = 1f - Mathf.Exp(-8.5f * dt);
+                float alphaPitch = 1f - Mathf.Exp(-14f * dt);
+                float alphaFov = 1f - Mathf.Exp(-FovDamping * dt);
+
+                _fpCurrentEyePos.x = Mathf.Lerp(_fpCurrentEyePos.x, desiredEye.x, alphaH);
+                _fpCurrentEyePos.z = Mathf.Lerp(_fpCurrentEyePos.z, desiredEye.z, alphaH);
+                _fpCurrentEyePos.y = Mathf.Max(FirstPersonMinEyeY, Mathf.Lerp(_fpCurrentEyePos.y, desiredEye.y, alphaY));
+                _fpCurrentYaw = Mathf.LerpAngle(_fpCurrentYaw, desiredYaw, alphaYaw);
+                _fpCurrentPitch = Mathf.Lerp(_fpCurrentPitch, desiredPitch, alphaPitch);
+                _currentFov = Mathf.Lerp(_currentFov, FirstPersonFov, alphaFov);
+            }
+
+            _firstPersonTarget.GetFirstPersonCameraMotionOffset(out Vector3 motionLocalPos, out Vector3 motionLocalEuler);
+            float comfortScale = Mathf.Clamp(firstPersonMotionComfortScale, 0f, 1.5f);
+            // Gait, reach and work use different motion phases. Blend just the procedural
+            // offsets before collision resolution. Mouse look stays immediate, and a new
+            // target starts with its own pose instead of inheriting the previous bob.
+            float motionBlend = snap || dt <= 0f ? 1f : 1f - Mathf.Exp(-15f * dt);
+            _fpMotionPosition = Vector3.Lerp(_fpMotionPosition, motionLocalPos, motionBlend);
+            _fpMotionEuler = Vector3.Lerp(_fpMotionEuler, motionLocalEuler, motionBlend);
+            motionLocalPos = _fpMotionPosition * comfortScale;
+            motionLocalEuler = _fpMotionEuler * comfortScale;
+
+            float finalYaw = _fpCurrentYaw + _fpLookYawOffset + motionLocalEuler.y;
+            float finalPitch = Mathf.Clamp(_fpCurrentPitch + motionLocalEuler.x, -40f, 55f);
+            float finalRoll = motionLocalEuler.z;
+            Quaternion rot = Quaternion.Euler(finalPitch, finalYaw, finalRoll);
+
+            Vector3 camWorldPos = _fpCurrentEyePos + rot * motionLocalPos;
+            camWorldPos = ResolveFirstPersonCameraCollision(_firstPersonTarget.FollowTransform, camWorldPos);
+            if (camWorldPos.y < FirstPersonMinEyeY) camWorldPos.y = FirstPersonMinEyeY;
+
+            targetCamera.transform.position = camWorldPos;
+            targetCamera.transform.rotation = rot;
+            targetCamera.fieldOfView = _currentFov;
+
+            _currentPivot = camWorldPos;
+            _currentYaw = finalYaw;
+            _currentPitch = finalPitch;
+
+            _firstPersonTarget.UpdateFirstPersonPresentation(camWorldPos, rot, snap ? 0f : dt);
+
+            if (_uiOverlayCamera == null && targetCamera.transform.childCount > 0)
+            {
+                var child = targetCamera.transform.Find("UI Overlay Camera");
+                if (child != null) _uiOverlayCamera = child.GetComponent<UnityEngine.Camera>();
+            }
+            if (_uiOverlayCamera != null)
+            {
+                _uiOverlayCamera.fieldOfView = _currentFov;
+            }
+        }
+
+        private SphereCollider EnsureFirstPersonProbeCollider()
+        {
+            if (_fpProbeCollider != null) return _fpProbeCollider;
+            var go = new GameObject("_FP_CamDepenetrationProbe")
+            {
+                hideFlags = HideFlags.HideAndDontSave,
+                layer = 2 // Ignore Raycast
+            };
+            go.transform.position = new Vector3(0f, -9999f, 0f);
+            _fpProbeCollider = go.AddComponent<SphereCollider>();
+            _fpProbeCollider.radius = FirstPersonProbeRadius;
+            _fpProbeCollider.isTrigger = true;
+            return _fpProbeCollider;
+        }
+
+        private void DestroyFirstPersonProbeCollider()
+        {
+            if (_fpProbeCollider == null) return;
+            GameObject go = _fpProbeCollider.gameObject;
+            _fpProbeCollider = null;
+            if (go != null)
+            {
+                if (Application.isPlaying) Destroy(go);
+                else DestroyImmediate(go);
+            }
+        }
+
+        private bool ShouldIgnoreFirstPersonCollision(Collider col, Transform ownerRoot)
+        {
+            if (col == null || !col.enabled || col.isTrigger) return true;
+            if (col == _fpProbeCollider) return true;
+            if (ownerRoot != null && (col.transform == ownerRoot || col.transform.IsChildOf(ownerRoot))) return true;
+            // Skip oversized root click-picking building boxes; actual walls/doors/furniture use child CamProxy_* colliders.
+            if (col.GetComponent<ITownBuilding>() != null) return true;
+
+            string colName = col.name;
+            if (colName.IndexOf("PickProxy", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                colName.IndexOf("ClickPick", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+
+            // Ignore oversized root bridge click-picking boxes while preserving thin bridge deck & side rails (P1-03 / P1-11).
+            if (col is BoxCollider &&
+                !colName.StartsWith("NavPier_", StringComparison.Ordinal) &&
+                !colName.StartsWith("CamProxy_", StringComparison.Ordinal) &&
+                colName.IndexOf("Rail", StringComparison.OrdinalIgnoreCase) < 0 &&
+                colName.IndexOf("Deck", StringComparison.OrdinalIgnoreCase) < 0 &&
+                (colName.IndexOf("BrookBridge", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 col.transform.Find("E_Terrain_BrookBridge") != null) &&
+                col.bounds.size.y > 0.30f)
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool HasBlockingOverlap(Vector3 point, float radius, Transform ownerRoot)
+        {
+            int count = Physics.OverlapSphereNonAlloc(point, radius, _fpOverlapCols, ~0, QueryTriggerInteraction.Ignore);
+            Collider[] cols = _fpOverlapCols;
+            if (count == _fpOverlapCols.Length)
+            {
+                cols = Physics.OverlapSphere(point, radius, ~0, QueryTriggerInteraction.Ignore);
+                count = cols.Length;
+            }
+            for (int i = 0; i < count; i++)
+            {
+                if (!ShouldIgnoreFirstPersonCollision(cols[i], ownerRoot)) return true;
+            }
+            return false;
+        }
+
+        private Vector3 DepenetratePoint(Vector3 pos, Vector3 anchorFallback, float radius, Transform ownerRoot, int maxIterations)
+        {
+            SphereCollider probe = EnsureFirstPersonProbeCollider();
+            probe.radius = radius;
+
+            for (int iter = 0; iter < maxIterations; iter++)
+            {
+                int count = Physics.OverlapSphereNonAlloc(pos, radius, _fpOverlapCols, ~0, QueryTriggerInteraction.Ignore);
+                Collider[] cols = _fpOverlapCols;
+                if (count == _fpOverlapCols.Length)
+                {
+                    cols = Physics.OverlapSphere(pos, radius, ~0, QueryTriggerInteraction.Ignore);
+                    count = cols.Length;
+                }
+
+                bool movedAny = false;
+                for (int i = 0; i < count; i++)
+                {
+                    Collider col = cols[i];
+                    if (ShouldIgnoreFirstPersonCollision(col, ownerRoot)) continue;
+
+                    bool resolvedByPenetration = false;
+                    bool isNonConvexMesh = col is MeshCollider mc && !mc.convex;
+                    if (!isNonConvexMesh &&
+                        Physics.ComputePenetration(
+                            probe, pos, Quaternion.identity,
+                            col, col.transform.position, col.transform.rotation,
+                            out Vector3 sepDir, out float sepDist))
+                    {
+                        if (sepDist > 0.0001f && sepDir.sqrMagnitude > 1e-6f)
+                        {
+                            float step = Mathf.Min(0.45f, sepDist + 0.002f);
+                            pos += sepDir.normalized * step;
+                            movedAny = true;
+                            resolvedByPenetration = true;
+                        }
+                    }
+
+                    if (!resolvedByPenetration)
+                    {
+                        // Non-convex MeshCollider or degenerate overlap fallback toward safe anchor
+                        Vector3 toAnchor = anchorFallback - pos;
+                        float toLen = toAnchor.magnitude;
+                        if (toLen > 0.001f)
+                        {
+                            pos += (toAnchor / toLen) * Mathf.Min(radius * 0.75f, toLen);
+                            movedAny = true;
+                        }
+                    }
+                }
+
+                if (!movedAny) break;
+            }
+
+            return pos;
+        }
+
+        private Vector3 ResolveFirstPersonCameraCollision(Transform ownerRoot, Vector3 desiredPos)
+        {
+            if (ownerRoot == null) return desiredPos;
+
+            Vector3 safeHeadCenter = ownerRoot.position + Vector3.up * Mathf.Max(FirstPersonMinEyeY, 0.62f);
+            Vector3 anchor = safeHeadCenter;
+            if (HasBlockingOverlap(anchor, 0.11f, ownerRoot))
+            {
+                Vector3 fallbackRef = _hasLastSafeFpEyePos && Vector3.Distance(_lastSafeFpEyePos, safeHeadCenter) <= 1.25f
+                    ? _lastSafeFpEyePos
+                    : safeHeadCenter + Vector3.up * 0.18f;
+                anchor = DepenetratePoint(anchor, fallbackRef, 0.11f, ownerRoot, maxIterations: 4);
+                if (HasBlockingOverlap(anchor, 0.10f, ownerRoot) &&
+                    _hasLastSafeFpEyePos &&
+                    Vector3.Distance(_lastSafeFpEyePos, safeHeadCenter) <= 1.25f &&
+                    !HasBlockingOverlap(_lastSafeFpEyePos, 0.10f, ownerRoot))
+                {
+                    anchor = _lastSafeFpEyePos;
+                }
+            }
+
+            Vector3 delta = desiredPos - anchor;
+            float dist = delta.magnitude;
+            Vector3 resolved = desiredPos;
+
+            if (dist >= 0.015f)
+            {
+                Vector3 dir = delta / dist;
+                int count = Physics.SphereCastNonAlloc(
+                    anchor,
+                    FirstPersonProbeRadius,
+                    dir,
+                    _fpColHits,
+                    dist,
+                    ~0,
+                    QueryTriggerInteraction.Ignore);
+
+                RaycastHit[] hits = _fpColHits;
+                if (count == _fpColHits.Length)
+                {
+                    hits = Physics.SphereCastAll(anchor, FirstPersonProbeRadius, dir, dist, ~0, QueryTriggerInteraction.Ignore);
+                    count = hits.Length;
+                }
+
+                float bestDist = dist;
+                for (int i = 0; i < count; i++)
+                {
+                    var hit = hits[i];
+                    if (ShouldIgnoreFirstPersonCollision(hit.collider, ownerRoot)) continue;
+                    if (hit.distance < bestDist)
+                    {
+                        bestDist = hit.distance;
+                    }
+                }
+
+                if (bestDist < dist)
+                {
+                    resolved = anchor + dir * Mathf.Max(0f, bestDist - 0.03f);
+                }
+            }
+
+            resolved = DepenetratePoint(resolved, anchor, FirstPersonProbeRadius, ownerRoot, maxIterations: 5);
+
+            // Last-known-safe eye position fallback if deeply wedged in a multi-collider corner
+            if (HasBlockingOverlap(resolved, FirstPersonProbeRadius * 0.80f, ownerRoot))
+            {
+                if (!HasBlockingOverlap(anchor, FirstPersonProbeRadius * 0.80f, ownerRoot))
+                {
+                    resolved = anchor;
+                }
+                else if (_hasLastSafeFpEyePos &&
+                         Vector3.Distance(_lastSafeFpEyePos, desiredPos) <= 1.50f &&
+                         !HasBlockingOverlap(_lastSafeFpEyePos, FirstPersonProbeRadius * 0.80f, ownerRoot))
+                {
+                    resolved = _lastSafeFpEyePos;
+                }
+            }
+            else
+            {
+                _lastSafeFpEyePos = resolved;
+                _hasLastSafeFpEyePos = true;
+            }
+
+            return resolved;
         }
 
         private void UpdateTargetValues()
@@ -573,6 +1004,7 @@ namespace TuanTuanTown.Camera
         private void OnGameWillRestore(GameWillRestoreEvent evt)
         {
             _isCinematicOrbit = false;
+            if (_firstPersonTarget != null) StopFirstPersonView(false);
             StopFollow();
             ClearMouseGestures();
         }
@@ -582,6 +1014,7 @@ namespace TuanTuanTown.Camera
             EnsureInitialized();
             if (evt.Active)
             {
+                if (_firstPersonTarget != null) StopFirstPersonView(false);
                 if (!_isCinematicOrbit)
                 {
                     StopFollow();
@@ -627,6 +1060,17 @@ namespace TuanTuanTown.Camera
         public TownCameraSavePose CaptureCameraPose()
         {
             EnsureInitialized();
+            if (IsFirstPersonView && _hasSavedDioramaPoseForFp)
+            {
+                return new TownCameraSavePose
+                {
+                    hasPose = targetCamera != null,
+                    pivot = _savedFpDioramaPivot,
+                    distance = _savedFpDioramaDistance,
+                    yaw = _savedFpDioramaYaw,
+                    pitch = _savedFpDioramaPitch
+                };
+            }
             return new TownCameraSavePose
             {
                 hasPose = targetCamera != null,
@@ -642,6 +1086,7 @@ namespace TuanTuanTown.Camera
         public void ApplySavedPose(TownCameraSavePose pose)
         {
             if (!pose.hasPose) return;
+            if (_firstPersonTarget != null) StopFirstPersonView(false);
             StopFollow();
             _targetPivot = ClampPivot(pose.pivot);
             _targetDistance = Mathf.Clamp(pose.distance, MinDistance, MaxDistance);
@@ -699,6 +1144,7 @@ namespace TuanTuanTown.Camera
         {
             EnsureInitialized();
             if (target == null || target.FollowTransform == null) return;
+            if (_firstPersonTarget != null) StopFirstPersonView(false);
 
             if (!IsFollowing)
             {
@@ -737,9 +1183,154 @@ namespace TuanTuanTown.Camera
             EventBus.Publish(new CameraFollowClearedEvent());
         }
 
+        /// <summary>
+        /// Enters pure-observation First-Person View through a Tuanzi's eyes (no player movement control).
+        /// </summary>
+        public void StartFirstPersonView(IFirstPersonViewTarget target)
+        {
+            EnsureInitialized();
+            if (target == null || target.FollowTransform == null) return;
+
+            if (ReferenceEquals(_firstPersonTarget, target))
+            {
+                _firstPersonTarget.SetFirstPersonViewHidden(true);
+                StepFirstPersonInternal(0f, snap: true);
+                return;
+            }
+
+            if (_isCinematicOrbit) _isCinematicOrbit = false;
+
+            if (!_hasSavedDioramaPoseForFp)
+            {
+                if (IsFollowing)
+                {
+                    _savedFpDioramaPivot = ClampPivot(new Vector3(_currentPivot.x, 0f, _currentPivot.z));
+                    _savedFpDioramaDistance = Mathf.Clamp(_savedDioramaDistance, MinDistance, MaxDistance);
+                    _savedFpDioramaYaw = _savedDioramaYaw;
+                    _savedFpDioramaPitch = ComputeDioramaPitch(_savedFpDioramaDistance);
+                }
+                else
+                {
+                    _savedFpDioramaPivot = ClampPivot(_targetPivot);
+                    _savedFpDioramaDistance = Mathf.Clamp(_targetDistance, MinDistance, MaxDistance);
+                    _savedFpDioramaYaw = _targetYaw;
+                    _savedFpDioramaPitch = Mathf.Clamp(_targetPitch, MinManualPitch, MaxManualPitch);
+                }
+                _hasSavedDioramaPoseForFp = true;
+            }
+
+            if (_firstPersonTarget != null)
+            {
+                SafeSetFirstPersonHidden(_firstPersonTarget, false);
+                _firstPersonTarget = null;
+            }
+
+            if (_followTarget != null)
+            {
+                _followTarget = null;
+                EventBus.Publish(new CameraFollowClearedEvent());
+            }
+
+            ClearMouseGestures();
+            _firstPersonTarget = target;
+            _fpLookYawOffset = 0f;
+            _fpLookPitchOffset = 0f;
+            _fpRightLooking = false;
+            _hasLastSafeFpEyePos = false;
+            FirstPersonViewContext.IsFirstPersonActive = true;
+            FirstPersonViewContext.ActiveTargetTransform = target.FollowTransform;
+
+            if (targetCamera != null)
+            {
+                if (!_hasSavedNearClip)
+                {
+                    _savedNearClipPlane = targetCamera.nearClipPlane;
+                    _hasSavedNearClip = true;
+                }
+                targetCamera.nearClipPlane = FirstPersonNearClip;
+            }
+
+            SafeSetFirstPersonHidden(_firstPersonTarget, true);
+            _targetFov = FirstPersonFov;
+            StepFirstPersonInternal(0f, snap: true);
+            EventBus.Publish(new CameraFirstPersonChangedEvent(true, _firstPersonTarget));
+        }
+
+        /// <summary>
+        /// Exits First-Person View, restoring the observed Tuanzi's visibility, lens settings, and diorama view
+        /// (or transitioning smoothly to 3rd-person follow if requested).
+        /// </summary>
+        public void StopFirstPersonView(bool returnToThirdPersonFollow = false)
+        {
+            if (_firstPersonTarget == null) return;
+
+            var prev = _firstPersonTarget;
+            _firstPersonTarget = null;
+            FirstPersonViewContext.IsFirstPersonActive = false;
+            FirstPersonViewContext.ActiveTargetTransform = null;
+            _fpRightLooking = false;
+            _fpLookYawOffset = 0f;
+            _fpLookPitchOffset = 0f;
+            _hasLastSafeFpEyePos = false;
+            ClearMouseGestures();
+
+            SafeSetFirstPersonHidden(prev, false);
+
+            if (targetCamera != null && _hasSavedNearClip)
+            {
+                targetCamera.nearClipPlane = _savedNearClipPlane;
+            }
+            _hasSavedNearClip = false;
+
+            if (_hasSavedDioramaPoseForFp)
+            {
+                _targetPivot = ClampPivot(_savedFpDioramaPivot);
+                _targetDistance = Mathf.Clamp(_savedFpDioramaDistance, MinDistance, MaxDistance);
+                _targetYaw = _savedFpDioramaYaw;
+                _targetPitch = Mathf.Clamp(_savedFpDioramaPitch, MinManualPitch, MaxManualPitch);
+                _manualPitchOffset = _targetPitch - ComputeBasePitch(_targetDistance);
+                _hasSavedDioramaPoseForFp = false;
+            }
+            else
+            {
+                _targetPivot = ClampPivot(Vector3.zero);
+                _targetDistance = Mathf.Clamp(_savedDioramaDistance, MinDistance, MaxDistance);
+                _targetYaw = _savedDioramaYaw;
+                _targetPitch = ComputeDioramaPitch(_targetDistance);
+            }
+            _targetFov = DioramaFov;
+
+            if (_initialized)
+            {
+                SnapImmediate();
+            }
+
+            EventBus.Publish(new CameraFirstPersonChangedEvent(false, prev));
+
+            if (returnToThirdPersonFollow && prev != null && prev.FollowTransform != null)
+            {
+                StartFollow(prev);
+            }
+        }
+
+        /// <summary>Deterministically advances/snaps First-Person camera pose for EditMode / automated QA.</summary>
+        public void StepFirstPersonImmediate(float dt = 0.016f)
+        {
+            if (!IsFirstPersonView) return;
+            StepFirstPersonInternal(dt, snap: dt <= 0f);
+        }
+
+        private static void SafeSetFirstPersonHidden(IFirstPersonViewTarget target, bool hidden)
+        {
+            if (target == null) return;
+            if (target is UnityEngine.Object uo && uo == null) return;
+            target.SetFirstPersonViewHidden(hidden);
+        }
+
         public void ResetToHomeView()
         {
             EnsureInitialized();
+            if (_firstPersonTarget != null) StopFirstPersonView(false);
             if (IsFollowing) StopFollow();
             ClearMouseGestures();
 

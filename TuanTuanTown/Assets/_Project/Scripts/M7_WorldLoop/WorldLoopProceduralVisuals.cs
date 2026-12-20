@@ -409,7 +409,7 @@ namespace TuanTuanTown.WorldLoop
         {
             if (_windParticleMat == null)
             {
-                _windParticleMat = CreateCachedTransparentUnlitMat("S8_WindSwirlMat", new Color(0.92f, 0.99f, 0.94f, 0.68f));
+                _windParticleMat = CreateCachedTransparentUnlitMat("S8_WindSwirlMat", new Color(0.98f, 1f, 0.94f, 0.36f));
             }
 
             var go = new GameObject("S8_PlayfulWindSwirl");
@@ -423,15 +423,20 @@ namespace TuanTuanTown.WorldLoop
             main.duration = 2f;
             main.startLifetime = 3.2f;
             main.startSpeed = 12.5f;
-            main.startSize = 0.22f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.045f, 0.105f);
             main.maxParticles = 220;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startColor = new ParticleSystem.MinMaxGradient(
                 new Color(0.95f, 1.00f, 0.92f, 0.75f),
                 new Color(1.00f, 0.85f, 0.90f, 0.75f));
 
+            var size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+                new Keyframe(0, 0), new Keyframe(.22f, 1), new Keyframe(.68f, .85f), new Keyframe(1, 0)));
+
             var emission = ps.emission;
-            emission.rateOverTime = 62f;
+            emission.rateOverTime = 28f;
 
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
@@ -444,8 +449,8 @@ namespace TuanTuanTown.WorldLoop
 
             var renderer = go.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = ParticleSystemRenderMode.Stretch;
-            renderer.lengthScale = 4.2f;
-            renderer.velocityScale = 0.08f;
+            renderer.lengthScale = 3.4f;
+            renderer.velocityScale = 0.045f;
             renderer.sharedMaterial = _windParticleMat;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;

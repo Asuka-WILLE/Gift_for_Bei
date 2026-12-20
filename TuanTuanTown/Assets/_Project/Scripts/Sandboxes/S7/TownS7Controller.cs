@@ -53,6 +53,7 @@ namespace TuanTuanTown.Sandbox.S7
         public IReadOnlyList<TuanziAIController> Tuanzis => workforce.Workers;
         public IReadOnlyList<string> Pack2Props => pack2Props;
         public TownS7Hud Hud => _hud;
+        public virtual bool UseJournalHud => false;
         public float SimSpeed => economy.SimulationSpeedMultiplier;
         public TownSaveStorage Storage => _storage ?? (_storage = CreateStorage());
         public event Action SlotsChanged;

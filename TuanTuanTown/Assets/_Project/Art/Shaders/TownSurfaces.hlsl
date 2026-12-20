@@ -77,7 +77,10 @@ half3 TTMeadow(float2 p, float pixel)
     float blades = TTLeafPair(float2(-flow.y,flow.x)*5.3+9.,pixel*5.3);
     grass += tufts * half3(.19,.16,.048);
     grass *= 1.-.19*blades;
-    return grass;
+    // Retire sub-pixel grass strokes at grazing angles, keeping wide meadow washes.
+    half distanceFade = smoothstep(.14, .95, pixel);
+    half wash = TTNoise(b*.051)*.7 + TTNoise(b*.145)*.3;
+    return lerp(grass, lerp(half3(.14,.40,.117),half3(.48,.685,.18),wash),distanceFade*.87);
 }
 
 half3 TTVerge(half3 col, float2 p, half3 contact)

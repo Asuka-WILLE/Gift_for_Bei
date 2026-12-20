@@ -23,11 +23,18 @@ namespace TuanTuanTown.UIAudioPolish
         private const string PrefAutoSaveEnabled = "TTT_AutoSave_Enabled";
         private const string PrefAutoSaveIntervalMin = "TTT_AutoSave_IntervalMin";
         private const string PrefTargetFrameRate = "TTT_TargetFrameRate";
+        private const string PrefUiScalePercent = "TTT_UiScalePercent";
 
         public static readonly int[] AutoSaveIntervalMinutesPresets = { 1, 3, 5, 10 };
         public static readonly int[] FrameRatePresets = { 30, 60, 90, 120, 0 };
+        public static readonly int[] UiScalePresets = { 75, 80, 90, 100 };
+        public const int DefaultUiScalePercent = 80;
+
+        private static bool _uiScaleLoaded;
+        private static int _cachedUiScalePercent = DefaultUiScalePercent;
 
         public static event Action AutoSaveSettingsChanged;
+        public static event Action<int> UiScaleChanged;
 
         public static readonly Vector2Int[] ResolutionPresets =
         {
@@ -156,6 +163,66 @@ namespace TuanTuanTown.UIAudioPolish
         {
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = fps <= 0 ? -1 : Mathf.Clamp(fps, 30, 240);
+        }
+
+        /// <summary>Global HUD scale percentage (75 / 80 / 90 / 100). Default 80% maps to 1600x900 reference resolution.</summary>
+        public static int UiScalePercent
+        {
+            get
+            {
+                if (!_uiScaleLoaded)
+                {
+                    int raw = PlayerPrefs.GetInt(PrefUiScalePercent, DefaultUiScalePercent);
+                    _cachedUiScalePercent = SnapUiScalePreset(raw);
+                    _uiScaleLoaded = true;
+                }
+                return _cachedUiScalePercent;
+            }
+        }
+
+        public static int SnapUiScalePreset(int percent)
+        {
+            int best = DefaultUiScalePercent;
+            int bestDiff = int.MaxValue;
+            for (int i = 0; i < UiScalePresets.Length; i++)
+            {
+                int diff = Mathf.Abs(UiScalePresets[i] - percent);
+                if (diff < bestDiff)
+                {
+                    bestDiff = diff;
+                    best = UiScalePresets[i];
+                }
+            }
+            return best;
+        }
+
+        public static void SetUiScalePercent(int percent)
+        {
+            int snapped = SnapUiScalePreset(percent);
+            bool changed = !_uiScaleLoaded || _cachedUiScalePercent != snapped;
+            _cachedUiScalePercent = snapped;
+            _uiScaleLoaded = true;
+            PlayerPrefs.SetInt(PrefUiScalePercent, snapped);
+            PlayerPrefs.Save();
+            if (changed)
+            {
+                UiScaleChanged?.Invoke(snapped);
+            }
+        }
+
+        public static Vector2 GetHudReferenceResolution()
+        {
+            float scale = Mathf.Max(50, UiScalePercent);
+            return new Vector2(1280f * 100f / scale, 720f * 100f / scale);
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetRuntimeState()
+        {
+            _uiScaleLoaded = false;
+            _cachedUiScalePercent = DefaultUiScalePercent;
+            UiScaleChanged = null;
+            AutoSaveSettingsChanged = null;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]

@@ -74,3 +74,7 @@ MonoBehaviour:
   - landmarkId: VillagePicnicPergola
     displayName: "\u85E4\u8513\u8336\u6B47\u82B1\u67B6"
     prefab: {fileID: 3609345365316175454, guid: 7f7fed027ddf31a4f9d527589bcde672, type: 3}
+  doorAssemblyPrefab: {fileID: 3446026674998479904, guid: 88f5b0b647b6d544e945e8ccb67e3e50, type: 3}
+  doorArchAssemblyPrefab: {fileID: 8595276720449389169, guid: 8819690eeedcbb447a3384a141498fe6, type: 3}
+  doorOutwardAssemblyPrefab: {fileID: 5316654379632418347, guid: 1ec1eeaac9f6009468455b8f263cef98, type: 3}
+  doorArchOutwardAssemblyPrefab: {fileID: 8304444663957371411, guid: df0d61c5b09a94044bf0899f23d84df4, type: 3}

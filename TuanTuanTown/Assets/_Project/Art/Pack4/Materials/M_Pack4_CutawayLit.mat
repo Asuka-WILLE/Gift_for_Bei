@@ -33,6 +33,8 @@ Material:
     - _CutawayAmount: 0
     - _EmissionStrength: 0
     - _InlaidBase: 1
+    - _InteriorFloorY: 0.22
+    - _InteriorMidCapCutY: -10
     - _RimIntensity: 0.14
     - _RimPower: 3.3
     - _RoofAlpha: 0.22
@@ -50,6 +52,8 @@ Material:
     - _CutawayParams: {r: 3, g: 2.2, b: 3, a: 5.5}
     - _CutawayRightWS: {r: 1, g: 0, b: 0, a: 0}
     - _CutawayWallColor: {r: 0.97, g: 0.92, b: 0.82, a: 1}
+    - _DoorCutoutPos: {r: 0, g: 0.22, b: -1.5, a: 0}
+    - _DoorCutoutSize: {r: 0.46, g: 1.38, b: 0.72, a: 1}
     - _EmissionColor: {r: 1, g: 0.84, b: 0.42, a: 1}
     - _RimColor: {r: 1, g: 0.99, b: 0.97, a: 1}
     - _ShadowColor: {r: 0.8, g: 0.84, b: 0.91, a: 1}

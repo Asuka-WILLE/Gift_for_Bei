@@ -19,7 +19,7 @@ namespace TuanTuanTown.Editor
     /// - Clearable earthen mounds (小土坡) & scenic forested hills (小山)
     /// - Distant pastoral hamlets, rotating windmills, country roads, and drifting clouds
     /// </summary>
-    public static class TownVistaLandscapeBuilder
+    public static partial class TownVistaLandscapeBuilder
     {
         public const string EnvFolder = "Assets/_Project/Art/Environment";
         public const string MeshFolder = EnvFolder + "/Meshes";
@@ -93,6 +93,7 @@ namespace TuanTuanTown.Editor
             // 7. Wire animated/clearable vista elements onto TownScenicVista
             var vista = envRoot.gameObject.AddComponent<TownScenicVista>();
             vista.Configure(blades.ToArray(), Array.Empty<Transform>(), mounds.ToArray(), moundCenters.ToArray(), moundRadii.ToArray(), mists.ToArray());
+            AttachCountryside(vista, blades, catalog);
         }
 
         public static void BuildMainMenuVista(
@@ -230,48 +231,20 @@ namespace TuanTuanTown.Editor
             float nMid = Mathf.PerlinNoise(x * 0.026f + 71.4f, z * 0.026f + 43.1f);
             float nRidge = Mathf.Clamp01(1f - Mathf.Abs(Mathf.Clamp01(Mathf.PerlinNoise(x * 0.0072f + 12.1f, z * 0.0072f + 88.3f)) * 2f - 1f));
 
-            // Graceful skyline: gentle rolling green hills (3..10m) nearby, sculpted multi-tier alpine peaks (20..42m) on horizon
+            if (!isMainMenu) return BasinHeight(x, z, r, nLow, nMid);
+
+            // The compact title stage has its own low skyline behind the menu.
             float northFactor = SmoothStep01(-60f, 190f, z);
             float southClear = 1f - SmoothStep01(-45f, -190f, z) * 0.78f;
-
-            float foothill = (nLow * 7.2f + nMid * 3.2f) * blendInner;
             float mountainFactor = SmoothStep01(135f, 470f, r) * (0.30f + 0.70f * northFactor) * southClear;
-            float peaks = (Mathf.Pow(nRidge, 1.48f) * (isMainMenu ? 24f : 38f) + nLow * 11f) * mountainFactor;
-
-            float h = foothill + peaks;
-
-            // Keep distant lake basin (x~242, z~-142) and exit river channel depressed
-            if (!isMainMenu)
-            {
-                float dxLake = (x - 242f) / 60f;
-                float dzLake = (z + 142f) / 42f;
-                float lakeDist = Mathf.Sqrt(dxLake * dxLake + dzLake * dzLake);
-                float lakeMask = 1f - SmoothStep01(0.55f, 1.25f, lakeDist);
-                h *= (1f - lakeMask * 0.92f);
-
-                // River exit valley from (138,-84) to (242,-142)
-                Vector2 pA = new Vector2(138f, -84f);
-                Vector2 pB = new Vector2(242f, -142f);
-                Vector2 ab = pB - pA;
-                float proj = Mathf.Clamp01(Vector2.Dot(new Vector2(x, z) - pA, ab) / ab.sqrMagnitude);
-                float dRiver = Vector2.Distance(new Vector2(x, z), pA + ab * proj);
-                float riverCarve = 1f - SmoothStep01(11f, 30f, dRiver);
-                h *= (1f - riverCarve * 0.85f);
-
-                // Gentle flat terrace shelves for the 3 real-prefab countryside villages
-                h = FlattenHamletPad(x, z, h, -112f, 168f, 30f, 4.2f);
-                h = FlattenHamletPad(x, z, h,   78f, 170f, 30f, 4.4f);
-                h = FlattenHamletPad(x, z, h,  184f, -14f, 30f, 4.0f);
-            }
-            else
-            {
-                float dxLake = (x + 48f) / 34f;
-                float dzLake = (z - 92f) / 22f;
-                float lakeMask = 1f - SmoothStep01(0.6f, 1.2f, Mathf.Sqrt(dxLake * dxLake + dzLake * dzLake));
-                h *= (1f - lakeMask * 0.9f);
-                h = FlattenHamletPad(x, z, h, -68f, 76f, 18f, 3.6f);
-                h = FlattenHamletPad(x, z, h,  64f, 80f, 18f, 3.8f);
-            }
+            float h = (nLow * 7.2f + nMid * 3.2f) * blendInner +
+                      (Mathf.Pow(nRidge, 1.48f) * 24f + nLow * 11f) * mountainFactor;
+            float dxLake = (x + 48f) / 34f;
+            float dzLake = (z - 92f) / 22f;
+            float lakeMask = 1f - SmoothStep01(0.6f, 1.2f, Mathf.Sqrt(dxLake * dxLake + dzLake * dzLake));
+            h *= (1f - lakeMask * 0.9f);
+            h = FlattenHamletPad(x, z, h, -68f, 76f, 18f, 3.6f);
+            h = FlattenHamletPad(x, z, h,  64f, 80f, 18f, 3.8f);
 
             return Mathf.Max(0f, h);
         }
@@ -312,8 +285,8 @@ namespace TuanTuanTown.Editor
 
         private static Mesh BuildPolarRingValleyMesh(float halfW, float halfD, float outerRadius, bool isMainMenu)
         {
-            const int segs = 160;
-            const int rings = 42;
+            int segs = isMainMenu ? 160 : 512;
+            int rings = isMainMenu ? 42 : 120;
 
             var verts = new List<Vector3>((rings + 1) * segs);
             var cols = new List<Color>((rings + 1) * segs);
@@ -323,6 +296,12 @@ namespace TuanTuanTown.Editor
             {
                 float t = r / (float)rings;
                 float expand = r == 0 ? -0.35f : Mathf.Pow(t, 1.55f) * outerRadius;
+                if (!isMainMenu && r > 0)
+                {
+                    // Keep two-metre resolution at paths and shores. Spend the coarser rings on the skyline.
+                    float u = Mathf.Max(0f, (r - 60) / 60f);
+                    expand = r * 2f + (outerRadius - 240f) * u * u;
+                }
                 float roundness = r == 0 ? 0f : SmoothStep01(0.05f, 1.0f, t);
 
                 for (int s = 0; s < segs; s++)
@@ -341,12 +320,23 @@ namespace TuanTuanTown.Editor
                     float ellipR = Mathf.Max(halfW, halfD) + expand;
                     Vector2 circPt = new Vector2(cs * ellipR * 1.1f, sn * ellipR);
 
+                    if (!isMainMenu)
+                    {
+                        // Parameterise each side separately so there is always a vertex at the corners.
+                        float along = (s % (segs / 4)) * 8f / segs - 1f;
+                        int side = s * 4 / segs;
+                        Vector2 edge = side == 0 ? new Vector2(1, along) : side == 1 ? new Vector2(-along, 1) :
+                                       side == 2 ? new Vector2(-1, -along) : new Vector2(along, -1);
+                        boxPt = Vector2.Scale(edge, new Vector2(halfW + expand, halfD + expand));
+                        circPt = edge.normalized * ellipR;
+                        roundness = SmoothStep01(120, 490, expand);
+                    }
                     Vector2 pt = Vector2.Lerp(boxPt, circPt, roundness);
                     float edgeDist = Mathf.Max(0f, Mathf.Max(Mathf.Abs(pt.x) - halfW, Mathf.Abs(pt.y) - halfD));
                     float y = r == 0 ? -0.025f : (r == 1 ? 0f : EvaluateValleyHeight(pt.x, pt.y, edgeDist, isMainMenu));
 
                     verts.Add(new Vector3(pt.x, y, pt.y));
-                    cols.Add(EvaluateValleyVertexColor(pt.x, pt.y, y));
+                    cols.Add(isMainMenu ? EvaluateValleyVertexColor(pt.x, pt.y, y) : BasinPalette(pt, y));
                 }
             }
 
@@ -447,6 +437,8 @@ namespace TuanTuanTown.Editor
             AppendWaterDisc(verts, uvs, cols, tris, plungeCenter, 12.5f, 9.5f, 0.042f, centerFoam: 0.92f);
             // Distant valley lake
             AppendWaterDisc(verts, uvs, cols, tris, distantLakeCenter, 54f, 36f, 0.055f, centerFoam: 0.08f);
+            foreach (var lake in Lakes)
+                AppendWaterDisc(verts, uvs, cols, tris, lake.center, lake.rx, lake.rz, 0.056f, 0.04f);
             // East cascade plunge pool
             AppendWaterDisc(verts, uvs, cols, tris, new Vector2(156f, 44f), 7.2f, 6.0f, 0.042f, centerFoam: 0.85f);
 
@@ -481,7 +473,7 @@ namespace TuanTuanTown.Editor
             List<Vector3> verts, List<Vector2> uvs, List<Color> cols, List<int> tris,
             Vector2 center, float rx, float rz, float y, float centerFoam)
         {
-            const int segs = 28;
+            int segs = Mathf.Max(rx, rz) > 30 ? 96 : 28;
             int cIdx = verts.Count;
             verts.Add(new Vector3(center.x, y, center.y));
             uvs.Add(new Vector2(0.5f, 0.5f));
@@ -1044,6 +1036,8 @@ namespace TuanTuanTown.Editor
 
             // 2. Layered natural forest groves using real stylized trees (clustered, grounded, never paper cones)
             BuildRealPrefabForests(vistaRoot, catalog, planeHalfW, planeHalfD, isMainMenu);
+            if (!isMainMenu)
+                BuildFestivalLandscape(vistaRoot, catalog, softLitMat, glowMat, blades);
 
             if (solidBuilder.VertexCount > 0)
             {
@@ -1072,7 +1066,7 @@ namespace TuanTuanTown.Editor
                 blades.Add(rotor);
             }
 
-            // 4. Perimeter Pack1 trees & shrubs along the inner valley transition (low shrubs only on South front)
+            // 4. Low shrubs at the near edge of the southern country paths.
             PlacePerimeterTreesAndShrubs(vistaRoot, planeHalfW, planeHalfD, catalog, isMainMenu);
         }
 
@@ -1214,7 +1208,7 @@ namespace TuanTuanTown.Editor
 
                 // Lakeside harbor boardwalk & sailboat at (216, 0.05, -122)
                 BuildHarborAndSailboat(root, catalog, solidBuilder, new Vector3(216f, 0.05f, -122f));
-                BuildCountryEntryRoads(root, catalog, solidBuilder, halfW, halfD);
+                BuildCountryEntryRoads(root, catalog, halfW, halfD);
 
                 // Pack4 village centerpieces in neighboring countryside hamlets
                 PlaceVistaPack4Landmark("VillageStoneWellArch", new Vector3(-111f, SampleTerrainY(-111f, 169f, halfW, halfD, false) - 0.14f, 169f), 15f, 1.08f, nwRoot);
@@ -1277,39 +1271,17 @@ namespace TuanTuanTown.Editor
             solid.AddBox(boat + q * new Vector3(0.14f, 3.0f, -0.75f), new Vector3(0.08f, 2.55f, 1.95f), q, sailCol);
         }
 
-        private static void BuildCountryEntryRoads(
-            Transform parent, GridBuildingCatalogSO catalog, ColoredMeshBuilder solid, float halfW, float halfD)
+        private static void BuildCountryEntryRoads(Transform parent, GridBuildingCatalogSO catalog, float halfW, float halfD)
         {
-            Color roadCol = Hex("#D6B284");
-            // South-West & South-East country trails leading outward into the valley
-            Vector2[][] trails =
+            // The paths themselves are shaded directly on the rolling terrain in CozyLandscape.
+            for (int side = -1; side <= 1; side += 2)
+            for (int i = 0; i < 8; i++)
             {
-                new[] { new Vector2(-68f, -halfD + 1f), new Vector2(-84f, -halfD - 32f), new Vector2(-108f, -halfD - 70f), new Vector2(-144f, -halfD - 110f) },
-                new[] { new Vector2(52f, -halfD + 1f), new Vector2(68f, -halfD - 30f), new Vector2(92f, -halfD - 68f), new Vector2(126f, -halfD - 106f) }
-            };
-
-            foreach (var trail in trails)
-            {
-                for (int s = 0; s < trail.Length - 1; s++)
-                {
-                    const int steps = 8;
-                    for (int k = 0; k < steps; k++)
-                    {
-                        float t = k / (float)steps;
-                        Vector2 p = Vector2.Lerp(trail[s], trail[s + 1], t);
-                        Vector2 dir = (trail[s + 1] - trail[s]).normalized;
-                        float y = SampleTerrainY(p.x, p.y, halfW, halfD, false);
-                        float yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
-                        solid.AddBox(new Vector3(p.x, y + 0.06f, p.y), new Vector3(4.2f, 0.16f, 6.2f), Quaternion.Euler(0f, yaw, 0f), roadCol);
-
-                        if (k % 3 == 0)
-                        {
-                            Vector2 side = new Vector2(-dir.y, dir.x) * 2.9f;
-                            Vector3 lp = new Vector3(p.x + side.x, y - 0.12f, p.y + side.y);
-                            PlaceVistaDecor(catalog, "E_Lamp_WoodLantern", lp, yaw, 1.05f, parent, false);
-                        }
-                    }
-                }
+                float d = 3f + i * 12f;
+                float x = TrailX(d, side) + side * 3.1f;
+                float z = -halfD - d;
+                float y = SampleTerrainY(x, z, halfW, halfD, false);
+                PlaceVistaDecor(catalog, "E_Lamp_WoodLantern", new Vector3(x, y - 0.2f, z), 0, 1.05f, parent, false);
             }
         }
 
@@ -1334,7 +1306,7 @@ namespace TuanTuanTown.Editor
             for (int g = 0; g < groveCount; g++)
             {
                 float ang = (float)rng.NextDouble() * Mathf.PI * 2f;
-                // Bias woodland groves heavily toward N / E / W hillside backdrop while keeping South skyline open
+                // The southern hills have dedicated woodland batches and lake planting.
                 if (Mathf.Sin(ang) < -0.52f && rng.NextDouble() < 0.78) ang = -ang;
 
                 float dist = Mathf.Lerp(minDist, maxDist, (float)rng.NextDouble());
@@ -1358,7 +1330,7 @@ namespace TuanTuanTown.Editor
                     float x = gx + Mathf.Cos(ta) * tr;
                     float z = gz + Mathf.Sin(ta) * tr;
                     float y = SampleTerrainY(x, z, halfW, halfD, isMainMenu);
-                    if (y > 21f) continue;
+                    if (y > 21f || (!isMainMenu && (Reserved(x, z) || (Mathf.Abs(x) < 152 && Mathf.Abs(z) < 128)))) continue;
 
                     string id = species[(g + t * 2) % species.Length];
                     if (t == treesInGrove - 1 && rng.NextDouble() < 0.28) id = "E_Bush_BerryShrub";
@@ -1493,6 +1465,7 @@ namespace TuanTuanTown.Editor
                 if (!isMainMenu && Vector2.Distance(new Vector2(x, z), new Vector2(-56f, 124f)) < 20f) continue;
                 if (!isMainMenu && z < -68f && x > 118f) continue;
 
+                if (!isMainMenu && Reserved(x,z)) continue;
                 bool southSide = z < -innerZ * 0.72f;
                 string id = southSide
                     ? lowShrubs[i % lowShrubs.Length]
@@ -1587,6 +1560,8 @@ namespace TuanTuanTown.Editor
                 if (rb != null) Object.DestroyImmediate(rb);
             foreach (var obs in go.GetComponentsInChildren<NavMeshObstacle>(true))
                 if (obs != null) Object.DestroyImmediate(obs);
+            foreach (var vol in go.GetComponentsInChildren<NavMeshModifierVolume>(true))
+                if (vol != null) Object.DestroyImmediate(vol);
 
             foreach (var r in go.GetComponentsInChildren<Renderer>(true))
             {
@@ -1601,6 +1576,158 @@ namespace TuanTuanTown.Editor
 
             var mod = go.GetComponent<NavMeshModifier>() ?? go.AddComponent<NavMeshModifier>();
             mod.ignoreFromBuild = true;
+            mod.applyToChildren = true;
+
+            if (Mathf.Abs(pos.x) <= 148f && Mathf.Abs(pos.z) <= 124f)
+            {
+                AddPlayableVistaNavigationAndColliders(go, Mathf.Max(0.1f, scale));
+            }
+        }
+
+        private static void AddPlayableVistaNavigationAndColliders(GameObject go, float scale)
+        {
+            string goName = go.name ?? string.Empty;
+            bool isGroundFlowerPatch = goName.Contains("Flower") && !goName.Contains("Cart") && !goName.Contains("Arch") && !goName.Contains("Pot");
+            if (goName.Contains("Pond") || goName.Contains("Stream") || goName.Contains("Water") ||
+                goName.Contains("Grass") || isGroundFlowerPatch || goName.Contains("Road"))
+            {
+                return;
+            }
+
+            if (!TryComputeVistaLocalBounds(go.transform, out Bounds localBounds))
+                return;
+
+            float invScale = 1f / Mathf.Max(0.1f, scale);
+            float minY = -0.60f * invScale;
+
+            if (goName.Contains("BrookBridge") || goName.Contains("Bridge"))
+            {
+                var parentMod = go.GetComponent<NavMeshModifier>();
+                if (parentMod != null)
+                {
+                    parentMod.applyToChildren = false;
+                }
+
+                bool spanAlongZ = localBounds.size.z >= localBounds.size.x;
+                float deckW = spanAlongZ ? localBounds.size.x : localBounds.size.z;
+                float deckL = spanAlongZ ? localBounds.size.z : localBounds.size.x;
+                float halfOffset = Mathf.Max(0.55f * invScale, deckW * 0.5f - 0.14f * invScale);
+                float railW = 0.28f * invScale;
+                float topH = Mathf.Max(2.2f * invScale, localBounds.max.y);
+                float totalH = topH - minY;
+
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    var rail = new GameObject(s < 0 ? "NavPier_L" : "NavPier_R");
+                    rail.transform.SetParent(go.transform, false);
+                    rail.transform.localPosition = spanAlongZ
+                        ? new Vector3(localBounds.center.x + s * halfOffset, 0f, localBounds.center.z)
+                        : new Vector3(localBounds.center.x, 0f, localBounds.center.z + s * halfOffset);
+
+                    var vol = rail.AddComponent<NavMeshModifierVolume>();
+                    vol.area = GridConstants.NotWalkableAreaIndex;
+                    vol.center = new Vector3(0f, minY + totalH * 0.5f, 0f);
+                    vol.size = spanAlongZ ? new Vector3(railW, totalH, deckL) : new Vector3(deckL, totalH, railW);
+
+                    var box = rail.AddComponent<BoxCollider>();
+                    box.center = new Vector3(0f, topH * 0.5f, 0f);
+                    box.size = spanAlongZ ? new Vector3(railW, topH, deckL) : new Vector3(deckL, topH, railW);
+                }
+
+                // Walkable bridge deck surface so agents cross rivers instead of hitting a solid block (P0-08)
+                var deck = new GameObject("BridgeWalkDeck");
+                deck.transform.SetParent(go.transform, false);
+                deck.transform.localPosition = new Vector3(localBounds.center.x, 0f, localBounds.center.z);
+                var deckBox = deck.AddComponent<BoxCollider>();
+                deckBox.center = new Vector3(0f, Mathf.Max(0.06f * invScale, localBounds.min.y + 0.08f * invScale), 0f);
+                deckBox.size = spanAlongZ
+                    ? new Vector3(Mathf.Max(0.8f * invScale, deckW - railW * 2.2f), 0.16f * invScale, deckL + 0.5f * invScale)
+                    : new Vector3(deckL + 0.5f * invScale, 0.16f * invScale, Mathf.Max(0.8f * invScale, deckW - railW * 2.2f));
+                var deckMod = deck.AddComponent<NavMeshModifier>();
+                deckMod.ignoreFromBuild = false;
+                deckMod.overrideArea = true;
+                deckMod.area = 0; // Walkable
+                return;
+            }
+
+            if (goName.Contains("VillageClockArchway"))
+            {
+                float halfPierOffset = Mathf.Max(1.45f, localBounds.extents.x - 0.55f);
+                float pierW = 1.15f;
+                float pierD = Mathf.Max(1.0f, localBounds.size.z + 0.16f);
+                float topH = Mathf.Max(3.0f * invScale, localBounds.max.y);
+                float totalH = topH - minY;
+
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    var pier = new GameObject(s < 0 ? "NavPier_L" : "NavPier_R");
+                    pier.transform.SetParent(go.transform, false);
+                    pier.transform.localPosition = new Vector3(s * halfPierOffset, 0f, localBounds.center.z);
+
+                    var vol = pier.AddComponent<NavMeshModifierVolume>();
+                    vol.area = GridConstants.NotWalkableAreaIndex;
+                    vol.center = new Vector3(0f, minY + totalH * 0.5f, 0f);
+                    vol.size = new Vector3(pierW, totalH, pierD);
+
+                    var box = pier.AddComponent<BoxCollider>();
+                    box.center = new Vector3(0f, topH * 0.5f, 0f);
+                    box.size = new Vector3(pierW, topH, pierD);
+                }
+                return;
+            }
+
+            if (localBounds.size.x < 0.35f || localBounds.size.z < 0.35f || localBounds.size.y < 0.35f)
+                return;
+
+            bool isTree = goName.Contains("Tree") || goName.Contains("Pine") ||
+                          goName.Contains("Oak") || goName.Contains("Sakura");
+            float xzFactor = isTree ? 0.42f : 0.88f;
+            float sizeX = Mathf.Max(0.45f * invScale, localBounds.size.x * xzFactor + (isTree ? 0f : 0.10f * invScale));
+            float sizeZ = Mathf.Max(0.45f * invScale, localBounds.size.z * xzFactor + (isTree ? 0f : 0.10f * invScale));
+            float topY = Mathf.Max(1.80f * invScale, localBounds.max.y);
+            float navH = topY - minY;
+
+            var navVol = go.AddComponent<NavMeshModifierVolume>();
+            navVol.area = GridConstants.NotWalkableAreaIndex;
+            navVol.center = new Vector3(localBounds.center.x, minY + navH * 0.5f, localBounds.center.z);
+            navVol.size = new Vector3(sizeX, navH, sizeZ);
+
+            var col = go.AddComponent<BoxCollider>();
+            col.center = new Vector3(localBounds.center.x, topY * 0.5f, localBounds.center.z);
+            col.size = new Vector3(sizeX, topY, sizeZ);
+        }
+
+        private static bool TryComputeVistaLocalBounds(Transform root, out Bounds localBounds)
+        {
+            localBounds = default;
+            bool any = false;
+            Matrix4x4 rootInv = root.worldToLocalMatrix;
+            var filters = root.GetComponentsInChildren<MeshFilter>(true);
+            for (int i = 0; i < filters.Length; i++)
+            {
+                var mf = filters[i];
+                if (mf == null || mf.sharedMesh == null) continue;
+                var r = mf.GetComponent<Renderer>();
+                if (r != null && !r.enabled) continue;
+                Bounds b = mf.sharedMesh.bounds;
+                Matrix4x4 toRoot = rootInv * mf.transform.localToWorldMatrix;
+                for (int cx = -1; cx <= 1; cx += 2)
+                for (int cy = -1; cy <= 1; cy += 2)
+                for (int cz = -1; cz <= 1; cz += 2)
+                {
+                    Vector3 pt = toRoot.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new Vector3(cx, cy, cz)));
+                    if (!any)
+                    {
+                        localBounds = new Bounds(pt, Vector3.zero);
+                        any = true;
+                    }
+                    else
+                    {
+                        localBounds.Encapsulate(pt);
+                    }
+                }
+            }
+            return any;
         }
 
         private static Vector2 CatmullRom(Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3, float t)
@@ -1648,7 +1775,7 @@ namespace TuanTuanTown.Editor
             return existing;
         }
 
-        private sealed class ColoredMeshBuilder
+        private sealed partial class ColoredMeshBuilder
         {
             private readonly List<Vector3> _verts = new List<Vector3>(2048);
             private readonly List<Vector3> _norms = new List<Vector3>(2048);

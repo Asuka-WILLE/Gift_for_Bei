@@ -136,6 +136,19 @@ namespace TuanTuanTown.TuanziVisual
         private bool _indoorWalkStepActive;
         private float _indoorWalkStepPhase;
         private float _indoorWalkStepWeight;
+        private bool _doorOpenActive;
+        private float _doorOpenProgress;
+        private float _doorOpenWeight;
+        private bool _hasDoorHandleWorldPos;
+        private Vector3 _doorHandleWorldPos;
+        private bool _doorPushPreferLeft;
+        private bool _hasDoorPushArmPreference;
+        private bool _isDoorPullOutward;
+        private bool _doorArmLocked;
+        private bool _doorArmLockedLeft;
+        private float _sleepRollEase;
+        private float _firstPersonMotionComfortScale = 1f;
+        private float _idlePhase;
 
         public bool IsWorkingMotionActive => _isWorking;
         public TuanziWorkMotionStyle CurrentStyle => _style;
@@ -143,6 +156,66 @@ namespace TuanTuanTown.TuanziVisual
         public TuanziWalkGaitStyle WalkGaitStyle => _walkGaitStyle;
         public float BlendWeight => _blendWeight;
         public float LocomotionBlendWeight => _locomotionBlendWeight;
+        public float CurrentWorkPhase => _phase;
+        public float CurrentLocomotionPhase => _locomotionPhase;
+        public float IdlePhase => _idlePhase;
+        public bool IsLocomotionMoving => _locomotionMoving;
+        public bool IsLocomotionTired => _locomotionTired;
+        public float LocomotionSpeedRatio => Mathf.Clamp(_locomotionActualSpeed / Mathf.Max(0.5f, _locomotionReferenceSpeed), 0.55f, 1.85f);
+        public bool IsDoorOpening => _doorOpenActive;
+        public float DoorOpenProgress => _doorOpenProgress;
+        public bool HasDoorHandleWorldPos => _hasDoorHandleWorldPos;
+        public Vector3 DoorHandleWorldPos => _doorHandleWorldPos;
+        public bool DoorPushPreferLeft => _doorArmLocked ? _doorArmLockedLeft : _doorPushPreferLeft;
+        public bool HasDoorPushArmPreference => _hasDoorPushArmPreference || _doorArmLocked;
+        public bool IsDoorPullOutward => _isDoorPullOutward;
+        public const float DoorTelekineticMaxDistance = 0.85f;
+        public const float DoorTelekineticMaxVerticalDelta = 0.72f;
+
+        public bool IsThirdPersonDoorTelekineticReady
+        {
+            get
+            {
+                if (!_doorOpenActive || !_hasDoorHandleWorldPos || _doorOpenWeight < 0.45f || _doorOpenProgress < 0.25f)
+                    return false;
+
+                Vector3 flatToHandle = Vector3.ProjectOnPlane(_doorHandleWorldPos - transform.position, Vector3.up);
+                if (flatToHandle.sqrMagnitude < 1e-6f ||
+                    Vector3.Dot(transform.forward, flatToHandle.normalized) < 0.45f)
+                    return false;
+
+                BoneSlot paw = DoorPushPreferLeft ? _socketHandL : _socketHandR;
+                if (!paw.Valid) return false;
+
+                Vector3 pawPos = paw.Transform.position;
+                if (Mathf.Abs(_doorHandleWorldPos.y - pawPos.y) > DoorTelekineticMaxVerticalDelta)
+                    return false;
+
+                return Vector3.Distance(pawPos, _doorHandleWorldPos) <= DoorTelekineticMaxDistance;
+            }
+        }
+
+        public float ThirdPersonDoorHandToHandleDistance
+        {
+            get
+            {
+                if (!_doorOpenActive || !_hasDoorHandleWorldPos)
+                    return float.PositiveInfinity;
+
+                BoneSlot paw = DoorPushPreferLeft ? _socketHandL : _socketHandR;
+                if (!paw.Valid) return float.PositiveInfinity;
+                return Vector3.Distance(paw.Transform.position, _doorHandleWorldPos);
+            }
+        }
+        public bool HasPropAnchorWorldPos => _hasPropAnchor;
+        public Vector3 PropAnchorWorldPos => _propAnchorWorldPos;
+        public float FirstPersonMotionComfortScale
+        {
+            get => _firstPersonMotionComfortScale;
+            set => _firstPersonMotionComfortScale = Mathf.Clamp(value, 0f, 1.5f);
+        }
+        public bool IsIndoorWalkStepping => _indoorWalkStepActive;
+        public float IndoorWalkStepPhase => _indoorWalkStepPhase;
 
         // Exposed bone pivots for external inspection/compositing
         public Transform PelvisPivot => _pelvis.Transform;
@@ -158,6 +231,7 @@ namespace TuanTuanTown.TuanziVisual
             EnsureBonesBound();
             int seed = Mathf.Abs(GetInstanceID());
             _phase = (seed % 997) * 0.017f;
+            _idlePhase = _phase;
             _locomotionPhase = (seed % 360) * 0.01745f;
             _walkGaitStyle = (TuanziWalkGaitStyle)(seed % 6);
             _flourishCooldown = 6.5f + (seed % 41) * 0.09f;
@@ -371,6 +445,85 @@ namespace TuanTuanTown.TuanziVisual
             }
         }
 
+        /// <summary>
+        /// Drives a locked-arm door push/pull gesture while opening an exterior door, optionally reaching toward its world handle.
+        /// Locks the pushing/pulling arm side at interaction start so mid-swing handle motion or camera head-turns never flip arms (P0-06).
+        /// </summary>
+        public void SetDoorOpenMotion(
+            bool active,
+            float progress01,
+            Vector3? doorHandleWorldPos = null,
+            bool? preferLeftArm = null,
+            bool isPullOutward = false)
+        {
+            bool startingInteraction = active && !_doorOpenActive;
+            _doorOpenActive = active;
+            if (!Application.isPlaying)
+            {
+                _doorOpenWeight = active ? 1f : 0f;
+            }
+            if (active)
+            {
+                _doorOpenProgress = Mathf.Clamp01(progress01);
+                _isDoorPullOutward = isPullOutward;
+                if (doorHandleWorldPos.HasValue)
+                {
+                    _doorHandleWorldPos = doorHandleWorldPos.Value;
+                    _hasDoorHandleWorldPos = true;
+                }
+                else
+                {
+                    _hasDoorHandleWorldPos = false;
+                }
+
+                if (startingInteraction || !_doorArmLocked)
+                {
+                    if (preferLeftArm.HasValue)
+                    {
+                        _doorArmLockedLeft = preferLeftArm.Value;
+                        _doorPushPreferLeft = preferLeftArm.Value;
+                        _hasDoorPushArmPreference = true;
+                        _doorArmLocked = true;
+                    }
+                    else if (doorHandleWorldPos.HasValue)
+                    {
+                        Vector3 bodyLocal = transform.InverseTransformPoint(doorHandleWorldPos.Value);
+                        bool leftSide = bodyLocal.x < 0f;
+                        _doorArmLockedLeft = leftSide;
+                        _doorPushPreferLeft = leftSide;
+                        _hasDoorPushArmPreference = true;
+                        _doorArmLocked = true;
+                    }
+                    else
+                    {
+                        _doorArmLockedLeft = false;
+                        _doorPushPreferLeft = false;
+                        _hasDoorPushArmPreference = false;
+                        _doorArmLocked = true;
+                    }
+                }
+
+            }
+            else
+            {
+                _hasDoorHandleWorldPos = false;
+                // Preserve locked arm side & pull/push context during PlayMode exit blend (_doorOpenWeight > 0) so release never flips arms (P1-C).
+                if (_doorOpenWeight <= 0.001f)
+                {
+                    ClearDoorArmLockContext();
+                }
+            }
+        }
+
+        private void ClearDoorArmLockContext()
+        {
+            _doorArmLocked = false;
+            _doorArmLockedLeft = false;
+            _hasDoorPushArmPreference = false;
+            _doorPushPreferLeft = false;
+            _isDoorPullOutward = false;
+        }
+
         /// <summary>Immediately clears work &amp; gait motion weights (e.g. on grab interrupt) so Animator takes full control.</summary>
         public void StopImmediate()
         {
@@ -378,12 +531,18 @@ namespace TuanTuanTown.TuanziVisual
             _hasStationKind = false;
             _hasPropAnchor = false;
             _blendWeight = 0f;
+            _sleepRollEase = 0f;
             _flourishRemaining = 0f;
             _locomotionMoving = false;
             _locomotionBlendWeight = 0f;
             _locomotionTiredWeight = 0f;
             _indoorWalkStepActive = false;
             _indoorWalkStepWeight = 0f;
+            _doorOpenActive = false;
+            _doorOpenProgress = 0f;
+            _doorOpenWeight = 0f;
+            _hasDoorHandleWorldPos = false;
+            ClearDoorArmLockContext();
             ClearAdditiveWorkPoseOffset();
             RestorePropSocketsImmediate();
             ClearAppliedWorkDeform();
@@ -398,7 +557,15 @@ namespace TuanTuanTown.TuanziVisual
             _isWorking = true;
             _hasStationKind = false;
             _blendWeight = 1f;
+            _sleepRollEase = style == TuanziWorkMotionStyle.CozySleepBed ? 1f : 0f;
+            _locomotionMoving = false;
             _locomotionBlendWeight = 0f;
+            _indoorWalkStepActive = false;
+            _indoorWalkStepWeight = 0f;
+            _doorOpenActive = false;
+            _doorOpenWeight = 0f;
+            _hasDoorHandleWorldPos = false;
+            ClearDoorArmLockContext();
             _phase = phaseSeconds;
             _flourishRemaining = 0f;
             ApplyCurrentWorkPose(1f, allowParticles: false);
@@ -414,7 +581,15 @@ namespace TuanTuanTown.TuanziVisual
             _style = ResolveStyleForWorkStation(stationKind, fallbackStyle);
             _isWorking = true;
             _blendWeight = 1f;
+            _sleepRollEase = _style == TuanziWorkMotionStyle.CozySleepBed ? 1f : 0f;
+            _locomotionMoving = false;
             _locomotionBlendWeight = 0f;
+            _indoorWalkStepActive = false;
+            _indoorWalkStepWeight = 0f;
+            _doorOpenActive = false;
+            _doorOpenWeight = 0f;
+            _hasDoorHandleWorldPos = false;
+            ClearDoorArmLockContext();
             _phase = phaseSeconds;
             _flourishRemaining = 0f;
             ApplyCurrentWorkPose(1f, allowParticles: false);
@@ -467,6 +642,14 @@ namespace TuanTuanTown.TuanziVisual
             ApplyLayeredProceduralPose(allowParticles: Application.isPlaying && _isWorking && _blendWeight > 0.65f);
         }
 
+        public void StepEditModePhase(float dt)
+        {
+            if (!Application.isPlaying && dt > 0f)
+            {
+                AdvanceBlendWeightsAndPhases(dt, allowFlourishTimers: false);
+            }
+        }
+
         private void AdvanceBlendWeightsAndPhases(float dt, bool allowFlourishTimers)
         {
             float workTarget = _isWorking ? 1f : 0f;
@@ -474,6 +657,17 @@ namespace TuanTuanTown.TuanziVisual
 
             float walkTarget = _indoorWalkStepActive ? 1f : 0f;
             _indoorWalkStepWeight = Mathf.MoveTowards(_indoorWalkStepWeight, walkTarget, dt * 10f);
+
+            float doorTarget = _doorOpenActive ? 1f : 0f;
+            _doorOpenWeight = Mathf.MoveTowards(_doorOpenWeight, doorTarget, dt * 12f);
+            if (!_doorOpenActive && _doorOpenWeight <= 0.001f &&
+                (_doorArmLocked || _hasDoorPushArmPreference || _doorPushPreferLeft || _isDoorPullOutward))
+            {
+                ClearDoorArmLockContext();
+            }
+
+            bool isSleeping = _isWorking && _style == TuanziWorkMotionStyle.CozySleepBed;
+            _sleepRollEase = Mathf.MoveTowards(_sleepRollEase, isSleeping ? 1f : 0f, dt * (isSleeping ? 0.72f : 2.4f));
 
             bool wantGait = _locomotionMoving && !_isWorking;
             float gaitTarget = wantGait ? 1f : 0f;
@@ -508,10 +702,29 @@ namespace TuanTuanTown.TuanziVisual
                 }
             }
 
+            _idlePhase += dt;
+
             if (_locomotionBlendWeight > 0.001f)
             {
                 float speedRatio = Mathf.Clamp(_locomotionActualSpeed / _locomotionReferenceSpeed, 0.55f, 1.85f);
                 _locomotionPhase += dt * speedRatio;
+            }
+        }
+
+        /// <summary>Returns the exact locomotion oscillation angle (radians) matching the third-person gait cadence (P1-01).</summary>
+        public float GetWalkCycleAngle()
+        {
+            if (_indoorWalkStepActive) return _indoorWalkStepPhase * 11.5f;
+            if (_locomotionTiredWeight > 0.5f) return _locomotionPhase * 5.2f;
+            switch (_walkGaitStyle)
+            {
+                case TuanziWalkGaitStyle.BouncyHop: return _locomotionPhase * 8.4f;
+                case TuanziWalkGaitStyle.WaddleDuck: return _locomotionPhase * 6.8f;
+                case TuanziWalkGaitStyle.BriskHustle: return _locomotionPhase * 10.8f;
+                case TuanziWalkGaitStyle.LeisureStroll: return _locomotionPhase * 5.6f;
+                case TuanziWalkGaitStyle.MarchProud: return _locomotionPhase * 7.8f;
+                case TuanziWalkGaitStyle.TiptoeSneak: return _locomotionPhase * 9.8f;
+                default: return _locomotionPhase * 8.4f;
             }
         }
 
@@ -536,10 +749,350 @@ namespace TuanTuanTown.TuanziVisual
                 ApplyIndoorWalkStepAccent(_indoorWalkStepPhase, _indoorWalkStepWeight);
             }
 
+            if (_doorOpenWeight > 0.001f)
+            {
+                ApplyDoorOpenPose(_doorOpenProgress, _doorOpenWeight);
+            }
+
             if (_hasAdditiveOffset)
             {
                 ApplyBoneAdditive(_pelvis, _additivePosOffset, _additiveEulerOffset);
             }
+        }
+
+        private void ApplyDoorOpenPose(float progress01, float w)
+        {
+            float p = Mathf.Clamp01(progress01);
+            float push = Mathf.Sin(p * Mathf.PI);
+            float hold = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(p * 1.4f));
+            bool useLeft = DoorPushPreferLeft;
+            float sideMirror = useLeft ? -1f : 1f; // +1 right arm, -1 left arm
+            float pullSign = _isDoorPullOutward ? -1f : 1f;
+
+            // Modest cute forward pelvis lean during door gesture (never stretches arms).
+            float reachLean = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.03f, 0.22f, p)) *
+                              (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.84f, 0.99f, p)));
+            if (_hasDoorHandleWorldPos && reachLean > 0.001f)
+            {
+                Vector3 flatHandle = _doorHandleWorldPos - transform.position;
+                flatHandle.y = 0f;
+                if (flatHandle.sqrMagnitude > 1e-4f &&
+                    Vector3.Dot(transform.forward, flatHandle.normalized) > 0.35f)
+                {
+                    ApplyBone(_pelvis, w, new Vector3(0f, 0f, 0.035f * reachLean), new Vector3(4.5f * reachLean, 0f, 0f), Vector3.one);
+                }
+            }
+
+            float spinePitch = _isDoorPullOutward ? (-4.5f * push + 2.5f * hold) : (6.5f * hold);
+            float spineYaw = -9f * push * sideMirror;
+            ApplyBone(_spine, w, Vector3.zero, new Vector3(spinePitch, spineYaw, 0f), Vector3.one);
+            ApplyBone(_head, w, Vector3.zero, new Vector3(-spinePitch * 0.55f, 5f * push * sideMirror, 0f), Vector3.one);
+
+            float opLift = _isDoorPullOutward ? (24f + 16f * hold) : (26f + 18f * hold);
+            float opSwing = _isDoorPullOutward ? (58f - 18f * push) : (62f + 18f * push);
+            float opElbow = _isDoorPullOutward ? (16f + 22f * push) : (20f - 12f * push);
+
+            if (useLeft)
+            {
+                ApplyArm(_armUpperL, _armLowerL, _sideSignL, w,
+                    liftUpDeg: opLift,
+                    swingForwardDeg: opSwing,
+                    elbowBendDeg: opElbow);
+                ApplyArm(_armUpperR, _armLowerR, _sideSignR, w,
+                    liftUpDeg: 6f,
+                    swingForwardDeg: 14f,
+                    elbowBendDeg: 18f);
+            }
+            else
+            {
+                ApplyArm(_armUpperR, _armLowerR, _sideSignR, w,
+                    liftUpDeg: opLift,
+                    swingForwardDeg: opSwing,
+                    elbowBendDeg: opElbow);
+                ApplyArm(_armUpperL, _armLowerL, _sideSignL, w,
+                    liftUpDeg: 6f,
+                    swingForwardDeg: 14f,
+                    elbowBendDeg: 18f);
+            }
+
+            ApplySprout(w, 8f * push * pullSign, 0f, -6f * push * sideMirror);
+            ApplyDoorPawReach(useLeft, p, w);
+        }
+
+        private void ApplyDoorPawReach(bool useLeft, float progress, float blend)
+        {
+            if (!_hasDoorHandleWorldPos) return;
+
+            BoneSlot upper = useLeft ? _armUpperL : _armUpperR;
+            BoneSlot lower = useLeft ? _armLowerL : _armLowerR;
+            if (!upper.Valid || upper.Transform.parent == null) return;
+
+            // Keep all arm bones strictly at RestLocalScale — zero axial stretching!
+            upper.Transform.localScale = upper.RestLocalScale;
+            if (lower.Valid) lower.Transform.localScale = lower.RestLocalScale;
+
+            Vector3 flatToHandle = Vector3.ProjectOnPlane(_doorHandleWorldPos - transform.position, Vector3.up);
+            if (flatToHandle.sqrMagnitude < 1e-6f ||
+                Vector3.Dot(transform.forward, flatToHandle.normalized) < 0.45f) return;
+
+            Vector3 shoulder = upper.Transform.position;
+            Vector3 toHandle = _doorHandleWorldPos - shoulder;
+            if (toHandle.sqrMagnitude < 1e-6f) return;
+
+            float approach = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.05f, 0.24f, progress));
+            float release = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.80f, 0.99f, progress));
+            float weight = approach * release * blend;
+            if (weight < 0.001f) return;
+
+            // Gentle, bounded rotation-only gesture toward the handle elevation/yaw for cute telekinetic control.
+            Vector3 localDir = transform.InverseTransformDirection(toHandle.normalized);
+            float sideSign = useLeft ? _sideSignL : _sideSignR;
+            float targetPitchLift = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(localDir.y, -0.85f, 0.85f)) * Mathf.Rad2Deg, -18f, 38f);
+            float targetYawBias = Mathf.Clamp(Mathf.Atan2(localDir.x, Mathf.Max(0.15f, localDir.z)) * Mathf.Rad2Deg * -sideSign, -20f, 22f);
+            ApplyBone(upper, weight * 0.45f, Vector3.zero, new Vector3(0f, targetYawBias, sideSign * targetPitchLift), Vector3.one);
+        }
+
+        /// <summary>
+        /// Computes gentle, nausea-free first-person camera position bob and rotational tilt
+        /// synchronized 1:1 with the Tuanzi's active work style hand beat, door push/pull, walking gait, or idle breathing (P2-04).
+        /// </summary>
+        public void ComputeFirstPersonCameraMotion(out Vector3 localPosOffset, out Vector3 localEulerOffset)
+        {
+            localPosOffset = Vector3.zero;
+            localEulerOffset = Vector3.zero;
+            float comfort = Mathf.Clamp(_firstPersonMotionComfortScale, 0f, 1.5f);
+            if (comfort <= 0.0001f) return;
+
+            if (_doorOpenWeight > 0.01f)
+            {
+                float push = Mathf.Sin(Mathf.Clamp01(_doorOpenProgress) * Mathf.PI);
+                float sideMirror = DoorPushPreferLeft ? -1f : 1f;
+                float zDir = _isDoorPullOutward ? -0.016f : 0.022f;
+                float pitchAmp = _isDoorPullOutward ? -2.2f : -4.2f;
+                localPosOffset = new Vector3(0.007f * push * sideMirror, 0.005f * push, zDir * push) * (_doorOpenWeight * comfort);
+                localEulerOffset = new Vector3(pitchAmp * push, -1.0f * push * sideMirror, 0.7f * push * sideMirror) * (_doorOpenWeight * comfort);
+                return;
+            }
+
+            if (_blendWeight > 0.05f)
+            {
+                float w = _blendWeight * comfort;
+                float t = _phase;
+                Vector3 pos = Vector3.zero;
+                Vector3 rot = Vector3.zero;
+
+                switch (_style)
+                {
+                    case TuanziWorkMotionStyle.HammerStrike:
+                    {
+                        float beat = Mathf.Sin(t * 4.2f);
+                        float strike = Mathf.Max(0f, -beat);
+                        float raise = Mathf.Max(0f, beat);
+                        pos = new Vector3(0f, -0.016f * strike + 0.012f * raise, 0.010f * strike);
+                        rot = new Vector3(2.6f * strike - 1.5f * raise, 0f, 1.1f * beat);
+                        break;
+                    }
+                    case TuanziWorkMotionStyle.QuarryMine:
+                    {
+                        float beat = Mathf.Sin(t * 4.0f);
+                        float strike = Mathf.Max(0f, -beat);
+                        float raise = Mathf.Max(0f, beat);
+                        pos = new Vector3(0f, -0.017f * strike + 0.012f * raise, 0.011f * strike);
+                        rot = new Vector3(2.8f * strike - 1.6f * raise, 0f, 1.1f * beat);
+                        break;
+                    }
+                    case TuanziWorkMotionStyle.KneadBake:
+                    {
+                        float a = t * 5.6f;
+                        float roll = Mathf.Sin(a);
+                        pos = new Vector3(0.007f * roll, -0.009f * Mathf.Abs(roll), 0.012f * roll);
+                        rot = new Vector3(1.8f * Mathf.Abs(roll), 0f, -1.0f * roll);
+                        break;
+                    }
+                    case TuanziWorkMotionStyle.OvenBake:
+                    {
+                        float push = Mathf.Sin(t * 2.1f);
+                        float lift = Mathf.Max(0f, Mathf.Cos(t * 2.1f));
+                        pos = new Vector3(0f, 0.008f * lift, 0.018f * Mathf.Max(0f, push));
+                        rot = new Vector3(1.8f * Mathf.Max(0f, push) - 0.8f * lift, 0f, 0.6f * Mathf.Cos(t * 2.1f));
+                        break;
+                    }
+                    case TuanziWorkMotionStyle.CafePour:
+                    {
+                        float pour = 0.5f + 0.5f * Mathf.Sin(t * 2.4f);
+                        float swirl = Mathf.Sin(t * 4.8f);
+                        pos = new Vector3(0.006f * swirl, 0.007f * pour, 0.008f * pour);
+                        rot = new Vector3(1.2f * pour, 0.7f * swirl, 0.8f * swirl);
+                        break;
+                    }
+                    case TuanziWorkMotionStyle.ShakeBrew:
+                    {
+                        float hop = Mathf.Abs(Mathf.Sin(t * 5.75f));
+                        float sway = Mathf.Cos(t * 5.75f);
+                        pos = new Vector3(0.008f * sway, 0.014f * hop, 0.006f * hop);
+                        rot = new Vector3(-1.4f * hop, 0.6f * sway, -1.1f * sway);
+                        break;
+                    }
+                    case TuanziWorkMotionStyle.WokCook:
+                    {
+                        float toss = Mathf.Sin(t * 7.2f);
+                        float stir = Mathf.Cos(t * 5.2f);
+                        pos = new Vector3(0.007f * stir, 0.011f * Mathf.Max(0f, toss), 0.008f * toss);
+                        rot = new Vector3(1.3f * toss, 0.7f * stir, 1.0f * stir);
+                        break;
+                    }
+                    case TuanziWorkMotionStyle.HoeHarvest:
+                    {
+                        float sweep = Mathf.Sin(t * 3.8f);
+                        pos = new Vector3(0.009f * sweep, -0.009f * Mathf.Abs(sweep), 0.008f * Mathf.Cos(t * 3.8f));
+                        rot = new Vector3(1.6f * Mathf.Abs(sweep), -1.1f * sweep, 0.9f * sweep);
+                        break;
+                    }
+                    case TuanziWorkMotionStyle.OrchardPick:
+                    {
+                        float reach = 0.5f + 0.5f * Mathf.Sin(t * 3.2f);
+                        pos = new Vector3(0.004f * Mathf.Sin(t * 3.2f), 0.012f * reach, 0.008f * reach);
+                        rot = new Vector3(-1.8f * reach, 0f, 0.7f * Mathf.Sin(t * 3.2f));
+                        break;
+                    }
+                    case TuanziWorkMotionStyle.RanchTend:
+                    {
+                        float alt = Mathf.Sin(t * 4.8f);
+                        pos = new Vector3(0.007f * alt, 0.008f * Mathf.Abs(alt), 0.005f * Mathf.Cos(t * 4.8f));
+                        rot = new Vector3(1.1f * Mathf.Abs(alt), 0f, 1.0f * alt);
+                        break;
+                    }
+                    case TuanziWorkMotionStyle.CraftPolish:
+                    {
+                        float tap = 0.5f - 0.5f * Mathf.Cos(t * 5.2f);
+                        float strike = 1f - tap;
+                        pos = new Vector3(0f, -0.008f * strike + 0.006f * tap, 0.006f * strike);
+                        rot = new Vector3(1.6f * strike - 0.7f * tap, 0f, 0.6f * Mathf.Sin(t * 2.6f));
+                        break;
+                    }
+                    case TuanziWorkMotionStyle.ResearchObserve:
+                    {
+                        float note = Mathf.Sin(t * 3.5f);
+                        pos = new Vector3(0.004f * note, 0.005f * Mathf.Abs(note), 0.005f * Mathf.Max(0f, note));
+                        rot = new Vector3(1.0f * Mathf.Abs(note), 0.5f * note, 0.5f * note);
+                        break;
+                    }
+                    case TuanziWorkMotionStyle.TelescopePeer:
+                    {
+                        float tune = Mathf.Sin(t * 2.5f);
+                        pos = new Vector3(0.003f * tune, 0.006f * Mathf.Max(0f, tune), 0.007f * Mathf.Abs(tune));
+                        rot = new Vector3(-1.4f * (0.5f + 0.5f * tune), 0.5f * tune, 0.5f * tune);
+                        break;
+                    }
+                    case TuanziWorkMotionStyle.ClerkWave:
+                    {
+                        float wave = Mathf.Sin(t * 5.6f);
+                        pos = new Vector3(0.006f * wave, 0.010f * Mathf.Abs(wave), 0f);
+                        rot = new Vector3(-1.0f * Mathf.Abs(wave), 0.6f * wave, 0.9f * wave);
+                        break;
+                    }
+                    case TuanziWorkMotionStyle.ShopShelfSort:
+                    {
+                        float reach = 0.5f + 0.5f * Mathf.Sin(t * 2.8f);
+                        pos = new Vector3(0f, 0.010f * reach, 0.010f * reach);
+                        rot = new Vector3(-1.2f * reach, 0f, 0.6f * Mathf.Sin(t * 2.8f));
+                        break;
+                    }
+                    case TuanziWorkMotionStyle.WarehouseCarry:
+                    {
+                        float sway = Mathf.Sin(t * 2.6f);
+                        float bob = Mathf.Abs(sway);
+                        pos = new Vector3(0.008f * sway, 0.010f * bob, 0f);
+                        rot = new Vector3(0.8f * bob, 0f, -1.2f * sway);
+                        break;
+                    }
+                    case TuanziWorkMotionStyle.ArcadeOperate:
+                    {
+                        float slap = Mathf.Max(0f, Mathf.Sin(t * 3.5f));
+                        float wiggle = Mathf.Sin(t * 8.0f);
+                        pos = new Vector3(0.004f * wiggle, 0.007f * slap, 0.006f * slap);
+                        rot = new Vector3(1.2f * slap, 0f, 0.5f * wiggle);
+                        break;
+                    }
+                    case TuanziWorkMotionStyle.CozySleepBed:
+                    {
+                        float breathe = Mathf.Sin(t * 1.6f);
+                        float sleepEase = Mathf.SmoothStep(0f, 1f, _sleepRollEase);
+                        pos = new Vector3(0f, 0.005f * breathe, 0f);
+                        rot = new Vector3((-8.2f + 0.7f * breathe) * sleepEase, 0f, (5.8f + 0.5f * breathe) * sleepEase);
+                        break;
+                    }
+                    case TuanziWorkMotionStyle.CottageLounge:
+                    {
+                        float sip = 0.5f + 0.5f * Mathf.Sin(t * 1.8f);
+                        pos = new Vector3(0f, 0.007f * sip, 0.008f * sip);
+                        rot = new Vector3(-2.0f * sip, 0f, 0.9f * Mathf.Sin(t * 1.8f));
+                        break;
+                    }
+                    case TuanziWorkMotionStyle.CheerPlay:
+                    default:
+                    {
+                        float hop = Mathf.Abs(Mathf.Sin(t * 4.8f));
+                        pos = new Vector3(0f, 0.020f * hop, 0f);
+                        rot = new Vector3(-1.8f * hop, 0f, 1.3f * Mathf.Sin(t * 2.4f));
+                        break;
+                    }
+                }
+
+                localPosOffset = pos * w;
+                localEulerOffset = rot * w;
+                return;
+            }
+
+            if (_locomotionBlendWeight > 0.05f || _indoorWalkStepWeight > 0.05f)
+            {
+                float w = Mathf.Max(_locomotionBlendWeight, _indoorWalkStepWeight) * comfort;
+                float p = GetWalkCycleAngle();
+                float ampY = 0.020f;
+                float ampX = 0.010f;
+                float rollDeg = 1.4f;
+                float pitchDeg = 1.2f;
+
+                switch (_walkGaitStyle)
+                {
+                    case TuanziWalkGaitStyle.BouncyHop:
+                        ampY = 0.032f; ampX = 0.009f; rollDeg = 1.5f; pitchDeg = 1.8f;
+                        break;
+                    case TuanziWalkGaitStyle.WaddleDuck:
+                        ampY = 0.018f; ampX = 0.014f; rollDeg = 2.2f; pitchDeg = 1.0f;
+                        break;
+                    case TuanziWalkGaitStyle.BriskHustle:
+                        ampY = 0.022f; ampX = 0.010f; rollDeg = 1.3f; pitchDeg = 2.0f;
+                        break;
+                    case TuanziWalkGaitStyle.LeisureStroll:
+                        ampY = 0.015f; ampX = 0.008f; rollDeg = 1.0f; pitchDeg = 0.8f;
+                        break;
+                    case TuanziWalkGaitStyle.MarchProud:
+                        ampY = 0.025f; ampX = 0.009f; rollDeg = 1.2f; pitchDeg = -1.2f;
+                        break;
+                    case TuanziWalkGaitStyle.TiptoeSneak:
+                        ampY = 0.016f; ampX = 0.007f; rollDeg = 1.1f; pitchDeg = 1.6f;
+                        break;
+                }
+
+                if (_locomotionTired)
+                {
+                    ampY *= 0.65f;
+                    rollDeg *= 1.2f;
+                }
+
+                float stepBob = Mathf.Abs(Mathf.Sin(p));
+                float sway = Mathf.Sin(p);
+                localPosOffset = new Vector3(ampX * sway, ampY * stepBob, 0f) * w;
+                localEulerOffset = new Vector3(pitchDeg * (stepBob - 0.5f), 0f, -rollDeg * sway) * w;
+                return;
+            }
+
+            // Calm idle breathing (unified 2.0 rad/s with FP viewmodel paws, P1-02)
+            float idleTime = _idlePhase;
+            float idleBreathe = Mathf.Sin(idleTime * 2.0f);
+            localPosOffset = new Vector3(0f, 0.006f * idleBreathe, 0f) * comfort;
+            localEulerOffset = new Vector3(0.45f * idleBreathe, 0f, 0.35f * Mathf.Sin(idleTime * 1.15f)) * comfort;
         }
 
         private void ApplyCurrentWorkPose(float weight, bool allowParticles)
@@ -1314,25 +1867,27 @@ namespace TuanTuanTown.TuanziVisual
         }
 
         // 10. CozySleepBed (CottageBed — 住宅软床安睡):
-        //     Curled peaceful sleep sitting cleanly ON TOP of mattress (localPos.y >= 0, zero bed clipping)!
+        //     Naturally reclined cozy sleep resting back onto the pillow & mattress (pelvis localPos.y >= 0, zero bed/headboard clipping)!
         private void ApplyCozySleepBed(float t, float w, bool allowParticles)
         {
             float breath = Mathf.Sin(t * 2.1f);
             float breath01 = 0.5f + 0.5f * breath;
             float sway = Mathf.Sin(t * 1.05f);
 
-            float dy = 0.012f + 0.012f * breath01;
-            float sq = 0.95f + 0.08f * breath01;
+            float dy = 0.008f + 0.012f * breath01;
+            float sq = 0.94f + 0.08f * breath01;
 
-            ApplyBone(_pelvis, w, new Vector3(0f, dy, 0.015f), new Vector3(-10f + 3f * breath, 0f, 5f * sway), SquashScale(sq));
-            ApplyBone(_spine, w, Vector3.zero, new Vector3(-6f + 3f * breath, 0f, 4f * sway), Vector3.one);
-            ApplyBone(_head, w, Vector3.zero, new Vector3(12f - 3f * breath, 6f * sway, 12f + 4f * sway), Vector3.one);
+            // Shift pelvis slightly toward foot of bed (+Z) and recline pelvis+spine backward (-X) toward the pillow
+            // while keeping localPos.y >= 0 and legs extended comfortably forward along the mattress top.
+            ApplyBone(_pelvis, w, new Vector3(0f, dy, 0.048f), new Vector3(-42f + 2.5f * breath, 4f * sway, 8f + 3.5f * sway), SquashScale(sq));
+            ApplyBone(_spine, w, Vector3.zero, new Vector3(-26f + 2.5f * breath, 3f * sway, 6f + 2.5f * sway), Vector3.one);
+            ApplyBone(_head, w, Vector3.zero, new Vector3(16f - 2.5f * breath, 8f * sway, 14f + 4f * sway), Vector3.one);
 
-            ApplyArm(_armUpperL, _armLowerL, _sideSignL, w, liftUpDeg: 18f + 4f * breath, swingForwardDeg: 44f, elbowBendDeg: 26f);
-            ApplyArm(_armUpperR, _armLowerR, _sideSignR, w, liftUpDeg: 18f + 4f * breath, swingForwardDeg: 44f, elbowBendDeg: 26f);
-            ApplyBone(_legUpperL, w, Vector3.zero, new Vector3(22f, 0f, 6f), Vector3.one);
-            ApplyBone(_legUpperR, w, Vector3.zero, new Vector3(22f, 0f, -6f), Vector3.one);
-            ApplySprout(w, 8f + 8f * breath, 0f, 10f * sway);
+            ApplyArm(_armUpperL, _armLowerL, _sideSignL, w, liftUpDeg: 18f + 3f * breath, swingForwardDeg: 38f, elbowBendDeg: 38f);
+            ApplyArm(_armUpperR, _armLowerR, _sideSignR, w, liftUpDeg: 18f + 3f * breath, swingForwardDeg: 38f, elbowBendDeg: 38f);
+            ApplyBone(_legUpperL, w, Vector3.zero, new Vector3(-24f, 0f, 7f), Vector3.one);
+            ApplyBone(_legUpperR, w, Vector3.zero, new Vector3(-24f, 0f, -7f), Vector3.one);
+            ApplySprout(w, 12f + 6f * breath, 0f, 10f * sway);
             ApplyPropWristOffset(w, Vector3.zero, Vector3.zero);
             ApplyWorkDeform(w, (1f - breath01) * 16f, breath01 * 12f);
 

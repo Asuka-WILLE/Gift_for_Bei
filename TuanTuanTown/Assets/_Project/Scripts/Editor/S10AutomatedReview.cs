@@ -980,10 +980,10 @@ namespace TuanTuanTown.Editor
             }
         }
 
-        private static RenderTexture CreateCaptureTarget() =>
-            new RenderTexture(CaptureWidth, CaptureHeight, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+        private static RenderTexture CreateCaptureTarget(int width = CaptureWidth, int height = CaptureHeight) =>
+            new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
 
-        private static float Capture(UnityEngine.Camera camera, string outputPath)
+        private static float Capture(UnityEngine.Camera camera, string outputPath, int width = CaptureWidth, int height = CaptureHeight)
         {
             var overlay = camera.transform.Find("UI Overlay Camera")?.GetComponent<UnityEngine.Camera>();
             bool captureUi = overlay != null && overlay.isActiveAndEnabled;
@@ -992,7 +992,7 @@ namespace TuanTuanTown.Editor
             float prevOverlayAspect = captureUi ? overlay.aspect : 0f;
             RenderTexture prevTarget = camera.targetTexture;
             RenderTexture prevActive = RenderTexture.active;
-            var rtBase = CreateCaptureTarget();
+            var rtBase = CreateCaptureTarget(width, height);
             Texture2D texBase = null;
             try
             {
@@ -1002,11 +1002,11 @@ namespace TuanTuanTown.Editor
                 camera.targetTexture = rtBase;
                 camera.Render();
                 RenderTexture.active = rtBase;
-                texBase = new Texture2D(CaptureWidth, CaptureHeight, TextureFormat.RGBA32, false, linear: !rtBase.sRGB);
-                texBase.ReadPixels(new Rect(0, 0, CaptureWidth, CaptureHeight), 0, 0);
+                texBase = new Texture2D(width, height, TextureFormat.RGBA32, false, linear: !rtBase.sRGB);
+                texBase.ReadPixels(new Rect(0, 0, width, height), 0, 0);
 
                 camera.targetTexture = prevTarget;
-                float coverage = captureUi ? CaptureUi(overlay, texBase, rtBase.sRGB) : 0f;
+                float coverage = captureUi ? CaptureUi(overlay, texBase, rtBase.sRGB, width, height) : 0f;
                 texBase.Apply();
                 File.WriteAllBytes(outputPath, texBase.EncodeToPNG());
                 return coverage;
@@ -1023,7 +1023,7 @@ namespace TuanTuanTown.Editor
             }
         }
 
-        private static float CaptureUi(UnityEngine.Camera overlay, Texture2D texBase, bool sRgb)
+        private static float CaptureUi(UnityEngine.Camera overlay, Texture2D texBase, bool sRgb, int width, int height)
         {
             var data = overlay.GetUniversalAdditionalCameraData();
             Require(!data.renderPostProcessing, "UI Overlay Camera 必须关闭后处理");
@@ -1032,7 +1032,7 @@ namespace TuanTuanTown.Editor
             var prevBackground = overlay.backgroundColor;
             RenderTexture prevTarget = overlay.targetTexture;
             RenderTexture prevActive = RenderTexture.active;
-            var rtUi = CreateCaptureTarget();
+            var rtUi = CreateCaptureTarget(width, height);
             Texture2D texUi = null;
             try
             {
@@ -1041,13 +1041,13 @@ namespace TuanTuanTown.Editor
                 overlay.clearFlags = CameraClearFlags.SolidColor;
                 overlay.backgroundColor = Color.clear;
                 overlay.targetTexture = rtUi;
-                overlay.aspect = (float)CaptureWidth / CaptureHeight;
+                overlay.aspect = (float)width / height;
                 Canvas.ForceUpdateCanvases();
                 overlay.Render();
 
                 RenderTexture.active = rtUi;
-                texUi = new Texture2D(CaptureWidth, CaptureHeight, TextureFormat.RGBA32, false, linear: !rtUi.sRGB);
-                texUi.ReadPixels(new Rect(0, 0, CaptureWidth, CaptureHeight), 0, 0);
+                texUi = new Texture2D(width, height, TextureFormat.RGBA32, false, linear: !rtUi.sRGB);
+                texUi.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 return CompositeUi(texBase, texUi, sRgb);
             }
             finally

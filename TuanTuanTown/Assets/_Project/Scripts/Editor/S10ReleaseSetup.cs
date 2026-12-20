@@ -268,7 +268,6 @@ namespace TuanTuanTown.Editor
             grid.SetCatalog(catalog);
             PopulateReleaseStarter(grid);
             grid.SetBuildGridVisible(false);
-            BakeNavigation(grid, TownReleaseScenePath);
 
             CozyDioramaLightingSetup.ApplyToScene(
                 sun,
@@ -277,12 +276,14 @@ namespace TuanTuanTown.Editor
                 planeDepthMeters: 272f,
                 playableHalfWidthMeters: 148f,
                 playableHalfDepthMeters: 124f,
-                fogStart: 420f,
-                fogEnd: 1550f,
+                fogStart: 88f,
+                fogEnd: 855f,
                 placePerimeterNature: true,
                 useValleyVista: true,
                 vistaCatalog: catalog,
                 isMainMenuVista: false);
+
+            BakeNavigation(grid, TownReleaseScenePath);
 
             var workforce = new GameObject("Workforce").AddComponent<TownWorkforceCoordinator>();
             workforce.Configure(

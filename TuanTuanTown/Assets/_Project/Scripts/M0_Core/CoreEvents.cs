@@ -29,6 +29,19 @@ namespace TuanTuanTown.Core
         }
     }
 
+    /// <summary>Published when pure-observation First-Person View starts, switches target, or exits.</summary>
+    public readonly struct CameraFirstPersonChangedEvent
+    {
+        public readonly bool Active;
+        public readonly IFirstPersonViewTarget Target;
+
+        public CameraFirstPersonChangedEvent(bool active, IFirstPersonViewTarget target)
+        {
+            Active = active;
+            Target = target;
+        }
+    }
+
     /// <summary>Published by M3_GrabPhysics when the player lifts a Tuanzi.</summary>
     public readonly struct TuanziGrabbedEvent
     {

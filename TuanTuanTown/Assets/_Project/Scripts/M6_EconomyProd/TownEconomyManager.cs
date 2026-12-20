@@ -5,9 +5,12 @@ using UnityEngine;
 
 namespace TuanTuanTown.EconomyProd
 {
-    /// <summary>One line of the 1-star milestone checklist shown on the Town Plaza panel.</summary>
+    public enum MilestoneKind { Building, Cottage, BakeryChain, Population, Bread, Order, Hearts, Production, Wonder, Graduation }
+
+    /// <summary>Display data for one live milestone, with a stable kind for navigation.</summary>
     public sealed class MilestoneGoalEntry
     {
+        public MilestoneKind Kind;
         public string Label;
         public string Detail;
         public bool Done;
@@ -400,6 +403,7 @@ namespace TuanTuanTown.EconomyProd
             int cottages = CountConstructed("B_MushroomCottage");
             results.Add(new MilestoneGoalEntry
             {
+                Kind = MilestoneKind.Cottage,
                 Label = $"建起 {g.targetCottages} 座蘑菇小木屋",
                 Detail = $"{Mathf.Min(cottages, g.targetCottages)}/{g.targetCottages}",
                 Done = cottages >= g.targetCottages
@@ -411,6 +415,7 @@ namespace TuanTuanTown.EconomyProd
             bool chain = !g.requireCoreProdChain || (lumber && farm && bakery);
             results.Add(new MilestoneGoalEntry
             {
+                Kind = MilestoneKind.BakeryChain,
                 Label = "伐木营地 + 麦田农场 + 面包房 生产链",
                 Detail = $"{(lumber ? "伐" : "-")}{(farm ? "麦" : "-")}{(bakery ? "烘" : "-")}",
                 Done = chain
@@ -419,6 +424,7 @@ namespace TuanTuanTown.EconomyProd
             int pop = CurrentPopulation;
             results.Add(new MilestoneGoalEntry
             {
+                Kind = MilestoneKind.Population,
                 Label = $"人口达到 {g.targetPopulation} 只",
                 Detail = $"{Mathf.Min(pop, g.targetPopulation)}/{g.targetPopulation}",
                 Done = pop >= g.targetPopulation
@@ -427,6 +433,7 @@ namespace TuanTuanTown.EconomyProd
             int breadMade = _inventory.GetTotalProduced(TownResourceType.Bread);
             results.Add(new MilestoneGoalEntry
             {
+                Kind = MilestoneKind.Bread,
                 Label = $"累计烤出 {g.targetBreadProduced} 个软绵面包",
                 Detail = $"{Mathf.Min(breadMade, g.targetBreadProduced)}/{g.targetBreadProduced}",
                 Done = breadMade >= g.targetBreadProduced
@@ -479,7 +486,7 @@ namespace TuanTuanTown.EconomyProd
                     AddCountGoal(results, "建起奶牛牧场、奶茶店、暖心食堂和奶油公寓", CountBuiltTypes(
                         "B_DairyRanch", "B_MilkTeaShop", "B_WarmCanteen", "B_CreamApartment"), 4);
                     AddCountGoal(results, "生产鲜草奶茶、暖心料理和团子盲盒", CountProducedTypes(
-                        TownResourceType.MilkTea, TownResourceType.WarmMeal, TownResourceType.BlindBox), 3);
+                        TownResourceType.MilkTea, TownResourceType.WarmMeal, TownResourceType.BlindBox), 3, MilestoneKind.Production);
                     AddTradeGoals(results, third.targetPopulation, third.targetOrdersCompleted, third.targetHeartsProduced);
                     break;
                 case 4:
@@ -487,18 +494,19 @@ namespace TuanTuanTown.EconomyProd
                     AddCountGoal(results, "建起花园别墅、精致工艺厂、温泉汤屋和游乐厅", CountBuiltTypes(
                         "B_GardenVilla", "B_FineCraftFactory", "B_OnsenBathhouse", "B_ClawArcade"), 4);
                     AddCountGoal(results, "生产彩绘玻璃、精致构件和庆典烟花包", CountProducedTypes(
-                        TownResourceType.StainedGlass, TownResourceType.FineComponent, TownResourceType.FireworkPack), 3);
+                        TownResourceType.StainedGlass, TownResourceType.FineComponent, TownResourceType.FireworkPack), 3, MilestoneKind.Production);
                     AddTradeGoals(results, fourth.targetPopulation, fourth.targetOrdersCompleted, fourth.targetHeartsProduced);
                     if (fourth.requireWonderCompleted)
                     {
                         var wonder = TownWonderServiceRegistry.Current;
                         int stage = TownWonderServiceRegistry.IsAlive(wonder) ? Mathf.Clamp(wonder.WonderStage, 0, 3) : 0;
-                        AddCountGoal(results, "分 3 阶段建成「团团梦想摩天轮 & 庆典钟楼」", stage, 3);
+                        AddCountGoal(results, "分 3 阶段建成「团团梦想摩天轮 & 庆典钟楼」", stage, 3, MilestoneKind.Wonder);
                     }
                     break;
                 case 5:
                     results.Add(new MilestoneGoalEntry
                     {
+                        Kind = MilestoneKind.Graduation,
                         Label = "已达成 5★ 梦想团团镇！畅玩无尽沙盒与随时重放烟花庆典~",
                         Detail = "5★ 毕业",
                         Done = true
@@ -509,14 +517,14 @@ namespace TuanTuanTown.EconomyProd
 
         private void AddTradeGoals(List<MilestoneGoalEntry> goals, int population, int orders, int hearts)
         {
-            AddCountGoal(goals, $"人口达到 {population} 只", CurrentPopulation, population);
-            AddCountGoal(goals, $"累计交付 {orders} 个商队订单", TotalOrdersCompleted, orders);
-            AddCountGoal(goals, $"累计获得 {hearts} 颗快乐爱心", _inventory.GetTotalProduced(TownResourceType.HappyHeart), hearts);
+            AddCountGoal(goals, $"人口达到 {population} 只", CurrentPopulation, population, MilestoneKind.Population);
+            AddCountGoal(goals, $"累计交付 {orders} 个商队订单", TotalOrdersCompleted, orders, MilestoneKind.Order);
+            AddCountGoal(goals, $"累计获得 {hearts} 颗快乐爱心", _inventory.GetTotalProduced(TownResourceType.HappyHeart), hearts, MilestoneKind.Hearts);
         }
 
-        private static void AddCountGoal(List<MilestoneGoalEntry> goals, string label, int amount, int target)
+        private static void AddCountGoal(List<MilestoneGoalEntry> goals, string label, int amount, int target, MilestoneKind kind = MilestoneKind.Building)
         {
-            goals.Add(new MilestoneGoalEntry { Label = label, Detail = $"{Mathf.Min(amount, target)}/{target}", Done = amount >= target });
+            goals.Add(new MilestoneGoalEntry { Kind = kind, Label = label, Detail = $"{Mathf.Min(amount, target)}/{target}", Done = amount >= target });
         }
 
         private static int CountBuiltTypes(string first, string second, string third, string fourth)

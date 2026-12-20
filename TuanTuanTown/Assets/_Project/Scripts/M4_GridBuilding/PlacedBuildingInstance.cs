@@ -63,11 +63,63 @@ namespace TuanTuanTown.GridBuilding
         public Vector3 FootprintWorldSize => WorldFootprintSize;
         public GameObject GameObject => gameObject;
 
+        private static readonly Dictionary<Color32, Material> s_fallbackColorMats = new Dictionary<Color32, Material>(8);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetFallbackMaterialCache()
+        {
+            s_fallbackColorMats.Clear();
+        }
+
         // ITownBuildingInterior implementation (M0_Core decoupled contract)
         public BuildingInteriorView InteriorView => EnsureInteriorView();
         public Vector3 DoorThresholdWorldPosition => EnsureInteriorView().DoorThresholdWorldPosition;
+        public Vector3 DoorThresholdSurfaceWorldPosition => EnsureInteriorView().DoorThresholdSurfaceWorldPosition;
+        public Vector3 DoorOuterStandWorldPosition => EnsureInteriorView().DoorOuterStandWorldPosition;
+        public Vector3 DoorOuterStepStandWorldPosition => EnsureInteriorView().DoorOuterStepStandWorldPosition;
+        public Vector3 DoorOuterYieldWorldPosition => EnsureInteriorView().DoorOuterYieldWorldPosition;
+        public Vector3 DoorInnerFoyerWorldPosition => EnsureInteriorView().DoorInnerFoyerWorldPosition;
+        public Vector3 DoorInnerWaitWorldPosition => EnsureInteriorView().DoorInnerWaitWorldPosition;
+        public Vector3 DoorHandleWorldPosition => EnsureInteriorView().DoorHandleWorldPosition;
+        public bool DoorHingeOnRight => EnsureInteriorView().DoorHingeOnRight;
+        public bool DoorSwingsOutward => EnsureInteriorView().DoorSwingsOutward;
+        public float DoorFloorHeightY => EnsureInteriorView().DoorFloorHeightY;
+        public bool HasAnimatedDoor => IsConstructed && !_hiddenForRelocation && EnsureInteriorView().HasAnimatedDoor;
+        public bool IsDoorClearForPassage => !HasAnimatedDoor || (_interiorView != null && _interiorView.IsDoorClearForPassage);
+        public int InteriorLayoutVersion => EnsureInteriorView().InteriorLayoutVersion;
+        public float DoorOpenFraction => _interiorView != null ? _interiorView.DoorOpenFraction : 0f;
         public bool HasVisibleInterior => IsConstructed && !_hiddenForRelocation && EnsureInteriorView().HasVisibleInterior;
         public int WorkerInsideCount => _interiorView != null ? _interiorView.WorkerInsideCount : 0;
+
+        public bool TryAcquireDoorPassage(object requester)
+        {
+            return EnsureInteriorView().TryAcquireDoorPassage(requester);
+        }
+
+        public void ReleaseDoorPassage(object requester)
+        {
+            if (_interiorView != null) _interiorView.ReleaseDoorPassage(requester);
+        }
+
+        public void RequestDoorOpen(object requester)
+        {
+            EnsureInteriorView().RequestDoorOpen(requester);
+        }
+
+        public void ReleaseDoorOpen(object requester)
+        {
+            if (_interiorView != null) _interiorView.ReleaseDoorOpen(requester);
+        }
+
+        public void SnapDoorState(float openFraction)
+        {
+            EnsureInteriorView().SnapDoorState(openFraction);
+        }
+
+        public void StepDoorAnimation(float dt)
+        {
+            if (_interiorView != null) _interiorView.StepDoorAnimation(dt);
+        }
 
         public bool TryReserveWorkStation(object worker, out WorkStationSlot slot)
         {
@@ -519,9 +571,9 @@ namespace TuanTuanTown.GridBuilding
 
             if (_navObstacle != null)
             {
-                float margin = Mathf.Max(0.10f, Definition.navObstacleMargin);
-                _navObstacle.center = new Vector3(0f, 1.5f, 0f);
-                _navObstacle.size = new Vector3(Mathf.Max(1.0f, w - margin), 3.2f, Mathf.Max(1.0f, d - margin));
+                float margin = Mathf.Clamp(Definition.navObstacleMargin, 0.08f, 0.18f);
+                _navObstacle.center = new Vector3(0f, 1.45f, 0f);
+                _navObstacle.size = new Vector3(Mathf.Max(1.0f, w - margin), 4.1f, Mathf.Max(1.0f, d - margin));
             }
         }
 
@@ -628,10 +680,16 @@ namespace TuanTuanTown.GridBuilding
 
         private static Material CreateFallbackColorMaterial(Color col)
         {
+            Color32 key = (Color32)col;
+            if (s_fallbackColorMats.TryGetValue(key, out var cached) && cached != null)
+            {
+                return cached;
+            }
             var sh = Shader.Find("TuanTuanTown/SoftToonLit") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            var m = new Material(sh);
+            var m = new Material(sh) { hideFlags = HideFlags.DontSave };
             m.SetColor("_BaseColor", col);
             m.enableInstancing = true;
+            s_fallbackColorMats[key] = m;
             return m;
         }
     }

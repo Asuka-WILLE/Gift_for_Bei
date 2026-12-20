@@ -7,11 +7,12 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using J = TuanTuanTown.UIAudioPolish.JournalUi;
 
 namespace TuanTuanTown.Sandbox.S10
 {
     /// <summary>
-    /// Live 3D Miniature Stage + Cozy Candy Main Menu for MainMenu.unity.
+    /// Live 3D Miniature Stage + Cream Journal Main Menu for MainMenu.unity.
     /// * Orbits camera gently around the live sunlit miniature TuanTuanTown with rotating Ferris Wheel &amp; lively Tuanzis.
     /// * Detects the latest valid save across 4 slots for one-click "Continue Game".
     /// * Embeds 4-slot Save Loader drawer + live 5-bus AudioMixer Settings modal + smooth 0.3s fade transition.
@@ -40,12 +41,13 @@ namespace TuanTuanTown.Sandbox.S10
         private RectTransform _savesDrawer;
         private Image _fadeOverlay;
 
-        private Text _startTitle, _startDetail;
+        private Text _startTitle, _slotLabel, _slotDate, _slotStars, _slotPopulation, _slotBuildings, _drawerSub;
+        private RectTransform _recent, _landscape;
         private RectTransform _newTown, _loadTown, _settings, _exit;
         private RectTransform _friends, _heart;
         private float _greeting;
-        private static readonly Vector2 TitleRest = new Vector2(0, 161);
-        // Center the modal in the stage to the right of the 500-unit cloth.
+        private static readonly Vector2 TitleRest = new Vector2(0, 204);
+        // Center the modal in the stage to the right of the journal.
         private static readonly Vector2 StageCenter = new Vector2(250, 0);
         private readonly List<SaveSlotRowUi> _slotRows = new List<SaveSlotRowUi>(4);
 
@@ -68,7 +70,8 @@ namespace TuanTuanTown.Sandbox.S10
 
         private sealed class SaveSlotRowUi
         {
-            public Image Bg;
+            public Image Bg, Art;
+            public Text Badge, Date;
             public Text Title;
             public Text Detail;
             public Button LoadBtn;
@@ -173,50 +176,52 @@ namespace TuanTuanTown.Sandbox.S10
                 {
                     var row = _slotRows[i];
                     row.Title.text = TownS7Controller.SlotLabel(key);
-                    if (!info.exists)
+                    bool valid = info.exists && !info.isCorrupted;
+                    bool backup = !valid && _storage.HasBackup(key);
+                    bool empty = !info.exists && !backup;
+                    row.Date.gameObject.SetActive(valid);
+                    row.LoadBtn.gameObject.SetActive(valid);
+                    row.RecoverBtn.gameObject.SetActive(backup);
+                    row.Art.color = new Color(1, 1, 1, empty ? .45f : 1f);
+                    row.Detail.color = valid || empty ? J.Muted : J.Coral;
+                    row.Bg.color = valid || empty ? J.Sand : J.Peach;
+                    if (valid)
                     {
-                        row.Detail.text = "尚未保存";
-                        row.Detail.color = CozyUiTheme.SubtleText;
-                        row.Bg.color = CozyUiTheme.FromHex("#FDF9EF");
-                        row.LoadBtn.gameObject.SetActive(false);
-                        row.LoadBtn.interactable = false;
-                        if (row.RecoverBtn != null) row.RecoverBtn.gameObject.SetActive(false);
+                        row.Date.text = DateTime.TryParse(info.savedAtUtc, out DateTime t) ? t.ToLocalTime().ToString("MM-dd HH:mm") : "已保存";
+                        row.Detail.text = $"{info.starLevel} 星  ·  {info.populationCount} 只团子  ·  {info.buildingCount} 栋建筑";
                     }
-                    else if (info.isCorrupted)
-                    {
-                        bool hasBak = _storage.HasBackup(key);
-                        row.Detail.text = hasBak ? "主存档损坏（检测到可用备份）" : "存档文件损坏";
-                        row.Detail.color = CozyUiTheme.WarningCoral;
-                        row.Bg.color = CozyUiTheme.FromHex("#FBE9E4");
-                        row.LoadBtn.gameObject.SetActive(false);
-                        row.LoadBtn.interactable = false;
-                        if (row.RecoverBtn != null) row.RecoverBtn.gameObject.SetActive(hasBak);
-                    }
-                    else
-                    {
-                        string timeStr = DateTime.TryParse(info.savedAtUtc, out DateTime t) ? t.ToLocalTime().ToString("MM-dd HH:mm") : "已保存";
-                        row.Detail.text = $"{timeStr} · {info.starLevel}★ · {info.buildingCount}栋 · {info.populationCount}只团子";
-                        row.Detail.color = CozyUiTheme.InkText;
-                        row.Bg.color = CozyUiTheme.CardCream;
-                        row.LoadBtn.gameObject.SetActive(true);
-                        row.LoadBtn.interactable = true;
-                        if (row.RecoverBtn != null) row.RecoverBtn.gameObject.SetActive(false);
-                    }
+                    else if (empty) row.Detail.text = "尚未保存";
+                    else if (!info.exists) row.Detail.text = "仅有备份，可恢复后进入";
+                    else row.Detail.text = backup ? "主存档损坏，发现备份" : "存档文件损坏";
                 }
+            }
+
+            if (_drawerSub != null)
+                _drawerSub.text = latestSummary != null ? "选择要继续经营的小镇" : "暂无可读取的存档";
+            for (int i = 0; i < _slotRows.Count; i++)
+            {
+                bool latest = TownS7Controller.SlotKeys[i] == _latestValidSlotKey;
+                _slotRows[i].Badge.gameObject.SetActive(latest);
+                if (latest) _slotRows[i].Bg.color = J.Leaf;
             }
 
             if (_startTitle == null) return;
             bool saved = latestSummary != null;
             _startTitle.text = saved ? "继续游戏" : "开始新小镇";
-            _startTitle.rectTransform.anchoredPosition = new Vector2(0, saved ? 15 : 5);
-            _startDetail.gameObject.SetActive(saved);
+            _recent.gameObject.SetActive(saved);
+            _landscape.gameObject.SetActive(!saved);
             if (saved)
-                _startDetail.text = $"{TownS7Controller.SlotLabel(_latestValidSlotKey)}  ·  {latestSummary.starLevel}★  ·  {latestSummary.populationCount}只团子";
+            {
+                _slotLabel.text = TownS7Controller.SlotLabel(_latestValidSlotKey);
+                _slotDate.text = latestUtc == DateTime.MinValue ? "最近保存" : latestUtc.ToLocalTime().ToString("MM-dd HH:mm");
+                _slotStars.text = latestSummary.starLevel.ToString();
+                _slotPopulation.text = latestSummary.populationCount.ToString();
+                _slotBuildings.text = latestSummary.buildingCount.ToString();
+            }
             _newTown.gameObject.SetActive(saved);
-            // Keep the save drawer available even when only a backup survives.
-            _loadTown.anchoredPosition = new Vector2(saved ? -51 : -116, -163);
-            _settings.anchoredPosition = new Vector2(saved ? 51 : 0, -163);
-            _exit.anchoredPosition = new Vector2(saved ? 153 : 116, -163);
+            _loadTown.anchoredPosition = new Vector2(saved ? -48 : -122, -185);
+            _settings.anchoredPosition = new Vector2(saved ? 48 : 0, -185);
+            _exit.anchoredPosition = new Vector2(saved ? 144 : 122, -185);
         }
 
         public void SetSavesDrawerOpen(bool open)
@@ -257,8 +262,10 @@ namespace TuanTuanTown.Sandbox.S10
         public void RecoverBackupSlot(string slotKey)
         {
             if (_storage == null || string.IsNullOrEmpty(slotKey)) return;
-            _storage.TryRestoreBackupToPrimary(slotKey, out _);
+            bool restored = _storage.TryRestoreBackupToPrimary(slotKey, out _);
             RefreshContinueAndSlots();
+            if (!restored && _drawerSub != null)
+                _drawerSub.text = "备份读取失败，请检查存档文件";
         }
 
         public void QuitGame()
@@ -419,7 +426,7 @@ namespace TuanTuanTown.Sandbox.S10
         }
 
         // -------------------------------------------------------------------
-        // Cozy Candy Main Menu UI Construction
+        // Cream Journal Main Menu UI Construction
         // -------------------------------------------------------------------
 
         private void BuildMenuUi()
@@ -439,7 +446,7 @@ namespace TuanTuanTown.Sandbox.S10
             scaler.referenceResolution = new Vector2(1280f, 720f);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             _root = (RectTransform)go.transform;
-            BuildPicnicMenu();
+            BuildJournalMenu();
             BuildSavesDrawer();
 
             _settingsModal = gameObject.AddComponent<PauseSettingsModal>();
@@ -467,7 +474,7 @@ namespace TuanTuanTown.Sandbox.S10
             return image;
         }
 
-        private void BuildPicnicMenu()
+        private void BuildJournalMenu()
         {
             if (stageCamera != null) stageCamera.backgroundColor = new Color(.71f, .92f, 1f);
             var sky = CozyHudWidgets.CreateStretched(_root, "Sky");
@@ -478,27 +485,34 @@ namespace TuanTuanTown.Sandbox.S10
             Artwork(sky, "Cloud", topRight, topRight, new Vector2(-223, -92), new Vector2(76, 29)).color =
                 new Color(1, 1, 1, .66f);
 
-            var cloth = Artwork(_root, "Cloth", CenterLeft, CenterLeft, Vector2.zero, new Vector2(524, 360));
-            cloth.rectTransform.anchorMin = Vector2.zero;
-            cloth.rectTransform.anchorMax = TopLeft;
-            var hero = CozyHudWidgets.CreateRect(cloth.transform, "MenuActions", CenterLeft, Center,
-                new Vector2(237, 0), new Vector2(450, 650));
-            _titleEmblem = Artwork(hero, "Title", Center, Center, TitleRest, new Vector2(430, 215)).rectTransform;
-            _titleEmblem.localRotation = Quaternion.Euler(0, 0, 3);
+            // The spine occupies the left edge. Centre the contents on the writable page.
+            var book = J.Box(_root, "Journal", "journal_cover", 0, 0, 514, 720, false, CenterLeft);
+            var hero = CozyHudWidgets.CreateRect(book.transform, "MenuActions", CenterLeft, Center,
+                new Vector2(262, 0), new Vector2(420, 680));
+            _titleEmblem = Artwork(hero, "Title", Center, Center, TitleRest, new Vector2(386, 193)).rectTransform;
+            _titleEmblem.localRotation = Quaternion.Euler(0, 0, 2);
 
-            var start = Artwork(hero, "Start", Center, Center, new Vector2(0, -36), new Vector2(350, 96), true);
-            start.name = "BtnStart";
+            _landscape = J.Box(hero, "Landscape", "journal_postcard", 0, -45, 372, 100, false, Center).rectTransform;
+            _recent = J.Box(hero, "BtnRecent", "journal_village", 0, -45, 372, 100, true, Center).rectTransform;
+            CozyHudWidgets.AttachButton(_recent, () => SetSavesDrawerOpen(true), Color.white);
+            _slotLabel = J.Text(_recent, uiIconSet, "", 150, 13, 90, 27, 18, J.Ink, TextAnchor.MiddleLeft);
+            _slotDate = J.Text(_recent, uiIconSet, "", 238, 15, 95, 24, 14, J.Muted, TextAnchor.MiddleRight, false);
+            J.Icon(_recent, "art_star", 147, 50, 26);
+            _slotStars = J.Text(_recent, uiIconSet, "", 175, 49, 35, 28, 16, J.Ink, TextAnchor.MiddleLeft);
+            J.Icon(_recent, "art_tuan", 203, 47, 30);
+            _slotPopulation = J.Text(_recent, uiIconSet, "", 235, 49, 38, 28, 16, J.Ink, TextAnchor.MiddleLeft);
+            J.Icon(_recent, "art_build", 271, 48, 28);
+            _slotBuildings = J.Text(_recent, uiIconSet, "", 301, 49, 40, 28, 16, J.Ink, TextAnchor.MiddleLeft);
+
+            var start = J.Box(hero, "BtnStart", "journal_play", 0, 61, 372, 88, true, Center);
             CozyHudWidgets.AttachButton(start.rectTransform, () =>
             {
                 if (string.IsNullOrEmpty(_latestValidSlotKey)) StartNewTown();
                 else ContinueLatestTown();
             }, Color.white);
-            _startTitle = CozyHudWidgets.Label(start.transform, "MainLbl", "", Center, Center, Vector2.zero,
-                new Vector2(214, 39), 28, Color.white, TextAnchor.MiddleCenter, true, uiIconSet);
-            CozyHudWidgets.AddTextOutline(_startTitle, CozyUiTheme.FromHex("#BA384D"), 1.5f);
-            _startDetail = CozyHudWidgets.Label(start.transform, "SaveSummary", "", Center, Center,
-                new Vector2(0, -14), new Vector2(235, 24), 15, Color.white, TextAnchor.MiddleCenter, true, uiIconSet);
-            CozyHudWidgets.AddTextOutline(_startDetail, CozyUiTheme.FromHex("#AB3347"), 1.1f);
+            _startTitle = J.Text(start.transform, uiIconSet, "", 78, 14, 216, 46, 28, Color.white);
+            _startTitle.name = "MainLbl";
+            CozyHudWidgets.AddTextOutline(_startTitle, CozyUiTheme.FromHex("#216A54"), 1.1f);
 
             _newTown = MenuAction(hero, "New", "新建小镇", StartNewTown);
             _loadTown = MenuAction(hero, "Saves", "读取存档", () => SetSavesDrawerOpen(true));
@@ -508,8 +522,8 @@ namespace TuanTuanTown.Sandbox.S10
                 _settingsModal.SetOpen(true);
             });
             _exit = MenuAction(hero, "Exit", "退出游戏", QuitGame);
-            CozyHudWidgets.Label(hero, "Version", "v1.1", Center, Center, new Vector2(0, -293),
-                new Vector2(140, 22), 14, CozyUiTheme.FromHex("#A27054"), TextAnchor.MiddleCenter, true, uiIconSet);
+            CozyHudWidgets.Label(hero, "Version", "v" + Application.version, Center, Center, new Vector2(0, -279),
+                new Vector2(140, 22), 14, J.Muted, TextAnchor.MiddleCenter, true, uiIconSet);
 
             var hello = Artwork(_root, "Friends", BottomRight, BottomRight, new Vector2(-14, -20),
                 new Vector2(367, 163), true);
@@ -527,63 +541,52 @@ namespace TuanTuanTown.Sandbox.S10
         private RectTransform MenuAction(Transform parent, string art, string label, Action click)
         {
             var hit = CozyHudWidgets.HitArea(parent, "Btn" + art, Center, Center,
-                new Vector2(-153, -163), new Vector2(98, 118));
+                new Vector2(-144, -185), new Vector2(94, 110));
             var button = CozyHudWidgets.AttachButton(hit.rectTransform, click, Color.white);
             hit.color = Color.clear;
             button.transition = Selectable.Transition.None;
-            Artwork(hit.transform, art, Center, Center, new Vector2(0, 14), new Vector2(78, 82));
+            Artwork(hit.transform, art, Center, Center, new Vector2(0, 14), new Vector2(72, 76));
             CozyHudWidgets.Label(hit.transform, "Label", label, Center, Center, new Vector2(0, -42),
-                new Vector2(98, 28), 17, CozyUiTheme.FromHex("#784332"), TextAnchor.MiddleCenter, true, uiIconSet);
+                new Vector2(92, 28), 16, J.Ink, TextAnchor.MiddleCenter, true, uiIconSet);
             return hit.rectTransform;
         }
 
         private void BuildSavesDrawer()
         {
-            const float w = 524f;
-            const float h = 420f;
+            const float w = 540;
+            const float h = 454;
             _savesDrawer = CozyHudWidgets.ModalScrim(_root, "MainMenuSavesScrim", () => SetSavesDrawerOpen(false));
-            Image panel = CozyHudWidgets.Panel(_savesDrawer, "MainMenuSavesDrawer", Center, Center,
-                StageCenter, new Vector2(w, h), CozyUiTheme.PanelCream, true, true);
-            CozyHudWidgets.RibbonHeader(panel.rectTransform, "选择小镇存档", w - 20f, 46f,
-                () => SetSavesDrawerOpen(false), uiIconSet, CozyUiTheme.FromHex("#FFDFD6"));
+            var page = J.Box(_savesDrawer, "MainMenuSavesDrawer", "paper", StageCenter.x, 0, w, h, true, Center).rectTransform;
+            _drawerSub = J.Heading(page, uiIconSet, "art_book", "小镇存档", () => SetSavesDrawerOpen(false));
 
             _slotRows.Clear();
             for (int i = 0; i < TownS7Controller.SlotKeys.Count; i++)
             {
                 string key = TownS7Controller.SlotKeys[i];
-                float y = 68f + i * 85f;
-                Image bg = CozyHudWidgets.Card(panel.rectTransform, "Slot_" + key, TopLeft, TopLeft,
-                    new Vector2(14f, -y), new Vector2(w - 28f, 76f), CozyUiTheme.CardCream, false, false);
-                var rect = (RectTransform)bg.transform;
-
-                Text title = CozyHudWidgets.Label(rect, "Title", TownS7Controller.SlotLabel(key), TopLeft, TopLeft,
-                    new Vector2(18f, -10f), new Vector2(280f, 24f), 17, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleLeft, true, uiIconSet);
-                Text detail = CozyHudWidgets.Label(rect, "Detail", "", TopLeft, TopLeft,
-                    new Vector2(18f, -39f), new Vector2(346f, 24f), 15, CozyUiTheme.SubtleText, TextAnchor.MiddleLeft, false, uiIconSet);
-
-                Image btnPill = CozyHudWidgets.Pill(rect, "LoadBtn", TopLeft, TopLeft,
-                    new Vector2(w - 146f, -17f), new Vector2(100f, 42f), CozyUiTheme.HighlightHoney, false, true);
-                Button loadBtn = CozyHudWidgets.AttachButton((RectTransform)btnPill.transform, () => LoadSpecificSlot(key), CozyUiTheme.HighlightHoney);
-                CozyHudWidgets.Label((RectTransform)btnPill.transform, "Lbl", "进入小镇", TopLeft, TopLeft,
-                    Vector2.zero, new Vector2(100f, 42f), 15, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, uiIconSet);
-
-                Image recPill = CozyHudWidgets.Pill(rect, "RecoverBtn", TopLeft, TopLeft,
-                    new Vector2(w - 146f, -17f), new Vector2(100f, 42f), CozyUiTheme.WarningCoral, false, true);
-                Button recoverBtn = CozyHudWidgets.AttachButton((RectTransform)recPill.transform, () => RecoverBackupSlot(key), CozyUiTheme.WarningCoral);
-                CozyHudWidgets.Label((RectTransform)recPill.transform, "Lbl", "恢复备份", TopLeft, TopLeft,
-                    Vector2.zero, new Vector2(100f, 42f), 15, CozyUiTheme.HeaderText, TextAnchor.MiddleCenter, true, uiIconSet);
+                var bg = J.Box(page, "Slot_" + key, "flat", 22, 77 + i * 89, w - 44, 80);
+                var rect = bg.rectTransform;
+                var art = J.Icon(rect, J.Plants[i], 13, 13, 54);
+                var title = J.Text(rect, uiIconSet, "", 78, 10, 90, 27, 18, J.Ink, TextAnchor.MiddleLeft);
+                var badge = J.Text(rect, uiIconSet, "最近游玩", 164, 12, 72, 24, 13, J.Mint);
+                var detail = J.Text(rect, uiIconSet, "", 78, 42, 296, 24, 14, J.Muted, TextAnchor.MiddleLeft, false);
+                Button loadBtn = J.ActionButton(rect, uiIconSet, "进入小镇", () => LoadSpecificSlot(key), 376, 19, 104, 42, true, 15);
+                loadBtn.name = "LoadBtn";
+                Button recoverBtn = J.ActionButton(rect, uiIconSet, "恢复备份", () => RecoverBackupSlot(key), 376, 19, 104, 42, false, 15);
+                J.Tint(recoverBtn, J.Honey);
+                recoverBtn.name = "RecoverBtn";
                 recoverBtn.gameObject.SetActive(false);
-
                 _slotRows.Add(new SaveSlotRowUi
                 {
                     Bg = bg,
+                    Art = art,
                     Title = title,
+                    Badge = badge,
+                    Date = J.Text(rect, uiIconSet, "", 250, 12, 102, 24, 14, J.Muted, TextAnchor.MiddleRight, false),
                     Detail = detail,
                     LoadBtn = loadBtn,
                     RecoverBtn = recoverBtn
                 });
             }
-
             _savesDrawer.gameObject.SetActive(false);
         }
     }

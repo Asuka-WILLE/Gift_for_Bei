@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>团团镇 · 奶油手帐</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5ebd9;color:#583821;font:15px "Microsoft YaHei",sans-serif;background-image:radial-gradient(#d9c3a47a .9px,transparent .9px);background-size:15px 15px}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}button:focus-visible,a:focus-visible{outline:3px solid #d68942}button:hover{background:#f7ecd6}main{max-width:1600px;margin:auto;padding:18px 3vw}header,nav,footer,section{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{margin-bottom:14px;gap:14px}header img{width:48px}h1{margin:0;font-size:22px;letter-spacing:.05em}small{font-size:13px;color:#88674e}aside{margin-left:auto;font-weight:bold;background:#fff9eb;border-radius:18px;padding:7px 16px}nav{background:#fffaf0;box-shadow:0 3px #d7b384;border-radius:23px;padding:8px}button{border-radius:16px;padding:10px 18px;font-weight:700;display:flex;gap:8px;align-items:center;justify-content:center}button[aria-pressed=true]{background:#28765f;color:white}button img{width:30px;height:30px}nav button{flex:auto}section{padding:15px 0 12px}section button{padding:7px 14px;font-size:14px}section button[aria-pressed=true]{background:#ffca65;color:#583821}figure{margin:0 auto;width:fit-content;max-width:100%;position:relative;border:6px solid #fffdf5;box-shadow:0 4px #d3aa77,0 14px 32px #69451d22;border-radius:20px;background:#fffdf5;overflow:hidden}figure img{width:auto;max-width:100%;display:block;max-height:calc(100dvh - 292px);object-fit:contain;background:#fffdf5;min-height:240px;cursor:zoom-in}footer{margin-top:12px;gap:10px}footer button{border-radius:30px;background:#fffaf0;font-size:14px}footer span{font-size:14px;font-weight:bold}footer small{margin-left:auto}a{color:#28765f;text-decoration:none;font-weight:bold;font-size:14px}dialog{border:0;padding:0;max-width:100vw;max-height:100dvh;background:transparent;cursor:zoom-out}dialog::backdrop{background:#231a10ec}dialog img{display:block;max-width:100vw;max-height:100dvh} @media(max-width:1200px){nav{gap:4px}nav button{padding:8px 10px;font-size:14px}nav button img{width:22px;height:22px}} @media(max-width:850px){nav button{padding:7px 10px;font-size:14px}nav button img{width:22px;height:22px}header{gap:6px}figure img{min-height:0}footer small{display:none}h1{font-size:18px}section{gap:4px}section button{font-size:13px;padding:6px 10px}}
+</style>
+<main>
+<header><img src="../../TuanTuanTown/Assets/_Project/Resources/CreamJournal/art_tuan.png" alt=""><h1>团团镇 · 奶油手帐</h1><small>游戏界面实拍</small><aside id="count"></aside></header>
+<nav aria-label="界面分组"></nav>
+<section aria-label="界面状态"></section>
+<figure><img id="shot" alt="游戏画面" tabindex="0" role="button" aria-label="放大截图"></figure>
+<footer><button id="prev">‹ 上一张</button><button id="next">下一张 ›</button><span id="name"></span><small>左右方向键切换 · 点击画面放大</small><a target="_blank" id="source">查看原图 ↗</a></footer>
+</main>
+<dialog><img alt="放大预览"></dialog>
+<script>
+const groups=[
+["主菜单","mushroom",["../JournalMenu/01_Continue","继续游戏"],["../JournalMenu/05_FirstVisit","首次游玩"],["../JournalMenu/02_Saves","小镇存档"],["../JournalMenu/03_Settings","游戏设置"],["../JournalMenu/04_Hello","团子互动"],["../JournalMenu/08_BeachBall","广场近景"]],
+["仓库","stock",["Stock","全部物资"],["StockTip","来源与用途"],["Food","食物筛选"]],
+["排班","roster",["Roster","岗位排班"],["Facilities","设施建筑"],["Workers","全部员工"]],
+["订单","orders",["Orders","常规订单"],["ExtraOrder","限时商队"],["FourthOrder","滚动到底部"]],
+["科研","research",["Tech","资源不足"],["Research","解锁科技"]],
+["图鉴","book",["Buildings","建筑"],["Achievements","成就墙"],["Resources","资源"],["Professions","职业"],["Plants","植物"],["Events","事件"],["Techs","科技"]],
+["小镇","tuan",["Home","主界面"],["Tutorial","新手引导"],["Build","建造"],["Wonder","高星建筑"],["Goal","目标"],["Inspector","建筑详情"],["Menu","小镇菜单"],["Customize","换装"],["Wheel","奇观"],["Photo","拍照"]],
+["系统","clock",["Saves","存档"],["Load","读档"],["Pause","暂停设置"]],
+["多尺寸","camera",["HomeHD","全高清"],["Wide","超宽屏"],["Tablet","4∶3 建造"],["PauseWide","宽屏设置"],["../JournalMenu/HD","全高清菜单"],["../JournalMenu/Wide","超宽屏菜单"],["../JournalMenu/Tablet","4∶3 菜单"]]]
+const pages=groups.flatMap((group,g)=>group.slice(2).map(([file,title])=>({file,title,g})))
+const $=s=>document.querySelector(s),shot=$('#shot'),dialog=$('dialog')
+let i=0
+function pick(file){location.hash=file}
+function step(by){pick(pages[(i+by+pages.length)%pages.length].file)}
+function button(parent,label,active,action,icon){
+ let b=document.createElement('button')
+ b.setAttribute('aria-pressed',active)
+ if(icon){let img=new Image;img.src='../../TuanTuanTown/Assets/_Project/Resources/CreamJournal/art_'+icon+'.png';img.alt='';b.append(img)}
+ b.append(label);b.onclick=action;parent.append(b)
+}
+function render(){
+ i=Math.max(0,pages.findIndex(p=>p.file===location.hash.slice(1)))
+ const {file,title,g}=pages[i];const group=groups[g]
+ $('nav').replaceChildren();$('section').replaceChildren()
+ groups.forEach(([label,icon,first],j)=>button($('nav'),label,j===g,()=>pick(first[0]),icon))
+ group.slice(2).forEach(([f,label])=>button($('section'),label,file===f,()=>pick(f)))
+ shot.src=$('#source').href=$('dialog img').src=file+'.png';shot.alt=group[0]+' · '+title
+ $('#count').textContent=(i+1)+' / '+pages.length;$('#name').textContent=shot.alt
+}
+$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1)
+shot.onclick=()=>dialog.showModal();shot.onkeydown=e=>{if(e.key==='Enter')dialog.showModal()};dialog.onclick=()=>dialog.close()
+window.onkeydown=e=>{if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)}
+window.onhashchange=render;render()
+</script></html>
+

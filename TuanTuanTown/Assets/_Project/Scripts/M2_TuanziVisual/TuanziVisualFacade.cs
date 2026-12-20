@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TuanTuanTown.Core;
 using UnityEngine;
 
@@ -5,13 +6,13 @@ namespace TuanTuanTown.TuanziVisual
 {
     /// <summary>
     /// High-level visual facade for a single Tuanzi character.
-    /// Implements M0_Core.ICameraFollowTarget so M1_Camera can double-click and follow any Tuanzi
-    /// with zero cross-assembly dependency.
+    /// Implements M0_Core.IFirstPersonViewTarget (extending ICameraFollowTarget) so M1_Camera can
+    /// follow or observe through any Tuanzi's eyes with zero cross-assembly dependency.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(TuanziExpressionController))]
     [RequireComponent(typeof(TuanziSocketRig))]
-    public class TuanziVisualFacade : MonoBehaviour, ICameraFollowTarget
+    public class TuanziVisualFacade : MonoBehaviour, IFirstPersonViewTarget
     {
         public enum TuanziAnimState
         {
@@ -32,12 +33,43 @@ namespace TuanTuanTown.TuanziVisual
         [SerializeField] private TuanziSocketRig socketRig;
         [SerializeField] private Animator animator;
         private TuanziWorkMotionDriver _workMotionDriver;
+        private TuanziFirstPersonViewRig _firstPersonRig;
         private TuanziWalkGaitStyle _walkGaitStyle = TuanziWalkGaitStyle.BouncyHop;
         private float _walkGaitPhaseOffset = -1f;
         private bool _hasWalkGaitOverride;
+        private bool _firstPersonHidden;
+        private int _lastHiddenHierarchyCount = -1;
+        private readonly Dictionary<Renderer, bool> _firstPersonHiddenRenderers = new Dictionary<Renderer, bool>(16);
+        private readonly List<Renderer> _rendererScratch = new List<Renderer>(16);
+
+        // Verified against ArtSource/Characters/Tuanzi/scripts/build_tuanzi.py:
+        // Head bone pivot is at y = 0.37m; slightly higher & centered (-0.06m) gives a spacious
+        // eye-level view without pressing right up against ovens/workbenches (mesh hidden via forceRenderingOff).
+        private static readonly Vector3 EyeOffsetFromHeadBone = new Vector3(0f, 0.35f, -0.06f);
+        private static readonly Vector3 EyeOffsetFromRootFallback = new Vector3(0f, 0.72f, -0.06f);
 
         public Transform FollowTransform => transform;
         public Vector3 FollowOffset => cameraFollowOffset;
+        public Transform FirstPersonEyeAnchor => HeadPivot != null ? HeadPivot : transform;
+        public Vector3 FirstPersonEyeLocalOffset => HeadPivot != null ? EyeOffsetFromHeadBone : EyeOffsetFromRootFallback;
+        public bool IsFirstPersonViewHidden => _firstPersonHidden;
+        public bool IsFirstPersonRigVisible => _firstPersonRig != null && _firstPersonRig.IsVisible;
+        public TuanziFirstPersonViewRig FirstPersonRig => _firstPersonRig;
+        public GameObject FirstPersonRigRoot => _firstPersonRig != null ? _firstPersonRig.RootObject : null;
+        public Transform FirstPersonLeftHand => _firstPersonRig != null ? _firstPersonRig.LeftHandTransform : null;
+        public Transform FirstPersonRightHand => _firstPersonRig != null ? _firstPersonRig.RightHandTransform : null;
+        public Transform FirstPersonLeftShoulder => _firstPersonRig != null ? _firstPersonRig.LeftShoulderTransform : null;
+        public Transform FirstPersonRightShoulder => _firstPersonRig != null ? _firstPersonRig.RightShoulderTransform : null;
+        public Transform FirstPersonActivePropTransform => _firstPersonRig != null ? _firstPersonRig.ActivePropTransform : null;
+        public bool IsDoorHandContactValid => EvaluateDoorHandContact(out _);
+        public float LastDoorHandToHandleDistance
+        {
+            get
+            {
+                EvaluateDoorHandContact(out float dist);
+                return dist;
+            }
+        }
         public string DisplayName => displayName;
         public TuanziExpressionController ExpressionController => expressionController;
         public TuanziSocketRig SocketRig => socketRig;
@@ -67,6 +99,153 @@ namespace TuanTuanTown.TuanziVisual
         private void OnValidate()
         {
             AutoBindComponents();
+        }
+
+        private void OnDisable()
+        {
+            if (_firstPersonHidden)
+            {
+                SetFirstPersonViewHidden(false);
+            }
+            else if (_firstPersonRig != null)
+            {
+                _firstPersonRig.SetVisible(false);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_firstPersonHidden)
+            {
+                SetFirstPersonViewHidden(false);
+            }
+            if (_firstPersonRig != null)
+            {
+                _firstPersonRig.Dispose();
+                _firstPersonRig = null;
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (!_firstPersonHidden) return;
+            ApplyFirstPersonRendererMask(true);
+        }
+
+        /// <summary>
+        /// Cleanly hides or restores all renderers under this Tuanzi (body, face, hats, plants, held tools)
+        /// during pure-observation First-Person View without mutating Renderer.enabled wardrobe flags.
+        /// </summary>
+        public void SetFirstPersonViewHidden(bool hidden)
+        {
+            if (hidden)
+            {
+                EnsureFirstPersonRig()?.SetVisible(true);
+            }
+            else if (_firstPersonRig != null)
+            {
+                _firstPersonRig.SetVisible(false);
+            }
+
+            if (!hidden && !_firstPersonHidden)
+            {
+                return;
+            }
+            _firstPersonHidden = hidden;
+            ApplyFirstPersonRendererMask(hidden);
+        }
+
+        public void GetFirstPersonCameraMotionOffset(out Vector3 localPosOffset, out Vector3 localEulerOffset)
+        {
+            var drv = _workMotionDriver ?? EnsureWorkMotionDriver(allowEditMode: false);
+            if (drv != null)
+            {
+                drv.ComputeFirstPersonCameraMotion(out localPosOffset, out localEulerOffset);
+            }
+            else
+            {
+                localPosOffset = Vector3.zero;
+                localEulerOffset = Vector3.zero;
+            }
+        }
+
+        public void UpdateFirstPersonPresentation(Vector3 cameraWorldPos, Quaternion cameraWorldRot, float dt)
+        {
+            if (!_firstPersonHidden) return;
+            // Re-verify all child renderers (including newly equipped hats/accessories in EditMode & PlayMode)
+            ApplyFirstPersonRendererMask(true);
+            EnsureFirstPersonRig()?.UpdatePresentation(cameraWorldPos, cameraWorldRot, dt);
+        }
+
+        private TuanziFirstPersonViewRig EnsureFirstPersonRig()
+        {
+            if (_firstPersonRig == null)
+            {
+                _firstPersonRig = new TuanziFirstPersonViewRig(this);
+            }
+            return _firstPersonRig;
+        }
+
+        private bool EvaluateDoorHandContact(out float distanceMeters)
+        {
+            var driver = _workMotionDriver;
+            if (driver == null || !driver.IsDoorOpening || !driver.HasDoorHandleWorldPos)
+            {
+                distanceMeters = float.PositiveInfinity;
+                return false;
+            }
+
+            if (IsFirstPersonRigVisible)
+            {
+                Transform paw = driver.DoorPushPreferLeft ? FirstPersonLeftHand : FirstPersonRightHand;
+                distanceMeters = Vector3.Distance(paw.TransformPoint(TuanziFirstPersonViewRig.DoorPawTipLocal), driver.DoorHandleWorldPos);
+                return _firstPersonRig.IsDoorHandContactValid && distanceMeters <= TuanziFirstPersonViewRig.DoorHandContactMaxDistance;
+            }
+
+            distanceMeters = driver.ThirdPersonDoorHandToHandleDistance;
+            return driver.IsThirdPersonDoorTelekineticReady && distanceMeters <= TuanziWorkMotionDriver.DoorTelekineticMaxDistance;
+        }
+
+        /// <summary>Re-scans children when accessories or props change dynamically while First-Person view is active.</summary>
+        public void RefreshFirstPersonMaskIfHidden()
+        {
+            if (_firstPersonHidden)
+            {
+                ApplyFirstPersonRendererMask(true);
+            }
+        }
+
+        private void ApplyFirstPersonRendererMask(bool hidden)
+        {
+            if (hidden)
+            {
+                _rendererScratch.Clear();
+                GetComponentsInChildren(true, _rendererScratch);
+                for (int i = 0; i < _rendererScratch.Count; i++)
+                {
+                    Renderer r = _rendererScratch[i];
+                    if (r == null) continue;
+                    if (!_firstPersonHiddenRenderers.ContainsKey(r))
+                    {
+                        _firstPersonHiddenRenderers[r] = r.forceRenderingOff;
+                    }
+                    r.forceRenderingOff = true;
+                }
+                _rendererScratch.Clear();
+                _lastHiddenHierarchyCount = transform.hierarchyCount;
+            }
+            else
+            {
+                foreach (var kv in _firstPersonHiddenRenderers)
+                {
+                    if (kv.Key != null)
+                    {
+                        kv.Key.forceRenderingOff = kv.Value;
+                    }
+                }
+                _firstPersonHiddenRenderers.Clear();
+                _lastHiddenHierarchyCount = -1;
+            }
         }
 
         public void AutoBindComponents()
@@ -170,6 +349,21 @@ namespace TuanTuanTown.TuanziVisual
             if (!active && _workMotionDriver == null) return;
             var driver = EnsureWorkMotionDriver(allowEditMode: active);
             if (driver != null) driver.SetIndoorWalkStep(active, phaseSeconds);
+        }
+
+        public void SetDoorOpenMotion(
+            bool active,
+            float progress01,
+            Vector3? doorHandleWorldPos = null,
+            bool? preferLeftArm = null,
+            bool isPullOutward = false)
+        {
+            if (!active && _workMotionDriver == null) return;
+            var driver = EnsureWorkMotionDriver(allowEditMode: active);
+            if (driver != null)
+            {
+                driver.SetDoorOpenMotion(active, progress01, doorHandleWorldPos, preferLeftArm, isPullOutward);
+            }
         }
 
         public void StepWorkMotionEditMode(float dt)

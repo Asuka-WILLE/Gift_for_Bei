@@ -52,6 +52,7 @@ Shader "TuanTuanTown/CozyLandscape"
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
                 half4  color      : COLOR;
+                float2 terrainMask : TEXCOORD0;
             };
 
             struct Varyings
@@ -61,6 +62,7 @@ Shader "TuanTuanTown/CozyLandscape"
                 float3 normalWS   : TEXCOORD1;
                 half4  color      : COLOR;
                 float  fogFactor  : TEXCOORD2;
+                float2 terrainMask : TEXCOORD3;
             };
 
             Varyings vert(Attributes input)
@@ -72,6 +74,7 @@ Shader "TuanTuanTown/CozyLandscape"
                 output.positionWS = posInputs.positionWS;
                 output.normalWS = normInputs.normalWS;
                 output.color = input.color;
+                output.terrainMask = input.terrainMask;
                 output.fogFactor = ComputeFogFactor(posInputs.positionCS.z);
                 return output;
             }
@@ -83,7 +86,7 @@ Shader "TuanTuanTown/CozyLandscape"
                 float3 N = normalize(input.normalWS);
 
                 // Crisp painterly grass brushwork shared across playable meadow & rolling hills
-                half3 meadow = TTMeadow(wp, min(pixel, 0.14));
+                half3 meadow = TTMeadow(wp, pixel);
                 float n1 = TTNoise(wp * 0.18);
                 float n2 = TTNoise(wp * 0.65 + 4.3);
                 float hillGrassFade = 1.0 - smoothstep(14.0, 26.0, input.positionWS.y);
@@ -111,6 +114,20 @@ Shader "TuanTuanTown/CozyLandscape"
                 cliffCol *= (0.95h + 0.10h * (half)n2);
                 half3 albedo = lerp(baseAlbedo, cliffCol, (half)cliffMask);
 
+                // Broad alpine faces read as blue shadow and snow, even below the sun.
+                float altitude = input.positionWS.y;
+                half alpine = smoothstep(14.,32.,altitude);
+                albedo = lerp(albedo, input.color.rgb, alpine);
+
+                // Paint both winding tracks into the ground, without elevated slabs.
+                float along = -136.0 - wp.y;
+                float track = abs(abs(wp.x + 8.) - (60. + .44*along + 5.*sin(.068*along)));
+                half road = smoothstep(-.2, 2., along) * (1.-smoothstep(89.,104.,along))
+                          * (1. - smoothstep(1.35,2.48,track + (n2-.5)*.76));
+                albedo = lerp(albedo, half3(.73,.50,.25)*(.88+.20*n1),road);
+                half wetSand = smoothstep(.14,.80, input.terrainMask.y + .17*(n1-.5));
+                albedo = lerp(albedo, half3(.88,.69,.37)*(.86+.18*n2), wetSand);
+                albedo *= 1. - input.terrainMask.x*half3(.55,.39,.22);
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
                 half3 sunTint = lerp(half3(1.0h, 1.0h, 1.0h), saturate((half3)mainLight.color), 0.35h);
@@ -121,7 +138,9 @@ Shader "TuanTuanTown/CozyLandscape"
                 half wrap = clamp(1.0h + (dot(N, L) - L.y) * 0.93h, 0.54h, 1.38h);
                 half hillToon = lerp(0.66h, 1.16h, (half)smoothstep(-0.08, 0.24, dot(N, L)));
                 half lightScalar = lerp(hillToon, wrap, (half)baseSkirt);
-                half3 litBase = albedo * sunTint * lightScalar;
+                half facing = saturate(.28 + dot(N,L)*.65 + .16*N.x);
+                half3 mountainLight = lerp(half3(.46,.59,.81),half3(1.12,1.08,.99),facing);
+                half3 litBase = albedo * sunTint * lerp(lightScalar.xxx, mountainLight, alpine);
 
                 half shadowTerm = lerp(1.0h, mainLight.shadowAttenuation, saturate(_ShadowStrength));
                 half3 worldTint = _TTT_WorldLoopActive > 0.5h ? _TTT_DayNightTint.rgb : half3(1.0h, 1.0h, 1.0h);
@@ -134,7 +153,11 @@ Shader "TuanTuanTown/CozyLandscape"
 
                 half night = _TTT_WorldLoopActive * saturate((_TTT_NightGlowFactor - 0.1h) * 0.49h);
                 litCol *= 1.0h - TTCanopy(wp) * half3(0.16h, 0.11h, 0.035h) * (1.0h - night);
+                half movingShade = smoothstep(.35,.69, TTNoise(wp*.023 + _Time.y*float2(.014,.008)));
+                litCol *= 1.-movingShade*smoothstep(1.,9.,altitude)*half3(.19,.12,.035);
                 litCol = MixFog(litCol, input.fogFactor);
+                // Preserve moonlit ridges instead of a black fog silhouette.
+                litCol += half3(.009,.021,.066)*night*smoothstep(305.,740.,length(wp));
                 return half4(litCol, 1.0h);
             }
             ENDHLSL

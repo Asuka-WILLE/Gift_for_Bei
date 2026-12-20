@@ -53,6 +53,7 @@ Shader "TuanTuanTown/CozyVistaLit"
             half _AmbientLift;
             half _TTT_WorldLoopActive;
             half4 _TTT_DayNightTint;
+            half _TTT_NightGlowFactor;
 
             struct Attributes
             {
@@ -111,7 +112,11 @@ Shader "TuanTuanTown/CozyVistaLit"
                 half fresnel = pow(1.0h - saturate(dot(N, V)), _RimPower);
                 half3 rim = _RimColor.rgb * (fresnel * _RimIntensity * saturate(halfLambert * 0.65h + 0.35h)) * worldTint;
 
-                half3 rawCol = diffuse + rim;
+                half night = _TTT_WorldLoopActive * saturate((_TTT_NightGlowFactor-.1h)*.5h);
+                half fabric = 1.-saturate(input.color.a);
+                half pulse = .88h + .12h*sin(_Time.y*1.8 + input.positionWS.x*.031);
+                half3 lantern = albedo * half3(1.35,.62,.21) * (fabric*night*pulse);
+                half3 rawCol = diffuse + rim + lantern;
                 half3 finalCol = rawCol / (1.0h + max(rawCol - 0.88h, 0.0h) * 0.42h);
                 finalCol = MixFog(finalCol, input.fogFactor);
                 return half4(finalCol, 1.0h);

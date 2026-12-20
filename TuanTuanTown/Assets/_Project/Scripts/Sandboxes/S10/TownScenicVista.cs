@@ -19,6 +19,27 @@ namespace TuanTuanTown.Sandbox.S10
         [SerializeField] private float[] moundRadii = Array.Empty<float>();
         [SerializeField] private ParticleSystem[] waterfallMists = Array.Empty<ParticleSystem>();
 
+        [SerializeField] private Transform[] balloons = Array.Empty<Transform>();
+        [SerializeField] private GameObject[] meadowGroves = Array.Empty<GameObject>();
+        private Vector3[] _origins;
+        private float _flightTime;
+
+        public void ConfigureCountryside(Transform[] blades, Transform[] parade, GameObject[] groves)
+        {
+            windmillBlades = blades;
+            balloons = parade;
+            meadowGroves = groves;
+            _origins = null;
+        }
+
+        private void OnMapBoundsChanged(MapBoundsChangedEvent evt) => ShowLockedGroves(evt.UnlockedTier);
+
+        private void ShowLockedGroves(int tier)
+        {
+            for (int i = 0; i < meadowGroves.Length; i++)
+                if (meadowGroves[i] != null) meadowGroves[i].SetActive(tier < i + 2);
+        }
+
         private GridBuildingController _grid;
         private bool _eventsBound;
 
@@ -73,6 +94,7 @@ namespace TuanTuanTown.Sandbox.S10
         {
             if (_eventsBound) return;
             _eventsBound = true;
+            EventBus.Subscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
             EventBus.Subscribe<BuildingPlacedEvent>(OnBuildingPlaced);
             EventBus.Subscribe<BuildingDemolishedEvent>(OnBuildingDemolished);
             EventBus.Subscribe<BuildingRelocatedEvent>(OnBuildingRelocated);
@@ -84,6 +106,7 @@ namespace TuanTuanTown.Sandbox.S10
         {
             if (!_eventsBound) return;
             _eventsBound = false;
+            EventBus.Unsubscribe<MapBoundsChangedEvent>(OnMapBoundsChanged);
             EventBus.Unsubscribe<BuildingPlacedEvent>(OnBuildingPlaced);
             EventBus.Unsubscribe<BuildingDemolishedEvent>(OnBuildingDemolished);
             EventBus.Unsubscribe<BuildingRelocatedEvent>(OnBuildingRelocated);
@@ -103,6 +126,7 @@ namespace TuanTuanTown.Sandbox.S10
         public void RefreshClearableMounds(GridBuildingController grid)
         {
             if (grid != null) _grid = grid;
+            if (_grid != null) ShowLockedGroves(_grid.UnlockedTier);
             if (clearableMounds == null || clearableMounds.Length == 0) return;
 
             for (int i = 0; i < clearableMounds.Length; i++)
@@ -184,6 +208,26 @@ namespace TuanTuanTown.Sandbox.S10
                     {
                         windmillBlades[i].Rotate(0f, 0f, deg, Space.Self);
                     }
+                }
+            }
+
+            if (balloons.Length > 0)
+            {
+                if (_origins == null)
+                {
+                    _origins = new Vector3[balloons.Length];
+                    for (int i = 0; i < balloons.Length; i++)
+                        if (balloons[i] != null) _origins[i] = balloons[i].localPosition;
+                }
+                _flightTime += dt * windBoost;
+                for (int i = 0; i < balloons.Length; i++)
+                {
+                    if (balloons[i] == null) continue;
+                    float phase = i * 1.6f;
+                    float bob = Mathf.Sin(phase + _flightTime * .21f);
+                    balloons[i].localPosition = _origins[i] +
+                        new Vector3(12 * Mathf.Sin(phase + _flightTime * .048f), 2 * bob, 0);
+                    balloons[i].localRotation = Quaternion.Euler(0, _flightTime * 1.4f, bob * 2);
                 }
             }
 

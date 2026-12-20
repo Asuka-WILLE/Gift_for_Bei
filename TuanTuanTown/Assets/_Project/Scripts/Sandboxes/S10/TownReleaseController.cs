@@ -43,6 +43,18 @@ namespace TuanTuanTown.Sandbox.S10
         public TownProgressionTracker Progression => _progression;
         public PhotoModeController PhotoMode => _photoMode;
         public TownS10HudOverlay S10Hud => _s10Hud;
+        public override bool UseJournalHud => true;
+        public bool IsFirstPersonObservationActive => CameraController != null && CameraController.IsFirstPersonView;
+        public TuanziAIController ObservedFirstPersonTuanzi
+        {
+            get
+            {
+                var target = CameraController != null ? CameraController.CurrentFirstPersonTarget : null;
+                return target != null && target.FollowTransform != null
+                    ? target.FollowTransform.GetComponent<TuanziAIController>()
+                    : null;
+            }
+        }
         public int ActiveMapSeed { get; private set; }
         public string ActiveBiomeName { get; private set; } = string.Empty;
         public string ActiveTopologyName { get; private set; } = string.Empty;
@@ -166,6 +178,7 @@ namespace TuanTuanTown.Sandbox.S10
         {
             int actualSeed = seed > 0 ? seed : TownSessionLaunchRequest.GenerateFreshRandomSeed();
             if (GridBuilding == null) return default;
+            if (IsFirstPersonObservationActive) ExitFirstPersonObservation(toThirdPerson: false);
 
             // Unassign current workers before clearing existing buildings
             if (Workforce != null)
@@ -305,12 +318,54 @@ namespace TuanTuanTown.Sandbox.S10
             base.OnDestroy();
         }
 
+        public bool EnterFirstPersonObservation(TuanziAIController target)
+        {
+            if (CameraController == null || target == null || target.VisualFacade == null) return false;
+            if (!(target.VisualFacade is IFirstPersonViewTarget fpTarget)) return false;
+
+            GridBuilding?.ExitBuildMode();
+            GridBuilding?.SelectBuilding(null);
+            GodHand?.CancelGrab();
+            _s10Hud?.CloseNonModalS10Panels();
+            Hud?.CloseAllLeftDrawers();
+
+            CameraController.StartFirstPersonView(fpTarget);
+            UpdateGrabInput();
+            return CameraController.IsFirstPersonView;
+        }
+
+        public void ExitFirstPersonObservation(bool toThirdPerson = false)
+        {
+            if (CameraController == null || !CameraController.IsFirstPersonView) return;
+            CameraController.StopFirstPersonView(returnToThirdPersonFollow: toThirdPerson);
+            UpdateGrabInput();
+        }
+
+        public void CycleFirstPersonTuanzi(int delta)
+        {
+            if (delta == 0) return;
+            var residents = new List<TuanziAIController>();
+            foreach (var t in Tuanzis)
+            {
+                if (t != null && t.gameObject != null && t.gameObject.activeInHierarchy && !t.IsTemporaryVisitor)
+                    residents.Add(t);
+            }
+            if (residents.Count == 0) return;
+
+            var current = ObservedFirstPersonTuanzi;
+            int idx = current != null ? residents.IndexOf(current) : 0;
+            if (idx < 0) idx = 0;
+            int next = ((idx + delta) % residents.Count + residents.Count) % residents.Count;
+            EnterFirstPersonObservation(residents[next]);
+        }
+
         protected override void UpdateGrabInput()
         {
             bool typing = BlockShortcutsForTextInput;
             bool pauseOpen = _s10Hud != null && _s10Hud.PauseModal != null && _s10Hud.PauseModal.IsOpen;
             bool transitioning = _s10Hud != null && _s10Hud.IsFadingOut;
             bool photoActive = _photoMode != null && _photoMode.IsPhotoModeActive;
+            bool firstPerson = IsFirstPersonObservationActive;
 
             if (photoActive && !_wasPhotoModeActive)
             {
@@ -328,15 +383,20 @@ namespace TuanTuanTown.Sandbox.S10
                 return;
             }
 
-            if (photoActive)
+            if (photoActive || firstPerson)
             {
                 if (GridBuilding != null)
                 {
                     GridBuilding.InputEnabled = false;
+                    if (GridBuilding.CurrentMode != BuildToolMode.None) GridBuilding.ExitBuildMode();
                     if (GridBuilding.GroundPaintController != null && GridBuilding.GroundPaintController.ShowBuildGrid)
                         GridBuilding.SetBuildGridVisible(false);
                 }
-                if (GodHand != null) GodHand.InputEnabled = false;
+                if (GodHand != null)
+                {
+                    if (GodHand.IsGrabbing) GodHand.CancelGrab();
+                    GodHand.InputEnabled = false;
+                }
                 if (CameraController != null) CameraController.InputEnabled = !typing;
                 return;
             }
@@ -529,6 +589,15 @@ namespace TuanTuanTown.Sandbox.S10
                 return;
             }
 
+            if (IsFirstPersonObservationActive)
+            {
+                ExitFirstPersonObservation(toThirdPerson: false);
+                return;
+            }
+
+            if (_s10Hud != null && _s10Hud.CloseJournalMenu()) return;
+            if (WorldHud != null && WorldHud.IsTechPanelOpen) { WorldHud.SetTechPanelOpen(false); return; }
+
             if (WonderHud != null && WonderHud.IsGraduationCardOpen)
             {
                 WonderHud.SetGraduationCardOpen(false);
@@ -559,6 +628,8 @@ namespace TuanTuanTown.Sandbox.S10
                 EnterGrabMode();
                 return;
             }
+
+            if (Hud != null && Hud.BuildBarExpanded) { Hud.ToggleBuildBar(); return; }
 
             if (GridBuilding != null && GridBuilding.SelectedBuilding != null)
             {

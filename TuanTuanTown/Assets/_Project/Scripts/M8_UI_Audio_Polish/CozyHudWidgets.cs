@@ -82,15 +82,16 @@ namespace TuanTuanTown.UIAudioPolish
         public static Image Panel(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 position, Vector2 size,
             Color? tint = null, bool shadow = true, bool raycast = true)
         {
-            return Sliced(parent, name, CozyUiTheme.RoundedPanelBordered, anchor, pivot, position, size,
-                tint ?? CozyUiTheme.PanelCream, shadow, raycast);
+            bool cream = !tint.HasValue || tint.Value == CozyUiTheme.PanelCream;
+            return Sliced(parent, name, JournalUi.Art(cream ? "paper" : "flat"), anchor, pivot, position, size,
+                cream ? Color.white : tint.Value, shadow, raycast);
         }
 
         /// <summary>Inner rounded card (lighter border, no shadow by default).</summary>
         public static Image Card(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 position, Vector2 size,
             Color? tint = null, bool shadow = false, bool raycast = false)
         {
-            return Sliced(parent, name, CozyUiTheme.RoundedCard, anchor, pivot, position, size,
+            return Sliced(parent, name, JournalUi.Art("flat"), anchor, pivot, position, size,
                 tint ?? CozyUiTheme.CardCream, shadow, raycast);
         }
 
@@ -98,7 +99,7 @@ namespace TuanTuanTown.UIAudioPolish
         public static Image Pill(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 position, Vector2 size,
             Color? tint = null, bool shadow = false, bool raycast = false)
         {
-            return Sliced(parent, name, CozyUiTheme.GetCapsuleSprite(size.y), anchor, pivot, position, size,
+            return Sliced(parent, name, JournalUi.Art("flat"), anchor, pivot, position, size,
                 tint ?? CozyUiTheme.CardCream, shadow, raycast);
         }
 
@@ -106,7 +107,7 @@ namespace TuanTuanTown.UIAudioPolish
         public static Image Circle(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 position, float diameter,
             Color? tint = null, bool shadow = false, bool raycast = false)
         {
-            return Sliced(parent, name, CozyUiTheme.GetCapsuleSprite(diameter), anchor, pivot, position,
+            return Sliced(parent, name, JournalUi.Art("flat"), anchor, pivot, position,
                 new Vector2(diameter, diameter), tint ?? CozyUiTheme.CardCream, shadow, raycast);
         }
 
@@ -138,16 +139,16 @@ namespace TuanTuanTown.UIAudioPolish
             Action onClose, CozyUiIconSetSO iconSet, Color? bgTint = null)
         {
             Image ribbon = Card(parent, "Header", TopLeft, TopLeft, new Vector2(10f, -10f),
-                new Vector2(width, height), bgTint ?? CozyUiTheme.HeaderRibbon);
+                new Vector2(width, height), bgTint ?? Color.clear);
             RectTransform rect = ribbon.rectTransform;
             Pill(rect, "RibbonTrim", BottomCenter, BottomCenter, new Vector2(0f, 2f),
-                new Vector2(width - 28f, 2f), CozyUiTheme.HighlightHoney);
+                new Vector2(width - 28f, 1f), CozyUiTheme.PillDivider);
             Label(rect, "Title", title, TopLeft, TopLeft, new Vector2(16f, 0f), new Vector2(width - 64f, height),
                 18, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleLeft, true, iconSet);
             if (onClose != null)
             {
-                CircleIconButton(rect, "Close", CozyUiTheme.GetUiIcon(iconSet, CozyUiIconId.Close), TopRight, TopRight,
-                    new Vector2(-8f, -(height - 30f) * 0.5f), 30f, onClose, iconSet, CozyUiTheme.HeaderText);
+                var close = JournalUi.Button(rect, "Close", onClose, width - 38, (height - 30) * .5f, 30, 30);
+                JournalUi.Icon(close.transform, "x", 6, 6, 18, JournalUi.Ink);
             }
             return rect;
         }

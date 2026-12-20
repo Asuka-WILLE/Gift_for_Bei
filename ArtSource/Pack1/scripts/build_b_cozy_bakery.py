@@ -202,6 +202,7 @@ def add_bakery_box(b, loc, size_xyz, wall_sw, roof_sw, roof_style="gable"):
 # ---------------------------------------------------------------------------
 # LEVEL 1..4 BUILDERS FOR COZY BAKERY (16 Distinct Models)
 # ---------------------------------------------------------------------------
+# All levels use the animated Pack4 entrance. Never bake a second door into the wall.
 def build_bakery_lv1(var):
     b = ChibiBuilder(f"B_CozyBakery_Lv1_{var}")
     th = THEMES[var]
@@ -210,7 +211,6 @@ def build_bakery_lv1(var):
 
     if var == "A":
         top = add_bakery_box(b, (0, 0.45, z0), (3.55, 2.65, 2.25), th["wall"], th["roof"], "gable")
-        b.add_arched_door((0.92, 0.45 - 1.32, z0), width=1.10, height=1.62)
         add_display_window_shelf(b, (-0.68, 0.45 - 1.32, z0 + 1.18), width=1.55, height=0.96)
         add_striped_awning(b, (-0.68, 0.45 - 1.38, z0 + 1.98), width=1.82, depth=0.78, sw_a=th["awning"])
         add_croissant_sign(b, (-0.52, 0.45 - 1.42, z0 + 2.68), scale=0.95)
@@ -220,7 +220,6 @@ def build_bakery_lv1(var):
     elif var == "B":
         top = add_bakery_box(b, (0, 0.42, z0), (3.35, 2.65, 2.20), th["wall"], th["roof"], "dome")
         add_cupcake_crown(b, (0, 0.42, top - 0.12), scale=1.05)
-        b.add_arched_door((-0.88, 0.42 - 1.32, z0), width=1.10, height=1.62)
         add_display_window_shelf(b, (0.68, 0.42 - 1.32, z0 + 1.16), width=1.48, height=0.94)
         add_striped_awning(b, (0.68, 0.42 - 1.38, z0 + 1.96), width=1.74, depth=0.76, sw_a=th["awning"])
         b.add_chimney((1.18, 1.12, top - 0.35), width=0.48, height=1.18)
@@ -228,7 +227,6 @@ def build_bakery_lv1(var):
 
     elif var == "C":
         top = add_bakery_box(b, (-0.32, 0.42, z0), (3.45, 2.65, 2.25), th["wall"], th["roof"], "mansard")
-        b.add_arched_door((-1.15, 0.42 - 1.32, z0), width=1.10, height=1.62)
         add_display_window_shelf(b, (0.42, 0.42 - 1.32, z0 + 1.16), width=1.55, height=0.96)
         add_striped_awning(b, (0.42, 0.42 - 1.38, z0 + 1.96), width=1.82, depth=0.78, sw_a=th["awning"])
         add_pretzel_sign(b, (-0.32, 0.42 - 1.38, z0 + 2.72), scale=0.95)
@@ -238,7 +236,6 @@ def build_bakery_lv1(var):
     else:  # var == "D"
         # Honey Boulangerie with outdoor brick oven dome on right!
         top = add_bakery_box(b, (-0.58, 0.45, z0), (3.05, 2.55, 2.20), th["wall"], th["roof"], "hip")
-        b.add_arched_door((-1.18, 0.45 - 1.26, z0), width=1.08, height=1.60)
         add_display_window_shelf(b, (0.18, 0.45 - 1.26, z0 + 1.14), width=1.28, height=0.92)
         add_striped_awning(b, (0.18, 0.45 - 1.32, z0 + 1.94), width=1.52, depth=0.74, sw_a=th["awning"])
         add_brick_oven_dome(b, (1.68, 0.25, z0), radius=0.92)
@@ -255,7 +252,6 @@ def build_bakery_lv2(var):
 
     if var == "A":
         top = add_bakery_box(b, (0, 0.55, z0), (4.15, 2.75, 2.42), th["wall"], th["roof"], "gable")
-        b.add_arched_door((1.05, 0.55 - 1.36, z0), width=1.14, height=1.66)
         add_display_window_shelf(b, (-0.75, 0.55 - 1.36, z0 + 1.20), width=1.78, height=1.02)
         add_striped_awning(b, (-0.75, 0.55 - 1.42, z0 + 2.08), width=2.12, depth=0.88, sw_a=th["awning"])
         add_croissant_sign(b, (-0.55, 0.55 - 1.46, z0 + 2.92), scale=1.08)
@@ -269,7 +265,6 @@ def build_bakery_lv2(var):
         add_cupcake_crown(b, (-0.25, 0.52, top - 0.12), scale=1.22)
         # Cute side pastel pastry kiosk wing on right
         add_bakery_box(b, (1.88, 0.72, z0), (1.35, 1.85, 1.85), "cream_wall", "sakura_deep", "hip")
-        b.add_arched_door((-1.05, 0.52 - 1.36, z0), width=1.14, height=1.66)
         add_display_window_shelf(b, (0.58, 0.52 - 1.36, z0 + 1.20), width=1.68, height=1.00)
         add_striped_awning(b, (0.58, 0.52 - 1.42, z0 + 2.06), width=1.98, depth=0.86, sw_a=th["awning"])
         add_bistro_table(b, (1.58, -1.62, z0), umbrella_sw="sakura_pink")
@@ -277,7 +272,6 @@ def build_bakery_lv2(var):
 
     elif var == "C":
         top = add_bakery_box(b, (0, 0.55, z0), (4.10, 2.75, 2.45), th["wall"], th["roof"], "mansard")
-        b.add_arched_door((-1.15, 0.55 - 1.36, z0), width=1.14, height=1.66)
         add_display_window_shelf(b, (0.65, 0.55 - 1.36, z0 + 1.20), width=1.82, height=1.02)
         add_striped_awning(b, (0.65, 0.55 - 1.42, z0 + 2.08), width=2.12, depth=0.88, sw_a=th["awning"])
         add_pretzel_sign(b, (0.0, 0.55 - 1.40, z0 + 2.98), scale=1.08)
@@ -287,7 +281,6 @@ def build_bakery_lv2(var):
 
     else:  # var == "D"
         top = add_bakery_box(b, (-0.52, 0.52, z0), (3.45, 2.75, 2.40), th["wall"], th["roof"], "gable")
-        b.add_arched_door((-1.25, 0.52 - 1.36, z0), width=1.14, height=1.66)
         add_display_window_shelf(b, (0.28, 0.52 - 1.36, z0 + 1.20), width=1.58, height=1.00)
         add_striped_awning(b, (0.28, 0.52 - 1.42, z0 + 2.06), width=1.86, depth=0.86, sw_a=th["awning"])
         add_croissant_sign(b, (-0.52, 0.52 - 1.44, z0 + 2.92), scale=1.02)
@@ -307,7 +300,6 @@ def build_bakery_lv3(var):
         # Two-story Classic French Croissant Patisserie + Upper Balcony!
         add_bakery_box(b, (0, 0.55, z0), (4.45, 2.85, 2.25), th["wall"], th["roof"], "mansard")
         top = add_bakery_box(b, (0, 0.55, z0 + 2.20), (3.75, 2.45, 1.75), "cream_wall", th["roof"], "gable")
-        b.add_arched_door((1.15, 0.55 - 1.42, z0), width=1.16, height=1.70)
         add_display_window_shelf(b, (-0.75, 0.55 - 1.42, z0 + 1.18), width=1.92, height=1.04)
         add_striped_awning(b, (-0.75, 0.55 - 1.48, z0 + 2.05), width=2.25, depth=0.92, sw_a=th["awning"])
         add_croissant_sign(b, (0.0, 0.55 - 1.28, z0 + 4.35), scale=1.20)
@@ -323,7 +315,6 @@ def build_bakery_lv3(var):
         add_bakery_box(b, (-0.25, 0.52, z0), (4.15, 2.80, 2.30), th["wall"], th["roof"], "mansard")
         top = add_bakery_box(b, (-0.25, 0.52, z0 + 2.25), (3.15, 2.35, 1.70), "cream_wall", th["roof"], "dome")
         add_cupcake_crown(b, (-0.25, 0.52, top - 0.10), scale=1.35)
-        b.add_arched_door((-1.18, 0.52 - 1.40, z0), width=1.16, height=1.70)
         add_display_window_shelf(b, (0.62, 0.52 - 1.40, z0 + 1.18), width=1.82, height=1.02)
         add_striped_awning(b, (0.62, 0.52 - 1.46, z0 + 2.05), width=2.14, depth=0.90, sw_a=th["awning"])
         b.add_arched_window((-0.25, 0.52 - 1.18, z0 + 3.12), width=0.86, height=0.96, has_shutters=True, shutter_sw=th["shutter"])
@@ -340,7 +331,6 @@ def build_bakery_lv3(var):
         b.add_cylinder(1.18, 0.08, 1.35, segs=20, loc=(1.75, 0.45, z0 + 4.78), swatch=th["roof"])
         b.add_sphere(0.15, loc=(1.75, 0.45, z0 + 5.52), swatch="gold_bell")
         b.add_round_window((1.75, -0.45, z0 + 3.15), radius=0.35)
-        b.add_arched_door((-1.32, 0.55 - 1.36, z0), width=1.16, height=1.70)
         add_display_window_shelf(b, (0.28, 0.55 - 1.36, z0 + 1.18), width=1.68, height=1.02)
         add_striped_awning(b, (0.28, 0.55 - 1.42, z0 + 2.04), width=1.96, depth=0.88, sw_a=th["awning"])
         add_pretzel_sign(b, (-0.42, 0.55 - 1.24, z0 + 4.35), scale=1.15)
@@ -351,7 +341,6 @@ def build_bakery_lv3(var):
         # Two-story Honey Boulangerie + Giant Outdoor Brick Kiln + Twin Chimneys!
         add_bakery_box(b, (-0.48, 0.52, z0), (3.65, 2.75, 2.25), th["wall"], th["roof"], "mansard")
         top = add_bakery_box(b, (-0.48, 0.52, z0 + 2.20), (3.15, 2.40, 1.75), "butter_wall", th["roof"], "gable")
-        b.add_arched_door((-1.28, 0.52 - 1.36, z0), width=1.16, height=1.70)
         add_display_window_shelf(b, (0.28, 0.52 - 1.36, z0 + 1.18), width=1.64, height=1.02)
         add_striped_awning(b, (0.28, 0.52 - 1.42, z0 + 2.05), width=1.92, depth=0.88, sw_a=th["awning"])
         add_croissant_sign(b, (-0.48, 0.52 - 1.24, z0 + 4.25), scale=1.12)
@@ -375,7 +364,6 @@ def build_bakery_lv4(var):
         top = add_bakery_box(b, (0, 0.52, z0 + 2.34), (3.85, 2.48, 1.92), "cream_wall", th["roof"], "mansard")
         # Giant golden croissant roof sculpture!
         add_croissant_sign(b, (0.0, 0.52 - 1.18, top + 0.25), scale=1.42)
-        b.add_arched_door((1.22, 0.52 - 1.46, z0), width=1.18, height=1.74)
         add_display_window_shelf(b, (-0.75, 0.52 - 1.46, z0 + 1.22), width=2.05, height=1.08)
         add_striped_awning(b, (-0.75, 0.52 - 1.52, z0 + 2.15), width=2.40, depth=0.95, sw_a=th["awning"])
         # 2nd-floor balcony + twin French windows
@@ -394,7 +382,6 @@ def build_bakery_lv4(var):
         add_bakery_box(b, (0, 0.52, z0), (4.65, 2.85, 2.38), th["wall"], th["roof"], "mansard")
         top = add_bakery_box(b, (0, 0.52, z0 + 2.34), (3.45, 2.45, 1.88), "cream_wall", th["roof"], "dome")
         add_cupcake_crown(b, (0, 0.52, top - 0.12), scale=1.55)
-        b.add_arched_door((0.0, 0.52 - 1.42, z0), width=1.18, height=1.74)
         for sx in (-1.48, 1.48):
             add_display_window_shelf(b, (sx, 0.52 - 1.42, z0 + 1.20), width=1.22, height=0.96)
             add_striped_awning(b, (sx, 0.52 - 1.48, z0 + 2.08), width=1.46, depth=0.84, sw_a=th["awning"])
@@ -417,7 +404,6 @@ def build_bakery_lv4(var):
             b.add_sphere(0.14, loc=(tx, 0.48, z0 + 5.85), swatch="gold_bell")
             b.add_round_window((tx, 0.48 - 0.78, z0 + 3.35), radius=0.30)
             b.add_round_window((tx, 0.48 - 0.80, z0 + 1.45), radius=0.30, has_flowerbox=True, flower_sw=th["flower"])
-        b.add_arched_door((-0.82, 0.55 - 1.40, z0), width=1.18, height=1.74)
         add_display_window_shelf(b, (0.68, 0.55 - 1.40, z0 + 1.20), width=1.56, height=1.00)
         add_striped_awning(b, (0.68, 0.55 - 1.46, z0 + 2.08), width=1.82, depth=0.86, sw_a=th["awning"])
         b.add_arched_window((0.0, 0.55 - 1.22, z0 + 3.25), width=0.92, height=0.96, has_flowerbox=True, flower_sw="tulip_yellow")
@@ -429,7 +415,6 @@ def build_bakery_lv4(var):
         add_bakery_box(b, (-0.52, 0.52, z0), (3.75, 2.85, 2.38), th["wall"], th["roof"], "mansard")
         top = add_bakery_box(b, (-0.52, 0.52, z0 + 2.34), (3.15, 2.45, 1.92), "butter_wall", th["roof"], "gable")
         add_croissant_sign(b, (-0.52, 0.52 - 1.24, top - 0.12), scale=1.28)
-        b.add_arched_door((-1.32, 0.52 - 1.42, z0), width=1.18, height=1.74)
         add_display_window_shelf(b, (0.28, 0.52 - 1.42, z0 + 1.20), width=1.68, height=1.04)
         add_striped_awning(b, (0.28, 0.52 - 1.48, z0 + 2.10), width=1.96, depth=0.90, sw_a=th["awning"])
         for sx in (-1.22, 0.18):

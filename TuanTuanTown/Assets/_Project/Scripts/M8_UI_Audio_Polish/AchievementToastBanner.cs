@@ -35,16 +35,16 @@ namespace TuanTuanTown.UIAudioPolish
             _iconSet = iconSet;
 
             Image card = CozyHudWidgets.Panel(canvasRoot, "S10_AchievementToast", TopCenter, TopCenter,
-                new Vector2(0f, -72f), new Vector2(416f, 58f), CozyUiTheme.HeaderRibbon, true, false);
+                new Vector2(0f, -72f), new Vector2(416f, 61f), CozyUiTheme.PanelCream, true, false);
             _banner = card.rectTransform;
             _bannerOpacity = _banner.gameObject.AddComponent<CanvasGroup>();
             _bannerOpacity.blocksRaycasts = false;
             _bannerOpacity.interactable = false;
 
             Image badge = CozyHudWidgets.Circle(_banner, "StarBadge", TopLeft, TopLeft,
-                new Vector2(11f, -10f), 38f, CozyUiTheme.HighlightHoney);
-            CozyHudWidgets.Icon(badge.rectTransform, "StarIcon", CozyUiTheme.GetUiIcon(_iconSet, CozyUiIconId.Star),
-                CozyHudWidgets.Center, CozyHudWidgets.Center, Vector2.zero, 26f);
+                new Vector2(11f, -10f), 38f, JournalUi.Leaf);
+            CozyHudWidgets.Icon(badge.rectTransform, "StarIcon", JournalUi.Art("art_cup"),
+                CozyHudWidgets.Center, CozyHudWidgets.Center, Vector2.zero, 31f);
 
             _titleText = CozyHudWidgets.Label(_banner, "AchTitle", "", TopLeft, TopLeft,
                 new Vector2(60f, -6f), new Vector2(344f, 24f), 15, CozyUiTheme.HeaderCocoa, bold: true, iconSet: _iconSet);

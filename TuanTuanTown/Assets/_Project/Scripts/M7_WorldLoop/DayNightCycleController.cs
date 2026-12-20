@@ -504,10 +504,10 @@ namespace TuanTuanTown.WorldLoop
             Color worldTint = Color.Lerp(Color.Lerp(dayTint, nightTint, nightWeight), duskTint, duskWeight * 0.7f);
 
             bool hasSky = RenderSettings.skybox != null;
-            float fogStart = Mathf.Lerp(hasSky ? 420f : 115f, hasSky ? 440f : 120f, nightWeight);
-            float fogEnd = Mathf.Lerp(hasSky ? 1550f : 320f, hasSky ? 1600f : 340f, nightWeight);
-            fogStart = Mathf.Lerp(fogStart, hasSky ? 360f : 95f, duskWeight * 0.6f);
-            fogEnd = Mathf.Lerp(fogEnd, hasSky ? 1320f : 290f, duskWeight * 0.6f);
+            float fogStart = Mathf.Lerp(hasSky ? 88f : 115f, hasSky ? 78f : 120f, nightWeight);
+            float fogEnd = Mathf.Lerp(hasSky ? 855f : 320f, hasSky ? 700f : 340f, nightWeight);
+            fogStart = Mathf.Lerp(fogStart, hasSky ? 70f : 95f, duskWeight * 0.6f);
+            fogEnd = Mathf.Lerp(fogEnd, hasSky ? 740f : 290f, duskWeight * 0.6f);
             float cloudCover = 0.28f;
             float skyWindSpeed = 1.0f;
 
@@ -518,8 +518,8 @@ namespace TuanTuanTown.WorldLoop
                 worldTint *= new Color(0.95f, 0.98f, 1.02f, 1f);
                 sunIntensity *= 0.92f;
                 cloudCover = 0.62f;
-                fogStart = hasSky ? 260f : 80f;
-                fogEnd = hasSky ? 920f : 220f;
+                fogStart = hasSky ? 62f : 80f;
+                fogEnd = hasSky ? 585f : 220f;
             }
             else if (_weatherHint == WorldWeatherType.PlayfulWind)
             {

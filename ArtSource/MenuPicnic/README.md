@@ -1,6 +1,14 @@
-# 草莓野餐日 · 主菜单
+# 奶油手帐 · 主菜单
 
-主菜单的布纹、缝线、图标与装饰由 controls.cjs 绘制。标题与团子插画使用内置 imagegen 生成，保留原始透明通道。游戏内文字与存档摘要由 uGUI 实时绘制。
+手帐封面、主按钮、风景明信片和最近存档底图由 journal.cjs 绘制。使用已安装的 Chrome 和 playwright-core 可在仓库根目录重新导出四张双倍分辨率的 PNG 到 `TuanTuanTown/Assets/_Project/Resources/CreamJournal`。
+
+```powershell
+npm.cmd install --prefix Logs/HudLab --no-audit --no-fund playwright-core
+$env:NODE_PATH = (Resolve-Path Logs/HudLab/node_modules).Path
+node ArtSource/MenuPicnic/journal.cjs
+```
+
+保留的野餐日图标和装饰由 controls.cjs 绘制。标题与团子插画使用内置 imagegen 生成，保留原始透明通道。游戏内文字与存档摘要由 uGUI 实时绘制。
 
 ## 导出与验证
 
@@ -12,7 +20,7 @@ $env:NODE_PATH = (Resolve-Path Builds/MenuWork/node_modules).Path
 node ArtSource/MenuPicnic/controls.cjs
 ```
 
-游戏读取 `TuanTuanTown/Assets/_Project/Art/UI/Resources/MenuPicnic` 中的 PNG。保留 .meta 中的 Alpha Is Transparency、NPOT None 和 Clamp。团结引擎使用图形设备执行 `TuanTuanTown.Editor.S10AutomatedReview.VerifyPicnicMenu` 可检查首次到访、最近存档、读档抽屉、设置和团子互动，截屏保存在 `ReviewCaptures/MenuPicnic`。
+游戏读取 `TuanTuanTown/Assets/_Project/Art/UI/Resources/MenuPicnic` 中的 PNG。保留 .meta 中的 Alpha Is Transparency、NPOT None 和 Clamp。团结引擎使用图形设备执行 `TuanTuanTown.Editor.S10AutomatedReview.VerifyPicnicMenu` 可检查首次到访、最近存档、读档抽屉、设置和团子互动，截屏保存在 `ReviewCaptures/JournalMenu`。
 
 ## 呆呆萌萌团团镇
 
