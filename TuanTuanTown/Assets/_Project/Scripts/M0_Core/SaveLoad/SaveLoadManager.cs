@@ -7,6 +7,7 @@ namespace TuanTuanTown.Core
     public sealed class SaveLoadManager : MonoBehaviour
     {
         public const string QuicksaveSlot = "quicksave";
+        public static readonly string[] AutoSaveRingSlots = { "autosave_1", "autosave_2", "autosave_3" };
 
         private static bool _operationInProgress;
         private static float _sessionStart;
@@ -90,7 +91,11 @@ namespace TuanTuanTown.Core
             {
                 saveVersion = version,
                 slotKey = slotKey,
-                slotLabel = string.IsNullOrWhiteSpace(slotLabel) ? (slotKey == QuicksaveSlot ? "快速存档" : slotKey) : slotLabel,
+                slotLabel = string.IsNullOrWhiteSpace(slotLabel)
+                    ? (slotKey == QuicksaveSlot ? "快速存档"
+                        : slotKey.StartsWith("autosave_", StringComparison.Ordinal) ? $"自动轮转 #{slotKey.Substring(9)}"
+                        : slotKey)
+                    : slotLabel,
                 savedAtUtc = DateTime.UtcNow.ToString("O"),
                 playTimeSeconds = _previousPlayTime + Mathf.Max(0f, Time.realtimeSinceStartup - _sessionStart),
                 gridStateJson = grid.CaptureStateJson(),

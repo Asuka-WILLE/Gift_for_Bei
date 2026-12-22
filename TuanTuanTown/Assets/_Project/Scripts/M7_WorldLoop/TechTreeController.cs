@@ -8,11 +8,7 @@ using UnityEngine;
 namespace TuanTuanTown.WorldLoop
 {
     /// <summary>
-    /// Research Institute practical Tech Tree (consumes Gold + HappyHeart):
-    /// 1. PavedRoadBoost (铺路提速) — +30% extra road movement speed.
-    /// 2. HandcartHaul (搬运小推车) — 2x single-cycle haul / production output.
-    /// 3. WakeupMegaphone (早操唤醒广播喇叭) — 1-click wakeup for all sleeping/pouting Tuanzis.
-    /// 4. SmartAutoSchedule (智能自动排班表) — periodic automatic idle-worker backfill for open job slots.
+    /// Research with stable save IDs and a single active project.
     /// </summary>
     [DisallowMultipleComponent]
     public class TechTreeController : MonoBehaviour
@@ -26,6 +22,9 @@ namespace TuanTuanTown.WorldLoop
         private float _wakeupCooldownRemaining;
         private float _autoScheduleTimer;
         private bool _autoScheduleEnabled = true;
+        public bool AutoDeliveryEnabled { get; set; }
+        public bool AutoWakeEnabled { get; set; }
+        private float _deliveryTimer, _wakeTimer;
 
         public bool AutoScheduleEnabled
         {
@@ -35,12 +34,33 @@ namespace TuanTuanTown.WorldLoop
 
         public float WakeupCooldownRemaining => _wakeupCooldownRemaining;
         public float AutoScheduleTimerRemaining => _autoScheduleTimer;
+        public TownTechId ActiveTech { get; private set; }
+        public float ResearchRemaining { get; private set; }
+        public bool Busy => ResearchRemaining > 0f;
+        public bool Campaign => economy != null && economy.CampaignResearch && !economy.FreeBuildMode;
+        public int Duration(TownTechId id)
+        {
+            if (!Campaign) return 0;
+            int seconds = ResearchNode.Find(id).Seconds;
+            return Mathf.RoundToInt(seconds * (1f - .1f * Mathf.Clamp(InstituteLevel - 1, 0, 3)));
+        }
+
+        public string Requirement(TownTechId id)
+        {
+            if (!Campaign) return "";
+            var node = ResearchNode.Find(id);
+            foreach (var parent in node.Parents)
+                if (!IsUnlocked(parent)) return "先研究" + ResearchNode.Find(parent).Name;
+            if (economy.CurrentStarLevel < node.Star) return $"需要 {node.Star} 星";
+            return "";
+        }
+
         public int UnlockedCount => _unlocked.Count;
         public int TotalWakeupBroadcasts { get; private set; }
         public int TotalAutoAssignedCount { get; private set; }
 
         public float RoadSpeedBonusMultiplier => IsUnlocked(TownTechId.PavedRoadBoost)
-            ? (config != null ? Mathf.Max(1f, config.pavedRoadBonusMultiplier) : 1.30f)
+            ? (config != null ? Mathf.Max(1f, config.pavedRoadBonusMultiplier) : 1.30f) + (IsUnlocked(TownTechId.ExpressRoad) ? .15f : 0f)
             : 1.0f;
 
         public float OutputQuantityMultiplier => IsUnlocked(TownTechId.HandcartHaul)
@@ -50,6 +70,7 @@ namespace TuanTuanTown.WorldLoop
         public void Initialize(WorldLoopConfigSO loopConfig, TownEconomyManager economyManager, TownWorkforceCoordinator coordinator)
         {
             if (loopConfig != null) config = loopConfig;
+            LoadDefinitions();
             if (economyManager != null) economy = economyManager;
             else if (economy == null) economy = FindObjectOfType<TownEconomyManager>();
             if (coordinator != null) workforce = coordinator;
@@ -60,11 +81,27 @@ namespace TuanTuanTown.WorldLoop
         {
             if (simDt <= 0f) return;
 
+            if (Busy && (!config.requireResearchInstitute || HasConstructedResearchInstitute()))
+            {
+                ResearchRemaining = Mathf.Max(0f, ResearchRemaining - simDt);
+                if (!Busy) Complete(ActiveTech, GetDefinition(ActiveTech));
+            }
+
             if (_wakeupCooldownRemaining > 0f)
             {
                 _wakeupCooldownRemaining = Mathf.Max(0f, _wakeupCooldownRemaining - simDt);
             }
 
+            if (AutoDeliveryEnabled && IsUnlocked(TownTechId.NightFreight) && economy != null && (_deliveryTimer -= simDt) <= 0)
+            {
+                _deliveryTimer = 15f;
+                economy.TryDeliverSurplus();
+            }
+            if (AutoWakeEnabled && IsUnlocked(TownTechId.FastDispatch) && (_wakeTimer -= simDt) <= 0 && _wakeupCooldownRemaining <= 0)
+            {
+                _wakeTimer = 20f;
+                Broadcast(true, out _, out _);
+            }
             if (IsUnlocked(TownTechId.SmartAutoSchedule) && _autoScheduleEnabled && economy != null)
             {
                 _autoScheduleTimer -= simDt;
@@ -81,8 +118,12 @@ namespace TuanTuanTown.WorldLoop
 
         public bool IsUnlocked(TownTechId techId) => _unlocked.Contains(techId);
 
-        public bool HasConstructedResearchInstitute()
+        public bool HasConstructedResearchInstitute() => InstituteLevel > 0;
+
+        public int InstituteLevel => GetInstituteLevel();
+        private static int GetInstituteLevel()
         {
+            int level = 0;
             var buildings = TownBuildingRegistry.Buildings;
             for (int i = 0; i < buildings.Count; i++)
             {
@@ -90,20 +131,37 @@ namespace TuanTuanTown.WorldLoop
                 if (TownBuildingRegistry.IsAlive(b) && b.IsConstructed && !b.IsHiddenForRelocation &&
                     b.BuildingId == "B_ResearchInstitute")
                 {
-                    return true;
+                    level = Mathf.Max(level, b.Level);
                 }
             }
-            return false;
+            return level;
+        }
+
+        private readonly List<TechDefinition> _definitions = new List<TechDefinition>();
+
+        private void LoadDefinitions()
+        {
+            _definitions.Clear();
+            foreach (var node in ResearchNode.All)
+            {
+                var original = config != null ? config.FindTech(node.Id) : null;
+                _definitions.Add(original ?? new TechDefinition
+                {
+                    techId = node.Id, title = node.Name, summary = node.Effect, detail = node.Effect,
+                    goldCost = node.Gold, heartCost = node.Hearts
+                });
+            }
         }
 
         public TechDefinition GetDefinition(TownTechId techId)
         {
-            return config != null ? config.FindTech(techId) : null;
+            foreach (var def in _definitions) if (def.techId == techId) return def;
+            return null;
         }
 
         public IReadOnlyList<TechDefinition> GetAllDefinitions()
         {
-            return config != null && config.techs != null ? config.techs : Array.Empty<TechDefinition>();
+            return _definitions;
         }
 
         public bool CanUnlockTech(TownTechId techId, out string reason)
@@ -133,6 +191,14 @@ namespace TuanTuanTown.WorldLoop
                 reason = "需要先建成「团子研究院」";
                 return false;
             }
+
+            if (Busy || _unlockInProgress.Count > 0)
+            {
+                reason = "研究院正在进行另一项研究";
+                return false;
+            }
+            reason = Requirement(techId);
+            if (reason.Length > 0) return false;
 
             if (!freeBuild && economy != null)
             {
@@ -171,26 +237,44 @@ namespace TuanTuanTown.WorldLoop
                     }
                 }
 
-                _unlocked.Add(techId);
-                if (techId == TownTechId.SmartAutoSchedule)
+                int duration = Duration(techId);
+                if (duration > 0)
                 {
-                    _autoScheduleEnabled = true;
-                    _autoScheduleTimer = 0.2f;
+                    ActiveTech = techId;
+                    ResearchRemaining = duration;
+                    message = $"开始研究「{def.title}」，预计 {ResearchRemaining:0} 秒";
+                    EventBus.Publish(new EconomyActionFeedbackEvent(message, false, Vector3.zero, false));
                 }
+                else message = Complete(techId, def);
             }
             finally
             {
                 _unlockInProgress.Remove(techId);
             }
 
-            EventBus.Publish(new TechUnlockedEvent(techId, def.title));
-            message = $"科技解锁成功：「{def.title}」— {def.summary}！";
-            EventBus.Publish(new EconomyActionFeedbackEvent(message, false, Vector3.zero, false));
             return true;
+        }
+
+        private string Complete(TownTechId techId, TechDefinition def)
+        {
+            _unlocked.Add(techId);
+            if (techId == TownTechId.SmartAutoSchedule)
+            {
+                _autoScheduleEnabled = true;
+                _autoScheduleTimer = 0.2f;
+            }
+            if (economy != null) economy.RefreshDerived();
+            EventBus.Publish(new TechUnlockedEvent(techId, def.title));
+            string message = $"研究完成：「{def.title}」— {def.summary}！";
+            EventBus.Publish(new EconomyActionFeedbackEvent(message, false, Vector3.zero, false));
+            return message;
         }
 
         /// <summary>Triggers the Wakeup Megaphone broadcast to immediately wake all sleeping or pouting Tuanzis.</summary>
         public bool TryTriggerWakeupBroadcast(out int wokenCount, out string message)
+            => Broadcast(false, out wokenCount, out message);
+
+        private bool Broadcast(bool automatic, out int wokenCount, out string message)
         {
             wokenCount = 0;
             if (!IsUnlocked(TownTechId.WakeupMegaphone))
@@ -221,6 +305,11 @@ namespace TuanTuanTown.WorldLoop
                 }
             }
 
+            if (automatic && wokenCount == 0)
+            {
+                message = string.Empty;
+                return false;
+            }
             _wakeupCooldownRemaining = config != null ? Mathf.Max(1f, config.wakeupMegaphoneCooldownSeconds) : 12f;
             TotalWakeupBroadcasts++;
             EventBus.Publish(new WakeupBroadcastTriggeredEvent(wokenCount));
@@ -241,7 +330,8 @@ namespace TuanTuanTown.WorldLoop
             return ids;
         }
 
-        public void RestoreSaveData(int[] unlockedIds, bool autoScheduleEnabled, float wakeupCooldown, float? autoScheduleTimer = null)
+        public void RestoreSaveData(int[] unlockedIds, bool autoScheduleEnabled, float wakeupCooldown, float? autoScheduleTimer = null, int activeTech = 0, float remaining = 0f,
+            bool autoDelivery = false, bool autoWake = false)
         {
             _unlocked.Clear();
             if (unlockedIds != null)
@@ -254,7 +344,13 @@ namespace TuanTuanTown.WorldLoop
                     }
                 }
             }
+            ActiveTech = (TownTechId)activeTech;
+            ResearchRemaining = !IsUnlocked(ActiveTech) && GetDefinition(ActiveTech) != null ? Mathf.Max(0, remaining) : 0;
             _autoScheduleEnabled = autoScheduleEnabled;
+            AutoDeliveryEnabled = autoDelivery && IsUnlocked(TownTechId.NightFreight);
+            AutoWakeEnabled = autoWake && IsUnlocked(TownTechId.FastDispatch);
+            _deliveryTimer = 15f;
+            _wakeTimer = 20f;
             _wakeupCooldownRemaining = Mathf.Max(0f, wakeupCooldown);
             _autoScheduleTimer = autoScheduleTimer.HasValue ? Mathf.Max(0.05f, autoScheduleTimer.Value) : 0.5f;
         }

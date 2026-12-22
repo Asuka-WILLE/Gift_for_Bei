@@ -288,22 +288,31 @@ Shader "TuanTuanTown/CutawayShell"
                 {
                     float interiorFloorY = UNITY_ACCESS_INSTANCED_PROP(Props, _InteriorFloorY);
                     float relFloorH = input.positionWS.y - interiorFloorY;
-                    half wainscot = smoothstep(0.42h, 0.68h, (half)relFloorH);
-                    half3 timberTrim = _CutawayEdgeColor.rgb * half3(0.92h, 0.86h, 0.78h);
-                    albedo = lerp(timberTrim, _CutawayWallColor.rgb, wainscot);
+                    float3 relRoom = input.positionWS - cutCenter;
+                    float wallHoriz = dot(relRoom, rightProp.xyz) + dot(relRoom, cutBack);
+
+                    // Cozy cottage vertical beadboard wainscoting + crisp chair rail + warm plaster micro-grain
+                    half wainscot = smoothstep(0.46h, 0.54h, (half)relFloorH);
+                    half beadGroove = (half)(sin(wallHoriz * 28.0) * 0.045);
+                    half chairRail = smoothstep(0.45h, 0.50h, (half)relFloorH) * (1.0h - smoothstep(0.51h, 0.56h, (half)relFloorH));
+                    half baseboard = 1.0h - smoothstep(0.06h, 0.11h, (half)relFloorH);
+                    half plasterGrain = (half)((TTNoise(float2(wallHoriz * 9.5, relFloorH * 9.5)) - 0.5) * 0.055);
+                    half3 timberTrim = _CutawayEdgeColor.rgb * half3(0.92h, 0.85h, 0.76h) * (1.0h + beadGroove);
+                    half3 upperPlaster = _CutawayWallColor.rgb * (1.0h + plasterGrain);
+                    albedo = lerp(timberTrim, upperPlaster, wainscot);
+                    albedo = lerp(albedo, _CutawayEdgeColor.rgb * half3(0.76h, 0.64h, 0.52h), saturate(chairRail * 0.75h + baseboard * 0.55h));
 
                     // Subtle architectural interior AO (floor baseboard, ceiling cove, vertical wall corners)
-                    float3 relRoom = input.positionWS - cutCenter;
                     float roomH = max(1.8, cutParams.y - interiorFloorY + 0.35);
-                    half floorAo = lerp(0.86h, 1.0h, smoothstep(0.0h, 0.22h, (half)relFloorH));
+                    half floorAo = lerp(0.83h, 1.0h, smoothstep(0.0h, 0.24h, (half)relFloorH));
                     half ceilProx = smoothstep((half)(roomH * 0.72), (half)(roomH * 1.15), (half)relFloorH);
                     half downwardCeil = saturate(-(half)N.y);
-                    half ceilAo = lerp(1.0h, 0.84h, saturate(ceilProx * 0.65h + downwardCeil * 0.45h));
+                    half ceilAo = lerp(1.0h, 0.82h, saturate(ceilProx * 0.65h + downwardCeil * 0.45h));
                     float absLx = abs(dot(relRoom, rightProp.xyz));
                     float absLz = abs(dot(relRoom, cutBack));
                     half cornerX = smoothstep((half)(cutParams.x * 0.55), (half)(cutParams.x * 0.98), (half)absLx);
                     half cornerZ = smoothstep((half)(cutParams.z * 0.55), (half)(cutParams.z * 0.98), (half)absLz);
-                    half cornerAo = lerp(1.0h, 0.88h, cornerX * cornerZ);
+                    half cornerAo = lerp(1.0h, 0.85h, cornerX * cornerZ);
                     interiorAo = floorAo * ceilAo * cornerAo;
                 }
 

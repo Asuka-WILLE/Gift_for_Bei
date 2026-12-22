@@ -6,6 +6,7 @@ Shader "TuanTuanTown/SoftToonLit"
         [MainColor] _BaseColor ("Base Color", Color) = (1, 1, 1, 1)
 
         [HideInInspector] _InlaidBase ("Pack 1 lawn underlay", Float) = 0
+        [Toggle(_PACK4_INTERIOR_ON)] _Pack4InteriorMode ("Pack 4 interior tactile detail", Float) = 0
 
         [Header(Soft Toon Shading)]
         _ShadowColor ("Shadow Tint (Milky Clean)", Color) = (0.85, 0.87, 0.94, 1)
@@ -69,6 +70,7 @@ Shader "TuanTuanTown/SoftToonLit"
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
+            #pragma shader_feature_local _PACK4_INTERIOR_ON
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -89,6 +91,7 @@ Shader "TuanTuanTown/SoftToonLit"
             half _SpecPower;
             half _SpecIntensity;
             half _AmbientLift;
+            half _Pack4InteriorMode;
             half _TTT_WorldLoopActive;
             half4 _TTT_DayNightTint;
 
@@ -186,6 +189,66 @@ Shader "TuanTuanTown/SoftToonLit"
                 float3 grad = (ddx(h)*tx+ddy(h)*ty)*sign(area)/max(abs(area),1e-8);
                 N = normalize(N-clamp(grad,-.38,.38));
                 half matte = saturate(max(max(wood,groundFace),pigment*.75));
+                half p4Metal = 0.0h;
+                half p4Ceramic = 0.0h;
+
+                #ifdef _PACK4_INTERIOR_ON
+                {
+                    // Material-aware Pack4 tactile surface micro-detail keyed by 8x8 Pack4 palette row.
+                    float3 lp = input.localPosition;
+                    float2 p4UV = abs(N.y) > 0.65 ? lp.xz : (abs(N.x) > 0.65 ? lp.zy : lp.xy);
+                    half isP4Wood = (swatch >= 0 && swatch <= 7) ? 1.0h : 0.0h;
+                    half isP4Stone = (swatch >= 8 && swatch <= 11) ? 1.0h : 0.0h;
+                    half isP4Metal = (swatch >= 12 && swatch <= 15) ? 1.0h : 0.0h;
+                    half isP4Ceramic = (swatch >= 16 && swatch <= 23) ? 1.0h : 0.0h;
+                    half isP4Fabric = (swatch >= 24 && swatch <= 31) ? 1.0h : 0.0h;
+
+                    // Warm oak/walnut wood grain + subtle floor plank seams
+                    float wWarp = TTNoise(p4UV * float2(3.2, 11.0)) * 0.65;
+                    float wGrain = sin(p4UV.x * 42.0 + wWarp * 5.0) * 0.5 + 0.5;
+                    float plankSeam = smoothstep(0.92, 0.99, abs(sin(p4UV.x * 11.5))) * smoothstep(0.65, 0.92, abs(N.y));
+                    half woodMod = (half)((wGrain - 0.5) * 0.11 - plankSeam * 0.10);
+
+                    // Coursed stone/brick mortar micro-relief
+                    float brickRow = floor(p4UV.y * 10.0);
+                    float brickX = frac(p4UV.x * 5.0 + brickRow * 0.5);
+                    float brickY = frac(p4UV.y * 10.0);
+                    float mortar = max(smoothstep(0.90, 0.99, brickX) + smoothstep(0.08, 0.0, brickX),
+                                       smoothstep(0.88, 0.99, brickY) + smoothstep(0.10, 0.0, brickY));
+                    float stoneSpeck = TTNoise(p4UV * 26.0) - 0.5;
+                    half stoneMod = (half)(stoneSpeck * 0.12 - saturate(mortar) * 0.11 * (1.0 - abs(N.y) * 0.65));
+
+                    // Woven cozy textile basketweave (quilts, rugs, cushions, linen)
+                    float weaveA = sin(p4UV.x * 58.0) * sin(p4UV.y * 58.0);
+                    float weaveB = TTNoise(p4UV * 16.0) - 0.5;
+                    half fabricMod = (half)(weaveA * 0.045 + weaveB * 0.07);
+
+                    // Brushed warm metal subtle streak
+                    float brush = (TTNoise(float2(p4UV.x * 8.0, p4UV.y * 36.0)) - 0.5) * 0.08;
+                    half metalMod = (half)brush;
+
+                    // Soft ceramic / bakery grain
+                    half ceramicMod = (half)((TTNoise(p4UV * 22.0) - 0.5) * 0.05);
+
+                    half tactileDelta = isP4Wood * woodMod + isP4Stone * stoneMod + isP4Fabric * fabricMod
+                                      + isP4Metal * metalMod + isP4Ceramic * ceramicMod;
+                    albedo = saturate(albedo * (1.0h + tactileDelta));
+
+                    // Subtle micro-normal relief for wood/stone/fabric without harsh aliasing
+                    float p4H = (float)(isP4Wood * (wGrain * 0.008 - plankSeam * 0.012)
+                                      + isP4Stone * (stoneSpeck * 0.012 - saturate(mortar) * 0.014)
+                                      + isP4Fabric * (weaveA * 0.005));
+                    float3 p4Grad = (ddx(p4H) * tx + ddy(p4H) * ty) * sign(area) / max(abs(area), 1e-8);
+                    N = normalize(N - clamp(p4Grad, -0.22, 0.22));
+
+                    p4Metal = isP4Metal;
+                    p4Ceramic = isP4Ceramic;
+                    matte = lerp(matte, 0.94h, isP4Fabric);
+                    matte = lerp(matte, 0.45h, isP4Wood);
+                    matte = lerp(matte, 0.18h, isP4Metal);
+                    matte = lerp(matte, 0.28h, isP4Ceramic);
+                }
+                #endif
 
                 // Soft half-Lambert ramp so white mochi stays creamy & luminous while keeping silky 3D spherical volume
                 half ndl = dot(N, L);
@@ -216,6 +279,16 @@ Shader "TuanTuanTown/SoftToonLit"
                 half3 diffuse = albedo * shadeRamp * lightTint * lerp(1.0h, aoDirect, 0.72h)
                               + albedo * (_AmbientLift * 0.15h * hemi) * aoFactor.indirectAmbientOcclusion;
 
+                #ifdef _PACK4_INTERIOR_ON
+                {
+                    // Warm golden-peach indoor fill & soft vertical contact grounding for Pack4 diorama props
+                    half groundProx = smoothstep(0.02h, 0.26h, saturate((half)(input.localPosition.y - 0.18)));
+                    half contactAo = lerp(0.90h, 1.0h, groundProx);
+                    half warmBounce = saturate(0.45h - N.y * 0.35h) * (1.0h - lightTerm * 0.55h);
+                    diffuse = diffuse * contactAo + albedo * half3(1.0h, 0.86h, 0.65h) * (0.14h + warmBounce * 0.16h) * aoFactor.indirectAmbientOcclusion;
+                }
+                #endif
+
                 half3 worldTint = _TTT_WorldLoopActive > 0.5h ? _TTT_DayNightTint.rgb : half3(1.0h, 1.0h, 1.0h);
                 diffuse *= worldTint;
 
@@ -234,7 +307,8 @@ Shader "TuanTuanTown/SoftToonLit"
 
                 // Keep a soft highlight on the characters and diffuse reflections on dry paving.
                 float3 H = normalize(L + V);
-                half spec = pow(saturate(dot(N, H)), _SpecPower) * _SpecIntensity * lightTerm * lerp(.68h,.085h,matte);
+                half specBoost = lerp(1.0h, 2.4h, p4Metal) * lerp(1.0h, 1.55h, p4Ceramic);
+                half spec = pow(saturate(dot(N, H)), lerp(_SpecPower, 28.0h, p4Metal)) * _SpecIntensity * specBoost * lightTerm * lerp(.68h,.085h,matte);
 
                 // Soft warm plush Fresnel rim light (gentle so highlights never clip flat)
                 half fresnel = pow(1.0h - saturate(dot(N, V)), _RimPower);

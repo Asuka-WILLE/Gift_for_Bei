@@ -611,11 +611,11 @@ namespace TuanTuanTown.Editor
             town.WorldLoop.SetTimeOfDay(0.24f, 1);
 
             Require(TownProgressionTracker.Achievements.Length >= 10, "成就数量不足 10 项");
-            Require(TownProgressionTracker.BuildingCatalog.Length == 22 &&
+            Require(TownProgressionTracker.BuildingCatalog.Length == 24 &&
                     TownProgressionTracker.ProfessionCatalog.Length == 18 &&
                     TownProgressionTracker.PlantCatalog.Length == 6 &&
                     TownProgressionTracker.EventCatalog.Length == 5 &&
-                    TownProgressionTracker.TechCatalog.Length == 4,
+                    TownProgressionTracker.TechCatalog.Length == ResearchNode.All.Length,
                 "图鉴 6 大类目录条目数不完整");
 
             // Unlock several achievements + toast popup
@@ -642,7 +642,7 @@ namespace TuanTuanTown.Editor
             Canvas.ForceUpdateCanvases();
             shot(3, cam);
 
-            return $"6 大类图鉴（22 建筑/19 资源/18 职业/6 植物/5 事件/4 科技）与 {TownProgressionTracker.Achievements.Length} 项治愈成就墙、解锁弹窗与零穿透校验通过。";
+            return $"6 大类图鉴（24 建筑/19 资源/18 职业/6 植物/5 事件/20 科技）与 {TownProgressionTracker.Achievements.Length} 项治愈成就墙、解锁弹窗与零穿透校验通过。";
         }
 
         // -------------------------------------------------------------------

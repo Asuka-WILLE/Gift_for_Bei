@@ -8,7 +8,7 @@ using J = TuanTuanTown.UIAudioPolish.JournalUi;
 namespace TuanTuanTown.UIAudioPolish
 {
     /// <summary>
-    /// Full Cozy Town Encyclopedia (Buildings / Resources / 18 Professions / 6 Plants / 5 Events / 4 Techs)
+    /// Full Cozy Town Encyclopedia (Buildings / Resources / 18 Professions / 6 Plants / 5 Events / 20 Techs)
     /// and 12 Healing Achievements Wall, with smooth paging and zero click-through.
     /// </summary>
     public sealed class EncyclopediaAchievementPanel : MonoBehaviour
@@ -29,7 +29,6 @@ namespace TuanTuanTown.UIAudioPolish
         private static readonly string[] Awards = { "art_tuan", "art_build", "art_hanger", "art_camera", "art_star", "res_CreamCake",
             "art_spa", "art_research", "art_umbrella", "res_BlindBox", "art_spa", "art_cup" };
         private static readonly string[] Events = { "art_clock", "art_cart", "res_DeluxeBento", "res_Wheat", "art_tuan" };
-        private static readonly string[] Tech = { "art_path", "art_cart", "art_horn", "art_clock" };
         private const float ViewportHeight = 398;
 
         private sealed class Entry
@@ -120,8 +119,24 @@ namespace TuanTuanTown.UIAudioPolish
             if (open)
             {
                 _scrimRoot.SetAsLastSibling();
+                FitPanelToViewport();
                 Refresh();
             }
+        }
+
+        /// <summary>
+        /// Clamps the 890×556 Encyclopedia panel scale (never up) inside the scrim viewport so it never
+        /// overflows any screen aspect ratio (4K / 21:9 ultrawide) or UI scale percentage.
+        /// </summary>
+        private void FitPanelToViewport()
+        {
+            if (_root == null || _scrimRoot == null) return;
+            float w = _scrimRoot.rect.width;
+            float h = _scrimRoot.rect.height;
+            if (w <= 100f || h <= 100f) return;
+            _root.localScale = Vector3.one * Mathf.Min(1f,
+                (w - 28f) / Mathf.Max(1f, _root.sizeDelta.x),
+                (h - 28f) / Mathf.Max(1f, _root.sizeDelta.y));
         }
 
         public void Toggle() => SetOpen(!IsOpen);
@@ -136,7 +151,7 @@ namespace TuanTuanTown.UIAudioPolish
         public void Refresh()
         {
             if (!_built || _tracker == null || !IsOpen) return;
-            _root.localScale = Vector3.one * J.Scale;
+            FitPanelToViewport();
             for (int i = 0; i < _tabButtons.Length; i++) J.Select(_tabButtons[i], i == (int)_activeTab);
             var entries = BuildCurrentTabItems();
             while (_cards.Count < entries.Count) _cards.Add(CreateEntry(_cards.Count));
@@ -180,7 +195,7 @@ namespace TuanTuanTown.UIAudioPolish
                 case TabMode.Professions: return J.Art(ProfessionArt(TownProgressionTracker.ProfessionCatalog[i].Id));
                 case TabMode.Plants: return J.Art(i < J.Plants.Length ? J.Plants[i] : "art_leaf");
                 case TabMode.Events: return J.Art(i < Events.Length ? Events[i] : "art_star");
-                case TabMode.Techs: return J.Art(i < Tech.Length ? Tech[i] : "art_research");
+                case TabMode.Techs: return J.Art(ResearchNode.All[i].Icon);
                 default: return J.Art(i < Awards.Length ? Awards[i] : "art_cup");
             }
         }
@@ -262,7 +277,7 @@ namespace TuanTuanTown.UIAudioPolish
                     }
                     break;
                 case TabMode.Events:
-                    foreach (var ev in TownProgressionTracker.EventCatalog)
+                    foreach (var ev in TownProgressionTracker.AllEventCatalog)
                     {
                         list.Add(new DisplayRow { Tag = ev.Tag, Title = ev.Name, Description = ev.Description, Unlocked = _tracker.IsEventDiscovered(ev.Id) });
                     }

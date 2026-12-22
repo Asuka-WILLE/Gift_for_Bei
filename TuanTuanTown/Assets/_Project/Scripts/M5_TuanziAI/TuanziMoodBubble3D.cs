@@ -93,6 +93,56 @@ namespace TuanTuanTown.TuanziAI
         private static readonly Camera[] CameraScratch = new Camera[4];
         private static readonly List<TuanziMoodBubble3D> ActiveInstances = new List<TuanziMoodBubble3D>(32);
 
+        // -----------------------------------------------------------------
+        // Global bubble coordination (dedup, phrase cooldown, ambient cap, camera-distance culling)
+        // -----------------------------------------------------------------
+
+        /// <summary>Ambient bubbles refuse to repeat the same phrase across the whole town within this window.</summary>
+        public const float DefaultPhraseCooldownSeconds = 18f;
+
+        /// <summary>Hard ceiling on how many ambient speech bubbles may stay visible at the same time.</summary>
+        public const int MaxSimultaneousAmbientBubbles = 5;
+
+        /// <summary>Ambient bubbles are culled when the Tuanzi is farther than this from the active camera.</summary>
+        public const float MaxAmbientCameraDistance = 28f;
+
+        private const int RecentPhrasePruneThreshold = 256;
+
+        private static readonly Dictionary<string, float> s_recentPhraseTimestamps = new Dictionary<string, float>(64, StringComparer.Ordinal);
+
+        private static float CurrentBubbleClock => Application.isPlaying ? Time.unscaledTime : Time.realtimeSinceStartup;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetBubbleCoordinationOnSubsystemRegistration() => ResetGlobalBubbleBudget();
+
+        /// <summary>Clears every recorded phrase timestamp (used by domain reload hooks and automated tests).</summary>
+        public static void ResetGlobalBubbleBudget()
+        {
+            s_recentPhraseTimestamps.Clear();
+        }
+
+        private static void RecordPhraseTimestamp(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+
+            float now = CurrentBubbleClock;
+            s_recentPhraseTimestamps[text] = now;
+
+            if (s_recentPhraseTimestamps.Count > RecentPhrasePruneThreshold)
+            {
+                var pruneCutoff = now - DefaultPhraseCooldownSeconds * 2f;
+                var staleKeys = new List<string>(32);
+                foreach (var kvp in s_recentPhraseTimestamps)
+                {
+                    if (kvp.Value < pruneCutoff) staleKeys.Add(kvp.Key);
+                }
+                for (int i = 0; i < staleKeys.Count; i++)
+                {
+                    s_recentPhraseTimestamps.Remove(staleKeys[i]);
+                }
+            }
+        }
+
         private static Font _sharedFont;
         private static Texture2D _sharedIconAtlas;
         private static Material _sharedBubbleMat;
@@ -134,9 +184,116 @@ namespace TuanTuanTown.TuanziAI
         public string CurrentText => _currentText;
         public BubbleIcon CurrentIcon => _currentIcon;
 
+        /// <summary>Live bubble pill text (empty while hidden), used by duplicate-bubble detection.</summary>
+        public string CurrentQuipText => _isVisible && quipTextMesh != null ? quipTextMesh.text : string.Empty;
+
+        /// <summary>Number of currently visible bubble instances across the whole town.</summary>
+        public static int CurrentVisibleBubbleCount
+        {
+            get
+            {
+                int count = 0;
+                for (int i = 0; i < ActiveInstances.Count; i++)
+                {
+                    TuanziMoodBubble3D inst = ActiveInstances[i];
+                    if (inst != null && inst.IsVisible) count++;
+                }
+                return count;
+            }
+        }
+
+        /// <summary>True when any other visible bubble is currently showing exactly this text (strict zero duplicates).</summary>
+        public static bool IsPhraseActiveOnAnyBubble(string text, TuanziMoodBubble3D excludeSelf = null)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            for (int i = 0; i < ActiveInstances.Count; i++)
+            {
+                TuanziMoodBubble3D inst = ActiveInstances[i];
+                if (inst == null || ReferenceEquals(inst, excludeSelf)) continue;
+                if (!inst.IsVisible) continue;
+                if (string.Equals(inst.CurrentQuipText, text, StringComparison.Ordinal)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>True when the phrase is visible right now or was displayed within <paramref name="cooldownSeconds"/>.</summary>
+        public static bool IsPhraseRecentlyUsed(string text, float cooldownSeconds = DefaultPhraseCooldownSeconds)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            if (IsPhraseActiveOnAnyBubble(text)) return true;
+            if (s_recentPhraseTimestamps.TryGetValue(text, out float lastShown)
+                && CurrentBubbleClock - lastShown < cooldownSeconds)
+            {
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>True when two or more visible bubbles currently show identical non-empty text (automated-test helper).</summary>
+        public static bool HasDuplicateVisibleBubbles()
+        {
+            for (int i = 0; i < ActiveInstances.Count; i++)
+            {
+                TuanziMoodBubble3D a = ActiveInstances[i];
+                if (a == null || !a.IsVisible) continue;
+                string textA = a.CurrentQuipText;
+                if (string.IsNullOrEmpty(textA)) continue;
+                for (int j = i + 1; j < ActiveInstances.Count; j++)
+                {
+                    TuanziMoodBubble3D b = ActiveInstances[j];
+                    if (b == null || !b.IsVisible) continue;
+                    if (string.Equals(a.CurrentQuipText, b.CurrentQuipText, StringComparison.Ordinal)) return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Deduplicated ambient quip entry point: rejects empty text, duplicate visible phrases, cooldown-fresh
+        /// phrases, over-cap ambient crowds, and bubbles too far from the camera. High-priority calls
+        /// (panic/dizzy/grabbed reactions or explicit timed messages) bypass every budget check.
+        /// </summary>
+        public bool TryShowCoordinatedQuip(string text, BubbleIcon icon, BubbleTone tone = BubbleTone.Neutral, float duration = 3.2f, bool highPriority = false)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            if (IsPhraseActiveOnAnyBubble(text, this)) return false;
+
+            if (!highPriority)
+            {
+                if (IsPhraseRecentlyUsed(text, DefaultPhraseCooldownSeconds)) return false;
+
+                int visibleOthers = 0;
+                for (int i = 0; i < ActiveInstances.Count; i++)
+                {
+                    TuanziMoodBubble3D inst = ActiveInstances[i];
+                    if (inst != null && !ReferenceEquals(inst, this) && inst.IsVisible) visibleOthers++;
+                }
+                if (visibleOthers >= MaxSimultaneousAmbientBubbles) return false;
+
+                Camera cam = ResolveCamera(null);
+                if (cam != null)
+                {
+                    Vector3 toCam = transform.position - cam.transform.position;
+                    if (toCam.sqrMagnitude > MaxAmbientCameraDistance * MaxAmbientCameraDistance) return false;
+                }
+            }
+
+            ShowQuip(text, icon, tone, duration);
+            return true;
+        }
+
         private void Awake()
         {
             EnsureBuilt(bubbleMaterial, iconMaterial, textMaterial, iconAtlasTexture);
+        }
+
+        private void RegisterActiveInstance()
+        {
+            for (int i = 0; i < ActiveInstances.Count; i++)
+            {
+                if (ReferenceEquals(ActiveInstances[i], this)) return;
+            }
+            ActiveInstances.Add(this);
         }
 
         private void OnEnable()
@@ -146,11 +303,7 @@ namespace TuanTuanTown.TuanziAI
                 EventBus.Subscribe<CameraFirstPersonChangedEvent>(OnCameraFirstPersonChanged);
                 _firstPersonEventSubscribed = true;
             }
-            for (int i = 0; i < ActiveInstances.Count; i++)
-            {
-                if (ReferenceEquals(ActiveInstances[i], this)) return;
-            }
-            ActiveInstances.Add(this);
+            RegisterActiveInstance();
         }
 
         private void OnDisable()
@@ -251,10 +404,12 @@ namespace TuanTuanTown.TuanziAI
         /// <summary>Displays a styled quip bubble above the Tuanzi with immediate dynamic font glyph population.</summary>
         public void ShowQuip(string text, BubbleIcon icon, BubbleTone tone = BubbleTone.Neutral, float duration = 3.2f)
         {
+            RegisterActiveInstance();
             EnsureBuilt(bubbleMaterial, iconMaterial, textMaterial, iconAtlasTexture);
             if (bubbleRoot == null) return;
 
             string safeText = text ?? string.Empty;
+            RecordPhraseTimestamp(safeText);
             _isVisible = true;
             _currentText = safeText;
             _currentIcon = icon;

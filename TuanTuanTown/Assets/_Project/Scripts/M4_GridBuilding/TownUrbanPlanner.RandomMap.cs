@@ -452,14 +452,15 @@ namespace TuanTuanTown.GridBuilding
                 return new RandomTownGenerationResult(seed, BiomeThemes[0].Name, TopologyNames[0], fallback);
             }
 
-            int baseSeed = seed == 0 ? 104729 : Math.Abs(seed);
+            int baseSeed = seed == 0 ? 104729 : seed == int.MinValue ? int.MaxValue : Math.Abs(seed);
             RandomTownGenerationResult lastResult = default;
 
             for (int attempt = 0; attempt < 6; attempt++)
             {
-                int trySeed = baseSeed + attempt * 7919;
+                int trySeed = (int)(((long)baseSeed - 1 + attempt * 7919) % int.MaxValue + 1);
                 lastResult = grid.ApplyUrbanPlan(() => GenerateSingleRandomTown(grid, bounds, trySeed));
-                if (lastResult.Succeeded) return lastResult;
+                if (lastResult.Succeeded && (bounds.width < 48 || bounds.height < 48 ||
+                    (lastResult.Audit.TotalBuildings >= 19 && HasCampaignServices(grid)))) return lastResult;
             }
 
             // Ultra-safe deterministic fallback so a New Game can never fail audit.
@@ -468,6 +469,18 @@ namespace TuanTuanTown.GridBuilding
                 ? PopulateReleaseStorybookVillage(grid)
                 : PopulatePlannedStarterTown(grid);
             return new RandomTownGenerationResult(baseSeed, BiomeThemes[0].Name, TopologyNames[0], safeAudit);
+        }
+
+        private static bool HasCampaignServices(GridBuildingController grid)
+        {
+            bool plaza = false, research = false;
+            foreach (var building in grid.GetAllBuildings())
+            {
+                if (building == null) continue;
+                plaza |= building.BuildingId == Plaza;
+                research |= building.BuildingId == "B_ResearchInstitute";
+            }
+            return plaza && research;
         }
 
         private static RandomTownGenerationResult GenerateSingleRandomTown(
@@ -565,7 +578,6 @@ namespace TuanTuanTown.GridBuilding
             if (grid.GroundPaintController != null)
             {
                 grid.GroundPaintController.ImportCells(terrain);
-                grid.GroundPaintController.UploadTextureAndApply();
                 TuanTuanTown.Core.EventBus.Publish(new TuanTuanTown.Core.GroundMaterialChangedEvent(Vector2Int.zero, "PastelMeadow", pw, filledAll: true));
             }
 
@@ -724,6 +736,16 @@ namespace TuanTuanTown.GridBuilding
                 new Vector2(pw - 1f,     0.140f * ph),
             };
 
+            // The authored waterfall and water meshes stay at fixed world positions on larger maps.
+            if (pw > 148 && ph > 124)
+            {
+                for (int i = 0; i < ctrl.Length; i++)
+                    ctrl[i] = new Vector2(ctrl[i].x * 148f / pw + (pw - 148) * .5f,
+                        ctrl[i].y * 124f / ph + (ph - 124) * .5f);
+                ctrl[0].y = (ph + 124) * .5f - 1;
+                ctrl[ctrl.Length - 1].x = pw - 1;
+            }
+
             var riverPoints = new List<Vector2>(96);
             for (int seg = 0; seg < ctrl.Length - 1; seg++)
             {
@@ -741,7 +763,7 @@ namespace TuanTuanTown.GridBuilding
             }
 
             // Carve NW waterfall plunge pool at ctrl[0]
-            Vector2 poolCenter = new Vector2(ctrl[0].x, ph - 2.5f);
+            Vector2 poolCenter = new Vector2(ctrl[0].x, ctrl[0].y - 1.5f);
             float riverHalfW = pw >= 120 ? 2.15f : (pw >= 96 ? 1.85f : 1.35f);
             float bankHalfW = riverHalfW + 1.35f;
 
@@ -822,9 +844,9 @@ namespace TuanTuanTown.GridBuilding
                     int side = (i + attempt + rng.Next(4)) % 4;
                     switch (side)
                     {
-                        case 0: px = rng.Next(8, Mathf.Min(pw - 22, tier1.xMax)); pz = rng.Next(3, Math.Max(4, tier1.yMin - 3)); break;
+                        case 0: px = rng.Next(8, Mathf.Max(9, Mathf.Min(pw - 22, tier1.xMax))); pz = rng.Next(3, Math.Max(4, tier1.yMin - 3)); break;
                         case 1: px = rng.Next(Mathf.Min(pw - 18, tier1.xMax - 8), pw - 8); pz = rng.Next(Math.Min(ph - 4, tier1.yMax + 3), ph - 4); break;
-                        case 2: px = rng.Next(4, Math.Max(5, tier1.xMin - 3)); pz = rng.Next(6, Mathf.Min(ph - 8, tier1.yMax)); break;
+                        case 2: px = rng.Next(4, Math.Max(5, tier1.xMin - 3)); pz = rng.Next(6, Mathf.Max(7, Mathf.Min(ph - 8, tier1.yMax))); break;
                         default: px = rng.Next(Mathf.Min(pw - 5, tier1.xMax + 3), pw - 4); pz = rng.Next(Mathf.Min(ph - 8, tier1.yMax), ph - 5); break;
                     }
                     bool nearNwWaterfall = Vector2.Distance(new Vector2(px, pz), new Vector2(0.310f * pw, ph - 1f)) < 18f;

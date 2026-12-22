@@ -63,7 +63,7 @@ namespace TuanTuanTown.Sandbox.S7
         private readonly SaveCard[] _loadCards = new SaveCard[4];
         private readonly Dictionary<Panel, LeftDrawerSlide> _leftDrawerSlides = new Dictionary<Panel, LeftDrawerSlide>();
         private readonly Button[] _variants = new Button[4];
-        private Text _ordersSummary, _overviewSummary, _overviewIdleText, _inspectTitle, _inspectStatus, _inspectJobs, _inspectCosts;
+        private Text _ordersSummary, _overviewSummary, _overviewIdleText, _inspectTitle, _inspectStatus, _inspectJobs, _inspectCosts, _inspectSynergy;
         private Image _overviewIdleBg;
         private Text _milestoneStar, _milestoneProgress, _promoteHint, _zoneTitle, _zoneStatus, _zoneRequirements, _zoneHint, _zonesComplete;
         private Text _tooltipTitle, _tooltipNote, _tooltipStock, _tooltipStats, _tooltipHint;
@@ -245,6 +245,7 @@ namespace TuanTuanTown.Sandbox.S7
         public void SetPanelOpen(Panel panel, bool open)
         {
             if (!_panels.TryGetValue(panel, out var root)) return;
+            if (panel == Panel.Milestones && open) _planTier = 0;
             if (open)
             {
                 bool isLeftPanel = Array.IndexOf(LeftPanels, panel) >= 0;
@@ -834,28 +835,33 @@ namespace TuanTuanTown.Sandbox.S7
             root.gameObject.SetActive(false);
 
             _inspectStatus = Label(root, "状态", string.Empty, 12f, 44f, 280f, 22f, 12, Ink);
-            RectTransform track = (RectTransform)CardBox(root, "进度", 12f, 68f, 280f, 7f, Card).transform;
+            _inspectSynergy = Label(root, "协同徽章", string.Empty, 12f, 65f, 280f, 18f, 11, MilestoneMintInk, TextAnchor.MiddleLeft, true);
+            _inspectSynergy.resizeTextForBestFit = true;
+            _inspectSynergy.resizeTextMinSize = 9;
+            _inspectSynergy.resizeTextMaxSize = 11;
+            _inspectSynergy.gameObject.SetActive(false);
+            RectTransform track = (RectTransform)CardBox(root, "进度", 12f, 84f, 280f, 7f, Card).transform;
             _progress = CardBox(track, "进度值", 0f, 0f, 280f, 7f, Honey);
-            Label(root, "外观", "外观", 12f, 84f, 42f, 28f, 12, Ink);
+            Label(root, "外观", "外观", 12f, 94f, 42f, 28f, 12, Ink);
             for (int i = 0; i < _variants.Length; i++)
             {
                 int index = i;
                 _variants[i] = PillButton(root, "变体" + (char)('A' + index), ((char)('A' + index)).ToString(),
-                    58f + 56f * i, 84f, 52f, 28f, () => _town.SetVariant(_inspected, index), 12);
+                    58f + 56f * i, 94f, 52f, 28f, () => _town.SetVariant(_inspected, index), 12);
             }
 
-            _upgrade = PillButton(root, "升级", "升级", 12f, 120f, 92f, 30f, () => _town.Upgrade(_inspected), 12, Honey);
-            _relocate = PillButton(root, "搬迁", "搬迁", 109f, 120f, 86f, 30f, () => _town.Relocate(_inspected), 12);
-            PillButton(root, "拆除", "拆除", 200f, 120f, 92f, 30f, () => _town.Demolish(_inspected), 12);
-            _inspectCosts = Label(root, "费用", string.Empty, 12f, 154f, 280f, 36f, 12, Subtle, TextAnchor.UpperLeft, false, true);
-            _inspectJobs = Label(root, "岗位", string.Empty, 12f, 194f, 140f, 28f, 12, Ink);
-            _unassign = CozyHudWidgets.CircleGlyphButton(root, "减员", "−", TopLeft, TopLeft, new Vector2(158f, -194f), 28f,
+            _upgrade = PillButton(root, "升级", "升级", 12f, 130f, 92f, 30f, () => _town.Upgrade(_inspected), 12, Honey);
+            _relocate = PillButton(root, "搬迁", "搬迁", 109f, 130f, 86f, 30f, () => _town.Relocate(_inspected), 12);
+            PillButton(root, "拆除", "拆除", 200f, 130f, 92f, 30f, () => _town.Demolish(_inspected), 12);
+            _inspectCosts = Label(root, "费用", string.Empty, 12f, 164f, 280f, 36f, 12, Subtle, TextAnchor.UpperLeft, false, true);
+            _inspectJobs = Label(root, "岗位", string.Empty, 12f, 204f, 140f, 28f, 12, Ink);
+            _unassign = CozyHudWidgets.CircleGlyphButton(root, "减员", "−", TopLeft, TopLeft, new Vector2(158f, -204f), 28f,
                 Act(() => _town.Unassign(_inspected)), _iconSet);
-            _assign = CozyHudWidgets.CircleGlyphButton(root, "增员", "+", TopLeft, TopLeft, new Vector2(194f, -194f), 28f,
+            _assign = CozyHudWidgets.CircleGlyphButton(root, "增员", "+", TopLeft, TopLeft, new Vector2(194f, -204f), 28f,
                 Act(() => _town.Assign(_inspected)), _iconSet);
-            _fill = PillButton(root, "补满", "补满", 230f, 194f, 62f, 28f, () => _town.FillJobs(_inspected), 12);
-            _recruit = PillButton(root, "招募团子", "招募团子", 12f, 232f, 136f, 30f, () => _town.Recruit(out _, _inspected), 12, Honey);
-            _rally = PillButton(root, "召集团子", "召集团子", 156f, 232f, 136f, 30f, () => _town.Rally(_inspected), 12);
+            _fill = PillButton(root, "补满", "补满", 230f, 204f, 62f, 28f, () => _town.FillJobs(_inspected), 12);
+            _recruit = PillButton(root, "招募团子", "招募团子", 12f, 242f, 136f, 30f, () => _town.Recruit(out _, _inspected), 12, Honey);
+            _rally = PillButton(root, "召集团子", "召集团子", 156f, 242f, 136f, 30f, () => _town.Rally(_inspected), 12);
         }
 
         // ---------------------------------------------------------------------------------------
@@ -1060,7 +1066,7 @@ namespace TuanTuanTown.Sandbox.S7
                     break;
                 case TownResourceType.Bread:
                     tier = "1★ 食物"; tierColor = MilestoneApricot;
-                    source = "「温馨面包房」烘焙产出（消耗 小麦×2）。";
+                    source = "温馨面包房消耗 2 小麦。莓果甜点屋另加 1 草莓，同时产出爱心。";
                     usage = "团子日常主食（恢复饱食与心情）、招募团子、小卖部零售、商队订单，以及制作奶茶与暖心料理。";
                     break;
                 case TownResourceType.Gold:
@@ -1080,7 +1086,7 @@ namespace TuanTuanTown.Sandbox.S7
                     break;
                 case TownResourceType.Brick:
                     tier = "2★ 建材"; tierColor = CozyUiTheme.FromHex("#DCEEFF");
-                    source = "「建材加工坊」烧制产出（消耗 原木×2、石块×2）。";
+                    source = "建材加工坊或彩釉窑坊烧制。窑坊需先研究节能窑炉。";
                     usage = "建造 2★~5★ 建筑与摩天轮奇观、解锁 3★/4★ 片区，以及在「精致工艺厂」烧制高阶建材。";
                     break;
                 case TownResourceType.Strawberry:
@@ -1110,22 +1116,22 @@ namespace TuanTuanTown.Sandbox.S7
                     break;
                 case TownResourceType.BlindBox:
                     tier = "3★ 商品"; tierColor = CozyUiTheme.FromHex("#F0E0FF");
-                    source = "「手作杂货坊」3★ 高阶配方（消耗 手作饰品×3、木板×1）。";
+                    source = "研究手作模具。三星手作杂货坊消耗手作饰品×3、木板×1。";
                     usage = "「团子小卖部」高溢价零售、商队订单，以及供给「抓娃娃游乐厅」产出高额金币与爱心。";
                     break;
                 case TownResourceType.HappyHeart:
                     tier = "1★ 幸福"; tierColor = CozyUiTheme.FromHex("#FFDCE5");
                     source = "「团子小卖部」零售、「街角咖啡馆」、「露天温泉」、「抓娃娃游乐厅」及商队订单奖励。";
-                    usage = "建造「团子研究院」、解锁全部 4 项实用科技、解锁 4★ 片区及达成各星级晋升目标。";
+                    usage = "建造「团子研究院」、研究四个领域的实用科技、解锁 4★ 片区及达成各星级晋升目标。";
                     break;
                 case TownResourceType.StainedGlass:
                     tier = "4★ 工艺"; tierColor = CozyUiTheme.FromHex("#E6DCFF");
-                    source = "「精致工艺厂」烧制（消耗 木板×2、石砖×2，可搭手作饰品增产）。";
+                    source = "精致工艺厂或四星彩釉窑坊生产，窑坊需额外投入手作饰品。";
                     usage = "建造「花园别墅」、「抓娃娃游乐厅」与「梦想摩天轮」奇观，也可小卖部高价零售或交付订单。";
                     break;
                 case TownResourceType.FineComponent:
                     tier = "4★ 工艺"; tierColor = CozyUiTheme.FromHex("#E6DCFF");
-                    source = "「精致工艺厂」装配（消耗 木板×2、石砖×2，可搭手作饰品增产）。";
+                    source = "研究精密装配，建造精致工艺厂，用木板和石砖装配。";
                     usage = "奠基并推进 5★ 奇观「梦想摩天轮」各阶段建造，也可小卖部高价零售或交付订单。";
                     break;
                 case TownResourceType.FireworkPack:
@@ -1135,12 +1141,12 @@ namespace TuanTuanTown.Sandbox.S7
                     break;
                 case TownResourceType.CreamCake:
                     tier = "4★ 奢品"; tierColor = CozyUiTheme.FromHex("#FFDCE5");
-                    source = "「甜点奶茶店」4★ 高阶配方（消耗 鲜草莓×2、鲜牛奶×2、软绵面包×1）。";
+                    source = "研究鲜奶调配。四星奶茶店存有 4 份奶茶后，用草莓、牛奶和面包制作。";
                     usage = "顶级治愈甜点（极大恢复饱食与心情）、「团子小卖部」高价零售及高星商队订单。";
                     break;
                 case TownResourceType.DeluxeBento:
                     tier = "4★ 奢品"; tierColor = CozyUiTheme.FromHex("#FFE3C2");
-                    source = "「暖心大食堂」4★ 高阶配方（消耗 暖心料理×2、鲜草莓×1、鲜牛奶×1）。";
+                    source = "研究便当工艺。四星食堂消耗暖心料理×2、鲜草莓×1、鲜牛奶×1。";
                     usage = "顶级丰盛主食（全面恢复饱食、体力与心情）、「团子小卖部」最高溢价零售及高星商队订单。";
                     break;
                 default:
@@ -1830,7 +1836,8 @@ namespace TuanTuanTown.Sandbox.S7
                 SetRowBadge(row, "空闲待派", UsageTagBg, MilestoneCaramel);
 
             row.Details.rectTransform.sizeDelta = new Vector2(166f, 20f);
-            row.Details.text = assigned ? $"岗位：{worker.AssignedBuilding.DisplayName}" : "待分配 · 点击上方一键排班";
+            string traitPrefix = worker is ITuanziTraitProvider tp ? $"[{tp.TraitsDisplayText}] " : string.Empty;
+            row.Details.text = assigned ? $"{traitPrefix}{worker.AssignedBuilding.DisplayName}" : $"{traitPrefix}待分配";
             row.Details.color = assigned ? Subtle : MilestoneCaramel;
 
             SetStatMeter(row, 0, worker.Satiety);
@@ -1888,9 +1895,8 @@ namespace TuanTuanTown.Sandbox.S7
             if (rule == null) return "常规生产岗位";
             if (rule.isRetailStore) return "零售库存货品 → 金币 · 快乐爱心";
 
-            bool useAdv = rule.advancedRecipeMinStar > 0
-                && economy.CurrentStarLevel >= rule.advancedRecipeMinStar
-                && rule.advancedOutputs != null && rule.advancedOutputs.Length > 0;
+            bool useAdv = economy.HasRecipeResearch(buildingId) &&
+                BuildingProductionState.CanRunAdvanced(rule, economy.Inventory, economy.CurrentStarLevel);
             var ins = useAdv ? rule.advancedInputs : rule.inputs;
             var outs = useAdv ? rule.advancedOutputs : rule.outputs;
 
@@ -1941,7 +1947,7 @@ namespace TuanTuanTown.Sandbox.S7
             }
             if (buildingId == "B_ResearchInstitute")
             {
-                desc = "解锁并管理 4 项实用减负科技";
+                desc = "探索四个领域的 20 项科技";
                 pillLabel = "科研设施";
                 pillBg = SkyTagBg;
                 pillInk = SkyTagInk;
@@ -2075,6 +2081,25 @@ namespace TuanTuanTown.Sandbox.S7
             float progress = building.IsConstructed ? production?.CycleProgress ?? 1f : building.ConstructionProgress;
             if (_inspectTitle != null) _inspectTitle.text = $"{building.DisplayName} · Lv{building.CurrentLevel}";
             _inspectStatus.text = $"{(building.IsConstructed ? production?.StatusText ?? "已完工" : "施工中")}    {progress:P0}";
+            if (_inspectSynergy != null)
+            {
+                var synSvc = BuildingSynergyRegistry.Current;
+                if (BuildingSynergyRegistry.IsAlive(synSvc))
+                {
+                    var matches = new List<BuildingSynergyMatch>(4);
+                    synSvc.GetSynergiesForBuilding(building, matches);
+                    if (matches.Count > 0)
+                    {
+                        _inspectSynergy.gameObject.SetActive(true);
+                        _inspectSynergy.text = $"协同「{matches[0].Def.Title}」{matches[0].Def.BonusSummary}" + (matches.Count > 1 ? $" (+{matches.Count - 1})" : "");
+                    }
+                    else
+                    {
+                        _inspectSynergy.gameObject.SetActive(false);
+                    }
+                }
+                else _inspectSynergy.gameObject.SetActive(false);
+            }
             _progress.rectTransform.sizeDelta = new Vector2(280f * Mathf.Clamp01(progress), 7f);
             for (int i = 0; i < _variants.Length; i++)
             {
@@ -2096,7 +2121,7 @@ namespace TuanTuanTown.Sandbox.S7
             _recruit.gameObject.SetActive(plaza);
             _rally.gameObject.SetActive(plaza);
             _rally.interactable = economy.RallyCooldownRemaining <= 0f;
-            float targetHeight = plaza ? 274f : 244f;
+            float targetHeight = plaza ? 286f : 256f;
             RectTransform inspectorRoot = _panels[Panel.Inspector];
             if (!Mathf.Approximately(inspectorRoot.sizeDelta.y, targetHeight))
                 inspectorRoot.sizeDelta = new Vector2(inspectorRoot.sizeDelta.x, targetHeight);

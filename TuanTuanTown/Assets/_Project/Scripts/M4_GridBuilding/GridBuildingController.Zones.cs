@@ -207,6 +207,13 @@ namespace TuanTuanTown.GridBuilding
                 offsetX = core.x;
                 offsetZ = core.y;
             }
+            else if (cells.Length == 148 * 124 && curW >= 148 && curH >= 124)
+            {
+                oldW = 148;
+                oldH = 124;
+                offsetX = (curW - oldW) / 2;
+                offsetZ = (curH - oldH) / 2;
+            }
             else if (cells.Length == 108 * 92 && curW >= 108 && curH >= 92)
             {
                 // Previous Release 108x92 grid (origin -108,-92) loaded into Mega Release 148x124 grid (origin -148,-124) -> (+20, +16) main cells

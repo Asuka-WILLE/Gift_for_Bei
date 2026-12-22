@@ -79,6 +79,25 @@ namespace TuanTuanTown.EconomyProd
         public int ActiveOrderCount => _active.Count;
         public float RefreshCooldownRemaining { get; private set; }
         internal int NextTemplate => _nextTemplate;
+        internal Func<TownResourceType, bool> CanSupply;
+
+        internal string FindSurplusOrder(ResourceInventory inventory)
+        {
+            foreach (var order in _active)
+            {
+                if (IsSpecialOrder(order)) continue;
+                bool enough = true;
+                foreach (var item in order.requirements)
+                {
+                    long available = inventory.GetAmount(item.resource);
+                    foreach (var cost in order.requirements)
+                        if (cost.resource == item.resource) available -= cost.amount;
+                    if (available < 5) { enough = false; break; }
+                }
+                if (enough) return order.orderId;
+            }
+            return null;
+        }
 
         public void GetActiveOrders(List<CaravanOrderEntry> results)
         {
@@ -243,23 +262,24 @@ namespace TuanTuanTown.EconomyProd
         private bool FillVacancies()
         {
             if (CountRegularOrders() >= MaxActiveOrders) return false;
-            var pool = Templates[_starLevel - 1];
-            if (pool == null || pool.Length == 0) return false;
-
-            int attempts = 0;
-            int maxAttempts = pool.Length * 2;
-            while (CountRegularOrders() < MaxActiveOrders && attempts < maxAttempts)
+            // Fill with earlier orders when research still blocks higher-tier goods.
+            bool added = false;
+            for (int tier = _starLevel; tier >= 1 && CountRegularOrders() < MaxActiveOrders; tier--)
             {
-                attempts++;
-                var template = pool[_nextTemplate % pool.Length];
-                _nextTemplate = (_nextTemplate + 1) % pool.Length;
-                // Deduplicate against regular orders only so special event orders can never starve or loop FillVacancies.
-                if (_active.Exists(order => !IsSpecialOrder(order) && order.title == template.title)) continue;
-                var entry = template.Copy();
-                entry.orderId = Guid.NewGuid().ToString("N");
-                _active.Add(entry);
+                var pool = Templates[tier - 1];
+                for (int attempt = 0; attempt < pool.Length && CountRegularOrders() < MaxActiveOrders; attempt++)
+                {
+                    var template = pool[_nextTemplate % pool.Length];
+                    _nextTemplate = (_nextTemplate + 1) % pool.Length;
+                    if (CanSupply != null && !Array.TrueForAll(template.requirements, item => CanSupply(item.resource))) continue;
+                    if (_active.Exists(order => !IsSpecialOrder(order) && order.title == template.title)) continue;
+                    var entry = template.Copy();
+                    entry.orderId = Guid.NewGuid().ToString("N");
+                    _active.Add(entry);
+                    added = true;
+                }
             }
-            return true;
+            return added;
         }
 
         private static CaravanOrderEntry Template(int star, string title, TownResourceType first, int firstCount,

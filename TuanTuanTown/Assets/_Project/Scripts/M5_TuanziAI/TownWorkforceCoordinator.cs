@@ -39,6 +39,8 @@ namespace TuanTuanTown.TuanziAI
         private readonly List<TuanziAIController> _workers = new List<TuanziAIController>();
         private readonly Dictionary<int, ITownBuilding> _lastDemolishedBuildingByWorker = new Dictionary<int, ITownBuilding>();
         private readonly List<int> _scratchKeys = new List<int>(16);
+        private TuanziSocialController _socialController;
+        private TuanziSpecialPlayController _specialPlayController;
         private bool _eventsBound;
         private bool _hasStarted;
 
@@ -48,12 +50,29 @@ namespace TuanTuanTown.TuanziAI
         public IReadOnlyDictionary<int, BuildingRecord> BuildingRecords => _buildingRecords;
         public int DropZoneCount => _buildingRecords.Count;
         public IReadOnlyList<TuanziAIController> Workers => _workers;
+        public TuanziSocialController SocialController => _socialController;
+        public TuanziSpecialPlayController SpecialPlayController => _specialPlayController;
         public int RecruitCounter { get; set; }
 
         private void Awake()
         {
             EnsureContainer();
+            EnsureDepthControllers();
             SyncAllBuildingsInternal(pruneOrphans: false);
+        }
+
+        public void EnsureDepthControllers()
+        {
+            if (_socialController == null)
+            {
+                _socialController = GetComponent<TuanziSocialController>() ?? gameObject.AddComponent<TuanziSocialController>();
+                _socialController.Initialize(this);
+            }
+            if (_specialPlayController == null)
+            {
+                _specialPlayController = GetComponent<TuanziSpecialPlayController>() ?? gameObject.AddComponent<TuanziSpecialPlayController>();
+                _specialPlayController.Initialize(this);
+            }
         }
 
         private void Start()
@@ -92,6 +111,7 @@ namespace TuanTuanTown.TuanziAI
         {
             if (_eventsBound) return;
             _eventsBound = true;
+            EnsureDepthControllers();
             TownWorkforceServiceRegistry.Register(this);
             TownSaveServiceRegistry.RegisterPopulation(this);
 

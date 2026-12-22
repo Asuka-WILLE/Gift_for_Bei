@@ -34,8 +34,11 @@ namespace TuanTuanTown.WorldLoop
             public int visitorHat;
             public int totalVisitorsRecruited;
             public string[] sleepyTargetIds = Array.Empty<string>();
+            public int activeTech;
+            public float researchRemaining;
             public int[] unlockedTechs = Array.Empty<int>();
             public bool autoScheduleEnabled = true;
+            public bool autoDelivery, autoWake;
             public float wakeupCooldownRemaining;
             public float autoScheduleTimer = 0.5f;
         }
@@ -46,6 +49,7 @@ namespace TuanTuanTown.WorldLoop
         [SerializeField] private WeatherController weather;
         [SerializeField] private RandomEventController randomEvents;
         [SerializeField] private TechTreeController techTree;
+        [SerializeField] private TownSeasonController seasonController;
         [SerializeField] private bool autoStepInUpdate = true;
 
         private bool _initialized;
@@ -56,6 +60,7 @@ namespace TuanTuanTown.WorldLoop
         public WeatherController Weather => weather;
         public RandomEventController RandomEvents => randomEvents;
         public TechTreeController TechTree => techTree;
+        public TownSeasonController Season => seasonController;
         public bool AutoStepInUpdate { get => autoStepInUpdate; set => autoStepInUpdate = value; }
         public float SimulationSpeedMultiplier { get; set; } = 1f;
         public string SaveKey => TownSaveServiceRegistry.WorldLoopKey;
@@ -67,7 +72,8 @@ namespace TuanTuanTown.WorldLoop
         public WorldWeatherType CurrentWeather => weather != null ? weather.CurrentWeather : WorldWeatherType.Sunny;
         public WorldEventType ActiveEvent => randomEvents != null ? randomEvents.ActiveEvent : WorldEventType.None;
         public float RoadSpeedBonusMultiplier => techTree != null ? techTree.RoadSpeedBonusMultiplier : 1f;
-        public float SatietyDrainMultiplier => randomEvents != null ? randomEvents.SatietyDrainMultiplier : 1f;
+        public float SatietyDrainMultiplier => (randomEvents != null ? randomEvents.SatietyDrainMultiplier : 1f) *
+            (IsTechUnlocked(TownTechId.Nutrition) ? .85f : 1f);
         public float WellFedWorkMultiplier => randomEvents != null ? randomEvents.WellFedWorkMultiplier : 1f;
         public bool LockMoodFull => randomEvents != null && randomEvents.LockMoodFull;
 
@@ -75,7 +81,21 @@ namespace TuanTuanTown.WorldLoop
         {
             float w = weather != null ? weather.GetWeatherProductionSpeedMultiplier(buildingId) : 1f;
             float e = randomEvents != null ? randomEvents.GetEventProductionSpeedMultiplier(buildingId) : 1f;
-            return w * e;
+            float f = seasonController != null ? seasonController.GetFestivalSpeedMultiplier(buildingId) : 1f;
+            return w * e * f * IndustryBonus(buildingId);
+        }
+
+        private float IndustryBonus(string id)
+        {
+            switch (id)
+            {
+                case "B_WheatFarm": return IsTechUnlocked(TownTechId.CropRotation) ? 1.15f : 1f;
+                case "B_StrawberryOrchard": return IsTechUnlocked(TownTechId.Orchard) ? 1.2f : 1f;
+                case "B_DairyRanch": return IsTechUnlocked(TownTechId.Pasture) ? 1.2f : 1f;
+                case "B_LumberCamp": return IsTechUnlocked(TownTechId.Forestry) ? 1.15f : 1f;
+                case "B_StoneQuarry": return IsTechUnlocked(TownTechId.Quarrying) ? 1.2f : 1f;
+                default: return 1f;
+            }
         }
 
         public float GetBuildingOutputQuantityMultiplier(string buildingId)
@@ -115,11 +135,14 @@ namespace TuanTuanTown.WorldLoop
             if (weather == null) weather = GetComponent<WeatherController>() ?? gameObject.AddComponent<WeatherController>();
             if (randomEvents == null) randomEvents = GetComponent<RandomEventController>() ?? gameObject.AddComponent<RandomEventController>();
             if (techTree == null) techTree = GetComponent<TechTreeController>() ?? gameObject.AddComponent<TechTreeController>();
+            if (seasonController == null) seasonController = GetComponent<TownSeasonController>() ?? gameObject.AddComponent<TownSeasonController>();
 
+            seasonController.Initialize();
             dayNight.Initialize(config, sunLight, mainCamera);
             weather.Initialize(config, workforce);
             randomEvents.Initialize(config, workforce, economy, tuanziPrefab, tuanziRoot);
             techTree.Initialize(config, economy, workforce);
+            seasonController.SyncWithDay(dayNight.DayIndex, publish: false);
 
             RegisterServices();
             SyncLightingVisualContext();
@@ -167,6 +190,8 @@ namespace TuanTuanTown.WorldLoop
 
             float simDt = dt * Mathf.Max(0f, SimulationSpeedMultiplier);
             dayNight.StepSimulation(simDt);
+            seasonController?.SyncWithDay(dayNight.DayIndex, publish: true);
+            seasonController?.FollowCamera(Camera.main);
             weather.StepSimulation(simDt);
             randomEvents.StepSimulation(simDt);
             techTree.StepSimulation(simDt);
@@ -183,6 +208,7 @@ namespace TuanTuanTown.WorldLoop
         {
             if (!_initialized) EnsureInitialized();
             dayNight.SetTimeOfDay(normalizedTime, dayIndex);
+            seasonController?.SyncWithDay(dayNight.DayIndex, publish: true);
             SyncLightingVisualContext();
         }
 
@@ -190,6 +216,7 @@ namespace TuanTuanTown.WorldLoop
         {
             if (!_initialized) EnsureInitialized();
             bool ok = dayNight.SkipNight(out message);
+            seasonController?.SyncWithDay(dayNight.DayIndex, publish: true);
             SyncLightingVisualContext();
             return ok;
         }
@@ -272,8 +299,11 @@ namespace TuanTuanTown.WorldLoop
                 visitorHat = visitorHat,
                 totalVisitorsRecruited = totalVisitors,
                 sleepyTargetIds = sleepyTargetIds ?? Array.Empty<string>(),
+                activeTech = (int)techTree.ActiveTech,
+                researchRemaining = techTree.ResearchRemaining,
                 unlockedTechs = techTree.CaptureUnlockedIds(),
                 autoScheduleEnabled = techTree.AutoScheduleEnabled,
+                autoDelivery = techTree.AutoDeliveryEnabled, autoWake = techTree.AutoWakeEnabled,
                 wakeupCooldownRemaining = techTree.WakeupCooldownRemaining,
                 autoScheduleTimer = techTree.AutoScheduleTimerRemaining
             };
@@ -305,7 +335,10 @@ namespace TuanTuanTown.WorldLoop
             if (payload == null)
                 throw new InvalidOperationException("世界循环存档内容为空对象。");
 
-            if (payload.dayIndex < 1 || !IsFinite(payload.normalizedTime) || !IsFinite(payload.weatherTimeRemaining) ||
+            if (!IsFinite(payload.researchRemaining) || payload.researchRemaining < 0 ||
+                (payload.researchRemaining > 0 && (!Enum.IsDefined(typeof(TownTechId), payload.activeTech) ||
+                 Array.IndexOf(payload.unlockedTechs ?? Array.Empty<int>(), payload.activeTech) >= 0)) ||
+                payload.dayIndex < 1 || !IsFinite(payload.normalizedTime) || !IsFinite(payload.weatherTimeRemaining) ||
                 !IsFinite(payload.eventTimeRemaining) || !IsFinite(payload.wakeupCooldownRemaining) ||
                 !Enum.IsDefined(typeof(WorldWeatherType), payload.currentWeather) ||
                 !Enum.IsDefined(typeof(WorldEventType), payload.activeEvent))
@@ -339,7 +372,8 @@ namespace TuanTuanTown.WorldLoop
 
             dayNight.SetTimeOfDay(payload.normalizedTime, payload.dayIndex, publishEvent: true);
             weather.RestoreWeatherState((WorldWeatherType)payload.currentWeather, payload.weatherTimeRemaining, payload.windGustTimer);
-            techTree.RestoreSaveData(payload.unlockedTechs, payload.autoScheduleEnabled, payload.wakeupCooldownRemaining, payload.autoScheduleTimer);
+            techTree.RestoreSaveData(payload.unlockedTechs, payload.autoScheduleEnabled, payload.wakeupCooldownRemaining, payload.autoScheduleTimer,
+                payload.activeTech, payload.researchRemaining, payload.autoDelivery, payload.autoWake);
 
             randomEvents.RestoreSaveData(
                 (WorldEventType)payload.activeEvent,

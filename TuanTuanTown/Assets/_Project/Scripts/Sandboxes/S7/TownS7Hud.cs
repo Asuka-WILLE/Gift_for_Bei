@@ -371,6 +371,34 @@ namespace TuanTuanTown.Sandbox.S7
             _scaler.matchWidthOrHeight = _screenWidth / refW <= _screenHeight / refH ? 0f : 1f;
         }
 
+        /// <summary>
+        /// Explicit viewport resolution sync (multi-resolution / 4K / 21:9 ultrawide adaptation):
+        /// records the new size, recomputes the canvas match mode accurately (match width when
+        /// width/refW <= height/refH, match height on 21:9 ultrawide or wider screens), re-lays out
+        /// toasts and forces a canvas rebuild.
+        /// </summary>
+        public void SyncViewportResolution(int width, int height)
+        {
+            _screenWidth = width;
+            _screenHeight = height;
+            if (_scaler != null)
+            {
+                if (width <= 0 || height <= 0)
+                {
+                    _scaler.matchWidthOrHeight = 0f;
+                }
+                else
+                {
+                    Vector2 refRes = _scaler.referenceResolution;
+                    float refW = refRes.x > 1f ? refRes.x : 1600f;
+                    float refH = refRes.y > 1f ? refRes.y : 900f;
+                    _scaler.matchWidthOrHeight = width / refW <= height / refH ? 0f : 1f;
+                }
+            }
+            LayoutToasts();
+            Canvas.ForceUpdateCanvases();
+        }
+
         // ---------------------------------------------------------------------------------------
         // Top bar
         // ---------------------------------------------------------------------------------------
@@ -687,10 +715,19 @@ namespace TuanTuanTown.Sandbox.S7
             return card;
         }
 
+        public Action<TownTechId> ShowBlueprint { get; set; }
+
         private void ActivateCard(int index)
         {
             if (index < 0 || index >= _choices[_category].Count) return;
-            _choices[_category][index].Activate();
+            var choice = _choices[_category][index];
+            var required = _town.Economy.RequiredBlueprint(choice.Building?.buildingId);
+            if (required.HasValue && ShowBlueprint != null)
+            {
+                ShowBlueprint(required.Value);
+                return;
+            }
+            choice.Activate();
         }
 
         public void SelectCategory(int category)
@@ -781,22 +818,10 @@ namespace TuanTuanTown.Sandbox.S7
             }
 
             if (_journal) JournalTabState(chipCount);
-            bool noteVisible = _journal || chipCount == 0;
+            bool noteVisible = chipCount == 0;
             _toolNote.gameObject.SetActive(noteVisible);
             if (chipCount == 0)
                 _toolNote.text = grid.CurrentMode == BuildToolMode.None ? "拖拽团子抓抛" : "R 旋转 · 右键取消";
-
-            if (_journal && chipCount > 0)
-            {
-                _toolNote.rectTransform.sizeDelta = new Vector2(79, 36);
-                _toolNote.fontSize = 12;
-                _toolNote.text = grid.CurrentMode == BuildToolMode.None ? "点击预览" : "右键取消";
-            }
-            else if (_journal)
-            {
-                _toolNote.rectTransform.sizeDelta = new Vector2(345, 36);
-                _toolNote.fontSize = 14;
-            }
 
             int count = _choices[_category].Count;
             while (_cards.Count < count) _cards.Add(CreateCard(_cards.Count));
@@ -859,7 +884,9 @@ namespace TuanTuanTown.Sandbox.S7
 
         private void RefreshCard(BuildCard card, BuildChoice choice, TownEconomyManager economy)
         {
-            bool locked = choice.Building != null && !economy.FreeBuildMode && choice.Building.unlockStar > economy.CurrentStarLevel;
+            var blueprint = economy.RequiredBlueprint(choice.Building?.buildingId);
+            bool locked = choice.Building != null && !economy.FreeBuildMode &&
+                (choice.Building.unlockStar > economy.CurrentStarLevel || blueprint.HasValue);
             bool selected = choice.Selected != null && choice.Selected();
 
             card.Name.text = Shorten(choice.Name, _journal ? 8 : 6);
@@ -892,7 +919,7 @@ namespace TuanTuanTown.Sandbox.S7
             var cost = Array.Empty<ResourceAmount>();
             if (locked)
             {
-                detail = $"需 {choice.Building.unlockStar}★";
+                detail = blueprint.HasValue ? "需" + ResearchNode.Find(blueprint.Value).Name : $"需 {choice.Building.unlockStar}★";
                 detailColor = SoftRed;
             }
             else if (choice.Building != null)

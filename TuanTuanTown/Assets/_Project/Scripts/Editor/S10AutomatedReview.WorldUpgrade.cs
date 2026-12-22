@@ -94,6 +94,8 @@ namespace TuanTuanTown.Editor
                 { "B_GardenVilla",       new ExpectedBuildingCoverage(3, 0, WorkStationKind.CottageBed, WorkStationKind.CottageBed, WorkStationKind.CottageTable) },
                 { "B_FineCraftFactory",  new ExpectedBuildingCoverage(3, 0, WorkStationKind.CraftBench, WorkStationKind.CraftBench, WorkStationKind.CraftBench) },
                 { "B_ClawArcade",        new ExpectedBuildingCoverage(3, 0, WorkStationKind.ArcadeCabinet, WorkStationKind.ArcadeCabinet, WorkStationKind.ShopCounter) },
+                { "B_BerryKitchen",      new ExpectedBuildingCoverage(2, 1, WorkStationKind.BakeryOven, WorkStationKind.BakeryCounter, WorkStationKind.BakeryCounter) },
+                { "B_GlazeKiln",         new ExpectedBuildingCoverage(0, 2, WorkStationKind.CraftBench, WorkStationKind.CraftBench) },
             };
 
         private static float s_lastShot14MaxPawHandleDist = -1f;
@@ -177,17 +179,17 @@ namespace TuanTuanTown.Editor
                 var pack1To3Baseline = CapturePack1To3MaterialBaseline();
                 VerifyPack4AssetMaterialIntegrity(pack4Registry);
 
-                // 3. Open Town_Release and verify 148x124 mega map, Tier 1 64x56 rect, 19+ village buildings, skybox & farClipPlane
+                // 3. Open Town_Release and verify 156x132 mega map, Tier 1 64x56 rect, 19+ village buildings, skybox & farClipPlane
                 var town = OpenReleaseTown(temp);
                 town.S10Hud.ClearFadeImmediate();
                 town.Progression.SkipTutorial();
 
                 var grid = town.GridBuilding;
                 var cam = town.CameraController.ControlledCamera;
-                Require(grid.Grid.PrimaryWidth == 148 && grid.Grid.PrimaryHeight == 124,
-                    $"正式地图网格尺寸应为 148x124，实际 {grid.Grid.PrimaryWidth}x{grid.Grid.PrimaryHeight}");
-                Require(grid.Grid.UnlockedPrimaryRect.Equals(new RectInt(42, 34, 64, 56)),
-                    $"1★ 初始核心区域应为 (42,34,64,56)，实际 {grid.Grid.UnlockedPrimaryRect}");
+                Require(grid.Grid.PrimaryWidth == 156 && grid.Grid.PrimaryHeight == 132,
+                    $"正式地图网格尺寸应为 156x132，实际 {grid.Grid.PrimaryWidth}x{grid.Grid.PrimaryHeight}");
+                Require(grid.Grid.UnlockedPrimaryRect.Equals(new RectInt(46, 38, 64, 56)),
+                    $"1★ 初始核心区域应为 (46,38,64,56)，实际 {grid.Grid.UnlockedPrimaryRect}");
                 Require(grid.BuildingCount >= 19,
                     $"初始故事村落建筑数应 >= 19，实际 {grid.BuildingCount}");
                 Require(cam != null && cam.clearFlags == CameraClearFlags.Skybox && cam.farClipPlane >= 1200f,
@@ -213,7 +215,7 @@ namespace TuanTuanTown.Editor
                 grid = town.GridBuilding;
                 cam = town.CameraController.ControlledCamera;
 
-                // 4. Verify BOTH legacy 68x56 AND previous 108x92 save remapping into 148x124 preserve exact world coordinates
+                // 4. Verify BOTH legacy 68x56 AND previous 108x92 save remapping into 156x132 preserve exact world coordinates
                 Vector3 expectedPlazaPos = grid.GetAllBuildings().First(b => b.BuildingId == "B_TownPlaza").WorldCenter;
                 string fullSaveJson = grid.CaptureStateJson();
 
@@ -244,8 +246,9 @@ namespace TuanTuanTown.Editor
                         $"{label} 存档重映射后广场坐标偏移: {expectedPlazaPos} -> {restoredPlazaPos}");
                 }
 
-                VerifyLegacySaveRemap(68, 56, 40, 34, "旧 68x56");
-                VerifyLegacySaveRemap(108, 92, 20, 16, "旧 108x92");
+                VerifyLegacySaveRemap(68, 56, 44, 38, "旧 68x56");
+                VerifyLegacySaveRemap(148, 124, 4, 4, "旧 148x124");
+                VerifyLegacySaveRemap(108, 92, 24, 20, "旧 108x92");
 
                 // 5. Reload clean Town_Release & step Tuanzis so workers walk through doorways into Pack4 interior workstations
                 town = OpenReleaseTown(Path.Combine(temp, "Clean"));
@@ -550,7 +553,7 @@ namespace TuanTuanTown.Editor
                 FrameWide(new Vector3(-62f, 1.8f, 56f), 34f, 24f, -32f);
                 Capture(cam, Path.Combine(output, "02_ZoneBoundary_SeamCheck.png"));
 
-                // Shot 03: Unlock Tiers 2..4 & verify 296x248m outer NavMesh reachability + capture huge unlocked valley map (opaque roofs!)
+                // Shot 03: Unlock Tiers 2..4 & verify 312x264m outer NavMesh reachability + capture huge unlocked valley map (opaque roofs!)
                 town.Economy.TrySetStarLevelAtLeast(4, out _);
                 town.GrantS9MaterialsForDebug();
                 town.Economy.Inventory.Add(TownResourceType.Wood, 600, "测试", false);
@@ -559,19 +562,19 @@ namespace TuanTuanTown.Editor
                 {
                     Require(grid.TryUnlockNextZone(out string zMsg), $"解锁片区 {t} 失败: {zMsg}");
                 }
-                Require(grid.UnlockedTier == 4 && grid.CurrentWorldMax == new Vector2(148f, 124f),
+                Require(grid.UnlockedTier == 4 && grid.CurrentWorldMax == new Vector2(156f, 132f),
                     $"片区 4 边界异常: tier={grid.UnlockedTier}, max={grid.CurrentWorldMax}");
                 grid.NavMeshManager.ForceRebuildImmediate();
                 Require(TuanziAIController.TryFindNearestWalkablePosition(new Vector3(124f, 0f, 94f),
                     grid.CurrentWorldMin, grid.CurrentWorldMax, out var outerPt) && outerPt.x > 115f,
                     $"扩容后的片区 4 外缘 NavMesh 不可达: probe=(124,0,94), found={outerPt}");
 
-                // P1-12 / P1-E: Comprehensive Outdoor NavMesh Audit across FULL unlocked 296x248m map (all blockers, critters, archways & landscape BridgeWalkDeck bridges!)
+                // P1-12 / P1-E: Comprehensive Outdoor NavMesh Audit across FULL unlocked 312x264m map (all blockers, critters, archways & landscape BridgeWalkDeck bridges!)
                 AuditOutdoorTraversalStrict(grid);
                 VerifyOutdoorNavMeshAudit(grid, ignoreOwner: null);
 
                 FrameWide(new Vector3(4f, 3f, 6f), 178f, 35f, -8f);
-                Capture(cam, Path.Combine(output, "03_Zone4_Unlocked_296x248m_Map.png"));
+                Capture(cam, Path.Combine(output, "03_Zone4_Unlocked_312x264m_Map.png"));
                 Require(bakeryView.CurrentCutawayAmount <= 0.05f,
                     $"片区 4 远景全图下建筑屋顶应保持 100% 不透明，实际 bakery={bakeryView.CurrentCutawayAmount:F2}");
 
@@ -608,7 +611,7 @@ namespace TuanTuanTown.Editor
                 evidence.AppendLine($"FreeCitizenTeacupDoorTraversal: Frames={s_lastTeacupDoorReproFrames} | ZeroPop=PASS | ZeroDoorClip=PASS");
                 File.AppendAllText(finalReportPath, evidence.ToString(), new UTF8Encoding(false));
 
-                Debug.Log("[WorldUpgrade] PASS: All assertions (148x124 map, legacy 68x56 & 108x92 remaps, Pack1-3 UnsharedMatCount==0 & zero-mutation, Pack4 registry, Dynamic Interference Hard Gate=0 hits, 3D indoor geometric clearance, 20 profession motions, 6 walking gaits & varied speeds, P0-01/02 FP frame-0 & transition matrix, 20x12 FP Rig IK continuity, AI-matched Hinged Door timeline & SphereCast, Comprehensive Outdoor NavMesh & Bridge FP clearance, genuine CottageBed sleeper, Tier 4 outer NavMesh) & 16 showcase captures completed.");
+                Debug.Log("[WorldUpgrade] PASS: All assertions (156x132 map, legacy 68x56 & 108x92 remaps, Pack1-3 UnsharedMatCount==0 & zero-mutation, Pack4 registry, Dynamic Interference Hard Gate=0 hits, 3D indoor geometric clearance, 20 profession motions, 6 walking gaits & varied speeds, P0-01/02 FP frame-0 & transition matrix, 20x12 FP Rig IK continuity, AI-matched Hinged Door timeline & SphereCast, Comprehensive Outdoor NavMesh & Bridge FP clearance, genuine CottageBed sleeper, Tier 4 outer NavMesh) & 16 showcase captures completed.");
             }
             finally
             {

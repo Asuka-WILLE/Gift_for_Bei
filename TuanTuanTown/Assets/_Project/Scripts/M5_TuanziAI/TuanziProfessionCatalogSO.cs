@@ -69,8 +69,10 @@ namespace TuanTuanTown.TuanziAI
                 case "B_StrawberryOrchard":
                     return TuanziProfessionId.Farmer;
                 case "B_LumberCamp":
+                case "B_GlazeKiln":
                 case "B_MaterialWorkshop":
                     return TuanziProfessionId.Lumber;
+                case "B_BerryKitchen":
                 case "B_CozyBakery":
                 case "B_WarmCanteen":
                     return TuanziProfessionId.Chef;

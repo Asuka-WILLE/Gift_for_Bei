@@ -13,6 +13,48 @@ namespace TuanTuanTown.Editor
 {
     public static partial class S10AutomatedReview
     {
+        public static void FirstPersonCardBuild()
+        {
+            var output = Path.GetFullPath("../ReviewCaptures/FirstPersonCard");
+            Directory.CreateDirectory(output);
+            var town = OpenReleaseTown(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+            var hud = town.S10Hud;
+            hud.ClearFadeImmediate();
+            var resident = town.Tuanzis.First(t => t != null && !t.IsTemporaryVisitor);
+            Require(town.EnterFirstPersonObservation(resident), "Cannot enter first person");
+            var panel = hud.FirstPersonHud;
+            var details = panel.Find("FpDetails").gameObject;
+            var toggle = panel.Find("FpToggle").GetComponent<Button>();
+            var tick = hud.GetType().GetMethod("TickFirstPersonCard",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            void Step(float dt) => tick.Invoke(hud, new object[] { dt });
+            void Shot(string file)
+            {
+                town.CameraController.StepFirstPersonImmediate(.05f);
+                Canvas.ForceUpdateCanvases();
+                Capture(town.CameraController.ControlledCamera, Path.Combine(output, file + ".png"));
+            }
+            Step(4.9f);
+            Require(details.activeInHierarchy && panel.Find("FpTitle").GetComponent<Text>().text == resident.DisplayName, "Missing resident");
+            Shot("Expanded");
+            Step(.11f);
+            Step(.2f);
+            Require(!details.activeSelf && panel.rect.width < 250, "Card did not collapse");
+            Shot("Mini");
+            toggle.onClick.Invoke();
+            Step(.25f);
+            Require(details.activeSelf && panel.rect.width > 500, "Arrow did not expand");
+            Step(5f);
+            Require(!details.activeSelf, "Reopened timer did not expire");
+            town.CycleFirstPersonTuanzi(1);
+            Require(details.activeSelf && town.ObservedFirstPersonTuanzi != resident, "Switch did not reset card");
+            Shot("Switched");
+            town.ExitFirstPersonObservation();
+            Require(!hud.IsFirstPersonHudVisible, "Card still visible after exit");
+            Debug.Log("[Observation] PASS");
+            BuildJournalPlayer("FirstPersonJournal_Win64");
+        }
+
         public static void CreamViews()
         {
             JournalShots("CreamJournal", false);
@@ -136,7 +178,7 @@ namespace TuanTuanTown.Editor
                 town.WorldHud.Refresh();
                 Click("研究");
                 town.WorldHud.Refresh();
-                Require(town.WorldLoop.TechTree.IsUnlocked(TownTechId.PavedRoadBoost), "Research callback");
+                Require(town.WorldLoop.TechTree.Busy && town.WorldLoop.TechTree.ActiveTech == TownTechId.PavedRoadBoost, "Research callback");
                 Shot("Research");
             }
             Click("科研");

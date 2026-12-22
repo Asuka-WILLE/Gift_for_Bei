@@ -174,8 +174,25 @@ namespace TuanTuanTown.EconomyProd
             return null;
         }
 
+        // Extra definitions for the two research buildings in the release catalog.
+        [NonSerialized] private BuildingEconomyRule _berryKitchen, _glazeKiln;
+        private static BuildingEconomyRule CreateKiln()
+        {
+            var kiln = Rule("B_GlazeKiln", 3, 2, 8f, 25,
+                new[] { A(Plank, 6), A(Brick, 8), A(Gold, 45) },
+                new[] { A(Stone, 3), A(Wood, 1) }, new[] { A(Brick, 5) });
+            kiln.advancedRecipeMinStar = 4;
+            kiln.advancedInputs = new[] { A(Stone, 3), A(Wood, 1), A(CraftGoods, 1) };
+            kiln.advancedOutputs = new[] { A(Brick, 3), A(StainedGlass, 2) };
+            return kiln;
+        }
+
         public BuildingEconomyRule FindRule(string buildingId)
         {
+            if (buildingId == "B_GlazeKiln") return _glazeKiln ??= CreateKiln();
+            if (buildingId == "B_BerryKitchen") return _berryKitchen ??= Rule("B_BerryKitchen", 3, 2, 8f, 25,
+                new[] { A(Plank, 8), A(Brick, 6), A(Gold, 42) },
+                new[] { A(Wheat, 2), A(Strawberry, 1) }, new[] { A(Bread, 4), A(HappyHeart, 2) });
             if (buildingRules == null || string.IsNullOrEmpty(buildingId)) return null;
             for (int i = 0; i < buildingRules.Length; i++)
             {

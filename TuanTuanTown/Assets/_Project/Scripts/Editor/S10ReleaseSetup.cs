@@ -197,18 +197,18 @@ namespace TuanTuanTown.Editor
             }
             EditorUtility.CopySerialized(s9Config, releaseConfig);
             releaseConfig.name = "GridBuildingConfig_Release";
-            releaseConfig.primaryGridWidth = 148;
-            releaseConfig.primaryGridHeight = 124;
-            releaseConfig.gridOrigin = new Vector3(-148f, 0f, -124f);
+            releaseConfig.primaryGridWidth = 156;
+            releaseConfig.primaryGridHeight = 132;
+            releaseConfig.gridOrigin = new Vector3(-156f, 0f, -132f);
             releaseConfig.enableMultiZoneUnlocks = true;
             releaseConfig.zoneTiers = new[]
             {
-                new ZoneTierSpec("1★ 中央草地核心区", 42, 34, 64, 56),
-                new ZoneTierSpec("2★ 河畔肥沃农区", 28, 23, 92, 78),
-                new ZoneTierSpec("3★ 林间矿山工坊区", 14, 12, 120, 100),
-                new ZoneTierSpec("4★~5★ 商业街与奇观高地", 0, 0, 148, 124),
+                new ZoneTierSpec("1★ 中央草地核心区", 46, 38, 64, 56),
+                new ZoneTierSpec("2★ 河畔肥沃农区", 31, 26, 94, 80),
+                new ZoneTierSpec("3★ 林间矿山工坊区", 16, 14, 124, 104),
+                new ZoneTierSpec("4★~5★ 商业街与奇观高地", 0, 0, 156, 132),
             };
-            releaseConfig.navBoundsSize = new Vector3(312f, 16f, 264f);
+            releaseConfig.navBoundsSize = new Vector3(320f, 16f, 272f);
             releaseConfig.navVoxelSize = 0.20f;
             releaseConfig.navTileSize = 64;
             EditorUtility.SetDirty(releaseConfig);
@@ -222,6 +222,9 @@ namespace TuanTuanTown.Editor
             releaseCatalog.config = releaseConfig;
             releaseCatalog.grassTile2mPrefab = s9Catalog.grassTile2mPrefab;
             releaseCatalog.buildings = new List<BuildingDefinitionSO>(s9Catalog.buildings);
+            foreach (var id in new[] { "B_BerryKitchen", "B_GlazeKiln" })
+                releaseCatalog.buildings.Add(S7SandboxSetup.Asset<BuildingDefinitionSO>(
+                    $"Assets/_Project/ScriptableObjects/Pack3/Buildings/BuildingDef_{id}.asset"));
             releaseCatalog.roadStyles = new List<RoadStyleDefinitionSO>(s9Catalog.roadStyles);
             releaseCatalog.decorations = new List<DecorDefinitionSO>(s9Catalog.decorations);
             releaseCatalog.accessories = new List<AccessoryEntry>(s9Catalog.accessories);
@@ -274,8 +277,8 @@ namespace TuanTuanTown.Editor
                 camera,
                 planeWidthMeters: 320f,
                 planeDepthMeters: 272f,
-                playableHalfWidthMeters: 148f,
-                playableHalfDepthMeters: 124f,
+                playableHalfWidthMeters: 156f,
+                playableHalfDepthMeters: 132f,
                 fogStart: 88f,
                 fogEnd: 855f,
                 placePerimeterNature: true,

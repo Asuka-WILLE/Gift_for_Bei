@@ -72,10 +72,22 @@ namespace TuanTuanTown.GridBuilding
 
         private bool _isRestoringState;
 
+        // Deliverable 4/5: juice VFX + full build undo/redo history + 12-combo Building Synergy
+        private TownBuildJuiceVfx _juiceVfx;
+        private TownBuildUndoManager _undoManager;
+        private BuildingSynergyController _synergyController;
+        private bool _isReplayingHistory;
+
+        internal bool IsReplayingHistory
+        {
+            get => _isReplayingHistory;
+            set => _isReplayingHistory = value;
+        }
+
         private bool ShouldEnforceEconomy(out IEconomyService econ)
         {
             econ = TownEconomyServiceRegistry.Current;
-            return EnforceEconomyCosts && !_isRestoringState &&
+            return EnforceEconomyCosts && !_isRestoringState && !_isReplayingHistory &&
                    TownEconomyServiceRegistry.IsAlive(econ) && !econ.FreeBuildMode;
         }
 
@@ -101,6 +113,24 @@ namespace TuanTuanTown.GridBuilding
         public int RoadCount => _roads.Count;
         public int RoadRevision { get; private set; }
         public int DecorCount => _decorations.Count;
+
+        public TownBuildUndoManager UndoManager => _undoManager;
+        public TownBuildJuiceVfx JuiceVfx => _juiceVfx;
+        public BuildingSynergyController SynergyController => _synergyController;
+        public bool CanUndo => _undoManager != null && _undoManager.CanUndo;
+        public bool CanRedo => _undoManager != null && _undoManager.CanRedo;
+
+        public bool TryUndo(out string label)
+        {
+            label = null;
+            return _undoManager != null && _undoManager.TryUndo(out label);
+        }
+
+        public bool TryRedo(out string label)
+        {
+            label = null;
+            return _undoManager != null && _undoManager.TryRedo(out label);
+        }
 
         public string SaveKey => TownSaveServiceRegistry.GridKey;
 
@@ -176,6 +206,21 @@ namespace TuanTuanTown.GridBuilding
                 if (meadowFoliage == null) meadowFoliage = gameObject.AddComponent<MeadowFoliageScatter>();
             }
             meadowFoliage.Initialize(this);
+
+            if (_undoManager == null) _undoManager = new TownBuildUndoManager(this);
+            if (_juiceVfx == null)
+            {
+                _juiceVfx = GetComponent<TownBuildJuiceVfx>();
+                if (_juiceVfx == null) _juiceVfx = gameObject.AddComponent<TownBuildJuiceVfx>();
+                _juiceVfx.CellCenterResolver = cell =>
+                    _grid != null ? _grid.GetPrimaryFootprintWorldCenter(cell, Vector2Int.one) : Vector3.zero;
+            }
+            if (_synergyController == null)
+            {
+                _synergyController = GetComponent<BuildingSynergyController>();
+                if (_synergyController == null) _synergyController = gameObject.AddComponent<BuildingSynergyController>();
+                _synergyController.Initialize(this);
+            }
 
             // Initial build-grid state follows the active tool (None = default view = hidden).
             if (!_gridVisibilitySynced)
@@ -375,6 +420,7 @@ namespace TuanTuanTown.GridBuilding
             _isPaintingGround = false;
             _lastPaintedGroundCell = new Vector2Int(int.MinValue, int.MinValue);
             if (previewController != null) previewController.Hide();
+            if (_synergyController != null) _synergyController.ClearPreviewArcs();
             PublishModeChanged();
         }
 
@@ -544,7 +590,8 @@ namespace TuanTuanTown.GridBuilding
             }
 
             Vector3 costCenter = _grid.GetPrimaryFootprintWorldCenter(primaryOrigin, rotSize);
-            if (ShouldEnforceEconomy(out var spendEcon) &&
+            bool economyCharged = ShouldEnforceEconomy(out var spendEcon);
+            if (economyCharged &&
                 !spendEcon.TrySpendForBuild(def.buildingId, Mathf.Clamp(level, 1, 4), out string spendFailMsg))
             {
                 failReason = PlacementFailReason.InsufficientResources;
@@ -572,6 +619,11 @@ namespace TuanTuanTown.GridBuilding
             RequestPlacementNavMeshUpdate();
 
             EventBus.Publish(new BuildingPlacedEvent(go, def.buildingId, placed.CurrentLevel, placed.CurrentVariant, primaryOrigin, normRot));
+            if (!_isRestoringState && _urbanPlanDepth == 0 && !_isReplayingHistory && _undoManager != null)
+            {
+                _undoManager.RecordPlaceBuilding(def.buildingId, level, variantIndex, primaryOrigin, normRot,
+                    startUnderConstruction, economyCharged, def.displayName);
+            }
             return true;
         }
 
@@ -681,6 +733,13 @@ namespace TuanTuanTown.GridBuilding
                 return false;
             }
 
+            string previousRoadStyleId = null;
+            if (_roads.TryGetValue(primaryCell, out var prevRoadInstance) &&
+                prevRoadInstance != null && prevRoadInstance.Style != null)
+            {
+                previousRoadStyleId = prevRoadInstance.Style.styleId;
+            }
+
             if (_roads.TryGetValue(primaryCell, out var existing))
             {
                 if (existing.Style == style)
@@ -706,6 +765,10 @@ namespace TuanTuanTown.GridBuilding
             RefreshRoadAndNeighbors(primaryCell);
             RequestPlacementNavMeshUpdate();
             EventBus.Publish(new RoadNetworkChangedEvent(primaryCell, style.styleId, true));
+            if (!_isRestoringState && _urbanPlanDepth == 0 && !_isReplayingHistory && _undoManager != null)
+            {
+                _undoManager.RecordPaintRoad(primaryCell, previousRoadStyleId, style.styleId);
+            }
             failReason = PlacementFailReason.None;
             return true;
         }
@@ -726,6 +789,10 @@ namespace TuanTuanTown.GridBuilding
             RefreshRoadNeighborsOnly(primaryCell);
             navMeshManager.RequestIncrementalUpdate();
             EventBus.Publish(new RoadNetworkChangedEvent(primaryCell, styleId, false));
+            if (!_isRestoringState && _urbanPlanDepth == 0 && !_isReplayingHistory && _undoManager != null)
+            {
+                _undoManager.RecordEraseRoad(primaryCell, styleId);
+            }
             return true;
         }
 
@@ -770,6 +837,10 @@ namespace TuanTuanTown.GridBuilding
             }
 
             EventBus.Publish(new DecorChangedEvent(go, def.decorId, subOrigin, true));
+            if (!_isRestoringState && _urbanPlanDepth == 0 && !_isReplayingHistory && _undoManager != null)
+            {
+                _undoManager.RecordPlaceDecor(def.decorId, subOrigin, normRot, def.displayName);
+            }
             return true;
         }
 
@@ -795,6 +866,7 @@ namespace TuanTuanTown.GridBuilding
         public void ClearAll(bool rebuildNavMesh = true)
         {
             EnsureInitialized();
+            _undoManager?.Clear();
             CancelActiveRelocation();
             SelectBuilding(null);
 
@@ -860,9 +932,36 @@ namespace TuanTuanTown.GridBuilding
                 return false;
             }
 
-            int changed = groundPaintController.PaintBrush(centerPrimaryCell, size, (byte)Mathf.Clamp(entry.shaderIndex, 0, 255));
+            int changed = 0;
+            bool canRecordHistory = !_isRestoringState && _urbanPlanDepth == 0 && !_isReplayingHistory &&
+                                    _undoManager != null && groundPaintController != null;
+            var pendingDeltas = canRecordHistory ? new List<TownBuildUndoManager.GroundCellDelta>(9) : null;
+            byte newMat = (byte)Mathf.Clamp(entry.shaderIndex, 0, 255);
+            if (canRecordHistory)
+            {
+                // Capture (cell, oldMat, newMat) BEFORE the brush mutates anything.
+                int half = size / 2;
+                for (int dz = 0; dz < size; dz++)
+                {
+                    for (int dx = 0; dx < size; dx++)
+                    {
+                        var cell = new Vector2Int(centerPrimaryCell.x - half + dx, centerPrimaryCell.y - half + dz);
+                        if (!groundPaintController.IsInBounds(cell)) continue;
+                        byte oldMat = groundPaintController.GetCellMaterial(cell);
+                        if (oldMat != newMat) pendingDeltas.Add(new TownBuildUndoManager.GroundCellDelta(cell, oldMat, newMat));
+                    }
+                }
+            }
+
+            changed = groundPaintController.PaintBrush(centerPrimaryCell, size, newMat);
             if (changed > 0)
             {
+                if (canRecordHistory && pendingDeltas.Count > 0)
+                {
+                    // Keep only the cells the brush actually changed (respects locked-zone skips).
+                    pendingDeltas.RemoveAll(d => groundPaintController.GetCellMaterial(d.cell) != d.newMat);
+                    if (pendingDeltas.Count > 0) _undoManager.RecordPaintGround(pendingDeltas, entry.groundId);
+                }
                 EventBus.Publish(new GroundMaterialChangedEvent(centerPrimaryCell, entry.groundId, size, filledAll: false));
                 return true;
             }
@@ -916,6 +1015,112 @@ namespace TuanTuanTown.GridBuilding
             if (groundPaintController == null) return;
             groundPaintController.ResetToDefault();
             EventBus.Publish(new GroundMaterialChangedEvent(Vector2Int.zero, "PastelMeadow", _grid.PrimaryWidth, filledAll: true));
+        }
+
+        // -------------------------------------------------------------------
+        // Undo / Redo replay helpers (executed exclusively by TownBuildUndoManager
+        // while IsReplayingHistory suppresses new recording & double economy charges)
+        // -------------------------------------------------------------------
+        internal bool RemoveBuildingForUndo(Vector2Int primaryOrigin, string buildingId, bool refundFullBuildCost, int level)
+        {
+            PlacedBuildingInstance target = null;
+            foreach (var kv in _buildings)
+            {
+                var candidate = kv.Value;
+                if (candidate != null && candidate.BuildingId == buildingId && candidate.PrimaryOrigin == primaryOrigin)
+                {
+                    target = candidate;
+                    break;
+                }
+            }
+            if (target == null) return false;
+
+            if (_selectedBuilding == target) SelectBuilding(null);
+            if (_relocatingBuilding == target) _relocatingBuilding = null;
+
+            if (refundFullBuildCost)
+            {
+                var econ = TownEconomyServiceRegistry.Current;
+                if (TownEconomyServiceRegistry.IsAlive(econ) && !econ.FreeBuildMode)
+                {
+                    econ.RefundFullBuildCost(buildingId, Mathf.Clamp(level, 1, 4));
+                }
+            }
+
+            int id = target.InstanceId;
+            _grid.ClearInstance(id);
+            _buildings.Remove(id);
+            TownBuildingRegistry.Unregister(target);
+
+            if (Application.isPlaying) Destroy(target.gameObject);
+            else DestroyImmediate(target.gameObject);
+
+            navMeshManager.RequestIncrementalUpdate();
+            EventBus.Publish(new BuildingDemolishedEvent(null, buildingId, primaryOrigin));
+            return true;
+        }
+
+        internal bool ReplayPlaceBuilding(string buildingId, int level, int variant, Vector2Int primaryOrigin,
+            int rotationSteps, bool startUnderConstruction, bool chargeEconomy)
+        {
+            if (chargeEconomy)
+            {
+                var econ = TownEconomyServiceRegistry.Current;
+                if (TownEconomyServiceRegistry.IsAlive(econ) && !econ.FreeBuildMode &&
+                    !econ.TrySpendForBuild(buildingId, Mathf.Clamp(level, 1, 4), out string replayFailMsg))
+                {
+                    EventBus.Publish(new EconomyActionFeedbackEvent(replayFailMsg, true, Vector3.zero, false));
+                    return false;
+                }
+            }
+
+            // IsReplayingHistory keeps ShouldEnforceEconomy() false so the cost is never charged twice.
+            bool ok = TryPlaceBuildingInternal(buildingId, level, variant, primaryOrigin, rotationSteps,
+                startUnderConstruction, out _, out var failReason);
+            if (!ok)
+            {
+                EventBus.Publish(new EconomyActionFeedbackEvent("重做失败：" + failReason, true, Vector3.zero, false));
+            }
+            return ok;
+        }
+
+        internal bool RemoveDecorForUndo(Vector2Int subOrigin, string decorId)
+        {
+            PlacedDecorInstance target = null;
+            foreach (var kv in _decorations)
+            {
+                var candidate = kv.Value;
+                if (candidate != null && candidate.Definition != null && candidate.Definition.decorId == decorId &&
+                    candidate.SubOrigin == subOrigin)
+                {
+                    target = candidate;
+                    break;
+                }
+            }
+            if (target == null) return false;
+
+            bool blockedNav = target.Definition.blocksNavigation;
+            _grid.ClearInstance(target.InstanceId);
+            _decorations.Remove(target.InstanceId);
+
+            if (Application.isPlaying) Destroy(target.gameObject);
+            else DestroyImmediate(target.gameObject);
+
+            if (blockedNav) navMeshManager.RequestIncrementalUpdate();
+            EventBus.Publish(new DecorChangedEvent(null, decorId, subOrigin, false));
+            return true;
+        }
+
+        internal void ApplyGroundCellsForHistory(IReadOnlyList<TownBuildUndoManager.GroundCellDelta> deltas, bool useNewValue)
+        {
+            if (deltas == null || groundPaintController == null) return;
+            for (int i = 0; i < deltas.Count; i++)
+            {
+                var delta = deltas[i];
+                groundPaintController.PaintCell(delta.cell, useNewValue ? delta.newMat : delta.oldMat);
+            }
+            groundPaintController.UploadTextureAndApply();
+            meadowFoliage?.MarkDirty();
         }
 
         public void SetBuildGridVisible(bool visible)
@@ -1102,6 +1307,7 @@ namespace TuanTuanTown.GridBuilding
                 new Vector2(_activeBuildingDef.primaryFootprint.x * GridConstants.PrimaryCellSize, _activeBuildingDef.primaryFootprint.y * GridConstants.PrimaryCellSize),
                 valid && canAfford,
                 showFrontArrow: true);
+            if (_synergyController != null) _synergyController.ShowPreviewArcs(_activeBuildingDef.buildingId, center);
 
             if (Input.GetMouseButtonDown(0)) ReportLockedZone(failReason, origin, rotSize);
 
@@ -1613,6 +1819,7 @@ namespace TuanTuanTown.GridBuilding
         public void RestoreStateJson(string json)
         {
             if (string.IsNullOrEmpty(json)) return;
+            _undoManager?.Clear();
             var payload = JsonUtility.FromJson<GridSavePayload>(json);
             if (payload == null) return;
 

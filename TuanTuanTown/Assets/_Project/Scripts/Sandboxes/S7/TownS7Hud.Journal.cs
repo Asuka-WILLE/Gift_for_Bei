@@ -84,7 +84,9 @@ namespace TuanTuanTown.Sandbox.S7
                 _chips[i] = J.Button(BuildBar, "筛选" + i, Act(() => OnChipClicked(chip)), 0, 13, 58, 34);
                 _chipLabels[i] = J.Text(_chips[i].transform, _iconSet, "", 0, 0, 58, 34, 14);
             }
-            _toolNote = J.Text(BuildBar, _iconSet, "", 449, 12, 345, 36, 14, Subtle, TextAnchor.MiddleRight);
+            var planner = J.ActionButton(BuildBar, _iconSet, "自动建造", OpenAutoPlanner, 443, 12, 96, 36, false, 15);
+            J.Tint(planner, J.Honey);
+            _toolNote = J.Text(BuildBar, _iconSet, "", 550, 12, 244, 36, 14, Subtle, TextAnchor.MiddleRight);
         }
 
         private void JournalTabState(int count)

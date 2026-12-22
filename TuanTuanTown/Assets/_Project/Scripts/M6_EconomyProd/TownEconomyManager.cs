@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace TuanTuanTown.EconomyProd
 {
-    public enum MilestoneKind { Building, Cottage, BakeryChain, Population, Bread, Order, Hearts, Production, Wonder, Graduation }
+    public enum MilestoneKind { Building, Cottage, BakeryChain, Population, Bread, Order, Hearts, Production, Wonder, Graduation, Research }
 
     /// <summary>Display data for one live milestone, with a stable kind for navigation.</summary>
     public sealed class MilestoneGoalEntry
@@ -29,7 +29,7 @@ namespace TuanTuanTown.EconomyProd
     }
 
     [DisallowMultipleComponent]
-    public class TownEconomyManager : MonoBehaviour, IEconomyService, ISaveable, ITownEconomySaveInfo
+    public class TownEconomyManager : MonoBehaviour, IEconomyService, ISaveable, ITownEconomySaveInfo, ITownProductionBoostService
     {
         [Serializable]
         private class BuildingStateSave
@@ -51,6 +51,8 @@ namespace TuanTuanTown.EconomyProd
             public int fallbackRations;
             public float rallyCooldown;
             public int currentStarLevel;
+            public int researchRulesVersion;
+            public int legacyStar;
             public int completedCaravanOrders;
             public float caravanRefreshCooldown;
             public int nextCaravanTemplate;
@@ -99,6 +101,9 @@ namespace TuanTuanTown.EconomyProd
                 return config.enableMultiStarProgression ? Mathf.Clamp(config.maxStarLevel, 1, 5) : 1;
             }
         }
+        // Old towns keep the blueprints and recipes available at their saved star.
+        private int _legacyStar;
+        public bool CampaignResearch { get; set; }
         public int CurrentStarLevel { get; private set; } = 1;
         public int TotalOrdersCompleted => _caravan.TotalOrdersCompleted;
         public float CaravanRefreshCooldownRemaining => _caravan.RefreshCooldownRemaining;
@@ -207,6 +212,8 @@ namespace TuanTuanTown.EconomyProd
 
             _inventory.ResetFromConfig(config);
             CurrentStarLevel = 1;
+            _legacyStar = 0;
+            _caravan.CanSupply = CanSupply;
             _lastGoalsDone = -1;
             RefreshWarehouseCapacity();
             TownEconomyServiceRegistry.Register(this);
@@ -219,6 +226,7 @@ namespace TuanTuanTown.EconomyProd
             if (_eventsBound) return;
             _eventsBound = true;
             TownSaveServiceRegistry.Register(this);
+            TownProductionBoostRegistry.Register(this);
             EventBus.Subscribe<BuildingConstructionCompletedEvent>(OnBuildingConstructionCompleted);
             EventBus.Subscribe<BuildingDemolishedEvent>(OnBuildingDemolished);
             EventBus.Subscribe<BuildingUpgradedEvent>(OnBuildingUpgraded);
@@ -231,6 +239,7 @@ namespace TuanTuanTown.EconomyProd
             if (!_eventsBound) return;
             _eventsBound = false;
             TownSaveServiceRegistry.Unregister(this);
+            TownProductionBoostRegistry.Unregister(this);
             EventBus.Unsubscribe<BuildingConstructionCompletedEvent>(OnBuildingConstructionCompleted);
             EventBus.Unsubscribe<BuildingDemolishedEvent>(OnBuildingDemolished);
             EventBus.Unsubscribe<BuildingUpgradedEvent>(OnBuildingUpgraded);
@@ -268,6 +277,8 @@ namespace TuanTuanTown.EconomyProd
                 var rule = config.FindRule(building.BuildingId);
                 if (rule != null) bonus += rule.GetWarehouseBonus(building.Level);
             }
+            var world = TownWorldLoopRegistry.Current;
+            if (TownWorldLoopRegistry.IsAlive(world) && world.IsTechUnlocked(TownTechId.Shelving)) bonus += 30;
             _inventory.SetExtraStorageCapacity(bonus);
         }
 
@@ -313,7 +324,7 @@ namespace TuanTuanTown.EconomyProd
 
                 _scratchWorkers.Clear();
                 if (hasWorkforce) wf.GetWorkersAtBuilding(b, _scratchWorkers);
-                state.Step(simDt, config, _inventory, _scratchWorkers, CurrentStarLevel);
+                state.Step(simDt, config, _inventory, _scratchWorkers, CurrentStarLevel, HasRecipeResearch(b.BuildingId));
             }
 
             _removeIds.Clear();
@@ -479,7 +490,7 @@ namespace TuanTuanTown.EconomyProd
                     var second = config.star2Goals;
                     AddCountGoal(results, "建起建材加工坊、草莓果园、手作杂货坊和小卖部", CountBuiltTypes(
                         "B_MaterialWorkshop", "B_StrawberryOrchard", "B_CraftWorkshop", "B_ConvenienceStore"), 4);
-                    AddTradeGoals(results, second.targetPopulation, second.targetOrdersCompleted, second.targetHeartsProduced);
+                    AddTradeGoals(results, star, second.targetPopulation, second.targetOrdersCompleted, second.targetHeartsProduced);
                     break;
                 case 3:
                     var third = config.star3Goals;
@@ -487,7 +498,7 @@ namespace TuanTuanTown.EconomyProd
                         "B_DairyRanch", "B_MilkTeaShop", "B_WarmCanteen", "B_CreamApartment"), 4);
                     AddCountGoal(results, "生产鲜草奶茶、暖心料理和团子盲盒", CountProducedTypes(
                         TownResourceType.MilkTea, TownResourceType.WarmMeal, TownResourceType.BlindBox), 3, MilestoneKind.Production);
-                    AddTradeGoals(results, third.targetPopulation, third.targetOrdersCompleted, third.targetHeartsProduced);
+                    AddTradeGoals(results, star, third.targetPopulation, third.targetOrdersCompleted, third.targetHeartsProduced);
                     break;
                 case 4:
                     var fourth = config.star4Goals ?? new Star4GoalConfig();
@@ -495,7 +506,7 @@ namespace TuanTuanTown.EconomyProd
                         "B_GardenVilla", "B_FineCraftFactory", "B_OnsenBathhouse", "B_ClawArcade"), 4);
                     AddCountGoal(results, "生产彩绘玻璃、精致构件和庆典烟花包", CountProducedTypes(
                         TownResourceType.StainedGlass, TownResourceType.FineComponent, TownResourceType.FireworkPack), 3, MilestoneKind.Production);
-                    AddTradeGoals(results, fourth.targetPopulation, fourth.targetOrdersCompleted, fourth.targetHeartsProduced);
+                    AddTradeGoals(results, star, fourth.targetPopulation, fourth.targetOrdersCompleted, fourth.targetHeartsProduced);
                     if (fourth.requireWonderCompleted)
                     {
                         var wonder = TownWonderServiceRegistry.Current;
@@ -513,11 +524,35 @@ namespace TuanTuanTown.EconomyProd
                     });
                     break;
             }
+
+            if (CampaignResearch && !FreeBuildMode && star >= 2 && star <= 4)
+            {
+                int done = 0, branches = 0;
+                for (int i = 0; i < ResearchNode.All.Length; i++)
+                {
+                    if (!Studied(ResearchNode.All[i].Id)) continue;
+                    done++;
+                    if (i % ResearchNode.BranchSize == 0) branches++;
+                }
+                int target = star == 2 ? 4 : star == 3 ? 9 : 15;
+                string label = $"研究 {target} 项科技，覆盖 {star} 个领域（已有 {branches}）";
+                bool needsMould = star == 3 && !HasRecipeResearch("B_CraftWorkshop");
+                bool needsFactory = star == 4 && RequiredBlueprint("B_FineCraftFactory").HasValue;
+                if (needsMould) label += "，含手作模具";
+                if (needsFactory) label += "，含精密装配";
+                var goal = new MilestoneGoalEntry
+                {
+                    Kind = MilestoneKind.Research, Label = label, Detail = $"{done}/{target}",
+                    Done = done >= target && branches >= star && !needsMould && !needsFactory
+                };
+                results.Insert(0, goal);
+            }
         }
 
-        private void AddTradeGoals(List<MilestoneGoalEntry> goals, int population, int orders, int hearts)
+        private void AddTradeGoals(List<MilestoneGoalEntry> goals, int star, int population, int orders, int hearts)
         {
             AddCountGoal(goals, $"人口达到 {population} 只", CurrentPopulation, population, MilestoneKind.Population);
+            if (CampaignResearch && !FreeBuildMode) orders += star - 1;
             AddCountGoal(goals, $"累计交付 {orders} 个商队订单", TotalOrdersCompleted, orders, MilestoneKind.Order);
             AddCountGoal(goals, $"累计获得 {hearts} 颗快乐爱心", _inventory.GetTotalProduced(TownResourceType.HappyHeart), hearts, MilestoneKind.Hearts);
         }
@@ -579,6 +614,15 @@ namespace TuanTuanTown.EconomyProd
             }
             if (!_caravan.TryFulfillOrder(orderId, _inventory, out fulfilled, out message)) return false;
             RefreshDerived(updateWarehouse: false);
+            return true;
+        }
+
+        public bool TryDeliverSurplus()
+        {
+            if (!Studied(TownTechId.NightFreight)) return false;
+            var id = _caravan.FindSurplusOrder(_inventory);
+            if (id == null || !TryFulfillOrder(id, out _, out string message)) return false;
+            EventBus.Publish(new EconomyActionFeedbackEvent("自动配送 · " + message, false, Vector3.zero, false));
             return true;
         }
 
@@ -720,13 +764,66 @@ namespace TuanTuanTown.EconomyProd
         public int GetAmount(TownResourceType resource) => _inventory.GetAmount(resource);
         public int GetCapacity(TownResourceType resource) => _inventory.GetCapacity(resource);
 
+        private static bool Studied(TownTechId id)
+        {
+            var world = TownWorldLoopRegistry.Current;
+            return TownWorldLoopRegistry.IsAlive(world) && world.IsTechUnlocked(id);
+        }
+
+        public TownTechId? RequiredBlueprint(string id)
+        {
+            if (!CampaignResearch || FreeBuildMode) return null;
+            TownTechId tech;
+            switch (id)
+            {
+                case "B_BerryKitchen": tech = TownTechId.Baking; break;
+                case "B_GlazeKiln": tech = TownTechId.Kiln; break;
+                case "B_FineCraftFactory" when _legacyStar < 4: tech = TownTechId.Precision; break;
+                default: return null;
+            }
+            if (Studied(tech)) return null;
+            return tech;
+        }
+
+        public bool HasRecipeResearch(string id)
+        {
+            if (!CampaignResearch || FreeBuildMode) return true;
+            switch (id)
+            {
+                case "B_CraftWorkshop": return _legacyStar >= 3 || Studied(TownTechId.Handcraft);
+                case "B_MilkTeaShop": return _legacyStar >= 4 || Studied(TownTechId.TeaBlending);
+                case "B_WarmCanteen": return _legacyStar >= 4 || Studied(TownTechId.WellFed);
+                default: return true;
+            }
+        }
+
+        private bool CanSupply(TownResourceType resource)
+        {
+            switch (resource)
+            {
+                case TownResourceType.CreamCake: return HasRecipeResearch("B_MilkTeaShop");
+                case TownResourceType.DeluxeBento: return HasRecipeResearch("B_WarmCanteen");
+                case TownResourceType.BlindBox: return HasRecipeResearch("B_CraftWorkshop");
+                case TownResourceType.StainedGlass:
+                case TownResourceType.FineComponent:
+                case TownResourceType.FireworkPack: return !RequiredBlueprint("B_FineCraftFactory").HasValue;
+                default: return true;
+            }
+        }
+
         private bool IsBuildingUnlocked(string buildingId, out string reason)
         {
             EnsureInitialized();
             reason = string.Empty;
             if (!config.enableMultiStarProgression) return true;
             int requiredStar = config.FindRule(buildingId)?.unlockStar ?? 1;
-            if (requiredStar <= CurrentStarLevel) return true;
+            if (requiredStar <= CurrentStarLevel)
+            {
+                var tech = RequiredBlueprint(buildingId);
+                if (!tech.HasValue) return true;
+                reason = "请先研究「" + ResearchNode.Find(tech.Value).Name + "」";
+                return false;
+            }
             reason = $"需要小镇达到 {requiredStar}★";
             return false;
         }
@@ -890,6 +987,34 @@ namespace TuanTuanTown.EconomyProd
             if (sb.Length > 0)
             {
                 EventBus.Publish(new EconomyActionFeedbackEvent("拆除返还 " + sb, false, Vector3.zero, false));
+            }
+        }
+
+        /// <summary>
+        /// Refunds 100% of the exact build cost of (buildingId, level) via the same inventory helper
+        /// GrantDemolishRefund uses, so undoing a placed building is completely lossless.
+        /// </summary>
+        public void RefundFullBuildCost(string buildingId, int level)
+        {
+            EnsureInitialized();
+            if (freeBuildMode) return;
+            var rule = config.FindRule(buildingId);
+            if (rule == null) return;
+
+            var cost = GetBuildCost(buildingId, Mathf.Max(1, level));
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < cost.Length; i++)
+            {
+                if (cost[i].amount <= 0) continue;
+                int stored = _inventory.Add(cost[i].resource, cost[i].amount, "撤销返还", countAsProduced: false);
+                if (stored <= 0) continue;
+                if (sb.Length > 0) sb.Append(' ');
+                sb.Append(ResourceAmount.GetDisplayName(cost[i].resource)).Append('×').Append(stored);
+            }
+
+            if (sb.Length > 0)
+            {
+                EventBus.Publish(new EconomyActionFeedbackEvent("撤销返还 " + sb, false, Vector3.zero, false));
             }
         }
 
@@ -1346,6 +1471,7 @@ namespace TuanTuanTown.EconomyProd
                 fallbackRations = TotalFallbackRations,
                 rallyCooldown = _rallyCooldownRemaining,
                 currentStarLevel = CurrentStarLevel,
+                researchRulesVersion = 1, legacyStar = _legacyStar,
                 completedCaravanOrders = TotalOrdersCompleted,
                 caravanRefreshCooldown = CaravanRefreshCooldownRemaining,
                 nextCaravanTemplate = _caravan.NextTemplate,
@@ -1378,6 +1504,30 @@ namespace TuanTuanTown.EconomyProd
                 throw new InvalidOperationException("经济存档数据无效或已损坏。");
         }
 
+        public bool TryBoostBuildingProgress(ITownBuilding building, float amount01, out float added)
+        {
+            added = 0f;
+            if (!TownBuildingRegistry.IsAlive(building) || !building.IsConstructed || amount01 <= 0f) return false;
+            if (!_states.TryGetValue(building.InstanceId, out var state)) return false;
+            float before = state.CycleProgress;
+            state.CycleProgress = Mathf.Min(1f, before + amount01);
+            added = Mathf.Max(0f, state.CycleProgress - before);
+            if (added <= 0.001f && before >= 0.999f)
+            {
+                // Already full, still give a small cheer bonus of +1 HappyHeart!
+                _inventory.Add(TownResourceType.HappyHeart, 1, "助威加油");
+                added = 0.05f;
+            }
+            return true;
+        }
+
+        public void GrantRewardResources(int gold, int hearts, string reason)
+        {
+            EnsureInitialized();
+            if (gold > 0) _inventory.Add(TownResourceType.Gold, gold, reason);
+            if (hearts > 0) _inventory.Add(TownResourceType.HappyHeart, hearts, reason);
+        }
+
         public bool TryRestoreStateJson(string json)
         {
             if (string.IsNullOrEmpty(json)) return false;
@@ -1401,6 +1551,7 @@ namespace TuanTuanTown.EconomyProd
             int oldStar = CurrentStarLevel;
             bool multiStar = config.enableMultiStarProgression;
             CurrentStarLevel = multiStar ? Mathf.Clamp(payload.currentStarLevel, 1, MaxStarLevel) : 1;
+            _legacyStar = payload.researchRulesVersion == 0 ? CurrentStarLevel : Mathf.Clamp(payload.legacyStar, 0, CurrentStarLevel);
             _caravan.Restore(CurrentStarLevel, multiStar ? payload.completedCaravanOrders : 0,
                 multiStar ? payload.caravanRefreshCooldown : 0f, payload.nextCaravanTemplate, payload.activeCaravanOrders, multiStar);
 

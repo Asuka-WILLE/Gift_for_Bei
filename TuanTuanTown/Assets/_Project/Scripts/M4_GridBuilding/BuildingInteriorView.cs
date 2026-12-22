@@ -2021,6 +2021,8 @@ namespace TuanTuanTown.GridBuilding
         private static BuildingInteriorProfile ResolveProfile(string buildingId)
         {
             if (s_profiles == null) BuildProfiles();
+            if (buildingId == "B_BerryKitchen") buildingId = "B_CozyBakery";
+            if (buildingId == "B_GlazeKiln") buildingId = "B_MaterialWorkshop";
             if (!string.IsNullOrEmpty(buildingId) && s_profiles.TryGetValue(buildingId, out var p))
             {
                 return p;

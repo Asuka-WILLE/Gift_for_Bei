@@ -6,6 +6,7 @@ using TuanTuanTown.TuanziAI;
 using TuanTuanTown.UIAudioPolish;
 using UnityEngine;
 using UnityEngine.UI;
+using J = TuanTuanTown.UIAudioPolish.JournalUi;
 
 namespace TuanTuanTown.Sandbox.S10
 {
@@ -32,12 +33,37 @@ namespace TuanTuanTown.Sandbox.S10
         private RectTransform _firstPersonHud;
         private Text _fpTitleLabel;
         private Text _fpStatusLabel;
+        private Text _fpProfession, _fpStats;
+        private Text _fpSnapBtnLabel;
+        private GameObject _fpDetails;
+        private RectTransform _fpArrow;
+        private RectTransform _fpFeedbackPill;
+        private CanvasGroup _fpFeedbackGroup;
+        private Image _fpFeedbackBg;
+        private Text _fpFeedbackText;
+        private float _fpFeedbackTimer;
+        private Image _fpShutterFlash;
+        private float _fpShutterAlpha;
+        private RectTransform _fpFloatLayer;
+        private readonly List<FpFloatIcon> _fpFloats = new List<FpFloatIcon>(12);
+        private bool _fpExpanded;
+        private float _fpSecondsLeft, _fpReveal;
         private float _fpStatusRefreshTimer;
         private readonly Dictionary<GameObject, bool> _preFirstPersonChildStates = new Dictionary<GameObject, bool>();
         private bool _firstPersonHudActive;
 
+        private sealed class FpFloatIcon
+        {
+            public RectTransform Rect;
+            public CanvasGroup Group;
+            public Vector2 Vel;
+            public float Life;
+            public float MaxLife;
+        }
+
         private TuanziCustomizePanel _customizePanel;
         private EncyclopediaAchievementPanel _encyclopediaPanel;
+        private TownChronicleAlbumPanels _chroniclePanels;
         private AchievementToastBanner _achievementToast;
         private TownTutorialController _tutorialController;
         private PauseSettingsModal _pauseModal;
@@ -52,6 +78,7 @@ namespace TuanTuanTown.Sandbox.S10
         public bool IsFirstPersonHudVisible => _firstPersonHud != null && _firstPersonHud.gameObject.activeInHierarchy;
         public TuanziCustomizePanel CustomizePanel => _customizePanel;
         public EncyclopediaAchievementPanel EncyclopediaPanel => _encyclopediaPanel;
+        public TownChronicleAlbumPanels ChroniclePanels => _chroniclePanels;
         public AchievementToastBanner AchievementToast => _achievementToast;
         public TownTutorialController TutorialController => _tutorialController;
         public PauseSettingsModal PauseModal => _pauseModal;
@@ -84,6 +111,9 @@ namespace TuanTuanTown.Sandbox.S10
             _encyclopediaPanel.BuildingArt = id => thumbnails.TryGetValue(id, out var sprite) ? sprite : null;
             _encyclopediaPanel.Build(_root, _town.Progression, _iconSet, _baseHud.RegisterExternalBlocker);
 
+            _chroniclePanels = gameObject.AddComponent<TownChronicleAlbumPanels>();
+            _chroniclePanels.Build(_root, _town.Progression, _iconSet, _baseHud.RegisterExternalBlocker, msg => _town.Feedback(true, msg));
+
             _tutorialController = gameObject.AddComponent<TownTutorialController>();
             _tutorialController.Build(_root, _town.Progression, _iconSet, _baseHud.RegisterExternalBlocker, _town.HasPlayerMovedCameraForTutorial);
 
@@ -109,6 +139,13 @@ namespace TuanTuanTown.Sandbox.S10
             };
 
             BuildFirstPersonHud();
+
+            // Fullscreen camera shutter flash for First-Person Postcard snaps (non-raycast, disabled when idle for zero overdraw)
+            RectTransform shutterRect = CozyHudWidgets.CreateStretched(_root, "S10_FpShutterFlash");
+            _fpShutterFlash = shutterRect.gameObject.AddComponent<Image>();
+            _fpShutterFlash.color = new Color(1f, 0.99f, 0.94f, 0f);
+            _fpShutterFlash.raycastTarget = false;
+            _fpShutterFlash.gameObject.SetActive(false);
 
             // Fullscreen smooth transition fade (unscaled)
             RectTransform fadeRect = CozyHudWidgets.CreateStretched(_root, "S10_ScreenFade");
@@ -170,8 +207,21 @@ namespace TuanTuanTown.Sandbox.S10
                 }
             }
 
+            if (_fpShutterFlash != null && _fpShutterAlpha > 0f)
+            {
+                _fpShutterAlpha = Mathf.MoveTowards(_fpShutterAlpha, 0f, dt / 0.30f);
+                _fpShutterFlash.color = new Color(1f, 0.99f, 0.94f, _fpShutterAlpha * _fpShutterAlpha);
+                if (_fpShutterAlpha <= 0.001f)
+                {
+                    _fpShutterAlpha = 0f;
+                    _fpShutterFlash.gameObject.SetActive(false);
+                }
+            }
+
             if (_firstPersonHudActive)
             {
+                TickFirstPersonCard(dt);
+                TickFirstPersonFeedback(dt);
                 _fpStatusRefreshTimer -= dt;
                 if (_fpStatusRefreshTimer <= 0f)
                 {
@@ -204,6 +254,7 @@ namespace TuanTuanTown.Sandbox.S10
             CloseJournalMenu();
             _customizePanel?.SetOpen(false);
             _encyclopediaPanel?.SetOpen(false);
+            _chroniclePanels?.CloseAll();
             _town?.WorldHud?.SetTechPanelOpen(false);
             _town?.WonderHud?.SetWonderPanelOpen(false);
             Refresh();
@@ -235,41 +286,101 @@ namespace TuanTuanTown.Sandbox.S10
 
         private void BuildFirstPersonHud()
         {
-            const float width = 608f;
-            const float height = 62f;
-            Image bar = CozyHudWidgets.Panel(_root, "S10_FirstPersonHud", BottomCenter, BottomCenter,
-                new Vector2(0f, 12f), new Vector2(width, height), CozyUiTheme.PanelCream, true, true);
-            _firstPersonHud = bar.rectTransform;
-            _firstPersonHud.pivot = BottomCenter;
+            _firstPersonHud = J.Box(_root, "S10_FirstPersonHud", "paper", 0, -16, 650, 198, true, BottomCenter).rectTransform;
             _baseHud.RegisterExternalBlocker(_firstPersonHud);
+            J.Icon(_firstPersonHud, "art_tuan", 14, 10, 38);
+            _fpTitleLabel = J.Text(_firstPersonHud, _iconSet, "", 58, 13, 128, 29, 18, J.Ink, TextAnchor.MiddleLeft);
+            _fpTitleLabel.name = "FpTitle";
+            _fpTitleLabel.supportRichText = false;
+            _fpTitleLabel.resizeTextForBestFit = true;
+            _fpTitleLabel.resizeTextMinSize = 12;
+            _fpTitleLabel.resizeTextMaxSize = 18;
 
-            _fpTitleLabel = CozyHudWidgets.Label(_firstPersonHud, "FpTitle", "正在以「团子」第一视角观看（纯观赏 · 右键可环顾）",
-                TopLeft, TopLeft, new Vector2(10f, -5f), new Vector2(width - 20f, 22f), 12,
-                CozyUiTheme.HeaderCocoa, TextAnchor.MiddleCenter, true, _iconSet);
+            _fpDetails = CozyHudWidgets.CreateStretched(_firstPersonHud, "FpDetails").gameObject;
+            var body = _fpDetails.transform;
+            _fpProfession = J.Text(body, _iconSet, "", 186, 13, 82, 29, 16, J.Mint, TextAnchor.MiddleLeft);
+            _fpStats = J.Text(body, _iconSet, "", 268, 13, 314, 29, 14, J.Muted, TextAnchor.MiddleRight);
+            J.Tile(body, "Task", 18, 53, 614, 40, J.Leaf);
+            J.Text(body, _iconSet, "当前任务", 24, 53, 77, 40, 15, J.Mint);
+            _fpStatusLabel = J.Text(body, _iconSet, "", 110, 53, 510, 40, 16, J.Ink, TextAnchor.MiddleLeft);
+            _fpStatusLabel.name = "FpStatus";
+            _fpStatusLabel.resizeTextForBestFit = true;
+            _fpStatusLabel.resizeTextMinSize = 12;
+            _fpStatusLabel.resizeTextMaxSize = 16;
 
-            _fpStatusLabel = CozyHudWidgets.Label(_firstPersonHud, "FpStatus", "当前状态：正在小镇漫步",
-                TopLeft, TopLeft, new Vector2(12f, -31f), new Vector2(282f, 24f), 11,
-                CozyUiTheme.InkText, TextAnchor.MiddleLeft, true, _iconSet);
+            Button ActionButton(string id, string label, float x, float y, float width, Action action, Color color)
+            {
+                var button = J.ActionButton(body, _iconSet, label, action, x, y, width, 36, false, 14);
+                button.name = id;
+                J.Tint(button, color);
+                return button;
+            }
+            // Interactive row (Space / E / Postcard)
+            ActionButton("FpWaveBtn", "挥手比心 (Space)", 18, 102, 198, () => _town.TriggerWaveAndHeart(out _, out _), CozyUiTheme.FromHex("#FFDCE6"));
+            ActionButton("FpCheerBtn", "助威加速 (E)", 226, 102, 198, () => _town.TriggerStationCheer(out _, out _), J.Honey);
+            var snapBtn = ActionButton("FpSnapBtn", "打卡拍照 · 入相册", 434, 102, 198, () => _town.CaptureFirstPersonPostcard(out _), J.Leaf);
+            _fpSnapBtnLabel = snapBtn.GetComponentInChildren<Text>();
 
-            MakeFpPillBtn("FpPrevBtn", "‹ 上一只", 298f, 70f, CozyUiTheme.CardCream, CozyUiTheme.InkText,
-                () => _town.CycleFirstPersonTuanzi(-1));
-            MakeFpPillBtn("FpNextBtn", "下一只 ›", 373f, 70f, CozyUiTheme.CardCream, CozyUiTheme.InkText,
-                () => _town.CycleFirstPersonTuanzi(1));
-            MakeFpPillBtn("FpThirdBtn", "第三视角", 448f, 72f, CozyUiTheme.PositiveGreen, CozyUiTheme.HeaderText,
-                () => _town.ExitFirstPersonObservation(toThirdPerson: true));
-            MakeFpPillBtn("FpExitBtn", "退出 (Esc)", 525f, 73f, CozyUiTheme.HighlightHoney, CozyUiTheme.InkText,
-                () => _town.ExitFirstPersonObservation(toThirdPerson: false));
+            // Non-raycast floating 2D burst layer rising cleanly above the feedback pill (never covers text!)
+            _fpFloatLayer = CozyHudWidgets.CreateRect(_firstPersonHud, "FpFloatLayer", new Vector2(0.5f, 1f), new Vector2(0.5f, 0f), new Vector2(0f, 62f), new Vector2(620f, 240f));
 
+            // Dedicated in-view feedback pill floating right above the First-Person HUD (never hidden!)
+            var pillImg = J.Box(_firstPersonHud, "FpFeedbackPill", "flat", 0, 14, 590, 42, false, new Vector2(0.5f, 1f));
+            _fpFeedbackBg = pillImg;
+            _fpFeedbackPill = pillImg.rectTransform;
+            _fpFeedbackPill.anchorMin = _fpFeedbackPill.anchorMax = new Vector2(0.5f, 1f);
+            _fpFeedbackPill.pivot = new Vector2(0.5f, 0f);
+            _fpFeedbackPill.anchoredPosition = new Vector2(0f, 14f);
+            _fpFeedbackGroup = _fpFeedbackPill.gameObject.AddComponent<CanvasGroup>();
+            _fpFeedbackGroup.blocksRaycasts = false;
+            _fpFeedbackGroup.interactable = false;
+            _fpFeedbackText = J.Text(_fpFeedbackPill, _iconSet, "", 16, 0, 558, 42, 15, J.Ink, TextAnchor.MiddleCenter);
+            _fpFeedbackText.resizeTextForBestFit = true;
+            _fpFeedbackText.resizeTextMinSize = 12;
+            _fpFeedbackText.resizeTextMaxSize = 15;
+            _fpFeedbackPill.gameObject.SetActive(false);
+
+            // Navigation row
+            J.Text(body, _iconSet, "按住右键环顾", 19, 148, 132, 36, 14, J.Muted);
+            ActionButton("FpPrevBtn", "‹ 上一只", 160, 148, 104, () => _town.CycleFirstPersonTuanzi(-1), J.Sand);
+            ActionButton("FpNextBtn", "下一只 ›", 274, 148, 104, () => _town.CycleFirstPersonTuanzi(1), J.Sand);
+            ActionButton("FpThirdBtn", "第三视角", 388, 148, 112, () => _town.ExitFirstPersonObservation(true), J.Leaf);
+            ActionButton("FpExitBtn", "退出 (Esc)", 510, 148, 122, () => _town.ExitFirstPersonObservation(), J.Honey);
+
+            var toggle = J.Button(_firstPersonHud, "FpToggle", () => SetFirstPersonExpanded(!_fpExpanded),
+                0, 0, 38, 36, J.Mint);
+            var rect = (RectTransform)toggle.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = TopRight;
+            rect.anchoredPosition = new Vector2(-16, -10);
+            _fpArrow = J.Icon(rect, "arrow", 7, 6, 24).rectTransform;
+            _fpArrow.pivot = Vector2.one * .5f;
+            _fpArrow.anchoredPosition = new Vector2(19, -18);
             _firstPersonHud.gameObject.SetActive(false);
         }
 
-        private Button MakeFpPillBtn(string name, string label, float x, float width, Color tint, Color textColor, Action onClick)
+        private void SetFirstPersonExpanded(bool expanded, bool immediate = false)
         {
-            Button btn = CozyHudWidgets.IconPillButton(_firstPersonHud, name, label, null, TopLeft, TopLeft,
-                new Vector2(x, -32f), new Vector2(width, 24f), onClick, _iconSet, 10, tint);
-            Text txt = btn.GetComponentInChildren<Text>();
-            if (txt != null) txt.color = textColor;
-            return btn;
+            _fpExpanded = expanded;
+            _fpSecondsLeft = 5f;
+            _fpArrow.localRotation = Quaternion.Euler(0, 0, expanded ? -90 : 90);
+            if (immediate) _fpReveal = expanded ? 1f : 0f;
+            UpdateFirstPersonSize();
+        }
+
+        private void UpdateFirstPersonSize()
+        {
+            float t = Mathf.SmoothStep(0, 1, _fpReveal);
+            _firstPersonHud.sizeDelta = Vector2.Lerp(new Vector2(236, 60), new Vector2(650, 198), t);
+            _fpDetails.SetActive(_fpReveal >= 1f);
+        }
+
+        private void TickFirstPersonCard(float dt)
+        {
+            if (_fpExpanded && (_fpSecondsLeft -= dt) <= 0f) SetFirstPersonExpanded(false);
+            float goal = _fpExpanded ? 1f : 0f;
+            if (_fpReveal == goal) return;
+            _fpReveal = Mathf.MoveTowards(_fpReveal, goal, dt / .18f);
+            UpdateFirstPersonSize();
         }
 
         private void OnCameraFirstPersonChanged(CameraFirstPersonChangedEvent evt)
@@ -288,6 +399,8 @@ namespace TuanTuanTown.Sandbox.S10
                     {
                         GameObject child = _root.GetChild(i).gameObject;
                         if (child == _firstPersonHud.gameObject) continue;
+                        if (_fpShutterFlash != null && child == _fpShutterFlash.gameObject) continue;
+                        if (child.name == "S10_AchievementToastLayer") continue;
                         if (_fadeOverlay != null && child == _fadeOverlay.gameObject) continue;
                         if (_pauseModal != null && _pauseModal.ScrimRoot != null && child == _pauseModal.ScrimRoot.gameObject) continue;
 
@@ -299,14 +412,18 @@ namespace TuanTuanTown.Sandbox.S10
 
                 _firstPersonHud.gameObject.SetActive(true);
                 _firstPersonHud.SetAsLastSibling();
+                if (_fpShutterFlash != null) _fpShutterFlash.transform.SetAsLastSibling();
                 if (_pauseModal != null && _pauseModal.ScrimRoot != null) _pauseModal.ScrimRoot.SetAsLastSibling();
                 if (_fadeOverlay != null) _fadeOverlay.transform.SetAsLastSibling();
+                SetFirstPersonExpanded(true, true);
                 _fpStatusRefreshTimer = 0f;
                 RefreshFirstPersonHudText();
             }
             else if (_firstPersonHudActive)
             {
                 _firstPersonHudActive = false;
+                if (_fpFeedbackPill != null) _fpFeedbackPill.gameObject.SetActive(false);
+                _fpFeedbackTimer = 0f;
                 _firstPersonHud.gameObject.SetActive(false);
 
                 foreach (var kv in _preFirstPersonChildStates)
@@ -318,20 +435,135 @@ namespace TuanTuanTown.Sandbox.S10
             }
         }
 
+        public void ShowFirstPersonFeedback(string message, Color accentTint, string burstKind = null)
+        {
+            if (!_built || string.IsNullOrEmpty(message)) return;
+            _fpSecondsLeft = 6.5f;
+            if (_fpFeedbackPill != null && _fpFeedbackText != null)
+            {
+                _fpFeedbackBg.color = accentTint;
+                _fpFeedbackText.text = message;
+                _fpFeedbackTimer = 3.2f;
+                _fpFeedbackGroup.alpha = 1f;
+                _fpFeedbackPill.localScale = Vector3.one * 1.06f;
+                _fpFeedbackPill.gameObject.SetActive(true);
+            }
+            if (!string.IsNullOrEmpty(burstKind)) SpawnFirstPersonFloatBurst(burstKind);
+        }
+
+        public void TriggerFirstPersonShutterFlash()
+        {
+            if (_fpShutterFlash == null) return;
+            _fpShutterAlpha = 0.86f;
+            _fpShutterFlash.color = new Color(1f, 0.99f, 0.94f, 0.74f);
+            _fpShutterFlash.gameObject.SetActive(true);
+            _fpShutterFlash.transform.SetAsLastSibling();
+        }
+
+        public void SetFirstPersonHudForCleanCapture(bool hidden)
+        {
+            if (_firstPersonHud != null) _firstPersonHud.gameObject.SetActive(!hidden);
+            if (_fpShutterFlash != null && hidden) _fpShutterFlash.gameObject.SetActive(false);
+        }
+
+        private void SpawnFirstPersonFloatBurst(string burstKind)
+        {
+            if (_fpFloatLayer == null) return;
+            int count = burstKind == "Snap" ? 4 : 6;
+            Sprite iconSprite = burstKind == "Heart"
+                ? J.Resource(TownResourceType.HappyHeart, _iconSet)
+                : burstKind == "Cheer"
+                    ? J.Resource(TownResourceType.Gold, _iconSet)
+                    : null;
+
+            for (int i = 0; i < count; i++)
+            {
+                var go = new GameObject("FpFloat", typeof(RectTransform), typeof(CanvasGroup), typeof(Image));
+                go.transform.SetParent(_fpFloatLayer, false);
+                var rt = (RectTransform)go.transform;
+                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                float spreadX = UnityEngine.Random.Range(-210f, 210f);
+                rt.anchoredPosition = new Vector2(spreadX, UnityEngine.Random.Range(10f, 44f));
+                float sz = UnityEngine.Random.Range(28f, 40f);
+                rt.sizeDelta = new Vector2(sz, sz);
+
+                var img = go.GetComponent<Image>();
+                img.raycastTarget = false;
+                if (iconSprite != null)
+                {
+                    img.sprite = iconSprite;
+                    img.color = Color.white;
+                }
+                else
+                {
+                    var iconKey = burstKind == "Snap" ? "art_camera" : (burstKind == "Cheer" ? "art_sunflower" : "art_tuan");
+                    var sub = J.Icon(rt, iconKey, 0, 0, sz);
+                    sub.raycastTarget = false;
+                    img.color = new Color(1f, 1f, 1f, 0f);
+                }
+
+                _fpFloats.Add(new FpFloatIcon
+                {
+                    Rect = rt,
+                    Group = go.GetComponent<CanvasGroup>(),
+                    Vel = new Vector2(UnityEngine.Random.Range(-36f, 36f), UnityEngine.Random.Range(110f, 175f)),
+                    Life = 1.05f,
+                    MaxLife = 1.05f
+                });
+            }
+        }
+
+        private void TickFirstPersonFeedback(float dt)
+        {
+            if (_fpFeedbackPill != null && _fpFeedbackPill.gameObject.activeSelf)
+            {
+                _fpFeedbackTimer -= dt;
+                _fpFeedbackPill.localScale = Vector3.Lerp(_fpFeedbackPill.localScale, Vector3.one, Mathf.Clamp01(dt * 14f));
+                if (_fpFeedbackTimer <= 0f)
+                {
+                    _fpFeedbackPill.gameObject.SetActive(false);
+                }
+                else if (_fpFeedbackTimer < 0.45f)
+                {
+                    _fpFeedbackGroup.alpha = Mathf.Clamp01(_fpFeedbackTimer / 0.45f);
+                }
+            }
+
+            for (int i = _fpFloats.Count - 1; i >= 0; i--)
+            {
+                var f = _fpFloats[i];
+                f.Life -= dt;
+                if (f.Life <= 0f || f.Rect == null)
+                {
+                    if (f.Rect != null) Destroy(f.Rect.gameObject);
+                    _fpFloats.RemoveAt(i);
+                    continue;
+                }
+                float norm = f.Life / f.MaxLife;
+                f.Rect.anchoredPosition += f.Vel * dt;
+                f.Vel.y *= Mathf.Clamp01(1f - dt * 1.1f);
+                f.Group.alpha = norm < 0.35f ? norm / 0.35f : 1f;
+                float sc = norm > 0.82f ? Mathf.Lerp(1.22f, 1f, (1f - norm) / 0.18f) : 1f;
+                f.Rect.localScale = Vector3.one * sc;
+            }
+        }
+
         private void RefreshFirstPersonHudText()
         {
             if (_fpTitleLabel == null || _fpStatusLabel == null || _town == null) return;
             var target = _town.ObservedFirstPersonTuanzi;
-            if (target == null)
+            _fpTitleLabel.text = target != null ? target.DisplayName : "团子";
+            _fpProfession.text = target != null ? FormatProfessionName(target.CurrentProfession) : "";
+            _fpStats.text = target != null
+                ? $"饱食 {target.Satiety:0}%  体力 {target.Stamina:0}%  心情 {target.Mood:0}%"
+                : "";
+            _fpStatusLabel.text = FormatFirstPersonStatus(target);
+            if (_fpSnapBtnLabel != null && _town.Progression != null)
             {
-                _fpTitleLabel.text = "正在第一视角观看（纯观赏 · 右键可环顾）";
-                _fpStatusLabel.text = "当前状态：正在小镇观光";
-                return;
+                int cnt = _town.Progression.DepthService.Album.Count;
+                _fpSnapBtnLabel.text = cnt > 0 ? $"打卡拍照 · 相册({cnt})" : "打卡拍照 · 入相册";
             }
-
-            string prof = FormatProfessionName(target.CurrentProfession);
-            _fpTitleLabel.text = $"正在以「{target.DisplayName} · {prof}」第一视角观看（纯观赏 · 右键可环顾）";
-            _fpStatusLabel.text = "当前状态：" + FormatFirstPersonStatus(target);
         }
 
         private static string FormatFirstPersonStatus(TuanziAIController t)

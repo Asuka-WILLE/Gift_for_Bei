@@ -20,6 +20,9 @@ namespace TuanTuanTown.Editor
     /// </summary>
     public static class S10BuildPipeline
     {
+        /// <summary>当前正式发布版本号（SemVer 2.0.0），与 ProjectSettings.bundleVersion、CHANGELOG.md 与 Git Tag v{X.Y.Z} 四处同步。</summary>
+        public const string ReleaseVersion = "1.2.0";
+
         public static readonly string[] RequiredRuntimeShaders =
         {
             "TuanTuanTown/SoftToonLit",
@@ -243,7 +246,7 @@ namespace TuanTuanTown.Editor
 
             PlayerSettings.companyName = "TuanTuanTown Studio";
             PlayerSettings.productName = GameTitle;
-            PlayerSettings.bundleVersion = "1.0.0";
+            PlayerSettings.bundleVersion = ReleaseVersion;
             PlayerSettings.defaultIsNativeResolution = false;
             PlayerSettings.defaultScreenWidth = 1280;
             PlayerSettings.defaultScreenHeight = 720;

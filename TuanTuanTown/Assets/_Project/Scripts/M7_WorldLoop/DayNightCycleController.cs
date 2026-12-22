@@ -534,6 +534,25 @@ namespace TuanTuanTown.WorldLoop
                 sunIntensity *= 1.06f;
             }
 
+            var seasonSvc = TownSeasonServiceRegistry.Current;
+            if (TownSeasonServiceRegistry.IsAlive(seasonSvc))
+            {
+                Color sTint = seasonSvc.LightingTintOffset;
+                worldTint *= new Color(sTint.r, sTint.g, sTint.b, 1f);
+                if (seasonSvc.CurrentSeason == TownSeason.Winter)
+                {
+                    fogCol = Color.Lerp(fogCol, new Color(0.84f, 0.92f, 0.99f, 1f), 0.22f);
+                }
+                else if (seasonSvc.CurrentSeason == TownSeason.Autumn)
+                {
+                    fogCol = Color.Lerp(fogCol, new Color(0.97f, 0.86f, 0.72f, 1f), 0.16f);
+                }
+                else if (seasonSvc.CurrentSeason == TownSeason.Spring && seasonSvc.ActiveFestival == TownFestivalType.CherryBlossomPicnic)
+                {
+                    fogCol = Color.Lerp(fogCol, new Color(0.99f, 0.89f, 0.93f, 1f), 0.14f);
+                }
+            }
+
             if (sunLight != null)
             {
                 sunLight.color = sunCol;

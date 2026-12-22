@@ -20,6 +20,8 @@ namespace TuanTuanTown.Core
         bool CanAffordUpgrade(string buildingId, int fromLevel, int toLevel, out string reason);
         bool TrySpendForUpgrade(string buildingId, int fromLevel, int toLevel, out string reason);
         void GrantDemolishRefund(string buildingId, int level);
+        /// <summary>Refunds 100% of the exact build cost of (buildingId, level) so Place -> Undo -> Redo stays lossless.</summary>
+        void RefundFullBuildCost(string buildingId, int level);
 
         bool CanAffordZoneUnlock(int targetTier, out int requiredStar, out ResourceAmount[] cost, out string reason);
         bool TrySpendForZoneUnlock(int targetTier, out string reason);

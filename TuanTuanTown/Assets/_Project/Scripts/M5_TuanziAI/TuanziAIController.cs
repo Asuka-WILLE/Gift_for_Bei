@@ -37,6 +37,8 @@ namespace TuanTuanTown.TuanziAI
             public int assignedBuildingInstanceId;
             public int workCyclesCompleted;
             public float workCycleProgress;
+            public int primaryTrait;
+            public int secondaryTrait;
         }
 
         private static int _lastSavedInstanceId;
@@ -194,6 +196,7 @@ namespace TuanTuanTown.TuanziAI
                 {
                     baseEff *= wl.WellFedWorkMultiplier;
                 }
+                baseEff *= ComputeTraitWorkMultiplier();
                 return baseEff;
             }
         }
@@ -547,7 +550,7 @@ namespace TuanTuanTown.TuanziAI
             needs.ClampAll();
             _grabWakeGraceTimer = 0f;
 
-            string quip = string.IsNullOrEmpty(customQuip) ? "呼噜... 偷懒打个盹~" : customQuip;
+            string quip = string.IsNullOrEmpty(customQuip) ? PickCategoryQuip(QuipCategory.Sleepy, new[] { "呼噜... 偷懒打个盹~" }) : customQuip;
             if (_state != TuanziAIState.GrabbedInterrupted)
             {
                 _targetNeedBuilding = null;
@@ -564,7 +567,7 @@ namespace TuanTuanTown.TuanziAI
 
             needs.satiety = Mathf.Clamp(satiety, 0f, 100f);
             needs.ClampAll();
-            ShowQuipInternal("肚子咕咕叫了... 想吃面包!", BubbleIcon.Bread, BubbleTone.Hungry);
+            ShowQuipInternal(PickCategoryQuip(QuipCategory.Hungry, new[] { "肚子咕咕叫了... 想吃面包!" }), BubbleIcon.Bread, BubbleTone.Hungry);
 
             if (_state != TuanziAIState.GrabbedInterrupted &&
                 _state != TuanziAIState.PoutStrike &&
@@ -591,7 +594,7 @@ namespace TuanTuanTown.TuanziAI
                 _needActionArrived = false;
                 EnterState(TuanziAIState.PoutStrike, "ForcedPoutStrike");
             }
-            ShowQuipInternal("哼! 不开心了要罢工!", BubbleIcon.Pout, BubbleTone.Pout);
+            ShowQuipInternal(PickCategoryQuip(QuipCategory.PoutStrike, new[] { "哼! 不开心了要罢工!" }), BubbleIcon.Pout, BubbleTone.Pout);
         }
 
         /// <summary>Restores all needs high and resumes assigned work or Idle.</summary>
@@ -684,6 +687,7 @@ namespace TuanTuanTown.TuanziAI
             _windTumbleBaseYaw = transform.eulerAngles.y;
             _windTumbleGroundPos = transform.position;
             _lastSafePosition = transform.position;
+            _wasWindAirborne = true;
 
             if (_agent != null && _agent.enabled)
             {
@@ -860,7 +864,7 @@ namespace TuanTuanTown.TuanziAI
             }
             if (showQuip)
             {
-                ShowQuipInternal("泡露天温泉太舒服啦~ (^▽^)", BubbleIcon.Sparkle, BubbleTone.Happy, durationOverride: 3.4f);
+                ShowQuipInternal(PickCategoryQuip(QuipCategory.OnsenSoak, new[] { "泡露天温泉太舒服啦~ (^▽^)" }), BubbleIcon.Sparkle, BubbleTone.Happy, durationOverride: 3.4f);
             }
             return true;
         }
@@ -1062,6 +1066,7 @@ namespace TuanTuanTown.TuanziAI
         private void StepWindTumble(float dt)
         {
             if (dt <= 0f) return;
+            TickSpecialCareTimer(dt);
             _windTumbleTimer = Mathf.Max(0f, _windTumbleTimer - dt);
             float progress = _windTumbleDuration > 0.001f ? 1f - (_windTumbleTimer / _windTumbleDuration) : 1f;
             float curSpeed = _windTumbleSpeed * Mathf.Lerp(1.18f, 0.35f, progress);
@@ -1115,7 +1120,7 @@ namespace TuanTuanTown.TuanziAI
                 _windTumbleDir = -_windTumbleDir;
             }
 
-            float hopY = Mathf.Abs(Mathf.Sin(progress * Mathf.PI * 4.0f)) * 0.24f;
+            float hopY = Mathf.Abs(Mathf.Sin(progress * Mathf.PI * 3.0f)) * 0.92f;
             Vector3 rollAxis = Vector3.Cross(Vector3.up, _windTumbleDir);
             if (rollAxis.sqrMagnitude < 0.0001f) rollAxis = Vector3.forward;
             rollAxis.Normalize();
@@ -1130,7 +1135,7 @@ namespace TuanTuanTown.TuanziAI
             if (_windTumbleTimer <= 0f)
             {
                 EndWindTumble(snapToNav: true);
-                ShowQuipInternal("呼~ 骨碌碌转晕啦 @_@", BubbleIcon.Dizzy, BubbleTone.Neutral);
+                ShowQuipInternal(PickCategoryQuip(QuipCategory.Dizzy, new[] { "呼~ 骨碌碌转晕啦 @_@" }), BubbleIcon.Dizzy, BubbleTone.Neutral);
             }
         }
 
@@ -1153,6 +1158,7 @@ namespace TuanTuanTown.TuanziAI
             }
 
             if (dt <= 0f) return;
+            TickSpecialCareTimer(dt);
 
             if (_pendingAnimResync)
             {
@@ -1535,7 +1541,9 @@ namespace TuanTuanTown.TuanziAI
                 assignedBuildingId = TownBuildingRegistry.IsAlive(_assignedBuilding) ? _assignedBuilding.BuildingId : string.Empty,
                 assignedBuildingInstanceId = TownBuildingRegistry.IsAlive(_assignedBuilding) ? _assignedBuilding.InstanceId : 0,
                 workCyclesCompleted = WorkCyclesCompleted,
-                workCycleProgress = _workCycleProgress
+                workCycleProgress = _workCycleProgress,
+                primaryTrait = (int)PrimaryTrait,
+                secondaryTrait = (int)SecondaryTrait
             };
         }
 
@@ -1574,6 +1582,17 @@ namespace TuanTuanTown.TuanziAI
 
                 WorkCyclesCompleted = Mathf.Max(0, payload.workCyclesCompleted);
                 _workCycleProgress = Mathf.Max(0f, payload.workCycleProgress);
+                if (payload.primaryTrait > 0 && Enum.IsDefined(typeof(TuanziTraitId), payload.primaryTrait))
+                {
+                    TuanziTraitId sec = (payload.secondaryTrait > 0 && Enum.IsDefined(typeof(TuanziTraitId), payload.secondaryTrait))
+                        ? (TuanziTraitId)payload.secondaryTrait
+                        : TuanziTraitId.None;
+                    SetTraits((TuanziTraitId)payload.primaryTrait, sec);
+                }
+                else
+                {
+                    EnsureTraitsAssigned();
+                }
 
                 TuanziPlantId restoredPlant = Enum.IsDefined(typeof(TuanziPlantId), payload.plantId)
                     ? (TuanziPlantId)payload.plantId
@@ -1744,10 +1763,10 @@ namespace TuanTuanTown.TuanziAI
                     WorkCyclesCompleted++;
                 }
 
-                float satDrainMul = GetWorldLoopModifiers()?.SatietyDrainMultiplier ?? 1f;
+                float satDrainMul = (GetWorldLoopModifiers()?.SatietyDrainMultiplier ?? 1f) * ComputeTraitSatietyDrainMul();
                 needs.satiety -= WorkSatietyDrain * satDrainMul * simDt;
-                needs.stamina -= WorkStaminaDrain * simDt;
-                needs.mood -= WorkMoodDrain * simDt;
+                needs.stamina -= WorkStaminaDrain * ComputeTraitStaminaDrainMul() * simDt;
+                needs.mood -= WorkMoodDrain * ComputeTraitMoodDrainMul() * simDt;
                 needs.ClampAll();
             }
 
@@ -1757,7 +1776,7 @@ namespace TuanTuanTown.TuanziAI
             if (needs.IsHungry(needsConfig) && _hungryReminderTimer <= 0f)
             {
                 _hungryReminderTimer = 7.0f;
-                ShowQuipInternal("好饿呀... 要是有面包就好了...", BubbleIcon.Bread, BubbleTone.Hungry);
+                ShowQuipInternal(PickCategoryQuip(QuipCategory.Hungry, new[] { "好饿呀... 要是有面包就好了..." }), BubbleIcon.Bread, BubbleTone.Hungry);
             }
             else
             {
@@ -1822,7 +1841,7 @@ namespace TuanTuanTown.TuanziAI
                 {
                     _mealUsedFallback = true;
                     _mealMoodGainRemaining = 0f;
-                    ShowQuipInternal("食物卖光啦... 先啃点干粮垫垫!", BubbleIcon.Bread, BubbleTone.Hungry);
+                    ShowQuipInternal(PickCategoryQuip(QuipCategory.FoodSoldOut, new[] { "食物卖光啦... 先啃点干粮垫垫!" }), BubbleIcon.Bread, BubbleTone.Hungry);
                     EventBus.Publish(new EconomyActionFeedbackEvent(
                         string.IsNullOrEmpty(feedback) ? "团子先吃干粮垫垫肚子" : feedback,
                         true,
@@ -1861,7 +1880,7 @@ namespace TuanTuanTown.TuanziAI
 
                 _targetNeedBuilding = null;
                 _needActionArrived = false;
-                ShowQuipInternal("吃饱饱! 又有力气啦!", BubbleIcon.Sparkle, BubbleTone.Happy);
+                ShowQuipInternal(PickCategoryQuip(QuipCategory.FullHappy, new[] { "吃饱饱! 又有力气啦!" }), BubbleIcon.Sparkle, BubbleTone.Happy);
 
                 if (needs.IsPouting(needsConfig))
                 {
@@ -1975,10 +1994,16 @@ namespace TuanTuanTown.TuanziAI
             {
                 float cottageLevelBonus = 1f + 0.15f * Mathf.Max(0, _targetNeedBuilding.Level - 1);
                 float residenceBonus = hasEconomy ? econ.GetResidenceStaminaBonusMultiplier(_targetNeedBuilding) : 1f;
+                float synergyRestMul = BuildingSynergyRegistry.IsAlive(BuildingSynergyRegistry.Current)
+                    ? BuildingSynergyRegistry.Current.GetRestRecoveryMultiplier(_targetNeedBuilding) : 1f;
+                float seasonRestMul = TownSeasonServiceRegistry.IsAlive(TownSeasonServiceRegistry.Current)
+                    ? TownSeasonServiceRegistry.Current.RestRecoveryMultiplier : 1f;
+                float traitRestMul = ComputeTraitRestRecoveryMul();
+                float totalRestMul = cottageLevelBonus * residenceBonus * synergyRestMul * seasonRestMul * traitRestMul;
                 float villaMoodBonus = hasEconomy ? econ.GetResidenceMoodBonus(_targetNeedBuilding) : 0f;
                 float moodRateMul = villaMoodBonus > 0f ? 2.2f : 1f;
-                needs.stamina += CottageRestStaminaPerSec * cottageLevelBonus * residenceBonus * simDt;
-                needs.mood += CottageRestMoodPerSec * moodRateMul * simDt;
+                needs.stamina += CottageRestStaminaPerSec * totalRestMul * simDt;
+                needs.mood += CottageRestMoodPerSec * moodRateMul * synergyRestMul * seasonRestMul * simDt;
                 needs.ClampAll();
 
                 if (needs.stamina >= RestTargetStamina && !needs.IsPouting(needsConfig))
@@ -2052,7 +2077,7 @@ namespace TuanTuanTown.TuanziAI
             if (_stateTimer >= SlackMinDuration && needs.stamina >= SlackWakeStamina)
             {
                 _grabWakeGraceTimer = Mathf.Max(_grabWakeGraceTimer, GrabWakeGraceSeconds * 0.5f);
-                ShowQuipInternal("睡饱啦! 继续加油~", BubbleIcon.Sparkle, BubbleTone.Happy);
+                ShowQuipInternal(PickCategoryQuip(QuipCategory.WakeUp, new[] { "睡饱啦! 继续加油~" }), BubbleIcon.Sparkle, BubbleTone.Happy);
 
                 if (IsBuildingOperational(_assignedBuilding))
                 {
@@ -2074,7 +2099,7 @@ namespace TuanTuanTown.TuanziAI
             {
                 needs.mood = Mathf.Max(needs.mood, PoutRecoverMood);
                 needs.ClampAll();
-                ShowQuipInternal("好吧... 原谅你啦~", BubbleIcon.Sparkle, BubbleTone.Happy);
+                ShowQuipInternal(PickCategoryQuip(QuipCategory.Forgive, new[] { "好吧... 原谅你啦~" }), BubbleIcon.Sparkle, BubbleTone.Happy);
 
                 if (IsBuildingOperational(_assignedBuilding))
                 {
@@ -2106,7 +2131,7 @@ namespace TuanTuanTown.TuanziAI
                         return true;
                     }
                     EnterState(TuanziAIState.PoutStrike, "LowMood");
-                    ShowQuipInternal("哼! 不开心了要罢工!", BubbleIcon.Pout, BubbleTone.Pout);
+                    ShowQuipInternal(PickCategoryQuip(QuipCategory.PoutStrike, new[] { "哼! 不开心了要罢工!" }), BubbleIcon.Pout, BubbleTone.Pout);
                     return true;
                 }
                 return false;
@@ -2119,7 +2144,7 @@ namespace TuanTuanTown.TuanziAI
                     if (!TryStartSeekRest("LowStamina"))
                     {
                         EnterState(TuanziAIState.SlackSleep, "ExhaustedSlackSleep");
-                        ShowQuipInternal("好困呀... 原地眯一会 zzz", BubbleIcon.Sleep, BubbleTone.Sleep);
+                        ShowQuipInternal(PickCategoryQuip(QuipCategory.Sleepy, new[] { "好困呀... 原地眯一会 zzz" }), BubbleIcon.Sleep, BubbleTone.Sleep);
                     }
                     return true;
                 }
@@ -2147,10 +2172,10 @@ namespace TuanTuanTown.TuanziAI
             if (_slackCheckTimer < SlackCheckInterval) return false;
 
             _slackCheckTimer = 0f;
-            if (needs.stamina < 50f && UnityEngine.Random.value < SlackChanceBelowHalfStamina)
+            if (needs.stamina < 50f && UnityEngine.Random.value < SlackChanceBelowHalfStamina * ComputeTraitSlackChanceMul())
             {
                 EnterState(TuanziAIState.SlackSleep, "PlayfulSlacking");
-                ShowQuipInternal("偷偷打个盹~ zzz", BubbleIcon.Sleep, BubbleTone.Sleep);
+                ShowQuipInternal(PickCategoryQuip(QuipCategory.Sleepy, new[] { "偷偷打个盹~ zzz" }), BubbleIcon.Sleep, BubbleTone.Sleep);
                 return true;
             }
             return false;
@@ -2292,15 +2317,15 @@ namespace TuanTuanTown.TuanziAI
 
             if (state == TuanziAIState.SeekFood)
             {
-                ShowQuipInternal("开饭啦~", BubbleIcon.Bread, BubbleTone.Hungry);
+                ShowQuipInternal(PickCategoryQuip(QuipCategory.Hungry, new[] { "开饭啦~" }), BubbleIcon.Bread, BubbleTone.Hungry);
             }
             else if (_targetNeedBuilding != null && _targetNeedBuilding.BuildingId == "B_TownPlaza")
             {
-                ShowQuipInternal("来广场吹吹风心情好多啦~", BubbleIcon.Sparkle, BubbleTone.Happy);
+                ShowQuipInternal(PickCategoryQuip(QuipCategory.RelaxPlaza, new[] { "来广场吹吹风心情好多啦~" }), BubbleIcon.Sparkle, BubbleTone.Happy);
             }
             else
             {
-                ShowQuipInternal(enteredResidenceBed ? "回屋里躺床上歇会儿~" : "坐下来歇一会儿~", BubbleIcon.Sleep, BubbleTone.Sleep);
+                ShowQuipInternal(PickCategoryQuip(QuipCategory.Sleepy, new[] { enteredResidenceBed ? "回屋里躺床上歇会儿~" : "坐下来歇一会儿~" }), BubbleIcon.Sleep, BubbleTone.Sleep);
             }
 
             RefreshExpressionAndAnim(state, forceImmediate: false);
@@ -2447,14 +2472,17 @@ namespace TuanTuanTown.TuanziAI
             _facade?.StopWorkMotionImmediate();
             EnterState(TuanziAIState.GrabbedInterrupted, WasInterruptedFromSlack ? "GrabbedFromSlack" : "Grabbed");
 
-            string panicQuip = WasInterruptedFromSlack ? "呜哇! 摸鱼被抓包啦!" : "救命呀! 要起飞啦!";
-            ShowQuipInternal(panicQuip, BubbleIcon.Panic, BubbleTone.Panic);
+            if (!ConsumeJustRescuedFromWind())
+            {
+                string panicQuip = PickCategoryQuip(QuipCategory.PanicGrab, new[] { WasInterruptedFromSlack ? "呜哇! 摸鱼被抓包啦!" : "救命呀! 要起飞啦!" });
+                ShowQuipInternal(panicQuip, BubbleIcon.Panic, BubbleTone.Panic);
+            }
         }
 
         private void OnTuanziLanded(TuanziLandedEvent e)
         {
             if (e.TuanziObject != gameObject) return;
-            ShowQuipInternal("天旋地转 @_@...", BubbleIcon.Dizzy, BubbleTone.Panic);
+            ShowQuipInternal(PickCategoryQuip(QuipCategory.Dizzy, new[] { "天旋地转 @_@..." }), BubbleIcon.Dizzy, BubbleTone.Panic);
         }
 
         private void OnTuanziDroppedInZone(TuanziDroppedInZoneEvent e)
@@ -2470,6 +2498,18 @@ namespace TuanTuanTown.TuanziAI
                 bool multiStar = TownEconomyServiceRegistry.IsAlive(econ) && econ.MultiStarProgressionEnabled;
                 bool tired = needs.IsExhausted(needsConfig);
                 bool pouting = needs.IsPouting(needsConfig);
+                bool sleepyOrStrike = _state == TuanziAIState.SlackSleep || _state == TuanziAIState.PoutStrike || WasInterruptedFromSlack;
+                bool specialCafe = (buildingId == "B_CornerCafe") && (sleepyOrStrike || tired || pouting || needs.stamina < 55f);
+                bool specialOnsen = (buildingId == "B_OnsenBathhouse") && (sleepyOrStrike || tired || pouting || needs.stamina < 60f);
+                if (specialCafe || specialOnsen)
+                {
+                    _pendingDropIsCareVisit = true;
+                    _pendingSpecialCafeDrop = specialCafe;
+                    _pendingSpecialOnsenDrop = specialOnsen;
+                    ActivateSpecialDropBuff(specialCafe ? "Cafe" : "Onsen", bdz.Building);
+                    if (specialOnsen) TryEnterOnsenSoak(bdz.Building, showQuip: false);
+                    return;
+                }
                 bool isHungryAtFood = needs.IsHungry(needsConfig) && (multiStar ? IsFoodBuilding(buildingId) : buildingId == "B_CozyBakery");
                 bool isCareAtRest = (tired || pouting) && (buildingId == "B_MushroomCottage" ||
                     (multiStar && (buildingId == "B_CreamApartment" || buildingId == "B_GardenVilla" || buildingId == "B_CornerCafe" || buildingId == "B_OnsenBathhouse")));
@@ -2480,11 +2520,11 @@ namespace TuanTuanTown.TuanziAI
                     _pendingDropIsCareVisit = true;
                     if (isHungryAtFood)
                     {
-                        ShowQuipInternal(buildingId == "B_CozyBakery" ? "哇! 有面包吃啦!" : "哇! 开饭啦!", BubbleIcon.Bread, BubbleTone.Hungry);
+                        ShowQuipInternal(PickCategoryQuip(QuipCategory.Hungry, new[] { buildingId == "B_CozyBakery" ? "哇! 有面包吃啦!" : "哇! 开饭啦!" }), BubbleIcon.Bread, BubbleTone.Hungry);
                     }
                     else if (isCheerAtPlaza)
                     {
-                        ShowQuipInternal("去广场散散心~", BubbleIcon.Sparkle, BubbleTone.Happy);
+                        ShowQuipInternal(PickCategoryQuip(QuipCategory.RelaxPlaza, new[] { "去广场散散心~" }), BubbleIcon.Sparkle, BubbleTone.Happy);
                     }
                     else
                     {
@@ -2534,9 +2574,17 @@ namespace TuanTuanTown.TuanziAI
 
             ITownBuilding droppedBuilding = _pendingDropBuilding;
             bool isCareVisit = _pendingDropIsCareVisit;
+            bool wasSpecialCafeOrOnsen = _pendingSpecialCafeDrop || _pendingSpecialOnsenDrop;
             _pendingDropBuilding = null;
             _pendingDropIsCareVisit = false;
+            _pendingSpecialCafeDrop = false;
+            _pendingSpecialOnsenDrop = false;
             bool hasOperationalDrop = IsBuildingOperational(droppedBuilding);
+            if (wasSpecialCafeOrOnsen && hasOperationalDrop && !IsSoakingInOnsen)
+            {
+                EnterState(TuanziAIState.Idle, "SpecialDropRefreshed");
+                return;
+            }
 
             if (WasInterruptedFromSlack)
             {
@@ -2842,7 +2890,7 @@ namespace TuanTuanTown.TuanziAI
             if (allowQuip && !wasOnRoad && IsOnRoad && _roadQuipCooldownTimer <= 0f)
             {
                 _roadQuipCooldownTimer = RoadBoostQuipCooldown;
-                ShowQuipInternal("大路走起来好快~", BubbleIcon.RoadBoost, BubbleTone.Road);
+                ShowQuipInternal(PickCategoryQuip(QuipCategory.RoadBoost, new[] { "大路走起来好快~" }), BubbleIcon.RoadBoost, BubbleTone.Road);
             }
         }
 
@@ -3064,12 +3112,14 @@ namespace TuanTuanTown.TuanziAI
             switch (bId)
             {
                 case "B_LumberCamp":
+                case "B_GlazeKiln":
                 case "B_MaterialWorkshop":
                     return TuanziWorkMotionStyle.HammerStrike;
                 case "B_StoneQuarry":
                     return TuanziWorkMotionStyle.QuarryMine;
                 case "B_TuanziWarehouse":
                     return TuanziWorkMotionStyle.WarehouseCarry;
+                case "B_BerryKitchen":
                 case "B_CozyBakery":
                     return TuanziWorkMotionStyle.OvenBake;
                 case "B_WarmCanteen":
@@ -3433,24 +3483,60 @@ namespace TuanTuanTown.TuanziAI
 
         private string PickWorkQuip(TuanziProfessionId prof)
         {
-            string[] lines = null;
+            string[] customLines = null;
             if (professionCatalog != null)
             {
                 TuanziProfessionSpec spec = professionCatalog.GetSpec(prof);
                 if (spec != null && spec.workQuips != null && spec.workQuips.Length > 0)
                 {
-                    lines = spec.workQuips;
+                    customLines = spec.workQuips;
                 }
             }
-            if (lines == null || lines.Length == 0)
+
+            string[] fallbackLines = customLines;
+            if (fallbackLines == null || fallbackLines.Length == 0)
             {
-                lines = TuanziProfessionCatalogSO.GetDefaultWorkQuips(prof);
+                fallbackLines = TuanziProfessionCatalogSO.GetDefaultWorkQuips(prof);
             }
-            if (lines == null || lines.Length == 0)
-            {
-                return "今天也是元气满满的一天~";
-            }
-            return lines[UnityEngine.Random.Range(0, lines.Length)];
+
+            string picked = TuanziQuipLibrary.PickNonRepeating(
+                TuanziQuipLibrary.GetProfessionQuips(prof),
+                fallbackLines,
+                text => TuanziMoodBubble3D.IsPhraseRecentlyUsed(text),
+                GetInstanceID());
+            return string.IsNullOrEmpty(picked) ? "今天也是元气满满的一天~" : picked;
+        }
+
+        /// <summary>Picks a non-repeating ambient line from a shared category pool with optional custom fallbacks.</summary>
+        private string PickCategoryQuip(QuipCategory category, string[] fallbackLines = null)
+        {
+            return TuanziQuipLibrary.PickNonRepeating(
+                TuanziQuipLibrary.GetCategoryQuips(category),
+                fallbackLines,
+                text => TuanziMoodBubble3D.IsPhraseRecentlyUsed(text),
+                GetInstanceID());
+        }
+
+        /// <summary>Stable per-Tuanzi voice seed for TuanziVoiceUtteranceEvent (persistent id hash, instance id fallback).</summary>
+        private int ResolveVoiceSeed()
+        {
+            EnsurePersistentIdentity();
+            return !string.IsNullOrEmpty(_persistentId) ? StableStringHash(_persistentId) : GetInstanceID();
+        }
+
+        /// <summary>Maps bubble icon/tone (then punctuation contour) to the M8 procedural gibberish voice tone.</summary>
+        private static TuanziVoiceTone ResolveVoiceTone(BubbleIcon icon, BubbleTone tone, string text)
+        {
+            if (tone == BubbleTone.Panic || icon == BubbleIcon.Panic) return TuanziVoiceTone.Panic;
+            if (icon == BubbleIcon.Dizzy) return TuanziVoiceTone.Dizzy;
+            if (tone == BubbleTone.Sleep || icon == BubbleIcon.Sleep) return TuanziVoiceTone.Sleepy;
+            if (tone == BubbleTone.Pout || icon == BubbleIcon.Pout) return TuanziVoiceTone.Pout;
+            if (tone == BubbleTone.Hungry || icon == BubbleIcon.Bread) return TuanziVoiceTone.Hungry;
+            if (tone == BubbleTone.Work || icon == BubbleIcon.Work) return TuanziVoiceTone.Work;
+            if (text != null && (text.IndexOf('?') >= 0 || text.IndexOf('？') >= 0)) return TuanziVoiceTone.Curious;
+            if (text != null && (text.IndexOf('!') >= 0 || text.IndexOf('！') >= 0)) return TuanziVoiceTone.Exclaim;
+            if (tone == BubbleTone.Happy) return TuanziVoiceTone.Happy;
+            return TuanziVoiceTone.Neutral;
         }
 
         private void ShowQuipInternal(string text, BubbleIcon icon, BubbleTone tone, float durationOverride = -1f)
@@ -3458,15 +3544,35 @@ namespace TuanTuanTown.TuanziAI
             if (string.IsNullOrEmpty(text)) return;
 
             float duration = durationOverride > 0f ? durationOverride : BubbleDefaultDuration;
-            if (_moodBubble != null)
-            {
-                _moodBubble.ShowQuip(text, icon, tone, duration);
-            }
+
+            // Panic/dizzy/grabbed reactions, explicit timed messages, and emotionally committed states
+            // bypass ambient dedup/cooldown/cap culling; pure ambient chatter is budgeted.
+            bool highPriority = tone == BubbleTone.Panic || icon == BubbleIcon.Panic || icon == BubbleIcon.Dizzy ||
+                                durationOverride > 0f ||
+                                _state == TuanziAIState.GrabbedInterrupted ||
+                                _windTumbleTimer > 0f ||
+                                _state == TuanziAIState.PoutStrike ||
+                                _state == TuanziAIState.SlackSleep ||
+                                (_facade != null && _facade.ExpressionController != null &&
+                                 _facade.ExpressionController.CurrentExpression == TuanziExpressionController.TuanziExpression.Dizzy);
+
+            bool shown = _moodBubble != null && _moodBubble.TryShowCoordinatedQuip(text, icon, tone, duration, highPriority);
+            if (!shown) return;
 
             int exprIdx = _facade != null && _facade.ExpressionController != null
                 ? (int)_facade.ExpressionController.CurrentExpression
                 : 0;
             EventBus.Publish(new TuanziQuipEvent(gameObject, text, exprIdx, _state.ToString()));
+            GetTraitVoiceTuning(out float traitPitch, out float traitTempo);
+            EventBus.Publish(new TuanziVoiceUtteranceEvent(
+                gameObject,
+                ResolveVoiceSeed(),
+                text,
+                ResolveVoiceTone(icon, tone, text),
+                transform.position,
+                highPriority ? 0.9f : 0.45f,
+                traitPitch,
+                traitTempo));
         }
 
         private void FacePositionXZ(Vector3 worldTarget, float dt)

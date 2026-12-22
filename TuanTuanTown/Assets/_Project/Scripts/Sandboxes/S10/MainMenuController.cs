@@ -118,6 +118,8 @@ namespace TuanTuanTown.Sandbox.S10
 
             CacheStageProps();
             SetupAudio();
+            // Apply saved graphics quality / render scale / VSync presets before building any UI.
+            TownGraphicsSettingsApplier.ApplyCurrentSettings();
             BuildMenuUi();
             RefreshContinueAndSlots();
             UpdateCameraOrbit(0f);
@@ -193,6 +195,21 @@ namespace TuanTuanTown.Sandbox.S10
                     else if (empty) row.Detail.text = "尚未保存";
                     else if (!info.exists) row.Detail.text = "仅有备份，可恢复后进入";
                     else row.Detail.text = backup ? "主存档损坏，发现备份" : "存档文件损坏";
+                }
+            }
+
+            // Rotating auto-save ring (autosave_1..3) can seamlessly continue when newer than any manual slot
+            // (or when all manual slots are empty). With only slot_1 present it stays the latest valid slot.
+            foreach (string ringSlot in SaveLoadManager.AutoSaveRingSlots)
+            {
+                TownSaveSlotSummary ringInfo = _storage.InspectSlot(ringSlot);
+                if (!ringInfo.exists || ringInfo.isCorrupted) continue;
+                DateTime ringParsed = DateTime.TryParse(ringInfo.savedAtUtc, out DateTime ringDt) ? ringDt.ToUniversalTime() : DateTime.MinValue;
+                if (_latestValidSlotKey == null || ringParsed > latestUtc)
+                {
+                    latestUtc = ringParsed;
+                    _latestValidSlotKey = ringSlot;
+                    latestSummary = ringInfo;
                 }
             }
 

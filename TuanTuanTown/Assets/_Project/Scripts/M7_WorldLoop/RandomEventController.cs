@@ -50,11 +50,13 @@ namespace TuanTuanTown.WorldLoop
         // Visuals / active event payloads
         private GameObject _doubleRainbowGo;
         private GameObject _caravanCartGo;
+        private GameObject _eventPropGo;
         private GameObject _visitorGo;
         private GameObject _visitorHaloGo;
         private string _visitorName = string.Empty;
         private TuanziProfessionId _visitorHat = TuanziProfessionId.Merchant;
         private float _visitorBobPhase;
+        private float _eventEffectPulseTimer;
         private int _visitorCounter;
         private bool _visitorGrabbed;
         private bool _visitorPendingPlazaRecruit;
@@ -82,16 +84,18 @@ namespace TuanTuanTown.WorldLoop
             ? (config != null ? config.bigAppetiteWellFedWorkMultiplier : 2.0f)
             : 1.0f;
 
-        public bool LockMoodFull => _activeEvent == WorldEventType.RainbowHarvestFestival;
+        public bool LockMoodFull => _activeEvent == WorldEventType.RainbowHarvestFestival ||
+                                      _activeEvent == WorldEventType.TuanziTugOfWar ||
+                                      _activeEvent == WorldEventType.MeteorShowerWish;
 
         public float GetEventProductionSpeedMultiplier(string buildingId)
         {
-            if (_activeEvent != WorldEventType.RainbowHarvestFestival || string.IsNullOrEmpty(buildingId)) return 1f;
-            if (IsHarvestOrWorkshopBuilding(buildingId))
+            if (string.IsNullOrEmpty(buildingId)) return 1f;
+            if (_activeEvent == WorldEventType.RainbowHarvestFestival && IsHarvestOrWorkshopBuilding(buildingId))
             {
                 return config != null ? Mathf.Max(1f, config.rainbowFestivalProductionMultiplier) : 2.0f;
             }
-            return 1f;
+            return WorldEventCatalogExtensions.GetProductionSpeedMultiplier(_activeEvent, buildingId);
         }
 
         public static bool IsHarvestOrWorkshopBuilding(string buildingId)
@@ -117,7 +121,10 @@ namespace TuanTuanTown.WorldLoop
                 case WorldEventType.BigAppetiteDay: return "团子大胃王日";
                 case WorldEventType.RainbowHarvestFestival: return "彩虹丰收节";
                 case WorldEventType.MysteriousVisitor: return "神秘隐藏团子来访";
-                default: return "风平浪静";
+                case WorldEventType.None: return "风平浪静";
+                default:
+                    string ext = WorldEventCatalogExtensions.GetTitle(type);
+                    return string.IsNullOrEmpty(ext) ? "风平浪静" : ext;
             }
         }
 
@@ -130,7 +137,8 @@ namespace TuanTuanTown.WorldLoop
                 case WorldEventType.BigAppetiteDay: return "全镇团子饱食消耗翻倍，但吃饱后干活效率翻倍（×2）！";
                 case WorldEventType.RainbowHarvestFestival: return "天空挂出双彩虹！全镇心情锁满 100%，农田与工坊全线双倍产出！";
                 case WorldEventType.MysteriousVisitor: return "戴着稀奇帽子的流浪团子逛进广场！抓去广场或点击喂食即可免费收编！";
-                default: return string.Empty;
+                case WorldEventType.None: return string.Empty;
+                default: return WorldEventCatalogExtensions.GetDescription(type);
             }
         }
 
@@ -272,6 +280,10 @@ namespace TuanTuanTown.WorldLoop
                 _visitorHaloGo.transform.localPosition = new Vector3(0f, 1.44f + Mathf.Sin(_visitorBobPhase) * 0.09f, 0f);
                 _visitorHaloGo.transform.Rotate(Vector3.up, 95f * simDt, Space.Self);
             }
+            else if ((int)_activeEvent >= 6)
+            {
+                StepExtendedEventEffects(simDt);
+            }
 
             if (_eventTimeRemaining <= 0f)
             {
@@ -313,6 +325,9 @@ namespace TuanTuanTown.WorldLoop
                     break;
                 case WorldEventType.MysteriousVisitor:
                     StartMysteriousVisitor(null, null, null);
+                    break;
+                default:
+                    if ((int)type >= 6) StartExtendedEvent(type);
                     break;
             }
 
@@ -888,7 +903,7 @@ namespace TuanTuanTown.WorldLoop
                 case WorldEventType.BigAppetiteDay: return Mathf.Max(20f, config.bigAppetiteDuration);
                 case WorldEventType.RainbowHarvestFestival: return Mathf.Max(20f, config.rainbowFestivalDuration);
                 case WorldEventType.MysteriousVisitor: return Mathf.Max(20f, config.mysteriousVisitorDuration);
-                default: return 60f;
+                default: return WorldEventCatalogExtensions.GetDefaultDuration(type);
             }
         }
 
@@ -897,14 +912,228 @@ namespace TuanTuanTown.WorldLoop
             WorldEventType[] order =
             {
                 WorldEventType.AfternoonSleepyWave,
+                WorldEventType.HarvestMarket,
                 WorldEventType.LostCaravan,
+                WorldEventType.MilkTeaBogo,
                 WorldEventType.BigAppetiteDay,
+                WorldEventType.SakuraPetalsDrift,
                 WorldEventType.RainbowHarvestFestival,
-                WorldEventType.MysteriousVisitor
+                WorldEventType.KiteWindDay,
+                WorldEventType.MysteriousVisitor,
+                WorldEventType.MeteorShowerWish,
+                WorldEventType.TuanziTugOfWar,
+                WorldEventType.FoodCriticVisit,
+                WorldEventType.GoldenSunbeam,
+                WorldEventType.BlindBoxCraze,
+                WorldEventType.OnsenFreePass,
+                WorldEventType.FireflyEvening,
+                WorldEventType.BakerMidnightOven,
+                WorldEventType.MochiVolleyContest
             };
             WorldEventType chosen = order[_nextEventCursor % order.Length];
             _nextEventCursor++;
             return chosen;
+        }
+
+        private void StartExtendedEvent(WorldEventType type)
+        {
+            _eventEffectPulseTimer = 1.5f;
+            Vector3 plaza = ResolvePlazaSpot(Vector3.zero);
+            if (_eventPropGo != null) { DestroySafe(_eventPropGo); _eventPropGo = null; }
+
+            switch (type)
+            {
+                case WorldEventType.MeteorShowerWish:
+                    EnsureMoodLockedFull();
+                    EventBus.Publish(new TownSpecialPlayVfxEvent("Confetti", plaza + Vector3.up * 4.5f, 16));
+                    if (economy != null) economy.Inventory.Add(TownResourceType.HappyHeart, 5, "流星雨许愿");
+                    PopEventQuips("流星来啦! 快闭眼许愿!", BubbleIcon.Sparkle);
+                    break;
+                case WorldEventType.MilkTeaBogo:
+                    EventBus.Publish(new TownSpecialPlayVfxEvent("Note", plaza + Vector3.up * 1.4f, 10));
+                    PopEventQuips("奶茶买一送一! 冲鸭~", BubbleIcon.Sparkle);
+                    break;
+                case WorldEventType.KiteWindDay:
+                    _eventPropGo = CreateFloatingKiteProp(plaza + new Vector3(-2.5f, 6.2f, 2f));
+                    PopEventQuips("风筝飞高高! 抓稳别被吹飞!", BubbleIcon.RoadBoost);
+                    break;
+                case WorldEventType.FoodCriticVisit:
+                    _eventPropGo = CreateGoldenBannerProp(plaza + new Vector3(1.5f, 0f, -1f), new Color(1f, 0.80f, 0.25f, 1f));
+                    if (economy != null) economy.Inventory.Add(TownResourceType.Gold, 45, "美食评论家打赏");
+                    PopEventQuips("听说有美食评论家来微服私访!", BubbleIcon.Bread);
+                    break;
+                case WorldEventType.TuanziTugOfWar:
+                    EnsureMoodLockedFull();
+                    _eventPropGo = CreateTugOfWarRopeProp(plaza);
+                    EventBus.Publish(new TownSpecialPlayVfxEvent("Confetti", plaza + Vector3.up * 1.6f, 14));
+                    if (economy != null) economy.Inventory.Add(TownResourceType.HappyHeart, 4, "拔河赛欢呼");
+                    PopEventQuips("嘿咻嘿咻! 团子拔河加油!", BubbleIcon.Work);
+                    break;
+                case WorldEventType.SakuraPetalsDrift:
+                    EventBus.Publish(new TownSpecialPlayVfxEvent("Heart", plaza + Vector3.up * 2.2f, 12));
+                    PopEventQuips("哇~ 樱花瓣落到芽芽上啦!", BubbleIcon.Sparkle);
+                    break;
+                case WorldEventType.FireflyEvening:
+                    EventBus.Publish(new TownSpecialPlayVfxEvent("Note", plaza + Vector3.up * 2.0f, 12));
+                    PopEventQuips("萤火虫一闪一闪像小星星~", BubbleIcon.Sparkle);
+                    break;
+                case WorldEventType.HarvestMarket:
+                    if (economy != null) economy.Inventory.Add(TownResourceType.Gold, 30, "丰收集市开幕礼");
+                    _eventPropGo = CreateGoldenBannerProp(plaza + new Vector3(-1.5f, 0f, -1f), new Color(0.95f, 0.56f, 0.24f, 1f));
+                    PopEventQuips("丰收集市开张啦! 超热闹~", BubbleIcon.Sparkle);
+                    break;
+                case WorldEventType.OnsenFreePass:
+                    EventBus.Publish(new TownSpecialPlayVfxEvent("SteamBubble", plaza + Vector3.up * 1.2f, 14));
+                    PopEventQuips("今天温泉免票! 冲去泡汤啦~", BubbleIcon.Sleep);
+                    break;
+                case WorldEventType.MochiVolleyContest:
+                    EventBus.Publish(new TownSpecialPlayVfxEvent("Confetti", plaza + Vector3.up * 2.2f, 12));
+                    PopEventQuips("广场弹弹乐开赛! 接住小球!", BubbleIcon.Sparkle);
+                    break;
+                default:
+                    EventBus.Publish(new TownSpecialPlayVfxEvent("CheerRing", plaza + Vector3.up * 1.2f, 10));
+                    PopEventQuips($"「{GetEventTitle(type)}」开始啦~", BubbleIcon.Sparkle);
+                    break;
+            }
+        }
+
+        private void StepExtendedEventEffects(float simDt)
+        {
+            _eventEffectPulseTimer -= simDt;
+            if (_eventPropGo != null)
+            {
+                _visitorBobPhase += simDt * 2.4f;
+                if (_activeEvent == WorldEventType.KiteWindDay)
+                {
+                    _eventPropGo.transform.position += new Vector3(Mathf.Sin(_visitorBobPhase) * 0.6f, Mathf.Cos(_visitorBobPhase * 1.5f) * 0.25f, 0f) * simDt;
+                    _eventPropGo.transform.rotation = Quaternion.Euler(10f, _visitorBobPhase * 18f, Mathf.Sin(_visitorBobPhase) * 14f);
+                }
+                else if (_activeEvent == WorldEventType.TuanziTugOfWar)
+                {
+                    _eventPropGo.transform.position += new Vector3(Mathf.Sin(_visitorBobPhase * 4f) * 0.45f, 0f, 0f) * simDt;
+                }
+            }
+
+            if (_eventEffectPulseTimer > 0f) return;
+            _eventEffectPulseTimer = 4.5f;
+            Vector3 plaza = ResolvePlazaSpot(Vector3.zero);
+            if (_activeEvent == WorldEventType.SakuraPetalsDrift || _activeEvent == WorldEventType.FireflyEvening)
+            {
+                if (workforce != null)
+                {
+                    for (int i = 0; i < workforce.Workers.Count; i++)
+                    {
+                        var w = workforce.Workers[i];
+                        if (w != null && !w.IsTemporaryVisitor && w.Needs != null)
+                            w.Needs.mood = Mathf.Min(100f, w.Needs.mood + 6f);
+                    }
+                }
+                EventBus.Publish(new TownSpecialPlayVfxEvent(_activeEvent == WorldEventType.SakuraPetalsDrift ? "Heart" : "Note", plaza + Vector3.up * 2.6f, 6));
+            }
+            else if (_activeEvent == WorldEventType.OnsenFreePass && workforce != null)
+            {
+                for (int i = 0; i < workforce.Workers.Count; i++)
+                {
+                    var w = workforce.Workers[i];
+                    if (w != null && !w.IsTemporaryVisitor && w.Needs != null)
+                    {
+                        w.Needs.stamina = Mathf.Min(100f, w.Needs.stamina + 8f);
+                        w.Needs.mood = Mathf.Min(100f, w.Needs.mood + 5f);
+                    }
+                }
+            }
+            else if (_activeEvent == WorldEventType.MeteorShowerWish)
+            {
+                EnsureMoodLockedFull();
+                EventBus.Publish(new TownSpecialPlayVfxEvent("Confetti", plaza + Vector3.up * 4.8f, 6));
+            }
+            else if (_activeEvent == WorldEventType.TuanziTugOfWar)
+            {
+                EnsureMoodLockedFull();
+            }
+        }
+
+        private void PopEventQuips(string line, BubbleIcon icon)
+        {
+            if (workforce == null) return;
+            int shown = 0;
+            for (int i = 0; i < workforce.Workers.Count && shown < 2; i++)
+            {
+                var w = workforce.Workers[i];
+                if (w != null && !w.IsTemporaryVisitor)
+                {
+                    w.ShowWorldQuip(line, icon, BubbleTone.Happy);
+                    shown++;
+                }
+            }
+        }
+
+        private GameObject CreateFloatingKiteProp(Vector3 pos)
+        {
+            var root = new GameObject("_Event_Kite");
+            root.transform.SetParent(transform, false);
+            root.transform.position = pos;
+            var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            body.transform.SetParent(root.transform, false);
+            body.transform.localScale = new Vector3(1.1f, 0.08f, 1.1f);
+            body.transform.localRotation = Quaternion.Euler(25f, 45f, 0f);
+            StripColAndTint(body, new Color(1f, 0.56f, 0.68f, 1f));
+            var tail = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            tail.transform.SetParent(root.transform, false);
+            tail.transform.localPosition = new Vector3(0f, -0.9f, -0.9f);
+            tail.transform.localScale = new Vector3(0.12f, 0.06f, 1.6f);
+            StripColAndTint(tail, new Color(1f, 0.88f, 0.36f, 1f));
+            return root;
+        }
+
+        private GameObject CreateTugOfWarRopeProp(Vector3 plaza)
+        {
+            var root = new GameObject("_Event_TugOfWar");
+            root.transform.SetParent(transform, false);
+            root.transform.position = plaza + Vector3.up * 0.42f;
+            var rope = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            rope.transform.SetParent(root.transform, false);
+            rope.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            rope.transform.localScale = new Vector3(0.10f, 2.2f, 0.10f);
+            StripColAndTint(rope, new Color(0.84f, 0.65f, 0.38f, 1f));
+            var ribbon = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            ribbon.transform.SetParent(root.transform, false);
+            ribbon.transform.localScale = new Vector3(0.18f, 0.42f, 0.12f);
+            StripColAndTint(ribbon, new Color(1f, 0.38f, 0.44f, 1f));
+            return root;
+        }
+
+        private GameObject CreateGoldenBannerProp(Vector3 pos, Color color)
+        {
+            var root = new GameObject("_Event_Banner");
+            root.transform.SetParent(transform, false);
+            root.transform.position = pos;
+            var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pole.transform.SetParent(root.transform, false);
+            pole.transform.localPosition = new Vector3(0f, 1.2f, 0f);
+            pole.transform.localScale = new Vector3(0.10f, 1.2f, 0.10f);
+            StripColAndTint(pole, new Color(0.62f, 0.44f, 0.28f, 1f));
+            var flag = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            flag.transform.SetParent(root.transform, false);
+            flag.transform.localPosition = new Vector3(0.55f, 1.95f, 0f);
+            flag.transform.localScale = new Vector3(1.1f, 0.62f, 0.08f);
+            StripColAndTint(flag, color);
+            return root;
+        }
+
+        private static void StripColAndTint(GameObject go, Color c)
+        {
+            var col = go.GetComponent<Collider>();
+            if (col != null) { if (Application.isPlaying) Destroy(col); else DestroyImmediate(col); }
+            var r = go.GetComponent<Renderer>();
+            if (r != null)
+            {
+                var sh = Shader.Find("Universal Render Pipeline/Unlit");
+                var mat = new Material(sh) { hideFlags = HideFlags.DontSave };
+                mat.SetColor("_BaseColor", c);
+                r.sharedMaterial = mat;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
         }
 
         private void ResetAutoEventCooldown()
@@ -925,6 +1154,11 @@ namespace TuanTuanTown.WorldLoop
             {
                 DestroySafe(_caravanCartGo);
                 _caravanCartGo = null;
+            }
+            if (_eventPropGo != null)
+            {
+                DestroySafe(_eventPropGo);
+                _eventPropGo = null;
             }
             CleanupVisitorVisual();
         }

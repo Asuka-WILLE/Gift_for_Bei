@@ -51,6 +51,9 @@ namespace TuanTuanTown.UIAudioPolish
         private AudioSource _ambRainSource;
         private AudioSource _ambWindSource;
         private readonly AudioSource[] _uiSources = new AudioSource[3];
+        private readonly AudioSource[] _voiceSources = new AudioSource[3];
+        private TuanziGibberishVoice _gibberishVoice;
+        private int _gibberishStepFrame = -1;
         private readonly List<AudioSource> _sfxPool = new List<AudioSource>(SfxPoolSize);
         private readonly Dictionary<AudioClip, float> _lastPlayedUnscaled = new Dictionary<AudioClip, float>();
         private readonly Queue<float> _globalSfxTimestamps = new Queue<float>(16);
@@ -89,6 +92,7 @@ namespace TuanTuanTown.UIAudioPolish
         private bool _mixerHasExposedParams;
 
         public TownAudioBankSO AudioBank => audioBank;
+        public TuanziGibberishVoice GibberishVoice => _gibberishVoice;
         public bool IsInitialized => _initialized;
         public bool IsNightBgmTarget => _isNightTarget;
         public WorldWeatherType WeatherTarget => _weatherTarget;
@@ -156,11 +160,15 @@ namespace TuanTuanTown.UIAudioPolish
         {
             UnbindEvents();
             StopAllSources();
+            _gibberishVoice?.Release();
+            _gibberishVoice = null;
         }
 
         private void Update()
         {
             if (!_initialized) return;
+            float voiceDt = Time.timeScale > 0f ? Time.deltaTime : Time.unscaledDeltaTime;
+            StepGibberishVoice(voiceDt);
             StepAudio(Time.unscaledDeltaTime);
         }
 
@@ -211,6 +219,7 @@ namespace TuanTuanTown.UIAudioPolish
             if (Application.isPlaying) StepMusic(dt);
             StepBirds(dt);
             ApplyLoopVolumesImmediate();
+            StepGibberishVoice(dt);
         }
 
         public void StartBgmPlayback()
@@ -294,6 +303,10 @@ namespace TuanTuanTown.UIAudioPolish
             for (int i = 0; i < _sfxPool.Count; i++)
             {
                 if (_sfxPool[i] == null || _sfxPool[i].outputAudioMixerGroup != audioBank.sfxGroup) return false;
+            }
+            for (int i = 0; i < _voiceSources.Length; i++)
+            {
+                if (_voiceSources[i] == null || _voiceSources[i].outputAudioMixerGroup != audioBank.sfxGroup) return false;
             }
             return true;
         }
@@ -435,6 +448,21 @@ namespace TuanTuanTown.UIAudioPolish
             {
                 _sfxPool.Add(CreateSource($"SFX_Pool_{i:00}", sfxGrp, loop: false, null));
             }
+
+            _gibberishVoice?.Release();
+            for (int i = 0; i < _voiceSources.Length; i++)
+                _voiceSources[i] = CreateSource($"Voice_{i}", sfxGrp, loop: false, null);
+            _gibberishVoice = new TuanziGibberishVoice(_voiceSources);
+        }
+
+        // Steps the procedural voice scheduler without double-advancing when both
+        // Update() and StepAudio() run in the same frame.
+        private void StepGibberishVoice(float dt)
+        {
+            if (_gibberishVoice == null) return;
+            if (Application.isPlaying && Time.frameCount == _gibberishStepFrame) return;
+            _gibberishStepFrame = Time.frameCount;
+            _gibberishVoice.Step(dt);
         }
 
         private static AudioClip NextClip(AudioClip[] playlist, ref int index, AudioClip fallback)
@@ -625,6 +653,10 @@ namespace TuanTuanTown.UIAudioPolish
             {
                 if (_sfxPool[i] != null) _sfxPool[i].Stop();
             }
+            for (int i = 0; i < _voiceSources.Length; i++)
+            {
+                if (_voiceSources[i] != null) _voiceSources[i].Stop();
+            }
         }
 
         private bool CanPlayClip(AudioClip clip, float minInterval)
@@ -685,6 +717,7 @@ namespace TuanTuanTown.UIAudioPolish
             EventBus.Subscribe<HudPanelOpenedEvent>(OnHudPanelOpened);
             EventBus.Subscribe<UiButtonClickAudioEvent>(OnUiClick);
             EventBus.Subscribe<PhotoCapturedEvent>(OnPhotoCaptured);
+            EventBus.Subscribe<TuanziVoiceUtteranceEvent>(OnTuanziVoiceUtterance);
         }
 
         private void UnbindEvents()
@@ -724,18 +757,40 @@ namespace TuanTuanTown.UIAudioPolish
             EventBus.Unsubscribe<HudPanelOpenedEvent>(OnHudPanelOpened);
             EventBus.Unsubscribe<UiButtonClickAudioEvent>(OnUiClick);
             EventBus.Unsubscribe<PhotoCapturedEvent>(OnPhotoCaptured);
+            EventBus.Unsubscribe<TuanziVoiceUtteranceEvent>(OnTuanziVoiceUtterance);
         }
 
         private void OnDayNightChanged(DayNightChangedEvent evt) => _isNightTarget = evt.IsNight;
         private void OnWeatherChanged(WeatherChangedEvent evt) => _weatherTarget = evt.NewWeather;
 
-        private void OnTuanziGrabbed(TuanziGrabbedEvent _) =>
+        private void OnTuanziGrabbed(TuanziGrabbedEvent evt)
+        {
             TryPlaySfx(PickVariant(audioBank?.sfxGrabChirp, audioBank?.sfxGrabChirp2),
                 .56f, .09f, .025f, key: audioBank?.sfxGrabChirp);
+            TriggerTuanziVoiceReaction(evt.TuanziObject, TuanziVoiceTone.Panic, evt.TuanziObject != null ? evt.TuanziObject.transform.position : Vector3.zero);
+        }
 
-        private void OnTuanziLanded(TuanziLandedEvent _) =>
+        private void OnTuanziLanded(TuanziLandedEvent evt)
+        {
             TryPlaySfx(PickVariant(audioBank?.sfxLandBoing, audioBank?.sfxLandBoing2),
                 .68f, .12f, .03f, key: audioBank?.sfxLandBoing);
+            TriggerTuanziVoiceReaction(evt.TuanziObject, TuanziVoiceTone.Dizzy, evt.LandingPosition);
+        }
+
+        private void TriggerTuanziVoiceReaction(GameObject tuanzi, TuanziVoiceTone tone, Vector3 worldPosition)
+        {
+            if (_gibberishVoice == null || tuanzi == null) return;
+            Vector3? listenerPos = Camera.main != null ? Camera.main.transform.position : (Vector3?)null;
+            var voiceEvt = new TuanziVoiceUtteranceEvent(tuanzi, tuanzi.GetInstanceID(), string.Empty,
+                tone, worldPosition, 0.9f);
+            _gibberishVoice.TrySpeak(voiceEvt, listenerPos);
+        }
+
+        private void OnTuanziVoiceUtterance(TuanziVoiceUtteranceEvent evt)
+        {
+            Vector3? listenerPos = Camera.main != null ? Camera.main.transform.position : (Vector3?)null;
+            _gibberishVoice?.TrySpeak(evt, listenerPos);
+        }
 
         private void OnTuanziDroppedInZone(TuanziDroppedInZoneEvent _) =>
             PlaySfx(audioBank?.sfxDropAssign, 0.85f, 0.08f, 0f);
@@ -855,8 +910,12 @@ namespace TuanTuanTown.UIAudioPolish
         private void OnVisitorRecruited(MysteriousVisitorRecruitedEvent _) => PlayCelebration(false);
         private void OnAchievementUnlocked(AchievementUnlockedEvent _) => PlayCelebration(false);
 
-        private void OnTuanziCustomized(TuanziCustomizedEvent _) =>
+        private void OnTuanziCustomized(TuanziCustomizedEvent evt)
+        {
             PlaySfx(audioBank?.sfxHeartPop, 0.80f, 0.10f, 0f);
+            TriggerTuanziVoiceReaction(evt.TuanziObject, TuanziVoiceTone.Cheer,
+                evt.TuanziObject != null ? evt.TuanziObject.transform.position : Vector3.zero);
+        }
 
         private void OnTutorialStepCompleted(TutorialStepCompletedEvent _) =>
             PlaySfx(audioBank?.sfxDropAssign, 0.82f, 0.15f, 0f);

@@ -66,3 +66,12 @@ __pycache__/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# =========================
+# Scratch & Backup Captures
+# =========================
+ReviewCaptures/*_Backup_*/
+ReviewCaptures/HudProposal/
+ReviewCaptures/HappyValley/
+ReviewCaptures/FirstPersonCard/
+ReviewCaptures/CreamJournal/

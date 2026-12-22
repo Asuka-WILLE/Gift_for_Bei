@@ -11,7 +11,7 @@ namespace TuanTuanTown.Core
         PlayfulWind = 2
     }
 
-    /// <summary>Five gentle comedic random events (zero destructive penalties) managed by M7_WorldLoop.</summary>
+    /// <summary>Gentle comedic random events (zero destructive penalties) managed by M7_WorldLoop. 0..5 are original S8 baseline IDs.</summary>
     public enum WorldEventType
     {
         None = 0,
@@ -19,16 +19,33 @@ namespace TuanTuanTown.Core
         LostCaravan = 2,
         BigAppetiteDay = 3,
         RainbowHarvestFestival = 4,
-        MysteriousVisitor = 5
+        MysteriousVisitor = 5,
+        HarvestMarket = 6,
+        MeteorShowerWish = 7,
+        MilkTeaBogo = 8,
+        KiteWindDay = 9,
+        FoodCriticVisit = 10,
+        TuanziTugOfWar = 11,
+        SakuraPetalsDrift = 12,
+        GoldenSunbeam = 13,
+        BakerMidnightOven = 14,
+        BlindBoxCraze = 15,
+        OnsenFreePass = 16,
+        FireflyEvening = 17,
+        MochiVolleyContest = 18
     }
 
-    /// <summary>Four practical Research Institute technologies unlocked with Gold + HappyHeart.</summary>
+    /// <summary>Practical Research Institute technologies unlocked with Gold + HappyHeart.</summary>
     public enum TownTechId
     {
         PavedRoadBoost = 0,
         HandcartHaul = 1,
         WakeupMegaphone = 2,
-        SmartAutoSchedule = 3
+        SmartAutoSchedule = 3,
+        Shelving = 4, NightFreight = 5, ExpressRoad = 6,
+        CropRotation = 7, Orchard = 8, Pasture = 9, Baking = 10, TeaBlending = 11,
+        Forestry = 12, Quarrying = 13, Handcraft = 14, Kiln = 15, Precision = 16,
+        Nutrition = 17, WellFed = 18, FastDispatch = 19
     }
 
     /// <summary>

@@ -15,7 +15,7 @@ namespace TuanTuanTown.Sandbox.S8
     /// Every floating pill, banner, Research Tech panel, and Test_S8 console registers with
     /// TownS7Hud.RegisterExternalBlocker so PointerOverUIChecker prevents click-through cleanly.
     /// </summary>
-    public sealed class TownS8HudOverlay : MonoBehaviour
+    public sealed partial class TownS8HudOverlay : MonoBehaviour
     {
         private static readonly Vector2 TopLeft = new Vector2(0f, 1f);
         private static readonly Vector2 TopCenter = new Vector2(0.5f, 1f);
@@ -30,8 +30,7 @@ namespace TuanTuanTown.Sandbox.S8
             public Image Background;
             public Text Title;
             public Text Detail;
-            public Text Cost, HeartCost;
-            public Image Coin, Heart;
+            public Text Cost;
             public Button ActionButton;
             public Text ActionLabel;
         }
@@ -114,9 +113,11 @@ namespace TuanTuanTown.Sandbox.S8
         public void SetTechPanelOpen(bool open)
         {
             if (_techPanel == null) return;
+            if (!open && _automationPage != null) _automationPage.gameObject.SetActive(false);
             if (open && _baseHud != null)
             {
                 _baseHud.CloseAllLeftDrawers();
+                if (_town.UseJournalHud && _town.WorldLoop.TechTree.Busy) _chosen = _town.WorldLoop.TechTree.ActiveTech;
                 _techPanel.anchoredPosition = new Vector2(_town.UseJournalHud ? 24 : 12, -_baseHud.LeftDrawerTop);
             }
             _techPanel.gameObject.SetActive(open);
@@ -176,39 +177,6 @@ namespace TuanTuanTown.Sandbox.S8
                 OnEventActionClicked, CozyUiTheme.HighlightHoney);
             _eventActionLabel = _eventActionButton.GetComponentInChildren<Text>();
             _eventBanner.gameObject.SetActive(false);
-        }
-
-        private void BuildResearchPage()
-        {
-            _techPanel = J.Box(_root, "S8_TechTreePanel", "paper", 24, _baseHud.LeftDrawerTop, J.PageWidth, J.PageHeight, true).rectTransform;
-            _baseHud.RegisterExternalBlocker(_techPanel);
-            _techHeaderSubText = J.Heading(_techPanel, _iconSet, "art_research", "团子研究院", () => SetTechPanelOpen(false));
-            string[] art = { "art_path", "art_cart", "art_horn", "art_clock" };
-            var ids = new[] { TownTechId.PavedRoadBoost, TownTechId.HandcartHaul, TownTechId.WakeupMegaphone, TownTechId.SmartAutoSchedule };
-            for (int i = 0; i < ids.Length; i++)
-            {
-                var id = ids[i];
-                var paper = J.Box(_techPanel, "TechCard_" + id, "card", 20, 68 + 87 * i, 432, 80);
-                var root = paper.rectTransform;
-                J.Tile(root, "插画底色", 12, 12, 56, 56, i % 2 == 0 ? J.Leaf : J.Peach);
-                J.Icon(root, art[i], 17, 17, 46);
-                var ui = new TechCardUi
-                {
-                    TechId = id, Background = paper,
-                    Title = J.Text(root, _iconSet, "", 81, 5, 220, 24, 16, J.Ink, TextAnchor.MiddleLeft),
-                    Detail = J.Text(root, _iconSet, "", 81, 28, 232, 21, 13, J.Muted, TextAnchor.MiddleLeft, false),
-                    Coin = J.Icon(root, "res_Gold", 81, 53, 18),
-                    Heart = J.Icon(root, "res_HappyHeart", 150, 53, 18),
-                    Cost = J.Text(root, _iconSet, "", 104, 50, 46, 23, 14, J.Ink, TextAnchor.MiddleLeft),
-                    HeartCost = J.Text(root, _iconSet, "", 173, 50, 60, 23, 14, J.Ink, TextAnchor.MiddleLeft),
-                    ActionButton = J.ActionButton(root, _iconSet, "研究", () => _town.UnlockTech(id), 311, 21, 108, 38, true)
-                };
-                ui.ActionLabel = ui.ActionButton.GetComponentInChildren<Text>();
-                _techCards.Add(ui);
-            }
-            _autoScheduleToggle = J.ActionButton(_techPanel, _iconSet, "自动排班", () => _town.ToggleAutoSchedule(), 20, 421, 432, 38);
-            _autoScheduleLabel = _autoScheduleToggle.GetComponentInChildren<Text>();
-            _techPanel.gameObject.SetActive(false);
         }
 
         private void BuildTechTreePanel()
@@ -436,7 +404,12 @@ namespace TuanTuanTown.Sandbox.S8
             bool hasInstitute = tech.HasConstructedResearchInstitute();
             int gold = _town.Economy.GetAmount(TownResourceType.Gold);
             int hearts = _town.Economy.GetAmount(TownResourceType.HappyHeart);
-            _techHeaderSubText.text = _town.UseJournalHud ? $"已研究 {tech.UnlockedCount} / 4    ·    金币 {gold}    爱心 {hearts}" : hasInstitute
+            if (_town.UseJournalHud)
+            {
+                RefreshResearchTree(tech, gold, hearts);
+                return;
+            }
+            _techHeaderSubText.text = hasInstitute
                 ? $"研究院运行中 · 金币 {gold} · 爱心 {hearts} · {tech.UnlockedCount}/4"
                 : $"需先建造「团子研究院」 · 金币 {gold} · 爱心 {hearts}";
 
@@ -448,26 +421,6 @@ namespace TuanTuanTown.Sandbox.S8
 
                 bool unlocked = tech.IsUnlocked(card.TechId);
                 bool canUnlock = !unlocked && tech.CanUnlockTech(card.TechId, out _);
-
-                if (_town.UseJournalHud)
-                {
-                    card.Title.text = def.title;
-                    card.Detail.text = def.summary;
-                    int needGold = Mathf.Max(0, def.goldCost - gold);
-                    int needHearts = Mathf.Max(0, def.heartCost - hearts);
-                    card.Cost.text = def.goldCost.ToString();
-                    card.HeartCost.text = def.heartCost.ToString();
-                    card.Cost.color = !unlocked && needGold > 0 ? J.Coral : J.Muted;
-                    card.HeartCost.color = !unlocked && needHearts > 0 ? J.Coral : J.Muted;
-                    card.ActionButton.interactable = canUnlock;
-                    card.ActionLabel.text = unlocked ? "已研究" : canUnlock ? "立即研究" :
-                        !hasInstitute ? "先建研究院" : needGold > 0 && needHearts > 0 ? "缺金币和爱心" :
-                        needGold > 0 ? $"差 {needGold} 金币" : $"差 {needHearts} 爱心";
-                    J.Tint(card.ActionButton, canUnlock ? J.Mint : J.Sand);
-                    card.ActionLabel.color = canUnlock ? Color.white : unlocked ? J.Mint : J.Muted;
-                    card.Background.sprite = J.Art(unlocked ? "selected" : "card");
-                    continue;
-                }
 
                 card.Title.text = unlocked ? $"{def.title} · 已解锁" : def.title;
                 card.Detail.text = def.summary;
@@ -496,13 +449,6 @@ namespace TuanTuanTown.Sandbox.S8
 
             bool hasAuto = tech.IsUnlocked(TownTechId.SmartAutoSchedule);
             _autoScheduleToggle.interactable = hasAuto;
-            if (_town.UseJournalHud)
-            {
-                J.Select(_autoScheduleToggle, hasAuto && tech.AutoScheduleEnabled);
-                _autoScheduleLabel.text = !hasAuto ? "研究智能自动排班表后，可开启自动补位" :
-                    tech.AutoScheduleEnabled ? "自动补位已开启   ·   点击暂停" : "自动补位已暂停   ·   点击开启";
-                return;
-            }
             _autoScheduleLabel.text = !hasAuto
                 ? "智能自动排班表：研究解锁后可开关"
                 : (tech.AutoScheduleEnabled ? "智能自动排班表：已开启（自动补位空岗）" : "智能自动排班表：已暂停（点击开启）");

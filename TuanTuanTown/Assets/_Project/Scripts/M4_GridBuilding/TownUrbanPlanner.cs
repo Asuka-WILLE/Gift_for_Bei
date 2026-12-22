@@ -613,7 +613,7 @@ namespace TuanTuanTown.GridBuilding
                 return false;
             }
 
-            private bool CanPlace(DecorDefinitionSO def, Vector2Int sub, Vector2Int size, bool overRoad)
+            public bool CanPlace(DecorDefinitionSO def, Vector2Int sub, Vector2Int size, bool overRoad)
             {
                 bool isLargeTree = size.x >= 2 && size.y >= 2 && def.decorId.StartsWith("E_Tree_", StringComparison.Ordinal);
                 return TownGridData.ContainsRect(_bounds, sub, size) && !IntersectsClearance(sub, size, _clearance) &&

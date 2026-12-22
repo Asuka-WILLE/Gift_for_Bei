@@ -31,6 +31,7 @@ namespace TuanTuanTown.UIAudioPolish
         private Text _masterVal, _bgmVal, _sfxVal, _ambVal, _uiVal;
         private Text _resText, _qualityText, _fpsText, _autoSaveIntervalText, _autoSaveStatusText;
         private Button _fullscreenBtn, _autoSaveToggleBtn;
+        private Button _voiceToggleBtn, _ssaoToggleBtn, _bloomToggleBtn, _vsyncToggleBtn;
         private Button[] _uiScaleBtns;
         private int _resIndex;
         private int _fpsIndex;
@@ -78,7 +79,7 @@ namespace TuanTuanTown.UIAudioPolish
 
             float width = isInGame ? 706f : 516f;
             const float sectionWidth = 488f;
-            float height = isInGame ? 504f : 540f;
+            float height = isInGame ? 536f : 566f;
             Image dialog = CozyHudWidgets.Panel(_scrimRoot, "S10_PauseSettingsDialog", Center, Center,
                 Vector2.zero, new Vector2(width, height));
             _dialogRoot = dialog.rectTransform;
@@ -94,6 +95,9 @@ namespace TuanTuanTown.UIAudioPolish
                 new Vector2(sectionWidth - 116f, -6f), new Vector2(102f, 25f),
                 () => _audio?.PlaySfx(_audio.AudioBank?.sfxCoinChime, 0.62f, 0.35f, 0f),
                 _iconSet, 13, CozyUiTheme.PositiveGreen);
+            // Compact Tuanzi voice toggle pill left of the SFX preview button (x=256..364, y=6..31).
+            _voiceToggleBtn = MakeBtn(audioCard, "VoiceToggleBtn", "团子拟声：开", 256f, 6f, 108f, 25f,
+                ToggleVoice, CozyUiTheme.PositiveGreen, 12);
 
             BuildVolRow(audioCard, "主音量", 33f, _audio != null ? _audio.MasterVolume : TownAudioSettings.MasterVolume,
                 v => { if (_audio != null) _audio.SetMasterVolume(v); else TownAudioSettings.MasterVolume = v; },
@@ -114,7 +118,7 @@ namespace TuanTuanTown.UIAudioPolish
             var testLabel = audioCard.Find("TestSfxBtn")?.GetComponentInChildren<Text>(true);
             if (testLabel != null) testLabel.color = Color.white;
             var displayCard = CozyHudWidgets.Card(_dialogRoot, "DisplayCard", TopLeft, TopLeft,
-                new Vector2(14f, -242f), new Vector2(sectionWidth, 170f)).rectTransform;
+                new Vector2(14f, -242f), new Vector2(sectionWidth, 204f)).rectTransform;
             CozyHudWidgets.Label(displayCard, "DisplaySec", "画面与窗口", TopLeft, TopLeft, new Vector2(14f, -6f),
                 new Vector2(158f, 24f), 15, CozyUiTheme.HeaderCocoa, bold: true, iconSet: _iconSet);
             _resText = BuildStepper(displayCard, "Res", "分辨率", 32f, CycleResolution);
@@ -148,8 +152,18 @@ namespace TuanTuanTown.UIAudioPolish
                     px, 134f, scalePillW, 28f, () => SelectUiScalePercent(capturedPercent), CozyUiTheme.CardCream, 13);
             }
 
+            // Tidy compact graphics pill row at y=168..196 — zero overlap with the y=134..162 UI scale row.
+            const float gfxPillW = 148f;
+            const float gfxPillGap = 8f;
+            _ssaoToggleBtn = MakeBtn(displayCard, "SsaoToggleBtn", "SSAO：开", 14f, 168f, gfxPillW, 28f,
+                ToggleSsao, CozyUiTheme.PositiveGreen, 13);
+            _bloomToggleBtn = MakeBtn(displayCard, "BloomToggleBtn", "柔光：开", 14f + gfxPillW + gfxPillGap, 168f, gfxPillW, 28f,
+                ToggleBloom, CozyUiTheme.PositiveGreen, 13);
+            _vsyncToggleBtn = MakeBtn(displayCard, "VSyncToggleBtn", "垂直同步：开", 14f + (gfxPillW + gfxPillGap) * 2f, 168f, gfxPillW, 28f,
+                ToggleVSync, CozyUiTheme.CardCream, 13);
+
             var autoSaveCard = CozyHudWidgets.Card(_dialogRoot, "AutoSaveCard", TopLeft, TopLeft,
-                new Vector2(14f, -420f), new Vector2(sectionWidth, 68f)).rectTransform;
+                new Vector2(14f, -450f), new Vector2(sectionWidth, 68f)).rectTransform;
             CozyHudWidgets.Label(autoSaveCard, "AutoSaveSec", "自动存档", TopLeft, TopLeft, new Vector2(14f, -6f),
                 new Vector2(108f, 24f), 15, CozyUiTheme.HeaderCocoa, bold: true, iconSet: _iconSet);
             _autoSaveStatusText = CozyHudWidgets.Label(autoSaveCard, "AutoSaveStatus", "定时写入快速存档槽，不覆盖手动存档",
@@ -165,34 +179,34 @@ namespace TuanTuanTown.UIAudioPolish
                 const float colX = 514f;
                 const float colW = 178f;
                 var menuCard = CozyHudWidgets.Card(_dialogRoot, "PauseActionColumn", TopLeft, TopLeft,
-                    new Vector2(colX, -62f), new Vector2(colW, 426f), CozyUiTheme.CardCream).rectTransform;
+                    new Vector2(colX, -62f), new Vector2(colW, 458f), CozyUiTheme.CardCream).rectTransform;
                 CozyHudWidgets.Label(menuCard, "ActionSec", "菜单操作", TopLeft, TopLeft, new Vector2(12f, -7f),
                     new Vector2(colW - 24f, 24f), 15, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleCenter, true, _iconSet);
 
                 const float btnX = 12f;
                 const float btnW = colW - 24f;
                 const float btnH = 58f;
-                MakeBtn(menuCard, "ResumeBtn", "继续游玩", btnX, 38f, btnW, btnH, () => SetOpen(false), CozyUiTheme.PositiveGreen, 16, Color.white);
-                MakeBtn(menuCard, "SaveGameBtn", "保存游戏", btnX, 108f, btnW, btnH, () =>
+                MakeBtn(menuCard, "ResumeBtn", "继续游玩", btnX, 44f, btnW, btnH, () => SetOpen(false), CozyUiTheme.PositiveGreen, 16, Color.white);
+                MakeBtn(menuCard, "SaveGameBtn", "保存游戏", btnX, 114f, btnW, btnH, () =>
                 {
                     SetOpen(false);
                     _onOpenSaves?.Invoke();
                 }, CozyUiTheme.HighlightHoney, 15);
-                MakeBtn(menuCard, "LoadGameBtn", "读取存档", btnX, 178f, btnW, btnH, () =>
+                MakeBtn(menuCard, "LoadGameBtn", "读取存档", btnX, 184f, btnW, btnH, () =>
                 {
                     SetOpen(false);
                     _onOpenLoadSaves?.Invoke();
                 }, JournalUi.Leaf, 15);
 
                 CozyHudWidgets.Card(menuCard, "ActionDivider", TopLeft, TopLeft,
-                    new Vector2(18f, -252f), new Vector2(colW - 36f, 2f), CozyUiTheme.PillDivider, false, false);
+                    new Vector2(18f, -262f), new Vector2(colW - 36f, 2f), CozyUiTheme.PillDivider, false, false);
 
-                MakeBtn(menuCard, "MainMenuBtn", "返回主菜单", btnX, 270f, btnW, btnH, () =>
+                MakeBtn(menuCard, "MainMenuBtn", "返回主菜单", btnX, 284f, btnW, btnH, () =>
                 {
                     SetOpen(false);
                     _onReturnMainMenu?.Invoke();
                 }, CozyUiTheme.HeaderText, 15);
-                MakeBtn(menuCard, "QuitBtn", "退出游戏", btnX, 340f, btnW, btnH, () =>
+                MakeBtn(menuCard, "QuitBtn", "退出游戏", btnX, 354f, btnW, btnH, () =>
                 {
                     SetOpen(false);
                     _onQuitGame?.Invoke();
@@ -200,7 +214,7 @@ namespace TuanTuanTown.UIAudioPolish
             }
             else
             {
-                MakeBtn(_dialogRoot, "CloseSettingsBtn", "保存并返回", (width - 208f) * 0.5f, 496f, 208f, 34f,
+                MakeBtn(_dialogRoot, "CloseSettingsBtn", "保存并返回", (width - 208f) * 0.5f, 522f, 208f, 34f,
                     () => SetOpen(false), CozyUiTheme.HighlightHoney, 14);
             }
 
@@ -244,6 +258,7 @@ namespace TuanTuanTown.UIAudioPolish
                 _autoSaveIntervalIndex = TownAudioSettings.FindAutoSaveIntervalPresetIndex();
                 _pendingFullscreen = Screen.fullScreen;
                 _scrimRoot.SetAsLastSibling();
+                FitDialogToViewport();
                 if (_isInGame)
                 {
                     Time.timeScale = 0f;
@@ -264,7 +279,7 @@ namespace TuanTuanTown.UIAudioPolish
         public void Refresh()
         {
             if (!_built) return;
-            _dialogRoot.localScale = Vector3.one * (_isInGame ? JournalUi.Scale : 1f);
+            FitDialogToViewport();
             float m = _audio != null ? _audio.MasterVolume : TownAudioSettings.MasterVolume;
             float b = _audio != null ? _audio.BgmVolume : TownAudioSettings.BgmVolume;
             float s = _audio != null ? _audio.SfxVolume : TownAudioSettings.SfxVolume;
@@ -278,7 +293,7 @@ namespace TuanTuanTown.UIAudioPolish
             SyncSlider(_uiSlider, _uiVal, u);
 
             Vector2Int res = TownAudioSettings.ResolutionPresets[Mathf.Clamp(_resIndex, 0, TownAudioSettings.ResolutionPresets.Length - 1)];
-            if (_resText != null) _resText.text = $"{res.x} × {res.y}";
+            if (_resText != null) _resText.text = TownAudioSettings.FormatResolutionLabel(res);
             if (_fullscreenBtn != null)
             {
                 var lbl = _fullscreenBtn.GetComponentInChildren<Text>();
@@ -286,10 +301,22 @@ namespace TuanTuanTown.UIAudioPolish
                 CozyHudWidgets.SetButtonTint(_fullscreenBtn, _pendingFullscreen ? CozyUiTheme.HighlightHoney : CozyUiTheme.CardCream);
             }
             if (_qualityText != null)
+                _qualityText.text = TownAudioSettings.FormatQualityTierLabel(TownAudioSettings.GraphicsQualityTier);
+
+            if (_voiceToggleBtn != null)
             {
-                int count = QualitySettings.names.Length;
-                _qualityText.text = count == 0 ? "标准" : QualitySettings.names[Mathf.Clamp(QualitySettings.GetQualityLevel(), 0, count - 1)];
+                var voiceLbl = _voiceToggleBtn.GetComponentInChildren<Text>();
+                bool voiceOn = TownAudioSettings.VoiceEnabled;
+                if (voiceLbl != null)
+                {
+                    voiceLbl.text = voiceOn ? "团子拟声：开" : "团子拟声：关";
+                    voiceLbl.color = voiceOn ? Color.white : CozyUiTheme.InkText;
+                }
+                CozyHudWidgets.SetButtonTint(_voiceToggleBtn, voiceOn ? CozyUiTheme.PositiveGreen : CozyUiTheme.CardCream);
             }
+            RefreshTogglePill(_ssaoToggleBtn, "SSAO", TownAudioSettings.SsaoEnabled);
+            RefreshTogglePill(_bloomToggleBtn, "柔光", TownAudioSettings.BloomEnabled);
+            RefreshTogglePill(_vsyncToggleBtn, "垂直同步", TownAudioSettings.VSyncEnabled);
             if (_fpsText != null)
             {
                 int fps = TownAudioSettings.FrameRatePresets[Mathf.Clamp(_fpsIndex, 0, TownAudioSettings.FrameRatePresets.Length - 1)];
@@ -408,13 +435,75 @@ namespace TuanTuanTown.UIAudioPolish
             Refresh();
         }
 
-        private void CycleQuality(int delta)
+        /// <summary>Cycles the 4-tier commercial graphics quality preset (Low / Medium / High / Ultra) live.</summary>
+        public void CycleQuality(int delta)
         {
-            int count = QualitySettings.names.Length;
-            if (count <= 1) return;
-            int next = (QualitySettings.GetQualityLevel() + delta + count) % count;
-            QualitySettings.SetQualityLevel(next, true);
+            int count = Enum.GetValues(typeof(TownGraphicsQualityTier)).Length;
+            int next = ((int)TownAudioSettings.GraphicsQualityTier + delta) % count;
+            if (next < 0) next += count;
+            TownAudioSettings.ApplyGraphicsQualityPreset((TownGraphicsQualityTier)next);
             Refresh();
+        }
+
+        public void ToggleVoice()
+        {
+            TownAudioSettings.VoiceEnabled = !TownAudioSettings.VoiceEnabled;
+            TownAudioSettings.SaveImmediate();
+            if (TownAudioSettings.VoiceEnabled)
+                _audio?.PlaySfx(_audio.AudioBank?.sfxCoinChime, 0.62f, 0.35f, 0f);
+            Refresh();
+        }
+
+        public void ToggleSsao()
+        {
+            TownAudioSettings.SsaoEnabled = !TownAudioSettings.SsaoEnabled;
+            TownAudioSettings.SaveImmediate();
+            TownGraphicsSettingsApplier.ApplyCurrentSettings();
+            Refresh();
+        }
+
+        public void ToggleBloom()
+        {
+            TownAudioSettings.BloomEnabled = !TownAudioSettings.BloomEnabled;
+            TownAudioSettings.SaveImmediate();
+            TownGraphicsSettingsApplier.ApplyCurrentSettings();
+            Refresh();
+        }
+
+        public void ToggleVSync()
+        {
+            TownAudioSettings.VSyncEnabled = !TownAudioSettings.VSyncEnabled;
+            TownAudioSettings.SaveImmediate();
+            TownGraphicsSettingsApplier.ApplyCurrentSettings();
+            Refresh();
+        }
+
+        private void RefreshTogglePill(Button btn, string label, bool on)
+        {
+            if (btn == null) return;
+            var lbl = btn.GetComponentInChildren<Text>();
+            if (lbl != null)
+            {
+                lbl.text = $"{label}：{(on ? "开" : "关")}";
+                lbl.color = on ? Color.white : CozyUiTheme.InkText;
+            }
+            CozyHudWidgets.SetButtonTint(btn, on ? CozyUiTheme.PositiveGreen : CozyUiTheme.CardCream);
+        }
+
+        /// <summary>
+        /// Scales the dialog down (never up) so it always fits inside the scrim viewport at any screen
+        /// aspect ratio (including 4K &amp; 21:9 ultrawide) and UI scale percentage.
+        /// </summary>
+        private void FitDialogToViewport()
+        {
+            if (_dialogRoot == null || _scrimRoot == null) return;
+            float w = _scrimRoot.rect.width;
+            float h = _scrimRoot.rect.height;
+            if (w <= 100f || h <= 100f) return;
+            float scale = Mathf.Min(1f,
+                (w - 28f) / Mathf.Max(1f, _dialogRoot.sizeDelta.x),
+                (h - 28f) / Mathf.Max(1f, _dialogRoot.sizeDelta.y));
+            _dialogRoot.localScale = Vector3.one * scale;
         }
 
         private void RestoreTimeAndDucking()

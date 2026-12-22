@@ -421,15 +421,17 @@ namespace TuanTuanTown.Editor
             litMat.SetTexture("_BaseMap", pack4Palette);
             litMat.SetColor("_BaseColor", Color.white);
             litMat.SetFloat("_InlaidBase", 0f);
-            litMat.SetColor("_ShadowColor", new Color(0.83f, 0.85f, 0.92f, 1f));
+            litMat.SetFloat("_Pack4InteriorMode", 1f);
+            litMat.EnableKeyword("_PACK4_INTERIOR_ON");
+            litMat.SetColor("_ShadowColor", new Color(0.86f, 0.82f, 0.84f, 1f));
             litMat.SetFloat("_ShadowThreshold", 0.10f);
             litMat.SetFloat("_ShadowFeather", 0.34f);
-            litMat.SetFloat("_ShadowReceiveStrength", 0.35f);
-            litMat.SetColor("_RimColor", new Color(1.0f, 0.97f, 0.90f, 1f));
+            litMat.SetFloat("_ShadowReceiveStrength", 0.32f);
+            litMat.SetColor("_RimColor", new Color(1.0f, 0.96f, 0.88f, 1f));
             litMat.SetFloat("_RimPower", 3.2f);
-            litMat.SetFloat("_RimIntensity", 0.18f);
-            litMat.SetFloat("_SpecIntensity", 0.06f);
-            litMat.SetFloat("_AmbientLift", 0.22f);
+            litMat.SetFloat("_RimIntensity", 0.21f);
+            litMat.SetFloat("_SpecIntensity", 0.09f);
+            litMat.SetFloat("_AmbientLift", 0.24f);
             litMat.enableInstancing = true;
             EditorUtility.SetDirty(litMat);
 

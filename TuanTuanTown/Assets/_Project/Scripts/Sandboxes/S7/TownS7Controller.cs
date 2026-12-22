@@ -257,7 +257,12 @@ namespace TuanTuanTown.Sandbox.S7
             return Feedback(true, $"欢迎「{name}」加入小镇");
         }
 
-        public static string SlotLabel(string slot) => slot == SaveLoadManager.QuicksaveSlot ? "快速存档" : $"存档 {slot.Substring(5)}";
+        public static string SlotLabel(string slot)
+        {
+            if (slot == SaveLoadManager.QuicksaveSlot) return "快速存档";
+            if (slot.StartsWith("autosave_", StringComparison.Ordinal)) return $"自动轮转 #{slot.Substring(9)}";
+            return $"存档 {slot.Substring(5)}";
+        }
         public bool QuickSave() => Save(SaveLoadManager.QuicksaveSlot);
         public bool QuickLoad() => Load(SaveLoadManager.QuicksaveSlot);
 
@@ -296,6 +301,7 @@ namespace TuanTuanTown.Sandbox.S7
         private static bool IsKnownSlot(string slot)
         {
             foreach (string key in SlotKeys) if (key == slot) return true;
+            foreach (string key in SaveLoadManager.AutoSaveRingSlots) if (key == slot) return true;
             return false;
         }
 

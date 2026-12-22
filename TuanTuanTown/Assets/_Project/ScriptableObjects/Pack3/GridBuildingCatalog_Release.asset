@@ -37,6 +37,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: aaf0884a8151b3f41b23ea171deb6c8b, type: 2}
   - {fileID: 11400000, guid: 063d5ae58f744b64bb88e19021a2cc3d, type: 2}
   - {fileID: 11400000, guid: 0cbfc2153252e7a40a91a83ea961a70e, type: 2}
+  - {fileID: 11400000, guid: 15182c61dcde4ce792c391bf15fdda25, type: 2}
+  - {fileID: 11400000, guid: b297ce1b880e4992a3baad22c29b644a, type: 2}
   roadStyles:
   - {fileID: 11400000, guid: b51e3b56825bcac42b4adce3f9cd2cd1, type: 2}
   - {fileID: 11400000, guid: d3c7e1df4816ccd4da2c9d9fb1b06b16, type: 2}

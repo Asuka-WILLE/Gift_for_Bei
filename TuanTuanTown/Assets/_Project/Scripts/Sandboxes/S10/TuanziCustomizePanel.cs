@@ -66,6 +66,7 @@ namespace TuanTuanTown.Sandbox.S10
 
         private Text _targetHeaderLabel;
         private Text _statsLabel;
+        private Text _traitsLabel;
         private InputField _nameInput;
         private Button _followBtn;
         private Text _followBtnLabel;
@@ -92,7 +93,7 @@ namespace TuanTuanTown.Sandbox.S10
             _iconSet = iconSet;
 
             const float width = 306f;
-            const float height = 402f;
+            const float height = 434f;
             Image panel = CozyHudWidgets.Panel(canvasRoot, "S10_TuanziCustomizePanel", TopRight, TopRight,
                 new Vector2(-80f, -58f), new Vector2(width, height), CozyUiTheme.PanelCream, true, true);
             _root = panel.rectTransform;
@@ -113,12 +114,21 @@ namespace TuanTuanTown.Sandbox.S10
             _statsLabel = CozyHudWidgets.Label((RectTransform)statsCard.transform, "StatsText", "", TopLeft, TopLeft,
                 new Vector2(6f, 0f), new Vector2(width - 32f, 28f), 11, CozyUiTheme.InkText, TextAnchor.MiddleCenter, true, _iconSet);
 
+            // Personality Traits badge row
+            Image traitCard = CozyHudWidgets.Card(_root, "TraitsCard", TopLeft, TopLeft,
+                new Vector2(10f, -106f), new Vector2(width - 20f, 28f), CozyUiTheme.FromHex("#FFF2D8"), false, false);
+            _traitsLabel = CozyHudWidgets.Label((RectTransform)traitCard.transform, "TraitsText", "个性词条：加载中", TopLeft, TopLeft,
+                new Vector2(6f, 0f), new Vector2(width - 32f, 28f), 11, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleCenter, true, _iconSet);
+            _traitsLabel.resizeTextForBestFit = true;
+            _traitsLabel.resizeTextMinSize = 9;
+            _traitsLabel.resizeTextMaxSize = 11;
+
             // Custom Name section: click text box directly to rename (no extra "改名" button, no dev jargon)
             CozyHudWidgets.Label(_root, "NameSec", "团子昵称（点击下方输入框直接修改）", TopLeft, TopLeft,
-                new Vector2(10f, -108f), new Vector2(width - 20f, 18f), 11, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleLeft, true, _iconSet);
+                new Vector2(10f, -140f), new Vector2(width - 20f, 18f), 11, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleLeft, true, _iconSet);
 
             Image inputBg = CozyHudWidgets.Card(_root, "NameInputBg", TopLeft, TopLeft,
-                new Vector2(10f, -130f), new Vector2(204f, 30f), CozyUiTheme.FromHex("#FFFFFF"), false, true);
+                new Vector2(10f, -162f), new Vector2(204f, 30f), CozyUiTheme.FromHex("#FFFFFF"), false, true);
             var inputRect = (RectTransform)inputBg.transform;
             Text placeholder = CozyHudWidgets.Label(inputRect, "Placeholder", "点击输入团子昵称…", TopLeft, TopLeft,
                 new Vector2(9f, 0f), new Vector2(186f, 30f), 12, CozyUiTheme.SubtleText, TextAnchor.MiddleLeft, false, _iconSet);
@@ -135,18 +145,18 @@ namespace TuanTuanTown.Sandbox.S10
             _nameInput.onValueChanged.AddListener(val => PreviewCustomName(val));
             _nameInput.onEndEdit.AddListener(val => ApplyCustomName(val, silentIfUnchanged: true));
 
-            MakePillBtn(_root, "RandNameBtn", "随机萌名", 220f, 130f, 76f, 30f, ApplyRandomName, CozyUiTheme.HighlightHoney);
+            MakePillBtn(_root, "RandNameBtn", "随机萌名", 220f, 162f, 76f, 30f, ApplyRandomName, CozyUiTheme.HighlightHoney);
 
             // 6 Head Plants section (clicking an already-active plant toggles back to the profession's default outfit)
             CozyHudWidgets.Label(_root, "PlantSec", "头顶植物（再点已选项恢复职业装扮）", TopLeft, TopLeft,
-                new Vector2(10f, -168f), new Vector2(width - 20f, 18f), 11, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleLeft, true, _iconSet);
+                new Vector2(10f, -200f), new Vector2(width - 20f, 18f), 11, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleLeft, true, _iconSet);
 
             for (int i = 0; i < PlantChoices.Length; i++)
             {
                 int col = i % 3;
                 int row = i / 3;
                 float x = 10f + col * 98f;
-                float y = 190f + row * 31f;
+                float y = 222f + row * 31f;
                 TuanziPlantId plantId = PlantChoices[i].id;
                 _plantButtons[i] = MakePillBtn(_root, "Plant_" + plantId, PlantChoices[i].label, x, y, 90f, 26f,
                     () => ToggleOrApplyPlant(plantId), CozyUiTheme.CardCream);
@@ -158,14 +168,14 @@ namespace TuanTuanTown.Sandbox.S10
 
             // 6 Candy Pastel Body Tints section
             CozyHudWidgets.Label(_root, "TintSec", "糖果淡染色（6 款治愈配色）", TopLeft, TopLeft,
-                new Vector2(10f, -258f), new Vector2(width - 20f, 18f), 11, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleLeft, true, _iconSet);
+                new Vector2(10f, -290f), new Vector2(width - 20f, 18f), 11, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleLeft, true, _iconSet);
 
             for (int i = 0; i < TintChoices.Length; i++)
             {
                 int col = i % 3;
                 int row = i / 3;
                 float x = 10f + col * 98f;
-                float y = 280f + row * 33f;
+                float y = 312f + row * 33f;
                 var preset = TintChoices[i].preset;
                 Button button = CozyHudWidgets.IconPillButton(_root, "Tint_" + preset, string.Empty, null,
                     TopLeft, TopLeft, new Vector2(x, -y), new Vector2(90f, 28f), () => ApplyCandyTint(preset), _iconSet);
@@ -181,11 +191,11 @@ namespace TuanTuanTown.Sandbox.S10
             }
 
             // Bottom camera view buttons: 3rd-person follow + 1st-person pure observation (side-by-side 138px pills, 8px gap)
-            _followBtn = MakePillBtn(_root, "FollowBtn", "第三视角跟拍", 11f, 358f, 138f, 32f, ToggleFollowTarget, CozyUiTheme.PositiveGreen);
+            _followBtn = MakePillBtn(_root, "FollowBtn", "第三视角跟拍", 11f, 390f, 138f, 32f, ToggleFollowTarget, CozyUiTheme.PositiveGreen);
             _followBtnLabel = _followBtn.GetComponentInChildren<Text>();
             if (_followBtnLabel != null) _followBtnLabel.color = CozyUiTheme.HeaderText;
 
-            _firstPersonBtn = MakePillBtn(_root, "FirstPersonBtn", "第一视角观看", 157f, 358f, 138f, 32f, EnterFirstPersonTarget, CozyUiTheme.FromHex("#5DA9E9"));
+            _firstPersonBtn = MakePillBtn(_root, "FirstPersonBtn", "第一视角观看", 157f, 390f, 138f, 32f, EnterFirstPersonTarget, CozyUiTheme.FromHex("#5DA9E9"));
             _firstPersonBtnLabel = _firstPersonBtn.GetComponentInChildren<Text>();
             if (_firstPersonBtnLabel != null) _firstPersonBtnLabel.color = CozyUiTheme.HeaderText;
 
@@ -331,6 +341,13 @@ namespace TuanTuanTown.Sandbox.S10
             if (_statsLabel != null)
             {
                 _statsLabel.text = $"饱食 {_target.Satiety:0}%  ·  体力 {_target.Stamina:0}%  ·  心情 {_target.Mood:0}%";
+            }
+
+            if (_traitsLabel != null)
+            {
+                var pDef = TuanziTraitLibrary.Find(_target.PrimaryTrait);
+                string desc = pDef != null ? pDef.ShortTag : "治愈";
+                _traitsLabel.text = $"个性：{_target.TraitsDisplayText}（{desc}）";
             }
 
             bool wearingHeadHat = _target.Wardrobe != null && _target.Wardrobe.HasEquippedAccessoryOnSocket("Head");

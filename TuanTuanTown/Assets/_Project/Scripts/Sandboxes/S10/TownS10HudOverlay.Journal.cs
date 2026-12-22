@@ -20,6 +20,8 @@ namespace TuanTuanTown.Sandbox.S10
         private readonly Dictionary<string, Button> _journalShortcuts = new Dictionary<string, Button>();
         private readonly Button[] _speeds = new Button[3];
         private RectTransform _dock, _note, _menu, _cameraShortcut;
+        private RectTransform _undoRedoPill;
+        private Button _undoButton, _redoButton;
         private Image _weather, _orderDot;
         private Text _clock, _progress, _task, _population, _album, _wonder, _broadcastLabel;
         private Button _night, _broadcast, _fireworks;
@@ -43,6 +45,14 @@ namespace TuanTuanTown.Sandbox.S10
 
         private void BuildJournal()
         {
+            _baseHud.ShowJournalResearch = Research;
+            _baseHud.ShowBlueprint = id =>
+            {
+                CloseNonModalS10Panels();
+                if (_baseHud.BuildBarExpanded) _baseHud.ToggleBuildBar();
+                _town.WorldHud.FocusResearch(id);
+                RefreshJournal();
+            };
             _baseHud.ShowJournalWonder = () => _town.WonderHud.SetWonderPanelOpen(true);
             _town.WorldHud.WorldStatusPill.gameObject.SetActive(false);
             _town.WonderHud.WonderStatusPill.gameObject.SetActive(false);
@@ -53,7 +63,10 @@ namespace TuanTuanTown.Sandbox.S10
             Caption(townCard, "团团镇", 85, 9, 78, 30, 22);
             for (int i = 0; i < 5; i++) _journalStars[i] = J.Icon(townCard, "art_star", 0, 0, 20);
             _weather = J.Icon(townCard, "sun", 85, 45, 19, J.Mint);
-            _clock = Caption(townCard, "", 111, 40, 116, 27, 14);
+            _clock = Caption(townCard, "", 108, 40, 118, 27, 13);
+            _clock.resizeTextForBestFit = true;
+            _clock.resizeTextMinSize = 10;
+            _clock.resizeTextMaxSize = 13;
             _note = Paper("今日目标", TopLeft, 26, 120, 238, 75);
             CozyHudWidgets.AttachButton(_note, () => OpenDrawer(Panel.Milestones), Color.white);
             J.Icon(_note, "art_orders", 14, 16, 40);
@@ -61,6 +74,13 @@ namespace TuanTuanTown.Sandbox.S10
             _progress = Caption(_note, "", 65, 11, 155, 22, 13, CozyUiTheme.FromHex("#975326"), TextAnchor.MiddleLeft, false);
             _task = Caption(_note, "", 65, 32, 155, 26, 16);
             J.Icon(_note, "arrow", 213, 28, 15, J.Ink);
+            var planner = J.ActionButton(_note, _iconSet, "自动建造", () =>
+            {
+                CloseNonModalS10Panels();
+                _baseHud.OpenAutoPlanner();
+                RefreshJournal();
+            }, 0, 84, 154, 44, true, 17);
+            _baseHud.RegisterExternalBlocker((RectTransform)planner.transform);
             _actionPill = Paper("小镇菜单入口", TopRight, -24, 22, 46, 50);
             J.Icon(_actionPill, "menu", 12, 12, 22, J.Ink);
             CozyHudWidgets.AttachButton(_actionPill, ToggleJournalMenu, Color.white);
@@ -78,6 +98,14 @@ namespace TuanTuanTown.Sandbox.S10
             _cameraShortcut = Paper("拍照", Vector2.right, -24, -20, 48, 52);
             CozyHudWidgets.AttachButton(_cameraShortcut, Photo, Color.white);
             J.Icon(_cameraShortcut, "art_camera", 6, 6, 36);
+
+            // Compact undo/redo pill (only visible while the build bar is open or history is non-empty).
+            _undoRedoPill = Paper("撤销重做", Vector2.zero, 208, -20, 96, 50);
+            _undoButton = J.Button(_undoRedoPill, "撤销", () => { _town.TryUndoBuildAction(); RefreshJournal(); }, 4, 6, 42, 38, Color.clear);
+            Caption(_undoButton.transform, "撤销", 0, 0, 42, 38, 14, J.Ink, TextAnchor.MiddleCenter);
+            _redoButton = J.Button(_undoRedoPill, "重做", () => { _town.TryRedoBuildAction(); RefreshJournal(); }, 50, 6, 42, 38, Color.clear);
+            Caption(_redoButton.transform, "重做", 0, 0, 42, 38, 14, J.Ink, TextAnchor.MiddleCenter);
+            _undoRedoPill.gameObject.SetActive(false);
 
             _dock = Paper("小镇工具栏", BottomCenter, 0, -20, 476, 87);
             void Shortcut(int x, string name, string art, Action click)
@@ -108,38 +136,48 @@ namespace TuanTuanTown.Sandbox.S10
 
         private void BuildJournalMenu()
         {
-            _menu = Paper("小镇菜单", TopRight, -24, 90, 326, 550, true);
-            Caption(_menu, "小镇菜单", 22, 16, 185, 36, 22);
-            var close = J.Button(_menu, "关闭", () => CloseJournalMenu(), 269, 17, 34, 34);
-            J.Icon(close.transform, "x", 7, 7, 20, J.Ink);
-            void Section(string title, int y) => Caption(_menu, title, 23, y, 264, 26, 13, CozyUiTheme.FromHex("#96562B"), TextAnchor.MiddleLeft, false);
+            _menu = Paper("小镇菜单", TopRight, -24, 84, 326, 562, true);
+            Caption(_menu, "小镇菜单", 22, 12, 185, 32, 20);
+            var close = J.Button(_menu, "关闭", () => CloseJournalMenu(), 269, 13, 34, 32);
+            J.Icon(close.transform, "x", 7, 6, 20, J.Ink);
+            void Section(string title, int y) => Caption(_menu, title, 23, y, 264, 22, 12, CozyUiTheme.FromHex("#96562B"), TextAnchor.MiddleLeft, false);
             Button Item(int col, int y, string title, string icon, Action action)
             {
-                var b = J.Button(_menu, title, () => { CloseJournalMenu(); action(); RefreshJournal(); }, 22 + 145 * col, y, 137, 41);
-                J.Icon(b.transform, icon, 11, 11, 19, J.Mint);
-                Caption(b.transform, title, 38, 0, 98, 41, 14);
+                var b = J.Button(_menu, title, () => { CloseJournalMenu(); action(); RefreshJournal(); }, 22 + 145 * col, y, 137, 36);
+                J.Icon(b.transform, icon, 10, 9, 18, J.Mint);
+                Caption(b.transform, title, 34, 0, 100, 36, 13);
                 return b;
             }
-            Section("小镇事务", 58);
-            _population = Item(0, 86, "居民", "people", () => OpenDrawer(Panel.Overview)).GetComponentInChildren<Text>();
-            Item(1, 86, "目标", "goal", () => OpenDrawer(Panel.Milestones));
-            Item(0, 133, "仓库", "stock", () => OpenDrawer(Panel.Warehouse));
-            Item(1, 133, "招募团子", "people", () => _town.Recruit(out _));
-            Item(0, 180, "订单", "orders", () => OpenDrawer(Panel.Orders));
-            Item(1, 180, "科研", "research", Research);
-            Section("收藏与纪念", 228);
-            Item(0, 256, "换装", "shirt", () => _customizePanel.SetOpen(true));
-            _album = Item(1, 256, "图鉴", "book", () => _encyclopediaPanel.SetOpen(true)).GetComponentInChildren<Text>();
-            _wonder = Item(0, 303, "奇观", "wheel", () => _town.WonderHud.SetWonderPanelOpen(true)).GetComponentInChildren<Text>();
-            _fireworks = Item(1, 303, "烟花", "star", () => _town.ReplayFireworksCelebration());
-            Section("时间与游戏", 351);
-            _night = Item(0, 379, "跳过夜晚", "moon", () => _town.SkipNight());
-            _broadcast = Item(1, 379, "广播", "wind", () => _town.TriggerWakeupBroadcast());
+            Section("小镇事务", 48);
+            _population = Item(0, 72, "居民", "people", () => OpenDrawer(Panel.Overview)).GetComponentInChildren<Text>();
+            Item(1, 72, "目标", "goal", () => OpenDrawer(Panel.Milestones));
+            Item(0, 114, "仓库", "stock", () => OpenDrawer(Panel.Warehouse));
+            Item(1, 114, "招募团子", "people", () => _town.Recruit(out _));
+            Item(0, 156, "订单", "orders", () => OpenDrawer(Panel.Orders));
+            Item(1, 156, "科研", "research", Research);
+            Section("收藏与纪念", 198);
+            Item(0, 222, "换装", "shirt", () => _customizePanel.SetOpen(true));
+            _album = Item(1, 222, "图鉴", "book", () => _encyclopediaPanel.SetOpen(true)).GetComponentInChildren<Text>();
+            _wonder = Item(0, 264, "奇观", "wheel", () => _town.WonderHud.SetWonderPanelOpen(true)).GetComponentInChildren<Text>();
+            _fireworks = Item(1, 264, "烟花", "star", () => _town.ReplayFireworksCelebration());
+            Item(0, 306, "委托", "orders", () => _chroniclePanels?.SetQuestOpen(true));
+            Item(1, 306, "日记", "book", () => _chroniclePanels?.SetDiaryOpen(true));
+            Item(0, 348, "相册", "album", () => _chroniclePanels?.SetAlbumOpen(true));
+            Item(1, 348, "弹弹乐", "star", () =>
+            {
+                var plazaB = _town.Workforce?.FindNearestBuilding(Vector3.zero, "B_TownPlaza", null, false);
+                Vector3 spot = TownBuildingRegistry.IsAlive(plazaB) ? plazaB.EntranceWorldPosition + new Vector3(0f, 0f, -2.5f) : Vector3.zero;
+                _town.Workforce?.SpecialPlayController?.SpawnVolleyBall(spot);
+                _town.Feedback(true, "糖果排球弹出啦！快看广场弹弹乐~");
+            });
+            Section("时间与游戏", 392);
+            _night = Item(0, 416, "跳过夜晚", "moon", () => _town.SkipNight());
+            _broadcast = Item(1, 416, "广播", "wind", () => _town.TriggerWakeupBroadcast());
             _broadcastLabel = _broadcast.GetComponentInChildren<Text>();
-            Item(0, 426, "存档", "save", () => OpenDrawer(Panel.Saves));
-            Item(1, 426, "读档", "book", () => OpenDrawer(Panel.Load));
-            Item(0, 473, "拍照", "camera", Photo);
-            Item(1, 473, "设置", "gear", () => _pauseModal.SetOpen(true));
+            Item(0, 458, "存档", "save", () => OpenDrawer(Panel.Saves));
+            Item(1, 458, "读档", "book", () => OpenDrawer(Panel.Load));
+            Item(0, 500, "拍照", "camera", Photo);
+            Item(1, 500, "设置", "gear", () => _pauseModal.SetOpen(true));
             _menu.gameObject.SetActive(false);
         }
 
@@ -207,8 +245,6 @@ namespace TuanTuanTown.Sandbox.S10
                 _lastScale = J.Scale;
                 foreach (var anchor in _journalAnchors) anchor.localScale = Vector3.one * _lastScale;
                 _baseHud.SetLeftDrawerTop(113 * _lastScale);
-                _town.WorldHud.TechPanel.localScale = Vector3.one * _lastScale;
-                _town.WorldHud.TechPanel.anchoredPosition = new Vector2(24, -113 * _lastScale);
                 foreach (var panel in new[] { _baseHud.GetPanel(Panel.Inspector), _customizePanel?.PanelRoot, _town.WonderHud.WonderPanel })
                 {
                     if (panel == null) continue;
@@ -218,6 +254,18 @@ namespace TuanTuanTown.Sandbox.S10
             }
 
             _dock.gameObject.SetActive(!building);
+            bool canUndo = _town.GridBuilding != null && _town.GridBuilding.CanUndo;
+            bool canRedo = _town.GridBuilding != null && _town.GridBuilding.CanRedo;
+            bool showUndoRedo = building || canUndo || canRedo;
+            if (_undoRedoPill != null)
+            {
+                _undoRedoPill.gameObject.SetActive(showUndoRedo);
+                if (showUndoRedo)
+                {
+                    MenuState(_undoButton, canUndo);
+                    MenuState(_redoButton, canRedo);
+                }
+            }
             bool menu = _menu.gameObject.activeSelf;
             _cameraShortcut.gameObject.SetActive(!menu && !_baseHud.IsOpen(Panel.Milestones));
             bool drawer = _town.WorldHud.IsTechPanelOpen || _town.WonderHud.IsWonderPanelOpen ||
@@ -242,7 +290,10 @@ namespace TuanTuanTown.Sandbox.S10
                 star.rectTransform.anchoredPosition = new Vector2(153 + i * size, -25 + size / 2);
             }
             var world = _town.WorldLoop;
-            _clock.text = world.DayNight.ShortClockText;
+            string seasonStr = TownSeasonServiceRegistry.IsAlive(TownSeasonServiceRegistry.Current)
+                ? TownSeasonServiceRegistry.Current.CurrentSeasonName + "·"
+                : string.Empty;
+            _clock.text = seasonStr + world.DayNight.ShortClockText;
             string sky = world.CurrentWeather == WorldWeatherType.SunShower ? "rain" :
                 world.CurrentWeather == WorldWeatherType.PlayfulWind ? "wind" : world.IsNightTime ? "moon" : "sun";
             _weather.sprite = J.Art(sky);

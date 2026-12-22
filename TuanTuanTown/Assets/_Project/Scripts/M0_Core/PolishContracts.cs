@@ -170,4 +170,47 @@ namespace TuanTuanTown.Core
             PanelName = panelName;
         }
     }
+
+    /// <summary>Emotional flavor of a Tuanzi gibberish mumble utterance, analyzed by M8 procedural voice.</summary>
+    public enum TuanziVoiceTone
+    {
+        Neutral = 0,
+        Happy = 1,
+        Curious = 2,
+        Exclaim = 3,
+        Work = 4,
+        Hungry = 5,
+        Sleepy = 6,
+        Pout = 7,
+        Panic = 8,
+        Dizzy = 9,
+        Cheer = 10
+    }
+
+    /// <summary>Published when a Tuanzi wants to babble its cute gibberish voice; consumed by M8_UI_Audio_Polish.</summary>
+    public readonly struct TuanziVoiceUtteranceEvent
+    {
+        public readonly GameObject TuanziObject;
+        public readonly int VoiceSeed;
+        public readonly string Text;
+        public readonly TuanziVoiceTone Tone;
+        public readonly Vector3 WorldPosition;
+        public readonly float Priority;
+        public readonly float PitchOffset;
+        public readonly float TempoMultiplier;
+
+        public TuanziVoiceUtteranceEvent(GameObject tuanziObject, int voiceSeed, string text,
+            TuanziVoiceTone tone, Vector3 worldPosition, float priority = 0.5f,
+            float pitchOffset = 0f, float tempoMultiplier = 1f)
+        {
+            TuanziObject = tuanziObject;
+            VoiceSeed = voiceSeed;
+            Text = text;
+            Tone = tone;
+            WorldPosition = worldPosition;
+            Priority = priority;
+            PitchOffset = pitchOffset;
+            TempoMultiplier = tempoMultiplier > 0.25f ? tempoMultiplier : 1f;
+        }
+    }
 }

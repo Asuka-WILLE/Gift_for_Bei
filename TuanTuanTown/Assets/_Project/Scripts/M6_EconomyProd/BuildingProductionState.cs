@@ -27,7 +27,7 @@ namespace TuanTuanTown.EconomyProd
             BuildingId = building.BuildingId;
         }
 
-        public void Step(float dt, EconomyConfigSO config, ResourceInventory inventory, List<ITownWorkerInfo> workers, int starLevel = 1)
+        public void Step(float dt, EconomyConfigSO config, ResourceInventory inventory, List<ITownWorkerInfo> workers, int starLevel = 1, bool recipeUnlocked = true)
         {
             IsBlockedByInput = false;
             IsBlockedByStorage = false;
@@ -72,11 +72,16 @@ namespace TuanTuanTown.EconomyProd
             float worldSpeedMul = hasWl ? Mathf.Max(0.1f, wl.GetBuildingProductionSpeedMultiplier(BuildingId)) : 1f;
             float haulMul = hasWl ? Mathf.Max(1f, wl.GetBuildingOutputQuantityMultiplier(BuildingId)) : 1f;
 
+            var syn = BuildingSynergyRegistry.Current;
+            bool hasSyn = BuildingSynergyRegistry.IsAlive(syn);
+            float synergySpeedMul = hasSyn ? Mathf.Max(1f, syn.GetProductionSpeedMultiplier(Building)) : 1f;
+            float synergySaleMul = hasSyn ? Mathf.Max(1f, syn.GetSaleValueMultiplier(Building)) : 1f;
+            float synergyHeartMul = hasSyn ? Mathf.Max(1f, syn.GetHeartBonusMultiplier(Building)) : 1f;
+
             float levelMul = rule.GetLevelSpeedMultiplier(level);
-            CombinedEfficiencyMultiplier = effSum * levelMul * worldSpeedMul;
+            CombinedEfficiencyMultiplier = effSum * levelMul * worldSpeedMul * synergySpeedMul;
             float cycle = Mathf.Max(0.1f, rule.cycleSeconds);
-            bool useAdvanced = rule.advancedRecipeMinStar > 0 && starLevel >= rule.advancedRecipeMinStar &&
-                inventory.HasEnough(rule.advancedInputs) && !TryGetFullOutput(inventory, rule.advancedOutputs, out _);
+            bool useAdvanced = recipeUnlocked && CanRunAdvanced(rule, inventory, starLevel);
             var inputs = useAdvanced ? rule.advancedInputs : rule.inputs;
             var outputs = useAdvanced ? rule.advancedOutputs : rule.outputs;
             if (outputs.Length > 0) LastOutputPerMinute = Mathf.Max(1, Mathf.RoundToInt(outputs[0].amount * haulMul)) * (CombinedEfficiencyMultiplier / cycle) * 60f;
@@ -105,7 +110,7 @@ namespace TuanTuanTown.EconomyProd
 
             if (rule.isRetailStore)
             {
-                CompleteRetailSale(config.retailItems, inventory, level);
+                CompleteRetailSale(config.retailItems, inventory, level, synergySaleMul, synergyHeartMul);
                 return;
             }
 
@@ -149,7 +154,7 @@ namespace TuanTuanTown.EconomyProd
             StatusText = "生产中";
         }
 
-        private void CompleteRetailSale(RetailItemRule[] items, ResourceInventory inventory, int level)
+        private void CompleteRetailSale(RetailItemRule[] items, ResourceInventory inventory, int level, float saleMul = 1f, float heartMul = 1f)
         {
             int maxSale = Mathf.Max(1, Mathf.FloorToInt(CombinedEfficiencyMultiplier)) + level - 1;
             bool rewardCapacityBlocked = false;
@@ -160,8 +165,8 @@ namespace TuanTuanTown.EconomyProd
                 int sold = Mathf.Min(maxSale, excess);
                 if (sold <= 0) continue;
 
-                int gold = sold * item.goldPerUnit;
-                int hearts = sold * item.heartPerUnit;
+                int gold = Mathf.Max(1, Mathf.RoundToInt(sold * item.goldPerUnit * saleMul));
+                int hearts = Mathf.Max(0, Mathf.RoundToInt(sold * item.heartPerUnit * heartMul));
                 var cost = new[] { new ResourceAmount(item.resource, sold) };
                 if (!inventory.TryTrade(cost, gold, hearts, "小卖部零售", out var changes))
                 {
@@ -183,6 +188,14 @@ namespace TuanTuanTown.EconomyProd
             IsBlockedByStorage = rewardCapacityBlocked;
             IsBlockedByInput = !rewardCapacityBlocked;
             StatusText = rewardCapacityBlocked ? "金币或快乐爱心已接近存储上限" : "暂无超出保留库存的商品";
+        }
+
+        public static bool CanRunAdvanced(BuildingEconomyRule rule, ResourceInventory inventory, int star)
+        {
+            if (rule.advancedRecipeMinStar <= 0 || star < rule.advancedRecipeMinStar ||
+                !inventory.HasEnough(rule.advancedInputs) || TryGetFullOutput(inventory, rule.advancedOutputs, out _)) return false;
+            // Both tea-shop recipes use the same ingredients. Keep tea available for mixed orders.
+            return rule.buildingId != "B_MilkTeaShop" || inventory.GetAmount(TownResourceType.MilkTea) >= 4;
         }
 
         private static bool TryGetFullOutput(ResourceInventory inventory, ResourceAmount[] outputs, out TownResourceType resource)
