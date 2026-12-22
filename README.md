@@ -3,7 +3,9 @@
 > **融合「物理抓扔解压互动」与「温馨吃喝住玩小镇经营」的 3D 休闲模拟经营游戏**  
 > 主角为 **长草颜团子**，PC（Windows）平台，基于 **团结引擎（Tuanjie / Unity URP）** 与 **Blender 5.3** 构建。
 
-**[2026 年 12 月 13 日更新说明](Docs/Update_2026-12-13.md)** · [地表交界前后对比](Docs/Update_2026-12-13.md#同一机位对比) · [配乐与音效](ArtSource/Audio/README.md)
+> **当前正式版本：`v1.2.0`（2026-12-22）** — 奶油手帐焕新 · 20 项科研与新区自动规划 · 商业化精修 · 四大玩法纵深（SemVer 2.0.0）
+
+**直达链接**：[v1.2.0 完整版本说明](Docs/Update_2026-12-22_v1.2.0.md) · [新区规划与 20 项科研](Docs/TownPlanning_2026-12-21.md) · [玩法纵深验收报告](ReviewCaptures/GameplayDepth/GAMEPLAY_DEPTH_REPORT.md) · [商业化精修验收报告](ReviewCaptures/CommercialPolish/COMMERCIAL_POLISH_REPORT.md) · [历史更新说明（2026-12-13）](Docs/Update_2026-12-13.md) · [配乐与音效](ArtSource/Audio/README.md)
 
 ![《呆呆萌萌团团镇》正式发售版主菜单](ReviewCaptures/MenuPicnic/07_Volley.png)
 
@@ -57,6 +59,8 @@
 | **S8** | ✅ 已过审合入 `main` | `M7_WorldLoop`（轻昼夜/路灯自发光/跳夜、晴/太阳小雨/顽皮大风、5 个搞笑随机事件、研究院 4 项实用科技树、v2 统一 JSON 存档）、`Test_S8_WorldLoop` 与 `Town_S8` | [12 项 S8 自动验收](ReviewCaptures/S8/S8_Verification_Report.md) · 100 团子 `226.3 FPS` · S1~S8 全量 86/86 PASS |
 | **S9** | ✅ 已过审合入 `main` | `Art_Pack3`（87 Prefab，532 共享 3 材质零越界）、4★~5★ 经济与片区 4、露天温泉泡汤、3 阶段可旋转梦想摩天轮奇观、全镇烟花庆典、无尽沙盒、v3 兼容 JSON 存档、`Test_S9_WonderAndPack3` 与 `Town_S9` | [12 项 S9 自动验收](ReviewCaptures/S9/S9_Verification_Report.md) · 100 团子 `298.8 FPS` · S1~S9 全量 98/98 PASS |
 | **S10** | ✅ 已过审合入 `main` | `M8_UI_Audio_Polish` 全套糖果风 UI、16 WAV + `AudioMixer` 5 分组昼夜 BGM/环境/音效、实时 3D 主菜单 `MainMenu.unity`、正式发售小镇 `Town_Release.unity`、团子换装起名、6 类图鉴 + 12 成就、纯净拍照模式、5 步新手引导、v4 兼容存档、Windows 64 位独立 `.exe` 打包与实机冒烟 | [12 项 S10 自动验收](ReviewCaptures/S10/S10_Verification_Report.md) · 100 团子 `357.7 FPS` · S1~S10 全量 **110/110 PASS** · `TuanTuanTown.exe` 冒烟 0 报错 |
+| **v1.1.0**（2026-12-14） | ✅ 已发布 | 超大四级地图（满级 `148×124` 格）与五分区村落群、Pack4 室内与三 Pass 半透明屋顶、团子入室工位作业（19 栋 37 工位 0 穿模）、20 套职业专属动作与 6 种个性步态、GitHub Release 免安装直玩包 | [S10 世界升级专项验收](ReviewCaptures/S10/S10_Verification_Report.md) · 20/20 动作 · 22/22 工位 · 6/6 步态 · 打包 0 Error（详见 [`CHANGELOG.md`](CHANGELOG.md#v110--超大地图与五分区村落pack4-室内与半透明屋顶20-套职业专属动作与-6-种个性步态2026-12-14)） |
+| **v1.2.0**（2026-12-22） | ✅ 已发布 | **奶油手帐焕新与第一视角三键**（挥手比心 `Space` / 助威加速 `E` / 打卡拍照入相册）、**新区一键规划与 20 项团子研究院科技树**（含新建筑莓果甜点屋 / 彩釉窑坊与自动化管理）、**8 项商业化精修**（10 组拟声配音、268 条语料去重、Pack4 室内精修、36 粒子 Juice 对象池、40 步撤销重做、3 槽轮转存档、4 档画质、4K / 21:9 适配）、**4 大玩法纵深**（12 组建筑协同、18 种随机事件、四季 4 节庆、32 项成就、10 种个性词条、5 类社交微互动、12 项委托 + 小镇日记、无情大手特投/救援/叠叠乐/排球） | [玩法纵深验收报告](ReviewCaptures/GameplayDepth/GAMEPLAY_DEPTH_REPORT.md) · [商业化精修验收报告](ReviewCaptures/CommercialPolish/COMMERCIAL_POLISH_REPORT.md) · [v1.2.0 完整版本说明](Docs/Update_2026-12-22_v1.2.0.md) · 13/13 自动化回归全绿（`195.1 ~ 211.2 FPS`，0 缺字）· Win64 `.exe`（`v1.2.0`）冒烟 0 Error |
 
 ---
 
@@ -81,8 +85,10 @@
 │   │   └── Scripts/            # M0~M8 模块代码、Sandboxes/S1~S6 与 Editor 自动化验收脚本
 │   ├── Packages/               # Unity/Tuanjie 包清单（URP 14.1.0, AI Navigation 1.1.5 等）
 │   └── ProjectSettings/        # EditorBuildSettings（已注册 6 个场景）与工程配置
-├── Docs/                       # 游戏策划文档（GDD）与模块化开发进度规划
-├── ReviewCaptures/             # S1/S2/S4/S5/S6 自动化验收报告（.md）与 1280x720 实机 URP 截图
+├── Docs/                       # 游戏策划文档（GDD）、模块化开发进度规划、新区规划（TownPlanning_2026-12-21）与各版本更新说明（Update_*）
+├── ReviewCaptures/             # S1~S10 自动化验收报告（.md）与 1280x720 实机 URP 截图
+│   ├── GameplayDepth/          # v1.2.0 玩法纵深与情感留存验收报告（GAMEPLAY_DEPTH_REPORT.md）与 15 张实机截图
+│   └── CommercialPolish/       # v1.2.0 商业化体验精修验收报告（COMMERCIAL_POLISH_REPORT.md）与实机截图
 ├── README.md                   # 项目总览（本文件）
 ├── HANDOFF.md                  # 跨会话工程交接手册、全量 Session 索引、红线约束与避坑指南
 └── CHANGELOG.md                # 按阶段与版本记录的完整变更日志
@@ -192,5 +198,9 @@
 - 策划总案：[`Docs/GDD_TuanTuanTown.md`](Docs/GDD_TuanTuanTown.md)
 - 全周期模块化路线图：[`Docs/Development_Roadmap_And_Review_Plan.md`](Docs/Development_Roadmap_And_Review_Plan.md)
 - 跨会话工程交接手册（含全量 Session 索引与架构红线）：[`HANDOFF.md`](HANDOFF.md)
+- v1.2.0 完整版本说明（含 SemVer 规范与四处版本号同步清单）：[`Docs/Update_2026-12-22_v1.2.0.md`](Docs/Update_2026-12-22_v1.2.0.md)
+- 新区规划与 20 项团子研究院科技树：[`Docs/TownPlanning_2026-12-21.md`](Docs/TownPlanning_2026-12-21.md)
+- v1.2.0 玩法纵深验收报告：[`ReviewCaptures/GameplayDepth/GAMEPLAY_DEPTH_REPORT.md`](ReviewCaptures/GameplayDepth/GAMEPLAY_DEPTH_REPORT.md)
+- v1.2.0 商业化精修验收报告：[`ReviewCaptures/CommercialPolish/COMMERCIAL_POLISH_REPORT.md`](ReviewCaptures/CommercialPolish/COMMERCIAL_POLISH_REPORT.md)
 - 代码审阅与排障修复辅助指南（含热区地图、P0~P2 隐患清单与 QA 剧本）：[`REVIEW_AND_AUDIT_GUIDE.md`](REVIEW_AND_AUDIT_GUIDE.md)
 - 版本与里程碑变更日志：[`CHANGELOG.md`](CHANGELOG.md)

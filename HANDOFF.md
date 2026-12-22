@@ -1,17 +1,17 @@
 # 《呆呆萌萌团团镇》跨会话工程交接手册（HANDOFF）
 
-> **交接基准时间**：2026-12-10（**S10 最终发售里程碑完结**）  
+> **交接基准时间**：2026-12-22（**v1.2.0 商业化精修与玩法纵深版**）  
 > **适用对象**：后续接手开发的新会话 AI 代理、美术/程序协作者  
 > **核心原则**：严守 `.asmdef` 模块隔离边界与已过审回归基线，避免任何破坏性跨层引用或覆盖工程设置。  
-> **相关文档**：项目总览见 [`README.md`](README.md)，变更历史见 [`CHANGELOG.md`](CHANGELOG.md)，代码审阅与缺陷排查指南见 [`REVIEW_AND_AUDIT_GUIDE.md`](REVIEW_AND_AUDIT_GUIDE.md)。
+> **相关文档**：项目总览见 [`README.md`](README.md)，变更历史见 [`CHANGELOG.md`](CHANGELOG.md)，v1.2.0 版本说明见 [`Docs/Update_2026-12-22_v1.2.0.md`](Docs/Update_2026-12-22_v1.2.0.md)，代码审阅与缺陷排查指南见 [`REVIEW_AND_AUDIT_GUIDE.md`](REVIEW_AND_AUDIT_GUIDE.md)。
 
 ---
 
 ## 一、仓库与 Git 状态快照
 
-2026 年 12 月 13 日的菜单、声音、地表和存档路径调整见[本次更新说明](Docs/Update_2026-12-13.md)。以下表格记录 S10 里程碑完成时的状态。
+2026 年 12 月 13 日的菜单、声音、地表和存档路径调整见[本次更新说明](Docs/Update_2026-12-13.md)；2026 年 12 月 22 日的 v1.2.0 版本（奶油手帐焕新、20 项科研与新区自动规划、8 项商业化精修、四大玩法纵深）见[v1.2.0 完整版本说明](Docs/Update_2026-12-22_v1.2.0.md)。以下表格记录 v1.2.0 发布时的状态（历史 S0~S10 Session 表格保持不动）。
 
-### 1.1 S10 里程碑分支概况
+### 1.1 里程碑快照（v1.2.0）
 
 | 项 | 当前值 | 状态说明 |
 | --- | --- | --- |
@@ -87,6 +87,8 @@
   - [`PolishContracts.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/PolishContracts.cs)（`TownSessionLaunchRequest`、自定义起名换装/拍照/成就/引导/UI 音效/烟花音效事件）
   - [`ISaveable.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/ISaveable.cs) & [`SaveContracts.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/SaveLoad/SaveContracts.cs)（统一持久化契约；`TownSaveStorage` 已升级至 `v4` 并含 `ISaveableValidator` + `ITownPopulationSaveValidator` 读档前全量预校验、SHA-256 防篡改、`.bak` 有效备份保护与 `v1/v2/v3` 全版本向后兼容）
   - [`TownResourceTypes.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/TownResourceTypes.cs)（`TownResourceType` 与 `ResourceAmount`）
+  - [`GameplayDepthContracts.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/GameplayDepthContracts.cs)（v1.2.0 玩法纵深跨模块契约：12 组建筑邻接协同组合、18 种随机事件扩展、四季节庆与 32 项成就的数据契约）
+  - [`TownResearch.cs`](TuanTuanTown/Assets/_Project/Scripts/M0_Core/TownResearch.cs)（v1.2.0 团子研究院契约：四大领域 20 项科技树、自动化管理三开关状态与进阶配方解锁的持久化定义）
 
 ### 3.3 美术、网格、寻路与交互红线
 
@@ -115,7 +117,23 @@
 | **S8** | `TuanTuanTown.Editor.S8AutomatedReview.VerifyOnlyFromBatchMode`（菜单 `TuanTuanTown/S8/2. Verify S8 & Capture URP Screenshots`） | 12 项 | [`ReviewCaptures/S8/S8_Verification_Report.md`](ReviewCaptures/S8/S8_Verification_Report.md) |
 | **S9** | `TuanTuanTown.Editor.S9AutomatedReview.VerifyOnlyFromBatchMode`（菜单 `TuanTuanTown/S9/2. Verify S9 & Capture URP Screenshots`） | 12 项 | [`ReviewCaptures/S9/S9_Verification_Report.md`](ReviewCaptures/S9/S9_Verification_Report.md) |
 | **S10** | `TuanTuanTown.Editor.S10AutomatedReview.VerifyOnlyFromBatchMode`（菜单 `TuanTuanTown/S10/4. Verify S10 & Capture URP Screenshots`） | 12 项 | [`ReviewCaptures/S10/S10_Verification_Report.md`](ReviewCaptures/S10/S10_Verification_Report.md) |
-| **Win64 打包** | `TuanTuanTown.Editor.S10BuildPipeline.BuildWindowsRelease`（菜单 `TuanTuanTown/S10/5. Build Windows 64-bit Release (.exe)`） | 独立成品 | `Builds/Daidaimengmeng_Win64/呆呆萌萌团团镇.exe`（仅打包 `[MainMenu.unity, Town_Release.unity]`） |
+| **Win64 打包** | `TuanTuanTown.Editor.S10BuildPipeline.BuildWindowsRelease`（菜单 `TuanTuanTown/S10/5. Build Windows 64-bit Release (.exe)`） | 独立成品 | `Builds/Daidaimengmeng_Win64/呆呆萌萌团团镇.exe`（仅打包 `[MainMenu.unity, Town_Release.unity]`；版本号取自 `S10BuildPipeline.ReleaseVersion`，当前 `1.2.0`） |
+| **v1.2.0 玩法纵深** | `TuanTuanTown.Editor.GameplayDepthAudit.VerifyAllFromBatchMode` | 6 项 | [`ReviewCaptures/GameplayDepth/GAMEPLAY_DEPTH_REPORT.md`](ReviewCaptures/GameplayDepth/GAMEPLAY_DEPTH_REPORT.md) |
+| **v1.2.0 商业化精修** | `TuanTuanTown.Editor.CommercialPolishAudit.VerifyAllFromBatchMode` | 8 项 | [`ReviewCaptures/CommercialPolish/COMMERCIAL_POLISH_REPORT.md`](ReviewCaptures/CommercialPolish/COMMERCIAL_POLISH_REPORT.md) |
+| **门流专项** | `TuanTuanTown.Editor.S10AutomatedReview.AuditDoorFlowFromBatchMode` | 6 项 | 隔空开门零拉伸零穿墙专项审计 |
+| **动态室内干扰** | `TuanTuanTown.Editor.S10AutomatedReview.AuditDynamicIndoorInterference` | 22 栋 / 56 工位 | 3D 三角面-圆柱体防穿模动态探测（室内 32 + 室外 24，0 命中） |
+| **新区规划 / 科研 / 工坊** | `TuanTuanTown.Editor.S10AutomatedReview` 的 `VerifyCampaign` / `VerifyResearch` / `VerifyWorkshops`（另含 `CampaignViews` 截图与 `BuildPlannerPlayer` 输出 `Builds/AutoPlanner_Win64`） | 规划/20 科技/生产升星 | 详见 [`Docs/TownPlanning_2026-12-21.md`](Docs/TownPlanning_2026-12-21.md)「工程验证」 |
+
+### 4.1.1 版本号规范（SemVer 2.0.0）
+
+发布新版本时，以下**四处版本号必须严格同步为同一 `MAJOR.MINOR.PATCH` 值**（当前均为 `1.2.0`）：
+
+1. [`TuanTuanTown/ProjectSettings/ProjectSettings.asset`](TuanTuanTown/ProjectSettings/ProjectSettings.asset) 的 `bundleVersion`；
+2. [`S10BuildPipeline.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S10BuildPipeline.cs) 的 `public const string ReleaseVersion`（打包时写入 `PlayerSettings.bundleVersion`）；
+3. [`CHANGELOG.md`](CHANGELOG.md) 顶部 `## [vX.Y.Z]` 条目；
+4. Git Tag `vX.Y.Z`。
+
+升级规则：存档破坏性变更加 `MAJOR`；向后兼容的功能更新加 `MINOR`；兼容性修复与打磨加 `PATCH`。存档承诺：`v1~v4` JSON 全版本向后兼容 + SHA-256 防篡改校验（详见 [`Docs/Update_2026-12-22_v1.2.0.md`](Docs/Update_2026-12-22_v1.2.0.md) 第一节）。
 
 ### 4.2 已知高危避坑清单（Pitfalls）
 

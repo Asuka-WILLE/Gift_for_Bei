@@ -1,0 +1,7 @@
+=== R3-08 Strict Outdoor NavMesh Traversal Audit ===
+R3-08 Strict Outdoor Traversal PASS: blockers=163/163, ladders=1, critterTypes=12/12, archways=3, decorBridges=0, walkableBridges=3, pathSamples=518, bodyProbes=518, eyeProbes=518, handProbes=6216
+DecorBridges=0 | WalkableBridges=3 | Archways=3 | CritterTypes=12 | Ladders=1 | Blockers=163
+PathSamples=518 | BodyProbes=518 | EyeProbes=518 | HandProbes=6216
+LadderVerified=True
+Bidirectional sequential entry->center->exit plane traversal: PASS
+Body capsule + FP eye/hand clearance along actual NavMeshPath corners: PASS

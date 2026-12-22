@@ -1,0 +1,13 @@
+# Door Flow Runtime Audit (R3-03 / R3-06)
+- **Time**: 2026-12-22 10:02:14 | Tuanjie `2022.3.61t15`
+- **Mode**: Real `TuanziAIController.StepSimulation` + real physics proxies + real M2 paw solve (EditMode batch entry)
+
+- [PASS] **R3-03 实体胶囊阻挡（普通/侧移/到达 · 墙/家具/门扇/工人）** — ordinary blocked=4/4, arrival blocked=4/4, sidestep safe=4/4 | wall(ord=blocked,arr=blocked,sid=clear 0.319m); furniture(ord=blocked,arr=blocked,sid=clear 0.375m); doorLeaf(ord=blocked,arr=blocked,sid=clear 0.319m); worker(ord=blocked,arr=blocked,sid=clear sep=0.669m)
+- [PASS] **R3-03 持续阻挡计时器（仅 ≥2.6s 触发安全重规划且不穿实体/不瞬移）** — wallS=0.388m, maxTimerBeforeTrigger=2.600s, triggerElapsed=2.633s, maxStepXZ=0.105m, maxSignedSide=-0.295m (wall face -0.06m, capsule radius 0.20m), exited=True
+- [PASS] **R3-03 全部室外出口候选占用（返回 false + 真实 AI 持锁安全等待）** — candidatesOccupied=11/11, returnedFalse(noPath & clearPath), waitSteps=36, maxWaitMove=0.0000m, heldLocks=doorOpen+passage, recoveredPos=(9.00, 0.10, -0.50), maxExitStep=0.105m
+- [PASS] **R3-06 背对把手不开门，回正后真实 AI 以超能力隔空姿态 ≤0.85m 开门且无拉伸** — awayAngle=180.0deg, alignedAway=false, awayPawDist=0.7094m, realignPawDist=0.4125m (reported=0.4125m), realAiPreSwingContactFrames=5 (max=0.4305m), actualDoorOpen=0.088
+- [PASS] **R3-06 把手不可达不开门并安全重规划，恢复后超能力隔空 ≤0.85m 开门且无拉伸** — unreachablePhaseASteps=67, abortedCleanly=true, maxDoorOpenUnreachable=0.0000, minUnreachablePawDist=1.3418m, retrySteps=91, restoredContactFrames=5 (max=0.4325m), actualDoorOpen=0.088
+- [PASS] **R3-03/R3-06 健康全流程（接近→接触→开门→入室工作→释放→退出）** — entrySteps=64, phaseAStandErr=0.0000m, preSwingContact=5f(max=0.4294m), swingContact=3f(max=0.5024m), handleRelease@0.707, arrivalXZ=0.0000m, arrivalYErr=0.0000m, workSteps=12, exitSteps=60, maxStepXZ=0.105m, maxDoorStep=0.088, finalPos=(9.00, 0.10, -0.50)
+
+## ALL CHECKS PASSED
+- Checks: 6 | Passed: 6 | Failed: 0 | Unity Errors: 0

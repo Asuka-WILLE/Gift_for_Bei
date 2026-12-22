@@ -1,0 +1,30 @@
+=== Dynamic Full-Mesh Indoor Interference Audit (12 Per-Style Full-Cycle Phases, Continuous Capsules, Exact Shader Portal, Full Entry/Exit Door Sweep, Slot-vs-Step, 20-Building Matrix) ===
+Scanned Buildings: 22/22 | Scanned Slots: 56/56 (Indoor=32/32, Outdoor=24/24) | Rotated Step Checks: 4 | Total Probes: 47268 | Total Hits: 0
+--- Pack1-3 Shared Material & P2-05 Integrity ---
+Pack1-3 Prefabs Verified: 532 | UnsharedMatCount: 0 | SharedMats: M_Pack1_Palette.mat(49c9698a15d7d2e409fbb334ce100fd9), M_Pack1_WindowGlow.mat(13606a2e715e5ea49bf31c4823b64b41), M_Pack1_FairyGlow.mat(6c4e98c4cf2b6d646915d0db9d822470)
+--- Per-Building Coverage Matrix ---
+BuildingId | TotalSlots | IndoorSlots | OutdoorSlots | DoorType | ProbesExecuted | BuildingHits | SlotKinds
+B_MushroomCottage | 2 | 2 | 0 | Inward | 3176 | 0 | CottageBed,CottageTable
+B_LumberCamp | 3 | 2 | 1 | None | 1129 | 0 | LumberSawbuck,LumberSawbuck,WarehouseCrates
+B_WheatFarm | 3 | 0 | 3 | None | 690 | 0 | FarmFurrow,FarmFurrow,FarmFurrow
+B_CozyBakery | 3 | 2 | 1 | Inward | 3104 | 0 | BakeryOven,BakeryCounter,BakeryCounter
+B_TownPlaza | 3 | 0 | 3 | None | 684 | 0 | PlazaBell,PlazaBell,PlazaBell
+B_TuanziWarehouse | 2 | 0 | 2 | Inward | 1874 | 0 | WarehouseCrates,WarehouseCrates
+B_ResearchInstitute | 2 | 2 | 0 | Inward | 2918 | 0 | ResearchTelescope,ResearchDesk
+B_StoneQuarry | 3 | 0 | 3 | None | 698 | 0 | QuarryOreVein,QuarryOreVein,WarehouseCrates
+B_StrawberryOrchard | 3 | 0 | 3 | None | 670 | 0 | OrchardTree,OrchardTree,OrchardTree
+B_DairyRanch | 3 | 0 | 3 | None | 710 | 0 | RanchPen,RanchPen,RanchPen
+B_MaterialWorkshop | 2 | 0 | 2 | None | 455 | 0 | CraftBench,CraftBench
+B_MilkTeaShop | 3 | 3 | 0 | Inward | 3697 | 0 | MilkTeaShaker,ShopCounter,MilkTeaShaker
+B_CraftWorkshop | 2 | 2 | 0 | Outward | 2857 | 0 | CraftBench,CraftBench
+B_ConvenienceStore | 2 | 2 | 0 | None | 849 | 0 | ShopShelfSort,ShopShelfSort
+B_CornerCafe | 2 | 2 | 0 | Inward | 2939 | 0 | CafeEspresso,ShopCounter
+B_CreamApartment | 2 | 2 | 0 | Outward | 2923 | 0 | CottageBed,CottageBed
+B_WarmCanteen | 2 | 2 | 0 | Inward | 2923 | 0 | CanteenWok,ShopCounter
+B_GardenVilla | 3 | 3 | 0 | Inward | 3849 | 0 | CottageBed,CottageBed,CottageTable
+B_FineCraftFactory | 3 | 3 | 0 | Inward | 3801 | 0 | CraftBench,CraftBench,CraftBench
+B_ClawArcade | 3 | 3 | 0 | Inward | 3763 | 0 | ArcadeCabinet,ArcadeCabinet,ShopCounter
+B_BerryKitchen | 3 | 2 | 1 | Inward | 3104 | 0 | BakeryOven,BakeryCounter,BakeryCounter
+B_GlazeKiln | 2 | 0 | 2 | None | 455 | 0 | CraftBench,CraftBench
+--- Interference Hits ---
+Category | BuildingId | Slot | Kind | Phase | Penetration(m) | LocalHitPos | OffendingMesh | Detail
