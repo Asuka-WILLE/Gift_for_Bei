@@ -80,11 +80,11 @@ namespace TuanTuanTown.TuanziVisual
         {
             switch (preset)
             {
-                case CandyTintPreset.SakuraPink:    return new Color(1.00f, 0.91f, 0.93f, 1f);
-                case CandyTintPreset.ButterCream:   return new Color(1.00f, 0.97f, 0.87f, 1f);
-                case CandyTintPreset.MintCandy:     return new Color(0.90f, 0.99f, 0.94f, 1f);
-                case CandyTintPreset.SkyBaby:       return new Color(0.90f, 0.96f, 1.00f, 1f);
-                case CandyTintPreset.LavenderMochi: return new Color(0.95f, 0.91f, 1.00f, 1f);
+                case CandyTintPreset.SakuraPink:    return new Color(1.00f, 0.84f, 0.89f, 1f);
+                case CandyTintPreset.ButterCream:   return new Color(1.00f, 0.94f, 0.78f, 1f);
+                case CandyTintPreset.MintCandy:     return new Color(0.82f, 0.98f, 0.90f, 1f);
+                case CandyTintPreset.SkyBaby:       return new Color(0.83f, 0.93f, 1.00f, 1f);
+                case CandyTintPreset.LavenderMochi: return new Color(0.91f, 0.85f, 1.00f, 1f);
                 case CandyTintPreset.MilkyWhite:
                 default:                            return Color.white;
             }

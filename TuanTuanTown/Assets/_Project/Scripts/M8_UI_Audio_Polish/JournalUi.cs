@@ -36,12 +36,13 @@ namespace TuanTuanTown.UIAudioPolish
             Icon(page, "tape", page.sizeDelta.x * .61f, -26, 53).rectTransform.localRotation = Quaternion.Euler(0, 0, -6);
         }
 
-        public static Text Heading(RectTransform root, CozyUiIconSetSO icons, string art, string title, Action close)
+        public static Text Heading(RectTransform root, CozyUiIconSetSO icons, string art, string title, Action close, bool hasSubtitle = true)
         {
             float width = root.sizeDelta.x;
             Icon(root, art, 19, 13, 47);
-            Text(root, icons, title, 76, 8, width - 148, 31, 21, Ink, TextAnchor.MiddleLeft);
+            Text(root, icons, title, 76, hasSubtitle ? 8 : 17, width - 148, hasSubtitle ? 31 : 34, 21, Ink, TextAnchor.MiddleLeft);
             var sub = Text(root, icons, "", 77, 37, width - 137, 21, 13, Muted, TextAnchor.MiddleLeft, false);
+            if (!hasSubtitle) sub.gameObject.SetActive(false);
             Icon(root, "tape", width * .56f, -30, 62).rectTransform.localRotation = Quaternion.Euler(0, 0, -6);
             var button = Button(root, "关闭", close, width - 51, 17, 34, 34);
             Icon(button.transform, "x", 7, 7, 20, Ink);

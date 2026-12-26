@@ -20,13 +20,13 @@ namespace TuanTuanTown.Sandbox.S7
         private Scrollbar _ticketTrack;
         private Text _staffInfo;
 
-        private RectTransform Page(Panel panel, string title, string art, out Text subtitle)
+        private RectTransform Page(Panel panel, string title, string art, out Text subtitle, bool hasSubtitle = true)
         {
             var root = J.Box(_root, title, "paper", 24, _leftDrawerTop, J.PageWidth, J.PageHeight, true).rectTransform;
             RegisterExternalBlocker(root);
             _panels[panel] = root;
             RegisterLeftDrawerSlide(panel, root, 24, -_leftDrawerTop, J.PageWidth);
-            subtitle = J.Heading(root, _iconSet, art, title, () => SetPanelOpen(panel, false));
+            subtitle = J.Heading(root, _iconSet, art, title, () => SetPanelOpen(panel, false), hasSubtitle);
             root.gameObject.SetActive(false);
             return root;
         }
@@ -34,8 +34,7 @@ namespace TuanTuanTown.Sandbox.S7
         private void BuildSavePage(bool load)
         {
             var root = Page(load ? Panel.Load : Panel.Saves, load ? "读取存档" : "保存游戏",
-                load ? "art_book" : "art_orders", out Text info);
-            info.text = load ? "选择一份记录，回到你的小镇" : "选择存档位置，记录小镇近况";
+                load ? "art_book" : "art_orders", out _, hasSubtitle: false);
             var slots = load ? _loadCards : _saveCards;
             for (int i = 0; i < slots.Length; i++)
             {
@@ -44,7 +43,7 @@ namespace TuanTuanTown.Sandbox.S7
                 card.Background = J.Box(root, (load ? "Load_" : "Save_") + slot, "card", 20, 68 + 98 * i, 432, 90);
                 var r = card.Background.rectTransform;
                 J.Icon(r, i == 0 ? "art_clock" : "art_book", 14, 9, 25);
-                J.Text(r, _iconSet, TownS7Controller.SlotLabel(slot), 46, 6, 166, 30, 16, J.Ink, TextAnchor.MiddleLeft);
+                J.Text(r, _iconSet, TownS7Controller.SlotLabel(slot), 46, 7, 166, 29, 16, J.Ink, TextAnchor.MiddleLeft);
                 card.Details = J.Text(r, _iconSet, "", 15, 42, 296, 35, 13, J.Muted, TextAnchor.MiddleLeft, false);
                 card.Details.horizontalOverflow = HorizontalWrapMode.Wrap;
                 card.Primary = J.ActionButton(r, _iconSet, load ? "读取存档" : "保存到此槽",
@@ -77,7 +76,10 @@ namespace TuanTuanTown.Sandbox.S7
                 J.Icon(rect, "res_" + type, 8, 5, 29);
                 var name = J.Text(rect, _iconSet, ResourceAmount.GetDisplayName(type), 2, 33, 99, 21, 13);
                 name.supportRichText = false;
-                var amount = J.Text(rect, _iconSet, "", 36, 4, 58, 24, 16, J.Ink, TextAnchor.MiddleRight);
+                var amount = J.Text(rect, _iconSet, "", 38, 4, 56, 24, 16, J.Ink, TextAnchor.MiddleRight);
+                amount.resizeTextForBestFit = true;
+                amount.resizeTextMinSize = 11;
+                amount.resizeTextMaxSize = 16;
                 var line = J.Tile(rect, "容量", 44, 27, 50, 4, J.Sand);
                 _stockFills[i] = J.Tile(line.transform, "库存量", 0, 0, 0, 4, J.Mint);
                 int index = i;
@@ -147,10 +149,12 @@ namespace TuanTuanTown.Sandbox.S7
             }
             int rows = Mathf.Max(1, (shown + 3) / 4);
             float footer = 117 + 64 * rows;
-            _shelves.sizeDelta = new Vector2(J.PageWidth, footer + 41);
+            bool empty = shown == 0;
+            _shelves.sizeDelta = new Vector2(J.PageWidth, empty ? footer + 41 : footer + 14);
+            _stockHint.gameObject.SetActive(empty);
             _stockHint.rectTransform.anchoredPosition = new Vector2(20, -footer);
             _stockInfo.text = $"有库存 {occupied} 种    ·    已满 {full} 种";
-            _stockHint.text = shown == 0 ? "这一栏暂时没有物资" : "悬停查看容量、获取途径和用途";
+            _stockHint.text = "暂无物资";
         }
 
         private sealed class Ticket
@@ -224,6 +228,9 @@ namespace TuanTuanTown.Sandbox.S7
                     var icon = J.Icon(tile.transform, "res_Wood", 7, 4, 25);
                     var text = J.Text(tile.transform, _iconSet, "", 38, 0, 150, 33, 14, J.Ink, TextAnchor.MiddleLeft);
                     text.supportRichText = false;
+                    text.resizeTextForBestFit = true;
+                    text.resizeTextMinSize = 11;
+                    text.resizeTextMaxSize = 14;
                     t.Items.Add((tile, icon, text));
                     SetLayerRecursively(tile.transform, _root.gameObject.layer);
                 }
@@ -238,6 +245,7 @@ namespace TuanTuanTown.Sandbox.S7
                     float step = 404f / Mathf.Max(2, n);
                     tile.rectTransform.anchoredPosition = new Vector2(15 + k * step, -37);
                     tile.rectTransform.sizeDelta = new Vector2(step - 6, 33);
+                    text.rectTransform.sizeDelta = new Vector2(Mathf.Max(40f, step - 46f), 33f);
                     tile.color = enough ? J.Leaf : J.Peach;
                     icon.sprite = J.Resource(item.resource, _iconSet);
                     text.text = (n > 2 ? "" : ResourceAmount.GetDisplayName(item.resource) + "  ") + $"{have}/{item.amount}";
@@ -262,9 +270,8 @@ namespace TuanTuanTown.Sandbox.S7
             _showBuildings = J.ActionButton(root, _iconSet, "岗位排班", () => SetOverviewTab(OverviewTab.Workplaces), 20, 69, 139, 34);
             _showFacilities = J.ActionButton(root, _iconSet, "设施建筑", () => SetOverviewTab(OverviewTab.Facilities), 166, 69, 139, 34);
             _showWorkers = J.ActionButton(root, _iconSet, "全部员工", () => SetOverviewTab(OverviewTab.Workers), 312, 69, 139, 34);
-            _overviewScroll = J.List(root, "排班视口", 20, 113, 428, 310, 79, out _overviewScrollbar);
-            _rosterEmpty = J.Text(root, _iconSet, "暂时没有可显示的记录", 20, 220, 430, 40, 16, J.Muted);
-            J.Text(root, _iconSet, "点击图标或名字，在小镇中定位", 20, 432, 430, 27, 13, J.Muted, TextAnchor.MiddleCenter, false);
+            _overviewScroll = J.List(root, "排班视口", 20, 113, 428, 342, 79, out _overviewScrollbar);
+            _rosterEmpty = J.Text(root, _iconSet, "暂无记录", 20, 235, 430, 40, 16, J.Muted);
         }
 
         // Bind the original controls to the same simulation callbacks and keep the three tab models in sync.
@@ -284,8 +291,17 @@ namespace TuanTuanTown.Sandbox.S7
             Place((RectTransform)row.FocusButton.transform, 0, 0, 285, 72);
             row.Title.supportRichText = false;
             row.Title.fontSize = 15;
+            row.Title.resizeTextForBestFit = true;
+            row.Title.resizeTextMinSize = 11;
+            row.Title.resizeTextMaxSize = 15;
             row.Details.fontSize = 12;
+            row.Details.resizeTextForBestFit = true;
+            row.Details.resizeTextMinSize = 9;
+            row.Details.resizeTextMaxSize = 12;
             row.Badge.fontSize = 11;
+            row.Badge.resizeTextForBestFit = true;
+            row.Badge.resizeTextMinSize = 9;
+            row.Badge.resizeTextMaxSize = 11;
             row.Title.rectTransform.anchoredPosition = new Vector2(73, -12);
             row.Details.rectTransform.anchoredPosition = new Vector2(73, -39);
             row.StepperRoot.GetComponent<Image>().enabled = false;
@@ -309,7 +325,8 @@ namespace TuanTuanTown.Sandbox.S7
             row.CardBackground.color = Color.white;
             row.ThumbFrame.color = worker ? J.Leaf : J.Sand;
             if (worker) row.ThumbIcon.sprite = J.Art("art_tuan");
-            row.Title.rectTransform.sizeDelta = new Vector2(worker ? 122 : 148, 23);
+            row.Title.rectTransform.sizeDelta = new Vector2(worker ? 120 : 146, 23);
+            row.Details.rectTransform.sizeDelta = new Vector2(worker ? 188 : 210, 22);
             row.BadgeBackground.rectTransform.anchoredPosition = new Vector2(worker ? 197 : 224, -13);
             row.BadgeBackground.rectTransform.sizeDelta = new Vector2(58, 22);
             row.Badge.rectTransform.sizeDelta = new Vector2(54, 22);

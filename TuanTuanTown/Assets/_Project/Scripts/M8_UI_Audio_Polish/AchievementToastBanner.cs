@@ -48,8 +48,14 @@ namespace TuanTuanTown.UIAudioPolish
 
             _titleText = CozyHudWidgets.Label(_banner, "AchTitle", "", TopLeft, TopLeft,
                 new Vector2(60f, -6f), new Vector2(344f, 24f), 15, CozyUiTheme.HeaderCocoa, bold: true, iconSet: _iconSet);
+            _titleText.resizeTextForBestFit = true;
+            _titleText.resizeTextMinSize = 11;
+            _titleText.resizeTextMaxSize = 15;
             _descText = CozyHudWidgets.Label(_banner, "AchDesc", "", TopLeft, TopLeft,
                 new Vector2(60f, -30f), new Vector2(344f, 22f), 12, CozyUiTheme.InkText, iconSet: _iconSet);
+            _descText.resizeTextForBestFit = true;
+            _descText.resizeTextMinSize = 10;
+            _descText.resizeTextMaxSize = 12;
 
             _banner.gameObject.SetActive(false);
             Bind();

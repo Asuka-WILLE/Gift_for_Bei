@@ -25,5 +25,10 @@ namespace TuanTuanTown.Sandbox.S10
 #endif
             return current;
         }
+
+        public static string GetReleaseScreenshotsDirectory()
+        {
+            return Path.GetFullPath(Path.Combine(GetReleaseSaveDirectory(), "..", "Screenshots"));
+        }
     }
 }

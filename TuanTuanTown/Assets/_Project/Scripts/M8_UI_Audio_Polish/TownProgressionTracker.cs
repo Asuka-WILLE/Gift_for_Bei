@@ -351,7 +351,7 @@ namespace TuanTuanTown.UIAudioPolish
             _discoveredPlants.Add("1");
             _discoveredProfessions.Add("Citizen");
             DepthService.Reset();
-            DepthService.RecordDiary("开镇", "团团镇美好的一天开始啦", "阳光洒在草地上，第一批软萌团子已经报到，一起建造五星梦想小镇吧~");
+            DepthService.RecordDiary("开镇", "欢迎贝贝来到专属团团镇~", "樱花草地铺好啦！拎起圆滚滚小团子揉一揉、换上小草莓，或随时放一场漫天烟花吧~");
             ProgressionChanged?.Invoke();
         }
 
@@ -465,11 +465,11 @@ namespace TuanTuanTown.UIAudioPolish
         {
             switch (stepIndex)
             {
-                case 0: return "步骤 1/5 · 熟悉微缩视角";
-                case 1: return "步骤 2/5 · 体验无情大手";
-                case 2: return "步骤 3/5 · 建造或升级建筑";
-                case 3: return "步骤 4/5 · 排班与查看物资";
-                case 4: return "步骤 5/5 · 开启五星梦想之旅";
+                case 0: return "欢迎贝贝 (1/5) · 逛逛小镇";
+                case 1: return "上手玩 (2/5) · 抓团子揉一揉";
+                case 2: return "建小镇 (3/5) · 盖房或一键规划";
+                case 3: return "萌萌换装 (4/5) · 起名 & 第一视角";
+                case 4: return "终极浪漫 (5/5) · 看目标 & 放烟花";
                 default: return "引导完成";
             }
         }
@@ -478,12 +478,12 @@ namespace TuanTuanTown.UIAudioPolish
         {
             switch (stepIndex)
             {
-                case 0: return "按住鼠标左键拖拽或按 WASD 平移小镇，滚动鼠标滚轮拉近欣赏圆滚滚的团子吧~";
-                case 1: return "用鼠标左键拎起任意一只团子，轻轻甩手抛出看它 Q 弹落地！";
-                case 2: return "在底部建造栏挑选一座建筑摆到空地上，或点击已有建筑进行升级。";
-                case 3: return "把团子扔进建筑光圈上岗，或点顶部「排班 / 仓库」统筹小镇物资。";
-                case 4: return "点顶部「目标」查看 1★→5★ 晋升条件，最终建成梦想摩天轮放烟花！";
-                default: return "祝镇长在团团镇玩得开心！随时按 H 拍照留念，按 Esc 打开设置。";
+                case 0: return "按住左键拖动或按 WASD 逛逛小镇，滚轮拉近就能贴脸看圆滚滚的团子啦~";
+                case 1: return "左键按住任意团子拎起来甩着玩！轻轻放到别的团子头上还能叠麻薯塔哦~";
+                case 2: return "点底栏「建造」摆小屋，懒得规划也能直接点左上角「自动建造」一键变美！";
+                case 3: return "把团子扔进光圈上岗，或点底栏「排班」；双击任意团子还能起名换草莓、进第一视角比心拍照！";
+                case 4: return "点左上角目标卡片看升星进度，右下角还能随时点烟花按钮看满天烟花，右上角菜单里藏着日记和相册哦~";
+                default: return "祝贝贝在团团镇玩得开心！随时按 H 拍照，按 Esc 打开设置。";
             }
         }
 
@@ -669,11 +669,19 @@ namespace TuanTuanTown.UIAudioPolish
             ProgressionChanged?.Invoke();
         }
 
-        private void OnPhotoCaptured(PhotoCapturedEvent _)
+        private void OnPhotoCaptured(PhotoCapturedEvent evt)
         {
             if (_isRestoringSave) return;
             _totalPhotosTaken++;
             TryUnlockAchievement("photographer");
+            if (!string.IsNullOrEmpty(evt.FilePath))
+            {
+                int day = TownWorldLoopRegistry.IsAlive(TownWorldLoopRegistry.Current) ? TownWorldLoopRegistry.Current.DayIndex : 1;
+                string season = TownSeasonServiceRegistry.IsAlive(TownSeasonServiceRegistry.Current)
+                    ? TownSeasonServiceRegistry.Current.CurrentSeasonName
+                    : "春";
+                DepthService.RecordPostcard(evt.FilePath, "小镇全景", "团团镇", day, season, isGlobalPhoto: true);
+            }
             ProgressionChanged?.Invoke();
         }
 

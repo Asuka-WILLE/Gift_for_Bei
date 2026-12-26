@@ -95,8 +95,8 @@ namespace TuanTuanTown.Editor
             var economy = town.Economy;
             Shot("Entry");
             Click("自动建造");
-            Shot("Locked");
-            Click("一键建造");
+            Shot("StarterPlan");
+            Click("返回目标");
             economy.RestoreStateJson(economy.CaptureStateJson().Replace("\"currentStarLevel\":1", "\"currentStarLevel\":2"));
             economy.CanAffordZoneUnlock(2, out _, out var unlock, out _);
             foreach (var item in unlock) economy.Inventory.Add(item.resource, item.amount, "test");
@@ -105,6 +105,8 @@ namespace TuanTuanTown.Editor
             town.Hud.Refresh();
             Click("解锁下一片区");
             Require(town.GridBuilding.UnlockedTier == 2, "unlock");
+            Shot("SmartPlan");
+            Click("单项施工");
             Shot("Free");
             Click("建筑");
             var costs = economy.GetBuildCost(TownUrbanPlanner.DistrictBuilding(2), 1);
@@ -134,6 +136,7 @@ namespace TuanTuanTown.Editor
             Shot("BuildEntry");
             Click("自动建造");
             Require(!town.Hud.BuildBarExpanded && town.Hud.IsOpen(TownS7Hud.Panel.Milestones), "build entry");
+            Click("单项施工");
             Click("建筑");
             Shot("Duplicate");
             Click("返回目标");

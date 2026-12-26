@@ -183,7 +183,7 @@ namespace TuanTuanTown.Sandbox.S10
         public float Frame(UnityEngine.Camera camera, float time, float canvasHeight)
         {
             float t = Mathf.Repeat(time, 32f);
-            float push = Ease(1.4f, 7.5f, t) - Ease(24.5f, 31.5f, t);
+            float push = Ease(4.5f, 10.5f, t) - Ease(24.5f, 31.5f, t);
             float chase = Chase(t);
             float swing = Mathf.Sin((t - 8) * Mathf.PI / 8);
             var wide = _plaza + new Vector3(-.55f, 5.2f, 5.4f);

@@ -1427,7 +1427,18 @@ namespace TuanTuanTown.UIAudioPolish
                 rendered = _lastDecoratedText ?? raw;
             }
             if (_tmp.text != rendered) _tmp.text = rendered;
-            if (!Mathf.Approximately(_tmp.fontSize, fontSize)) _tmp.fontSize = fontSize;
+            if (_tmp.enableAutoSizing != resizeTextForBestFit) _tmp.enableAutoSizing = resizeTextForBestFit;
+            if (resizeTextForBestFit)
+            {
+                float minSize = Mathf.Max(6, resizeTextMinSize);
+                float maxSize = Mathf.Max(minSize, resizeTextMaxSize > 0 ? resizeTextMaxSize : fontSize);
+                if (!Mathf.Approximately(_tmp.fontSizeMin, minSize)) _tmp.fontSizeMin = minSize;
+                if (!Mathf.Approximately(_tmp.fontSizeMax, maxSize)) _tmp.fontSizeMax = maxSize;
+            }
+            else if (!Mathf.Approximately(_tmp.fontSize, fontSize))
+            {
+                _tmp.fontSize = fontSize;
+            }
             if (_tmp.color != color) _tmp.color = color;
 
             int anchor = (int)alignment;

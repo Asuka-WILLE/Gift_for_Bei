@@ -21,6 +21,12 @@ namespace TuanTuanTown.Editor
         // Run in batch mode with a graphics device. All saves belong to this test.
         public static void VerifyPicnicMenu()
         {
+            S10BuildPipeline.ConfigureCreamSplashScreen();
+            UnityEditor.AssetDatabase.SaveAssets();
+            var background = UnityEditor.PlayerSettings.SplashScreen.background;
+            var logos = UnityEditor.PlayerSettings.SplashScreen.logos;
+            Require(background && logos.Length == 1 && logos[0].logo && logos[0].duration >= 3f, "Town splash artwork");
+            Debug.Log($"[TownIntro] {background.name} / {logos[0].logo.name} / {logos[0].duration}s / overlay {UnityEditor.PlayerSettings.SplashScreen.overlayOpacity}");
             var temp = Path.Combine(Path.GetTempPath(), "PicnicMenu-" + Guid.NewGuid().ToString("N"));
             var output = Path.GetFullPath(Path.Combine(Application.dataPath, "../../ReviewCaptures/JournalMenu"));
             Directory.CreateDirectory(output);
@@ -74,11 +80,17 @@ namespace TuanTuanTown.Editor
                 ctrl.StepVisualsForCapture(.6f);
                 Require(ctrl.LatestValidSlotKey == null && !Find("BtnNew").gameObject.activeSelf, "Empty slot layout");
                 shot("05_FirstVisit");
-                ctrl.StepVisualsForCapture(2.8f);
+                var welcome = Find("Friends").GetComponentInParent<CanvasGroup>();
+                ctrl.StepVisualsForCapture(4.8f);
+                Require(welcome.alpha == 1f && welcome.blocksRaycasts, "Friends left before 6.5 seconds");
                 shot("06_Approach");
-                ctrl.StepVisualsForCapture(3.5f);
+                ctrl.StepVisualsForCapture(1.5f);
+                Require(welcome.alpha > .4f && welcome.alpha < .6f, "Friends fade");
+                shot("06_Fade");
+                ctrl.StepVisualsForCapture(2.6f);
+                Require(welcome.alpha == 0f && !welcome.blocksRaycasts, "Invisible friends must not intercept clicks");
                 shot("07_Volley");
-                ctrl.StepVisualsForCapture(2.5f);
+                ctrl.StepVisualsForCapture(.9f);
                 shot("08_BeachBall");
                 ctrl.StepVisualsForCapture(3.8f);
                 shot("08_Pan");
@@ -88,6 +100,8 @@ namespace TuanTuanTown.Editor
                 shot("09_Turn");
                 ctrl.StepVisualsForCapture(5f);
                 shot("10_Return");
+                ctrl.StepVisualsForCapture(7.2f);
+                Require(welcome.alpha > .95f && welcome.blocksRaycasts, "Friends should return with wide shot");
                 Find("BtnStart").onClick.Invoke();
                 TownSessionLaunchRequest.Consume(out var slot, out bool fresh, out _, out int seed);
                 Require(fresh && slot == null && seed > 0, "First visit must start a fresh town");

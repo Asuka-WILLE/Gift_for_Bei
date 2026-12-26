@@ -192,7 +192,7 @@ namespace TuanTuanTown.Sandbox.S8
             CozyHudWidgets.RibbonHeader(_techPanel, "团子研究院 · 实用科技树", width - 20f, 28f,
                 () => SetTechPanelOpen(false), _iconSet);
 
-            _techHeaderSubText = CozyHudWidgets.Label(_techPanel, "SubInfo", "消耗金币与快乐爱心研究实用减负科技",
+            _techHeaderSubText = CozyHudWidgets.Label(_techPanel, "SubInfo", string.Empty,
                 TopLeft, TopLeft, new Vector2(12f, -38f), new Vector2(width - 24f, 18f), 11, CozyUiTheme.SubtleText,
                 TextAnchor.MiddleLeft, false, _iconSet);
 
@@ -450,8 +450,8 @@ namespace TuanTuanTown.Sandbox.S8
             bool hasAuto = tech.IsUnlocked(TownTechId.SmartAutoSchedule);
             _autoScheduleToggle.interactable = hasAuto;
             _autoScheduleLabel.text = !hasAuto
-                ? "智能自动排班表：研究解锁后可开关"
-                : (tech.AutoScheduleEnabled ? "智能自动排班表：已开启（自动补位空岗）" : "智能自动排班表：已暂停（点击开启）");
+                ? "自动排班：未解锁"
+                : (tech.AutoScheduleEnabled ? "自动排班：已开启" : "自动排班：已暂停");
             CozyHudWidgets.SetButtonTint(_autoScheduleToggle, hasAuto && tech.AutoScheduleEnabled ? CozyUiTheme.PositiveGreen : CozyUiTheme.CardCream);
             _autoScheduleLabel.color = hasAuto && tech.AutoScheduleEnabled ? CozyUiTheme.HeaderText : CozyUiTheme.InkText;
         }

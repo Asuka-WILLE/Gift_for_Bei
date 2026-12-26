@@ -154,12 +154,21 @@ namespace TuanTuanTown.UIAudioPolish
             UnbindEvents();
             _pendingReward = Reward.None;
             StopAllSources();
+            if (!Application.isBatchMode && !Application.isEditor) AudioListener.pause = false;
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            // Quietly mute when alt-tabbed to WeChat/browser in standalone builds; never disturb Editor/BatchMode audits.
+            if (!Application.isPlaying || Application.isBatchMode || Application.isEditor) return;
+            AudioListener.pause = !hasFocus;
         }
 
         private void OnDestroy()
         {
             UnbindEvents();
             StopAllSources();
+            if (!Application.isBatchMode && !Application.isEditor) AudioListener.pause = false;
             _gibberishVoice?.Release();
             _gibberishVoice = null;
         }
@@ -167,8 +176,10 @@ namespace TuanTuanTown.UIAudioPolish
         private void Update()
         {
             if (!_initialized) return;
-            float voiceDt = Time.timeScale > 0f ? Time.deltaTime : Time.unscaledDeltaTime;
-            StepGibberishVoice(voiceDt);
+            if (!_pausedDucking && Time.timeScale > 0.001f)
+            {
+                StepGibberishVoice(Time.deltaTime);
+            }
             StepAudio(Time.unscaledDeltaTime);
         }
 
@@ -788,6 +799,7 @@ namespace TuanTuanTown.UIAudioPolish
 
         private void OnTuanziVoiceUtterance(TuanziVoiceUtteranceEvent evt)
         {
+            if (_pausedDucking || (Application.isPlaying && Time.timeScale <= 0.001f)) return;
             Vector3? listenerPos = Camera.main != null ? Camera.main.transform.position : (Vector3?)null;
             _gibberishVoice?.TrySpeak(evt, listenerPos);
         }

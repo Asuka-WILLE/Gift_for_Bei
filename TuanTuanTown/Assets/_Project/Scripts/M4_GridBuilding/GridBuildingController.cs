@@ -621,7 +621,7 @@ namespace TuanTuanTown.GridBuilding
             EventBus.Publish(new BuildingPlacedEvent(go, def.buildingId, placed.CurrentLevel, placed.CurrentVariant, primaryOrigin, normRot));
             if (!_isRestoringState && _urbanPlanDepth == 0 && !_isReplayingHistory && _undoManager != null)
             {
-                _undoManager.RecordPlaceBuilding(def.buildingId, level, variantIndex, primaryOrigin, normRot,
+                _undoManager.RecordPlaceBuilding(def.buildingId, id, level, variantIndex, primaryOrigin, normRot,
                     startUnderConstruction, economyCharged, def.displayName);
             }
             return true;
@@ -1021,19 +1021,29 @@ namespace TuanTuanTown.GridBuilding
         // Undo / Redo replay helpers (executed exclusively by TownBuildUndoManager
         // while IsReplayingHistory suppresses new recording & double economy charges)
         // -------------------------------------------------------------------
-        internal bool RemoveBuildingForUndo(Vector2Int primaryOrigin, string buildingId, bool refundFullBuildCost, int level)
+        internal bool RemoveBuildingForUndo(Vector2Int primaryOrigin, string buildingId, int targetInstanceId, bool refundFullBuildCost, int level)
         {
             PlacedBuildingInstance target = null;
-            foreach (var kv in _buildings)
+            if (targetInstanceId > 0 && _buildings.TryGetValue(targetInstanceId, out var byId) &&
+                byId != null && byId.BuildingId == buildingId && byId.PrimaryOrigin == primaryOrigin)
             {
-                var candidate = kv.Value;
-                if (candidate != null && candidate.BuildingId == buildingId && candidate.PrimaryOrigin == primaryOrigin)
+                target = byId;
+            }
+            else if (targetInstanceId <= 0)
+            {
+                foreach (var kv in _buildings)
                 {
-                    target = candidate;
-                    break;
+                    var candidate = kv.Value;
+                    if (candidate != null && candidate.BuildingId == buildingId && candidate.PrimaryOrigin == primaryOrigin)
+                    {
+                        target = candidate;
+                        break;
+                    }
                 }
             }
             if (target == null) return false;
+            // Never destroy an upgraded building or advanced wonder while only refunding Lv1!
+            if (target.CurrentLevel != Mathf.Clamp(level, 1, 4)) return false;
 
             if (_selectedBuilding == target) SelectBuilding(null);
             if (_relocatingBuilding == target) _relocatingBuilding = null;
@@ -1061,27 +1071,50 @@ namespace TuanTuanTown.GridBuilding
         }
 
         internal bool ReplayPlaceBuilding(string buildingId, int level, int variant, Vector2Int primaryOrigin,
-            int rotationSteps, bool startUnderConstruction, bool chargeEconomy)
+            int rotationSteps, bool startUnderConstruction, bool chargeEconomy, out int placedInstanceId)
         {
+            placedInstanceId = 0;
+            BuildingDefinitionSO def = catalog != null ? catalog.FindBuilding(buildingId) : null;
+            if (def == null) return false;
+            int normRot = GridMath.NormalizeRotationSteps(rotationSteps);
+            Vector2Int rotSize = GridMath.GetRotatedSize(def.primaryFootprint, normRot);
+            if (!_grid.CanPlaceBuilding(primaryOrigin, rotSize, 0, out var preFail))
+            {
+                EventBus.Publish(new EconomyActionFeedbackEvent("重做失败：" + preFail, true, Vector3.zero, false));
+                return false;
+            }
+
+            bool didCharge = false;
             if (chargeEconomy)
             {
                 var econ = TownEconomyServiceRegistry.Current;
-                if (TownEconomyServiceRegistry.IsAlive(econ) && !econ.FreeBuildMode &&
-                    !econ.TrySpendForBuild(buildingId, Mathf.Clamp(level, 1, 4), out string replayFailMsg))
+                if (TownEconomyServiceRegistry.IsAlive(econ) && !econ.FreeBuildMode)
                 {
-                    EventBus.Publish(new EconomyActionFeedbackEvent(replayFailMsg, true, Vector3.zero, false));
-                    return false;
+                    if (!econ.TrySpendForBuild(buildingId, Mathf.Clamp(level, 1, 4), out string replayFailMsg))
+                    {
+                        EventBus.Publish(new EconomyActionFeedbackEvent(replayFailMsg, true, Vector3.zero, false));
+                        return false;
+                    }
+                    didCharge = true;
                 }
             }
 
             // IsReplayingHistory keeps ShouldEnforceEconomy() false so the cost is never charged twice.
             bool ok = TryPlaceBuildingInternal(buildingId, level, variant, primaryOrigin, rotationSteps,
-                startUnderConstruction, out _, out var failReason);
+                startUnderConstruction, out var placed, out var failReason);
             if (!ok)
             {
+                if (didCharge)
+                {
+                    var econ = TownEconomyServiceRegistry.Current;
+                    if (TownEconomyServiceRegistry.IsAlive(econ) && !econ.FreeBuildMode)
+                        econ.RefundFullBuildCost(buildingId, Mathf.Clamp(level, 1, 4));
+                }
                 EventBus.Publish(new EconomyActionFeedbackEvent("重做失败：" + failReason, true, Vector3.zero, false));
+                return false;
             }
-            return ok;
+            placedInstanceId = placed != null ? placed.InstanceId : 0;
+            return true;
         }
 
         internal bool RemoveDecorForUndo(Vector2Int subOrigin, string decorId)

@@ -61,7 +61,7 @@ namespace TuanTuanTown.UIAudioPolish
             _scrimRoot = CozyHudWidgets.ModalScrim(canvasRoot, "S10_EncyclopediaScrim", () => SetOpen(false));
             _root = J.Box(_scrimRoot, "S10_EncyclopediaPanel", "paper", 0, 0, 890, 556, true, CozyHudWidgets.Center).rectTransform;
             registerBlocker?.Invoke(_scrimRoot);
-            _summary = J.Heading(_root, icons, "art_book", "团团镇图鉴", () => SetOpen(false));
+            _summary = J.Heading(_root, icons, "art_book", "团团镇图鉴", () => SetOpen(false), hasSubtitle: false);
             _count = J.Text(_root, icons, "", 553, 11, 254, 26, 15, J.Mint, TextAnchor.MiddleRight);
             var track = J.Tile(_root, "收集进度", 597, 42, 210, 8, J.Sand);
             _fill = J.Tile(track.transform, "已收录", 0, 0, 0, 8, J.Mint).rectTransform;
@@ -87,13 +87,19 @@ namespace TuanTuanTown.UIAudioPolish
             e.Stamp = J.Tile(e.Root, "图章", 13, 13, 66, 66, J.Sand);
             e.Art = J.Icon(e.Root, "art_star", 18, 18, 56);
             e.Art.preserveAspect = true;
-            e.Title = J.Text(e.Root, _iconSet, "", 93, 10, 219, 25, 17, J.Ink, TextAnchor.MiddleLeft);
+            e.Title = J.Text(e.Root, _iconSet, "", 93, 10, 214, 25, 17, J.Ink, TextAnchor.MiddleLeft);
             e.Title.supportRichText = false;
+            e.Title.resizeTextForBestFit = true;
+            e.Title.resizeTextMinSize = 13;
+            e.Title.resizeTextMaxSize = 17;
             e.Description = J.Text(e.Root, _iconSet, "", 93, 37, 305, 48, 13, J.Muted, TextAnchor.UpperLeft, false);
             e.Description.horizontalOverflow = HorizontalWrapMode.Wrap;
             e.Description.supportRichText = false;
-            e.Tag = J.Text(e.Root, _iconSet, "", 280, 10, 117, 24, 12, J.Muted, TextAnchor.MiddleRight);
+            e.Tag = J.Text(e.Root, _iconSet, "", 311, 10, 86, 24, 12, J.Muted, TextAnchor.MiddleRight);
             e.Tag.supportRichText = false;
+            e.Tag.resizeTextForBestFit = true;
+            e.Tag.resizeTextMinSize = 10;
+            e.Tag.resizeTextMaxSize = 12;
             e.Check = J.Tile(e.Root, "已收录", 59, 59, 22, 22, J.Mint);
             J.Icon(e.Check.transform, "check", 3, 3, 16);
             SetLayerRecursively(e.Root, _root.gameObject.layer);
@@ -177,7 +183,7 @@ namespace TuanTuanTown.UIAudioPolish
             }
             _count.text = $"{TabLabels[(int)_activeTab]}    {collected} / {entries.Count}";
             _fill.sizeDelta = new Vector2(210f * collected / Mathf.Max(1, entries.Count), 8);
-            _summary.text = _activeTab == TabMode.Achievements ? "完成小镇故事，点亮纪念章" : "绿色勾号标记已收录的条目";
+            _summary.text = string.Empty;
             float h = Mathf.Max(ViewportHeight, (entries.Count + 1) / 2 * 102 - 10);
             _scrollRect.content.sizeDelta = new Vector2(838, h);
             bool scroll = h > ViewportHeight;

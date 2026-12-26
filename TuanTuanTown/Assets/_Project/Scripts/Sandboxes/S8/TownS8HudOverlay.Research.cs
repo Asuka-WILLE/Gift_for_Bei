@@ -46,6 +46,10 @@ namespace TuanTuanTown.Sandbox.S8
             _techPanel = J.Box(_root, "S8_TechTreePanel", "paper", 24, _baseHud.LeftDrawerTop, TreeWidth, 478, true).rectTransform;
             _baseHud.RegisterExternalBlocker(_techPanel);
             _techHeaderSubText = J.Heading(_techPanel, _iconSet, "art_research", "团子研究院  ·  科技树", () => SetTechPanelOpen(false));
+            _techHeaderSubText.rectTransform.sizeDelta = new Vector2(408f, 21f);
+            _techHeaderSubText.resizeTextForBestFit = true;
+            _techHeaderSubText.resizeTextMinSize = 10;
+            _techHeaderSubText.resizeTextMaxSize = 13;
             _activeButton = J.ActionButton(_techPanel, _iconSet, "当前课题", () =>
             {
                 _automationPage.gameObject.SetActive(false);
@@ -88,8 +92,11 @@ namespace TuanTuanTown.Sandbox.S8
                         left, top, width, 54, Color.white);
                     var box = item.Button.transform;
                     float pad = root ? 18 : 4;
-                    J.Icon(box, node.Icon, pad, 5, 23);
-                    item.Title = J.Text(box, _iconSet, node.Name, pad + 24, 3, width - pad - 26, 25, 14, J.Ink, TextAnchor.MiddleLeft);
+                    J.Icon(box, node.Icon, pad, 4, 22);
+                    item.Title = J.Text(box, _iconSet, node.Name, pad + 24, 3, width - pad - 26, 24, 14, J.Ink, TextAnchor.MiddleLeft);
+                    item.Title.resizeTextForBestFit = true;
+                    item.Title.resizeTextMinSize = 11;
+                    item.Title.resizeTextMaxSize = 14;
                     item.Status = J.Text(box, _iconSet, "", 1, 28, width - 2, 22, 12, J.Muted);
                     _items.Add(item);
                 }
@@ -97,9 +104,15 @@ namespace TuanTuanTown.Sandbox.S8
 
             var detail = J.Box(_techPanel, "课题说明", "card", 20, 350, 896, 108).rectTransform;
             _selectedIcon = J.Icon(detail, "art_path", 14, 23, 55);
-            _selectedTitle = J.Text(detail, _iconSet, "", 85, 9, 454, 28, 18, J.Ink, TextAnchor.MiddleLeft);
+            _selectedTitle = J.Text(detail, _iconSet, "", 85, 9, 480, 28, 18, J.Ink, TextAnchor.MiddleLeft);
+            _selectedTitle.resizeTextForBestFit = true;
+            _selectedTitle.resizeTextMinSize = 13;
+            _selectedTitle.resizeTextMaxSize = 18;
             _effect = J.Text(detail, _iconSet, "", 85, 37, 480, 28, 15, J.Ink, TextAnchor.MiddleLeft, false);
-            _requires = J.Text(detail, _iconSet, "", 85, 66, 480, 26, 14, J.Muted, TextAnchor.MiddleLeft);
+            _effect.resizeTextForBestFit = true;
+            _effect.resizeTextMinSize = 11;
+            _effect.resizeTextMaxSize = 15;
+            _requires = J.Text(detail, _iconSet, "", 85, 66, 72, 28, 14, J.Muted, TextAnchor.MiddleLeft);
             for (int i = 0; i < _parentButtons.Length; i++)
             {
                 int index = i;
@@ -127,9 +140,9 @@ namespace TuanTuanTown.Sandbox.S8
                 Refresh();
             }, 731, 11, 146, 35, true);
             string[] tips = {
-                "每 15 秒交一单，交付后每种货物至少剩 5 份。限时活动订单留给你处理。",
-                "每 3 秒检查空岗，只安排空闲团子，不改动现有分工。",
-                "每 20 秒检查一次，发现打盹或闹情绪的团子时自动播放早操广播。"
+                "每 15 秒交付普通订单 · 留存 ≥5",
+                "每 3 秒自动补位空岗",
+                "每 20 秒自动唤醒异常团子"
             };
             for (int i = 0; i < AutomationIds.Length; i++)
             {
@@ -244,7 +257,7 @@ namespace TuanTuanTown.Sandbox.S8
             string kind = RewardType(node.Id);
             _selectedTitle.text = $"{node.Name}    ·    {node.Star} 星    ·    {kind}";
             _effect.text = node.Effect;
-            _requires.text = node.Parents.Length == 0 ? "基础科技，无需前置" : "前置科技";
+            _requires.text = node.Parents.Length == 0 ? string.Empty : "前置科技";
             for (int i = 0; i < _parentButtons.Length; i++)
             {
                 var jump = _parentButtons[i];
@@ -257,13 +270,13 @@ namespace TuanTuanTown.Sandbox.S8
             }
             bool learned = tech.IsUnlocked(_chosen);
             bool can = tech.CanUnlockTech(_chosen, out string reason);
-            _price.text = learned ? (kind == "自动化" ? "可在右上角管理自动化" : kind == "建筑图纸" ? "已加入建造栏" : "已解锁") : tech.Busy && tech.ActiveTech == _chosen ? "已支付研究费用" :
+            _price.text = learned ? "已解锁" : tech.Busy && tech.ActiveTech == _chosen ? "研究中" :
                 !tech.Campaign ? "自由建造" : $"金币 {def.goldCost}    爱心 {def.heartCost}    {tech.Duration(_chosen)} 秒";
             _start.interactable = can;
             int missingGold = Mathf.Max(0, def.goldCost - gold), missingHearts = Mathf.Max(0, def.heartCost - hearts);
             _startText.text = learned ? "已完成" : can ? "开始研究" :
-                level == 0 ? "请先建成团子研究院" : tech.Busy && tech.ActiveTech == _chosen ? "正在研究" :
-                tech.Requirement(_chosen).Length > 0 ? tech.Requirement(_chosen) : tech.Busy ? "请等待当前课题完成" :
+                level == 0 ? "需团子研究院" : tech.Busy && tech.ActiveTech == _chosen ? "正在研究" :
+                tech.Requirement(_chosen).Length > 0 ? tech.Requirement(_chosen) : tech.Busy ? "已有研究进行中" :
                 missingGold + missingHearts > 0 ? "还缺" + (missingGold > 0 ? $" {missingGold} 金币" : "") +
                     (missingHearts > 0 ? $" {missingHearts} 爱心" : "") : reason;
             J.Tint(_start, can ? J.Mint : J.Sand);

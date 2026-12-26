@@ -44,6 +44,7 @@ namespace TuanTuanTown.GridBuilding
             public string label;
             // PlaceBuilding / PlaceDecor identity
             public string entityId;
+            public int targetInstanceId;
             public int level;
             public int variant;
             public int rotationSteps;
@@ -87,7 +88,7 @@ namespace TuanTuanTown.GridBuilding
         // -------------------------------------------------------------------
         // Recording (called by GridBuildingController only under its guard)
         // -------------------------------------------------------------------
-        internal void RecordPlaceBuilding(string buildingId, int level, int variant, Vector2Int origin,
+        internal void RecordPlaceBuilding(string buildingId, int instanceId, int level, int variant, Vector2Int origin,
             int rotationSteps, bool startUnderConstruction, bool chargedEconomy, string displayName)
         {
             Push(new Command
@@ -95,6 +96,7 @@ namespace TuanTuanTown.GridBuilding
                 kind = CommandKind.PlaceBuilding,
                 label = "建造 " + FallbackName(displayName, buildingId),
                 entityId = buildingId,
+                targetInstanceId = instanceId,
                 level = level,
                 variant = variant,
                 rotationSteps = rotationSteps,
@@ -167,14 +169,20 @@ namespace TuanTuanTown.GridBuilding
         public bool TryUndo(out string label)
         {
             label = null;
-            if (_undo.Count == 0) return false;
-            var command = _undo[_undo.Count - 1];
-            if (!RunUnderReplay(() => ExecuteUndo(command))) return false;
-            _undo.RemoveAt(_undo.Count - 1);
-            _redo.Add(command);
-            label = command.label;
+            while (_undo.Count > 0)
+            {
+                var command = _undo[_undo.Count - 1];
+                _undo.RemoveAt(_undo.Count - 1);
+                if (RunUnderReplay(() => ExecuteUndo(command)))
+                {
+                    _redo.Add(command);
+                    label = command.label;
+                    HistoryChanged?.Invoke();
+                    return true;
+                }
+            }
             HistoryChanged?.Invoke();
-            return true;
+            return false;
         }
 
         public bool TryRedo(out string label)
@@ -182,7 +190,12 @@ namespace TuanTuanTown.GridBuilding
             label = null;
             if (_redo.Count == 0) return false;
             var command = _redo[_redo.Count - 1];
-            if (!RunUnderReplay(() => ExecuteRedo(command))) return false;
+            if (!RunUnderReplay(() => ExecuteRedo(command)))
+            {
+                _redo.RemoveAt(_redo.Count - 1);
+                HistoryChanged?.Invoke();
+                return false;
+            }
             _redo.RemoveAt(_redo.Count - 1);
             _undo.Add(command);
             label = command.label;
@@ -210,7 +223,7 @@ namespace TuanTuanTown.GridBuilding
             {
                 case CommandKind.PlaceBuilding:
                     return _controller.RemoveBuildingForUndo(command.cell, command.entityId,
-                        command.chargedEconomy, command.level);
+                        command.targetInstanceId, command.chargedEconomy, command.level);
 
                 case CommandKind.PaintRoad:
                     if (string.IsNullOrEmpty(command.previousStyleId))
@@ -238,8 +251,11 @@ namespace TuanTuanTown.GridBuilding
             switch (command.kind)
             {
                 case CommandKind.PlaceBuilding:
-                    return _controller.ReplayPlaceBuilding(command.entityId, command.level, command.variant,
-                        command.cell, command.rotationSteps, command.startUnderConstruction, command.chargedEconomy);
+                    if (!_controller.ReplayPlaceBuilding(command.entityId, command.level, command.variant,
+                        command.cell, command.rotationSteps, command.startUnderConstruction, command.chargedEconomy, out int newId))
+                        return false;
+                    command.targetInstanceId = newId;
+                    return true;
 
                 case CommandKind.PaintRoad:
                     if (string.IsNullOrEmpty(command.newStyleId)) return false;

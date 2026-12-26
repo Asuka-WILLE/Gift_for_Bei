@@ -22,13 +22,19 @@ node ArtSource/MenuPicnic/controls.cjs
 
 游戏读取 `TuanTuanTown/Assets/_Project/Art/UI/Resources/MenuPicnic` 中的 PNG。保留 .meta 中的 Alpha Is Transparency、NPOT None 和 Clamp。团结引擎使用图形设备执行 `TuanTuanTown.Editor.S10AutomatedReview.VerifyPicnicMenu` 可检查首次到访、最近存档、读档抽屉、设置和团子互动，截屏保存在 `ReviewCaptures/JournalMenu`。
 
-## 呆呆萌萌团团镇
+## 开屏与主菜单
+
+新版插画由 imagegen 参考项目内旧版标题、团子表情贴纸和小镇画面重绘。开屏街景是带面包店、菜摊和喷泉的镇中心，图标、标题和迎宾贴纸使用同一只抱面包的眨眼团子。应用图标为 `Art/UI/AppIcon_Tuanzi.png`，开屏为同目录的 `SplashBg_CreamJournal.png` 和 `SplashLogo_TuanTuanTown.png`。开屏标题与 `Resources/MenuPicnic/Title.png` 保持相同。旧的三维图标烘焙命令会覆盖手绘图标。
+
+迎宾贴纸 `Friends.png` 在 32 秒循环的前 6.5 秒保持可见，随后用 3 秒淡出，28 秒开始返回。点按会触发 1.35 秒的跳跃和爱心。打开存档和设置会暂停镜头及贴纸退场。
+
+## 旧版插画参考
 
 标题沿用草莓与小雏菊贴纸的配色。左下团子的眼距、嘴形与头身轮廓参考了[长草君角色介绍](https://www.atpress.ne.jp/news/253386)，举手踢腿的姿态参考了[长草颜团子日常9微信表情](https://www.behance.net/gallery/78371541/9)。网络参考图不随游戏分发。右下角三个玩球的小伙伴参照项目内的角色表情预览和游戏图标绘制。
 
 右侧场景由 MenuPlayground.cs 驱动，32 秒一轮。从摩天轮推近到三只团子接力顶球，侧向跟随另外两只团子绕圈奔跑，再转回广场全景。打开存档与设置时暂停运镜。场景使用项目中的团子模型、动作和表情。角色与球的位置都由同一时钟计算。
 
-## 插画提示词
+## 旧版插画提示词
 
 ### Title.png
 

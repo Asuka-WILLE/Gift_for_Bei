@@ -811,7 +811,7 @@ namespace TuanTuanTown.EconomyProd
             }
         }
 
-        private bool IsBuildingUnlocked(string buildingId, out string reason)
+        public bool IsBuildingUnlocked(string buildingId, out string reason)
         {
             EnsureInitialized();
             reason = string.Empty;

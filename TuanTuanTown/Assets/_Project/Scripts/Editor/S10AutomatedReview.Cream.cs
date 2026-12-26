@@ -126,6 +126,13 @@ namespace TuanTuanTown.Editor
             Shot("Roster");
             if (pages)
             {
+                var recruitBtn = town.Hud.GetPanel(Panel.Overview).GetComponentsInChildren<Button>(true).FirstOrDefault(x => x.name == "招募");
+                if (recruitBtn != null)
+                {
+                    town.Hud.ShowRecruitTooltip((RectTransform)recruitBtn.transform);
+                    Shot("RecruitTip");
+                    town.Hud.HideRecruitTooltip();
+                }
                 int idleCount = town.Economy.CurrentPopulation;
                 Click("增员");
                 Require(town.Economy.CurrentPopulation == idleCount, "Assigning a shift changed town population");
@@ -186,6 +193,11 @@ namespace TuanTuanTown.Editor
             Shot("Resources");
             if (pages)
             {
+                town.Hud.ShowTooltip(1); // 石块
+                Shot("StoneTip");
+                town.Hud.ShowTooltip(2); // 食物
+                Shot("FoodTip");
+                town.Hud.HideTooltip();
                 Click("资源手帐");
                 Click("小镇菜单入口");
                 Click("图鉴");
@@ -222,9 +234,43 @@ namespace TuanTuanTown.Editor
             if (pages)
             {
                 town.S10Hud.ClearFadeImmediate();
+                string albumTestDir = Path.Combine(saveDir, "AlbumTestShots");
+                town.PhotoMode.SetOutputDirectoryOverride(albumTestDir);
                 town.PhotoMode.EnterPhotoMode();
                 Shot("Photo");
+                // Capture 3 global photos from varied angles + 1 first-person postcard to verify both appear in Album Grid!
+                FrameCamera(town, new Vector3(0, 5, 0), 68, 16, 205);
+                Require(town.PhotoMode.CaptureCleanPhoto(out string g1, 1280, 720) && File.Exists(g1), "Global photo 1 failed");
+                FrameCamera(town, new Vector3(4, 3, 2), 42, 22, 135);
+                Require(town.PhotoMode.CaptureCleanPhoto(out string g2, 1280, 720) && File.Exists(g2), "Global photo 2 failed");
+                FrameCamera(town, new Vector3(-5, 3, -3), 38, 25, 45);
+                Require(town.PhotoMode.CaptureCleanPhoto(out string g3, 1280, 720) && File.Exists(g3), "Global photo 3 failed");
                 town.PhotoMode.ExitPhotoMode();
+                Require(town.Progression.DepthService.Album.Count >= 3,
+                    $"Global photos not recorded into Album: count={town.Progression.DepthService.Album.Count}");
+                var resident = town.Tuanzis.First(t => t != null && !t.IsTemporaryVisitor);
+                if (town.EnterFirstPersonObservation(resident))
+                {
+                    town.CameraController.StepFirstPersonImmediate(.05f);
+                    town.CaptureFirstPersonPostcard(out string fp1, albumTestDir);
+                    town.ExitFirstPersonObservation(false);
+                }
+                var chronicle = town.S10Hud.ChroniclePanels;
+                chronicle.SetAlbumOpen(true);
+                Require(chronicle.IsAlbumOpen && !chronicle.IsAlbumDetailOpen && chronicle.DisplayedAlbumPhotoCount >= 4,
+                    $"Album should open in grid mode with >=4 photos (detail={chronicle.IsAlbumDetailOpen}, count={chronicle.DisplayedAlbumPhotoCount})");
+                Shot("AlbumGrid");
+                chronicle.OpenAlbumDetail(0);
+                Require(chronicle.IsAlbumDetailOpen, "Clicking thumbnail should open single photo detail view");
+                Shot("AlbumDetail");
+                chronicle.CloseAlbumDetail();
+                Require(chronicle.IsAlbumOpen && !chronicle.IsAlbumDetailOpen, "Back button should return to grid view");
+                chronicle.SetAlbumOpen(false);
+                // Verify default global photo dir matches unified Release/Screenshots folder
+                town.PhotoMode.SetOutputDirectoryOverride(TuanTuanTown.Sandbox.S10.TownReleasePaths.GetReleaseScreenshotsDirectory());
+                Require(string.Equals(Path.GetFullPath(town.PhotoMode.ResolveScreenshotsDirectory()),
+                    TuanTuanTown.Sandbox.S10.TownReleasePaths.GetReleaseScreenshotsDirectory(), StringComparison.OrdinalIgnoreCase),
+                    "PhotoMode default dir must match TownReleasePaths.GetReleaseScreenshotsDirectory()");
                 UnityEditor.SceneManagement.EditorSceneManager.OpenScene(S10ReleaseSetup.MainMenuScenePath);
                 var menu = UnityEngine.Object.FindObjectOfType<Sandbox.S10.MainMenuController>();
                 menu.Initialize(new TownSaveStorage(saveDir));

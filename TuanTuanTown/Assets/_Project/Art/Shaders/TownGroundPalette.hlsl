@@ -87,11 +87,11 @@ float4 Paving(int id, float2 p, float pixel, float field, float grit)
     if (mint)
     {
         float parity = frac((tile.x+tile.y)*.5);
-        slabColor = lerp(float3(.125,.634,.55),float3(.94,.874,.708),parity*2.);
+        slabColor = lerp(float3(.34,.60,.52),float3(.88,.84,.72),parity*2.);
         float diamond = 1.-smoothstep(.073-aa,.087+aa,1./1.5-q.x-q.y);
-        slabColor = lerp(slabColor,float3(.042,.355,.34),diamond);
-        slabColor *= .94+.09*seed;
-        seam = float3(.082,.265,.229);
+        slabColor = lerp(slabColor,float3(.22,.45,.41),diamond);
+        slabColor *= .95+.07*seed;
+        seam = float3(.24,.38,.34);
     }
     float marbling = TTNoise(p*float2(6,12)+field*2.);
     slabColor *= 1.+(field-.5)*.22+(marbling-.5)*.14+(grit-.5)*.10-pores*(mint?.036:.19);

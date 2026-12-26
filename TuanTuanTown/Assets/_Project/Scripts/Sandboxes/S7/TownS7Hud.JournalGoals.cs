@@ -71,8 +71,14 @@ namespace TuanTuanTown.Sandbox.S7
             _goalFill = J.Box(bar.transform, "进度", "flat", 0, 0, 0, 7).rectTransform;
             _goalFill.GetComponent<Image>().color = J.Mint;
             _goalFooter = CozyHudWidgets.CreateRect(_goalPaper, "片区与行动", TopLeft, TopLeft, Vector2.zero, new Vector2(358, 135));
-            _goalRegion = J.Text(_goalFooter, _iconSet, "", 22, 7, 218, 25, 14, J.Ink, TextAnchor.MiddleLeft);
-            _goalCost = J.Text(_goalFooter, _iconSet, "", 22, 35, 314, 25, 13, MilestoneCaramel, TextAnchor.MiddleLeft, false);
+            _goalRegion = J.Text(_goalFooter, _iconSet, "", 22, 7, 208, 25, 14, J.Ink, TextAnchor.MiddleLeft);
+            _goalRegion.resizeTextForBestFit = true;
+            _goalRegion.resizeTextMinSize = 11;
+            _goalRegion.resizeTextMaxSize = 14;
+            _goalCost = J.Text(_goalFooter, _iconSet, "", 22, 35, 314, 28, 13, MilestoneCaramel, TextAnchor.MiddleLeft, false);
+            _goalCost.resizeTextForBestFit = true;
+            _goalCost.resizeTextMinSize = 10;
+            _goalCost.resizeTextMaxSize = 13;
             _goalUnlock = J.Button(_goalFooter, "解锁下一片区", Act(() => { if (_town.TryUnlockNextZone()) OpenPlan(_town.GridBuilding.UnlockedTier); }), 235, 3, 101, 32);
             J.Text(_goalUnlock.transform, _iconSet, "解锁片区", 0, 0, 101, 32, 14);
             var goalAction = J.Button(_goalFooter, "前往", Act(FollowJournalGoal), 22, 68, 154, 46, J.Mint);
@@ -83,9 +89,9 @@ namespace TuanTuanTown.Sandbox.S7
             J.ActionButton(_planPaper, _iconSet, "返回目标", Act(() => _planTier = 0), 284, 15, 99, 34);
             var exit = J.Button(_planPaper, "关闭规划", () => SetPanelOpen(Panel.Milestones, false), 394, 15, 34, 34);
             J.Icon(exit.transform, "x", 7, 7, 20, J.Ink);
-            _planName = J.Text(_planPaper, _iconSet, "", 22, 58, 294, 34, 16, J.Ink, TextAnchor.MiddleLeft);
+            _planName = J.Text(_planPaper, _iconSet, "", 22, 58, 198, 34, 16, J.Ink, TextAnchor.MiddleLeft);
             _planSwitch = J.ActionButton(_planPaper, _iconSet, "切换片区", Act(() =>
-                OpenPlan(_planTier >= _town.GridBuilding.UnlockedTier ? 2 : _planTier + 1)), 328, 58, 100, 34);
+                OpenPlan(_planTier >= _town.GridBuilding.UnlockedTier ? 1 : _planTier + 1)), 328, 58, 100, 34);
             string[] labels = { "道路", "景观", "地面", "建筑" };
             for (int i = 0; i < labels.Length; i++)
             {
@@ -99,6 +105,8 @@ namespace TuanTuanTown.Sandbox.S7
                 }), 22 + i * 103, 102, 97, 38, false, 15));
             }
             var bill = J.Box(_planPaper, "施工清单", "flat", 22, 153, 406, 170);
+            _manualBill = bill.gameObject;
+            BuildNeighborhoodPanel();
             bill.color = J.Sand;
             _planSummary = J.Text(bill.transform, _iconSet, "", 14, 7, 380, 26, 15, J.Ink, TextAnchor.MiddleLeft);
             string[] icons = { "road", "flower", "ground", "build" };
@@ -106,6 +114,9 @@ namespace TuanTuanTown.Sandbox.S7
             {
                 J.Icon(bill.transform, icons[i], 14, 41 + 32 * i, 19, J.Mint);
                 _planRows[i] = J.Text(bill.transform, _iconSet, "", 43, 35 + 32 * i, i == 3 ? 252 : 353, 31, 14, J.Ink, TextAnchor.MiddleLeft, false);
+                _planRows[i].resizeTextForBestFit = true;
+                _planRows[i].resizeTextMinSize = 10;
+                _planRows[i].resizeTextMaxSize = 14;
             }
             _planChange = J.ActionButton(bill.transform, _iconSet, "换建筑", Act(() =>
             {
@@ -115,7 +126,12 @@ namespace TuanTuanTown.Sandbox.S7
             J.Tint(_planChange, J.Honey);
             _planCost = J.Text(_planPaper, _iconSet, "", 24, 331, 402, 27, 15, J.Ink, TextAnchor.MiddleLeft);
             for (int i = 0; i < _planCosts.Length; i++)
-                _planCosts[i] = J.Text(_planPaper, _iconSet, "", 24 + i % 2 * 205, 360 + i / 2 * 26, 202, 26, 14, J.Mint, TextAnchor.MiddleLeft);
+            {
+                _planCosts[i] = J.Text(_planPaper, _iconSet, "", 24 + i % 2 * 205, 360 + i / 2 * 26, 198, 26, 14, J.Mint, TextAnchor.MiddleLeft);
+                _planCosts[i].resizeTextForBestFit = true;
+                _planCosts[i].resizeTextMinSize = 10;
+                _planCosts[i].resizeTextMaxSize = 14;
+            }
             _planHint = J.Text(_planPaper, _iconSet, "", 24, 360, 402, 60, 14, J.Muted, TextAnchor.MiddleLeft, false);
             _planResult = J.Text(_planPaper, _iconSet, "", 22, 437, 406, 43, 14, J.Coral);
             _planResult.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -128,20 +144,25 @@ namespace TuanTuanTown.Sandbox.S7
         {
             if (BuildBarExpanded) ToggleBuildBar();
             SetPanelOpen(Panel.Milestones, true);
-            OpenPlan(Mathf.Max(2, _town.GridBuilding.UnlockedTier));
+            OpenPlan(_town.GridBuilding.UnlockedTier);
             Refresh();
         }
 
         private void ResetPreview()
         {
+            if (_siteOverlay != null) _siteOverlay.enabled = false;
             _preview = null;
+            _neighborhood = null;
             _planCompleted = false;
             _planResult.text = "";
         }
 
         private void OpenPlan(int tier)
         {
-            _planTier = tier;
+            _smart = true;
+            _showBill = false;
+            _planTier = _pendingPlan?.Tier ?? tier;
+            _siteVariant = 0;
             _planSlot = 0;
             _works = DistrictWorks.Road | DistrictWorks.Ground | DistrictWorks.Garden;
             ResetPreview();
@@ -149,6 +170,7 @@ namespace TuanTuanTown.Sandbox.S7
 
         private void ConfirmPlan()
         {
+            if (_smart) { ConfirmNeighborhood(); return; }
             if (_planTier > _town.GridBuilding.UnlockedTier)
             {
                 _planTier = 0;
@@ -167,39 +189,28 @@ namespace TuanTuanTown.Sandbox.S7
         {
             var grid = _town.GridBuilding;
             var economy = _town.Economy;
-            _planOpen.interactable = grid.UnlockedTier >= 2;
-            bool planning = _planTier >= 2;
+            _planOpen.interactable = grid.UnlockedTier >= 1;
+            bool planning = _planTier >= 1;
+            if (!planning || !_smart) _siteOverlay.enabled = false;
             _planPaper.gameObject.SetActive(planning);
             _goalPaper.gameObject.SetActive(!planning);
             if (!planning) return;
             float scale = Mathf.Min(J.Scale, 1.1f);
             _planPaper.localScale = Vector3.one * scale;
             _leftDrawerSlides[Panel.Milestones].Rect.sizeDelta = _planPaper.sizeDelta * scale;
-            bool locked = _planTier > grid.UnlockedTier;
-            _planName.text = grid.GetZoneDisplayName(_planTier) + " · 南侧新街";
-            _planSwitch.gameObject.SetActive(grid.UnlockedTier > 2);
-            _planChange.gameObject.SetActive(!locked);
+            _modeButton.gameObject.SetActive(_planTier >= 2 && _pendingPlan == null);
+            _modeButton.GetComponentInChildren<Text>(true).text = _smart ? "单项施工" : "智能街区";
+            _planSwitch.gameObject.SetActive(grid.UnlockedTier > 1 && _pendingPlan == null);
+            _siteButton.gameObject.SetActive(_smart && _pendingPlan == null);
+            if (!_smart) ShowNeighborhoodControls(false, false);
+            _manualBill.SetActive(!_smart);
+            foreach (var option in _planOptions) option.gameObject.SetActive(!_smart);
+            if (_smart) { RefreshNeighborhood(); return; }
+            _planName.text = grid.GetZoneDisplayName(_planTier) + " · 单项";
             for (int i = 0; i < _planOptions.Count; i++)
-            {
-                _planOptions[i].interactable = !locked;
                 J.Select(_planOptions[i], ((int)_works & (1 << i)) != 0);
-            }
-            _planConfirm.GetComponentInChildren<Text>(true).text = locked ? "前往目标解锁片区" : "一键建造";
+            _planConfirm.GetComponentInChildren<Text>(true).text = "一键建造";
             _planConfirm.GetComponentInChildren<Text>(true).color = Color.white;
-            if (locked)
-            {
-                economy.CanAffordZoneUnlock(_planTier, out int stars, out var cost, out _);
-                _planSummary.text = "解锁片区后可自由组合以下工程";
-                _planRows[0].text = "铺设新街道，接入现有路网";
-                _planRows[1].text = "沿街放置果树、路灯和绿篱";
-                _planRows[2].text = "为街边空地铺上农田土壤";
-                _planRows[3].text = "可选草莓果园、材料工坊等";
-                _planConfirm.interactable = true;
-                ShowPlanCosts(cost, $"解锁片区需要 {stars}★  ·  现有 / 需要");
-                _planResult.color = J.Ink;
-                _planResult.text = economy.CurrentStarLevel < stars ? $"当前 {economy.CurrentStarLevel}★，请先升至 {stars}★" : "请在目标页解锁片区";
-                return;
-            }
             var revision = (grid.RoadRevision, grid.BuildingCount, grid.DecorCount, grid.GroundPaintController.PaintRevision);
             if (_preview == null || !_planRevision.Equals(revision))
             {
@@ -210,7 +221,7 @@ namespace TuanTuanTown.Sandbox.S7
             string id = TownUrbanPlanner.DistrictBuilding(_planTier, _planSlot);
             string name = grid.Catalog.FindBuilding(id)?.displayName;
             bool build = (_works & DistrictWorks.Building) != 0;
-            _planSummary.text = "本次新增  ·  只在空地施工，接路可能经过旧区";
+            _planSummary.text = "本次新增";
             string Row(DistrictWorks flag, int count, string value) =>
                 (_works & flag) == 0 ? "未选择" : count == 0 ? "无需新增" : value;
             _planRows[0].text = Row(DistrictWorks.Road, plan.Roads.Count, $"{plan.Style?.displayName}  {plan.Roads.Count} 格");
@@ -225,44 +236,48 @@ namespace TuanTuanTown.Sandbox.S7
             foreach (var pair in plants) parts.Add($"{pair.Key} ×{pair.Value}");
             _planRows[1].text = Row(DistrictWorks.Garden, parts.Count, string.Join("  ", parts));
             _planRows[2].text = Row(DistrictWorks.Ground, plan.Ground.Count, $"{plan.Material?.displayName}  {plan.Ground.Count} 格");
-            _planRows[3].text = !build ? "未选建筑 · 可选" + name : name + (plan.Build ? " ×1（含门前路）" : " · 无法新建");
+            _planRows[3].text = !build ? "未选建筑" : name + (plan.Build ? " ×1" : " · 无法新建");
             bool paid = plan.Build && grid.EnforceEconomyCosts && !economy.FreeBuildMode;
             string reason = plan.Error;
             bool missing = ShowPlanCosts(paid ? economy.GetBuildCost(id, 1) : null, "建造材料  ·  现有 / 需要");
             if (paid && !economy.CanAffordBuild(id, 1, out var error))
-                reason = missing && !economy.RequiredBlueprint(id).HasValue ? "材料不足，可取消「建筑」先完成免费工程" : error;
+                reason = missing && !economy.RequiredBlueprint(id).HasValue ? _shortfall : error;
             if (!paid)
             {
-                _planCost.text = build && !plan.Build ? "建筑未列入施工清单" : "免费施工 · 不消耗材料";
-                _planHint.text = build ? (plan.Build ? "自由建造已开启" : _planCompleted ? reason : "点击「换建筑」查看本街其他建筑。") : "道路、景观和地面免费。\n勾选「建筑」可查看造价和还缺的材料。";
+                _planCost.text = build && !plan.Build ? "建筑未列入施工清单" : "免费施工";
+                _planHint.text = _planCompleted ? reason : "";
             }
             _planConfirm.interactable = string.IsNullOrEmpty(reason);
             if (!_planConfirm.interactable) _planConfirm.GetComponentInChildren<Text>(true).color = J.Muted;
             if (!_planCompleted)
             {
                 _planResult.color = reason == null ? J.Mint : J.Coral;
-                _planResult.text = reason ?? (paid ? "材料已备齐，确认后扣除" : "确认后开始施工");
+                _planResult.text = reason ?? (paid ? "材料已备齐" : "");
             }
         }
+
+        private string _shortfall;
 
         private bool ShowPlanCosts(TuanTuanTown.Core.ResourceAmount[] cost, string title)
         {
             _planCost.text = title;
             _planHint.text = "";
-            bool missing = false;
-            for (int i = 0; i < _planCosts.Length; i++)
+            var gaps = new List<string>();
+            foreach (var row in _planCosts) row.text = "";
+            for (int i = 0; cost != null && i < cost.Length; i++)
             {
-                var row = _planCosts[i];
-                if (cost == null || i >= cost.Length) { row.text = ""; continue; }
                 var item = cost[i];
                 int have = _town.Economy.GetAmount(item.resource);
                 int gap = item.amount - have;
-                missing |= gap > 0;
+                if (gap > 0) gaps.Add($"{TuanTuanTown.Core.ResourceAmount.GetDisplayName(item.resource)} ×{gap}");
+                if (i >= _planCosts.Length) continue;
+                var row = _planCosts[i];
                 row.color = gap > 0 ? J.Coral : J.Mint;
                 row.text = $"{TuanTuanTown.Core.ResourceAmount.GetDisplayName(item.resource)} {have}/{item.amount}  " +
                     (gap > 0 ? $"缺 {gap}" : "已足");
             }
-            return missing;
+            _shortfall = gaps.Count > 0 ? "还缺  " + string.Join("   ", gaps) : "";
+            return gaps.Count > 0;
         }
 
         private void RefreshJournalGoals()
@@ -277,7 +292,10 @@ namespace TuanTuanTown.Sandbox.S7
                 var row = CozyHudWidgets.CreateRect(_goalPaper, "条件", TopLeft, TopLeft, new Vector2(22, -y), new Vector2(314, 41));
                 var label = J.Text(row, _iconSet, "", 0, 1, 232, 39, 14, J.Ink, TextAnchor.MiddleLeft, false);
                 label.horizontalOverflow = HorizontalWrapMode.Wrap;
-                var detail = J.Text(row, _iconSet, "", 250, 0, 64, 41, 14, J.Ink, TextAnchor.MiddleRight);
+                var detail = J.Text(row, _iconSet, "", 254, 0, 60, 41, 14, J.Ink, TextAnchor.MiddleRight);
+                detail.resizeTextForBestFit = true;
+                detail.resizeTextMinSize = 11;
+                detail.resizeTextMaxSize = 14;
                 var check = J.Icon(row, "check", 235, 12, 17, J.Mint);
                 J.Box(row, "分隔", "flat", 0, 40, 314, 1).color = CozyUiTheme.FromHex("#E9D5B3");
                 _journalRows.Add((label, detail, check));
@@ -303,7 +321,7 @@ namespace TuanTuanTown.Sandbox.S7
             _pendingKind = pending?.Kind;
             _goalTitle.text = max ? "五星团团镇" : GoalTitle(star);
             _goalNext.text = max ? "梦想小镇已建成" : pending == null ? "可以晋升啦" : GoalSummary(pending);
-            _goalStatus.text = $"已完成 {done} 项条件，共 {_goals.Count} 项";
+            _goalStatus.text = $"已完成 {done} / {_goals.Count}";
             _goalFill.sizeDelta = new Vector2(284f * done / Mathf.Max(1, _goals.Count), 7);
             float bottom = 169 + _goals.Count * 41;
             _goalFooter.anchoredPosition = new Vector2(0, -bottom);
@@ -325,7 +343,7 @@ namespace TuanTuanTown.Sandbox.S7
                 economy.CanAffordZoneUnlock(next, out int required, out var cost, out _);
                 _goalCost.text = $"需要 {required}★  " + FormatResources(cost);
             }
-            else _goalCost.text = "继续装点小镇，迎接更多居民";
+            else _goalCost.text = "";
             _goalActionTitle.text = max ? "查看奇观" : ActionText(_pendingKind);
             RefreshPlan();
         }

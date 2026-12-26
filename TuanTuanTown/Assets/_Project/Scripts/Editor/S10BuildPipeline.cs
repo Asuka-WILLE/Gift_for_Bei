@@ -21,7 +21,7 @@ namespace TuanTuanTown.Editor
     public static class S10BuildPipeline
     {
         /// <summary>当前正式发布版本号（SemVer 2.0.0），与 ProjectSettings.bundleVersion、CHANGELOG.md 与 Git Tag v{X.Y.Z} 四处同步。</summary>
-        public const string ReleaseVersion = "1.2.0";
+        public const string ReleaseVersion = "1.3.0";
 
         public static readonly string[] RequiredRuntimeShaders =
         {
@@ -68,6 +68,8 @@ namespace TuanTuanTown.Editor
         public const string AnchorUnlitAlphaMatPath = "Assets/_Project/Settings/M_RuntimeShaderAnchor_UnlitAlpha.mat";
         public const string AnchorUnlitAdditiveMatPath = "Assets/_Project/Settings/M_RuntimeShaderAnchor_UnlitAdditive.mat";
         public const string AnchorLitMatPath = "Assets/_Project/Settings/M_RuntimeShaderAnchor_Lit.mat";
+        public const string SplashLogoPath = "Assets/_Project/Art/UI/SplashLogo_TuanTuanTown.png";
+        public const string SplashBgPath = "Assets/_Project/Art/UI/SplashBg_CreamJournal.png";
 
         [MenuItem("TuanTuanTown/S10/3. Ensure AlwaysIncluded Shaders", false, 122)]
         public static int EnsureAlwaysIncludedShaders()
@@ -233,10 +235,50 @@ namespace TuanTuanTown.Editor
             return missing.Length == 0;
         }
 
+        public static void ConfigureCreamSplashScreen()
+        {
+            Sprite EnsureSprite(string assetPath)
+            {
+                var importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+                if (importer != null)
+                {
+                    bool changed = false;
+                    if (importer.textureType != TextureImporterType.Sprite) { importer.textureType = TextureImporterType.Sprite; changed = true; }
+                    if (importer.spriteImportMode != SpriteImportMode.Single) { importer.spriteImportMode = SpriteImportMode.Single; changed = true; }
+                    if (!importer.alphaIsTransparency) { importer.alphaIsTransparency = true; changed = true; }
+                    if (importer.mipmapEnabled) { importer.mipmapEnabled = false; changed = true; }
+                    if (importer.textureCompression != TextureImporterCompression.Uncompressed) { importer.textureCompression = TextureImporterCompression.Uncompressed; changed = true; }
+                    if (importer.maxTextureSize < 2048) { importer.maxTextureSize = 2048; changed = true; }
+                    if (changed) importer.SaveAndReimport();
+                }
+                return AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
+            }
+
+            Sprite logoSprite = EnsureSprite(SplashLogoPath);
+            Sprite bgSprite = EnsureSprite(SplashBgPath);
+
+            PlayerSettings.SplashScreen.backgroundColor = new Color(0.984f, 0.957f, 0.894f, 1f);
+            PlayerSettings.SplashScreen.unityLogoStyle = PlayerSettings.SplashScreen.UnityLogoStyle.DarkOnLight;
+            PlayerSettings.SplashScreen.drawMode = PlayerSettings.SplashScreen.DrawMode.TuanjieLogoBelow;
+            PlayerSettings.SplashScreen.animationMode = PlayerSettings.SplashScreen.AnimationMode.Static;
+            PlayerSettings.SplashScreen.blurBackgroundImage = false;
+            PlayerSettings.SplashScreen.overlayOpacity = 0.1f;
+            if (bgSprite != null) PlayerSettings.SplashScreen.background = bgSprite;
+            if (logoSprite != null)
+            {
+                PlayerSettings.SplashScreen.logos = new[]
+                {
+                    PlayerSettings.SplashScreenLogo.Create(3.25f, logoSprite)
+                };
+            }
+            Debug.Log($"[S10Build] Cream-Journal Splash Screen configured (logo={(logoSprite != null)}, bg={(bgSprite != null)}, DarkOnLight + TuanjieLogoBelow).");
+        }
+
         [MenuItem("TuanTuanTown/S10/5. Build Windows 64-bit Release (.exe)", false, 124)]
         public static void BuildWindowsRelease()
         {
             EnsureAlwaysIncludedShaders();
+            ConfigureCreamSplashScreen();
 
             if (!File.Exists(Path.GetFullPath(Path.Combine(Application.dataPath, "..", S10ReleaseSetup.MainMenuScenePath))) ||
                 !File.Exists(Path.GetFullPath(Path.Combine(Application.dataPath, "..", S10ReleaseSetup.TownReleaseScenePath))))
@@ -244,15 +286,19 @@ namespace TuanTuanTown.Editor
                 throw new InvalidOperationException("请先构建 MainMenu.unity 与 Town_Release.unity 再执行 Windows 打包。");
             }
 
+            // Ensure cozy custom hand cursors are imported as readable uncompressed Cursor textures
+            ConfigureCozyCursorAssets();
+
             PlayerSettings.companyName = "TuanTuanTown Studio";
             PlayerSettings.productName = GameTitle;
             PlayerSettings.bundleVersion = ReleaseVersion;
-            PlayerSettings.defaultIsNativeResolution = false;
-            PlayerSettings.defaultScreenWidth = 1280;
-            PlayerSettings.defaultScreenHeight = 720;
-            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.defaultIsNativeResolution = true;
+            PlayerSettings.defaultScreenWidth = 1920;
+            PlayerSettings.defaultScreenHeight = 1080;
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
             PlayerSettings.resizableWindow = true;
             PlayerSettings.runInBackground = true;
+            PlayerSettings.forceSingleInstance = true;
             AssetDatabase.SaveAssets();
 
             string outDir = ReleaseOutputDirectory;
@@ -276,15 +322,42 @@ namespace TuanTuanTown.Editor
                     $"Windows 64-bit 打包失败: result={summary.result}, errors={summary.totalErrors}, warnings={summary.totalWarnings}");
             }
 
-            // Strip DoNotShip debug directory so the release folder is clean for players
+            // Strip DoNotShip debug directory and stray local screenshots so the release folder is spotless for players
             string doNotShipDir = Path.Combine(outDir, GameTitle + "_BurstDebugInformation_DoNotShip");
             if (Directory.Exists(doNotShipDir))
             {
                 Directory.Delete(doNotShipDir, recursive: true);
             }
+            string strayScreenshotsDir = Path.Combine(outDir, "Screenshots");
+            if (Directory.Exists(strayScreenshotsDir))
+            {
+                Directory.Delete(strayScreenshotsDir, recursive: true);
+            }
 
             File.SetLastWriteTime(ReleaseExePath, DateTime.Now);
             Debug.Log($"[S10Build] Build SUCCEEDED -> {ReleaseExePath} ({summary.totalSize / (1024 * 1024)} MB total, {summary.totalTime.TotalSeconds:F1}s, 0 Errors).");
+        }
+
+        private static void ConfigureCozyCursorAssets()
+        {
+            string[] cursorPaths =
+            {
+                "Assets/_Project/Resources/Cursors/Cursor_HandOpen.png",
+                "Assets/_Project/Resources/Cursors/Cursor_HandGrab.png"
+            };
+            foreach (string path in cursorPaths)
+            {
+                var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (importer == null) continue;
+                bool changed = false;
+                if (importer.textureType != TextureImporterType.Cursor) { importer.textureType = TextureImporterType.Cursor; changed = true; }
+                if (!importer.isReadable) { importer.isReadable = true; changed = true; }
+                if (!importer.alphaIsTransparency) { importer.alphaIsTransparency = true; changed = true; }
+                if (importer.mipmapEnabled) { importer.mipmapEnabled = false; changed = true; }
+                if (importer.textureCompression != TextureImporterCompression.Uncompressed) { importer.textureCompression = TextureImporterCompression.Uncompressed; changed = true; }
+                if (importer.npotScale != TextureImporterNPOTScale.None) { importer.npotScale = TextureImporterNPOTScale.None; changed = true; }
+                if (changed) importer.SaveAndReimport();
+            }
         }
     }
 

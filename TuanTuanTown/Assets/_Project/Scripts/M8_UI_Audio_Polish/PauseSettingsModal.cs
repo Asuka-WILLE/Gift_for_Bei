@@ -166,7 +166,7 @@ namespace TuanTuanTown.UIAudioPolish
                 new Vector2(14f, -450f), new Vector2(sectionWidth, 68f)).rectTransform;
             CozyHudWidgets.Label(autoSaveCard, "AutoSaveSec", "自动存档", TopLeft, TopLeft, new Vector2(14f, -6f),
                 new Vector2(108f, 24f), 15, CozyUiTheme.HeaderCocoa, bold: true, iconSet: _iconSet);
-            _autoSaveStatusText = CozyHudWidgets.Label(autoSaveCard, "AutoSaveStatus", "定时写入快速存档槽，不覆盖手动存档",
+            _autoSaveStatusText = CozyHudWidgets.Label(autoSaveCard, "AutoSaveStatus", string.Empty,
                 TopLeft, TopLeft, new Vector2(120f, -7f), new Vector2(sectionWidth - 134f, 22f),
                 12, CozyUiTheme.SubtleText, TextAnchor.MiddleRight, false, _iconSet);
             _autoSaveToggleBtn = MakeBtn(autoSaveCard, "AutoSaveToggleBtn", "自动存档：开启", 14f, 32f, 222f, 28f,
@@ -298,7 +298,7 @@ namespace TuanTuanTown.UIAudioPolish
             {
                 var lbl = _fullscreenBtn.GetComponentInChildren<Text>();
                 if (lbl != null) lbl.text = _pendingFullscreen ? "显示：全屏" : "显示：窗口";
-                CozyHudWidgets.SetButtonTint(_fullscreenBtn, _pendingFullscreen ? CozyUiTheme.HighlightHoney : CozyUiTheme.CardCream);
+                CozyHudWidgets.SetButtonTint(_fullscreenBtn, _pendingFullscreen ? CozyUiTheme.HighlightHoney : JournalUi.Sand);
             }
             if (_qualityText != null)
                 _qualityText.text = TownAudioSettings.FormatQualityTierLabel(TownAudioSettings.GraphicsQualityTier);
@@ -312,7 +312,7 @@ namespace TuanTuanTown.UIAudioPolish
                     voiceLbl.text = voiceOn ? "团子拟声：开" : "团子拟声：关";
                     voiceLbl.color = voiceOn ? Color.white : CozyUiTheme.InkText;
                 }
-                CozyHudWidgets.SetButtonTint(_voiceToggleBtn, voiceOn ? CozyUiTheme.PositiveGreen : CozyUiTheme.CardCream);
+                CozyHudWidgets.SetButtonTint(_voiceToggleBtn, voiceOn ? CozyUiTheme.PositiveGreen : JournalUi.Sand);
             }
             RefreshTogglePill(_ssaoToggleBtn, "SSAO", TownAudioSettings.SsaoEnabled);
             RefreshTogglePill(_bloomToggleBtn, "柔光", TownAudioSettings.BloomEnabled);
@@ -329,7 +329,7 @@ namespace TuanTuanTown.UIAudioPolish
                 {
                     if (_uiScaleBtns[i] == null) continue;
                     bool isActive = TownAudioSettings.UiScalePresets[i] == activeScale;
-                    CozyHudWidgets.SetButtonTint(_uiScaleBtns[i], isActive ? CozyUiTheme.HighlightHoney : CozyUiTheme.CardCream);
+                    CozyHudWidgets.SetButtonTint(_uiScaleBtns[i], isActive ? CozyUiTheme.HighlightHoney : JournalUi.Sand);
                 }
             }
 
@@ -343,7 +343,7 @@ namespace TuanTuanTown.UIAudioPolish
                     lbl.text = autoEnabled ? "自动存档：开启" : "自动存档：关闭";
                     lbl.color = autoEnabled ? Color.white : CozyUiTheme.InkText;
                 }
-                CozyHudWidgets.SetButtonTint(_autoSaveToggleBtn, autoEnabled ? CozyUiTheme.PositiveGreen : CozyUiTheme.CardCream);
+                CozyHudWidgets.SetButtonTint(_autoSaveToggleBtn, autoEnabled ? CozyUiTheme.PositiveGreen : JournalUi.Sand);
             }
             if (_autoSaveIntervalText != null)
             {
@@ -355,7 +355,7 @@ namespace TuanTuanTown.UIAudioPolish
                 string custom = _getAutoSaveStatus?.Invoke();
                 _autoSaveStatusText.text = !string.IsNullOrEmpty(custom)
                     ? custom
-                    : (autoEnabled ? "定时写入快速存档槽，不覆盖手动存档" : "已暂停定时自动存档");
+                    : (autoEnabled ? string.Empty : "已关闭");
             }
         }
 
@@ -430,6 +430,7 @@ namespace TuanTuanTown.UIAudioPolish
         {
             int len = TownAudioSettings.FrameRatePresets.Length;
             _fpsIndex = (TownAudioSettings.FindFrameRatePresetIndex() + delta + len) % len;
+            if (TownAudioSettings.VSyncEnabled) TownAudioSettings.VSyncEnabled = false;
             TownAudioSettings.TargetFrameRate = TownAudioSettings.FrameRatePresets[_fpsIndex];
             TownAudioSettings.SaveImmediate();
             Refresh();
@@ -487,7 +488,7 @@ namespace TuanTuanTown.UIAudioPolish
                 lbl.text = $"{label}：{(on ? "开" : "关")}";
                 lbl.color = on ? Color.white : CozyUiTheme.InkText;
             }
-            CozyHudWidgets.SetButtonTint(btn, on ? CozyUiTheme.PositiveGreen : CozyUiTheme.CardCream);
+            CozyHudWidgets.SetButtonTint(btn, on ? CozyUiTheme.PositiveGreen : JournalUi.Sand);
         }
 
         /// <summary>

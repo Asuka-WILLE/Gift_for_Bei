@@ -1,3 +1,4 @@
+using System;
 using TuanTuanTown.Core;
 using UnityEngine;
 
@@ -25,6 +26,10 @@ namespace TuanTuanTown.WorldLoop
 
         private ParticleSystem _ambientParticles;
         private Material _particleMat;
+        private Texture2D _petalTex;
+        private Texture2D _snowTex;
+        private Texture2D _leafTex;
+        private Texture2D _glowTex;
         private TownSeason _particleSeason = (TownSeason)(-1);
 
         public TownSeason CurrentSeason => _season;
@@ -135,11 +140,18 @@ namespace TuanTuanTown.WorldLoop
         private void OnDestroy()
         {
             TownSeasonServiceRegistry.Unregister(this);
-            if (_particleMat != null)
-            {
-                if (Application.isPlaying) Destroy(_particleMat);
-                else DestroyImmediate(_particleMat);
-            }
+            DestroyAssetSafe(_particleMat);
+            DestroyAssetSafe(_petalTex);
+            DestroyAssetSafe(_snowTex);
+            DestroyAssetSafe(_leafTex);
+            DestroyAssetSafe(_glowTex);
+        }
+
+        private static void DestroyAssetSafe(UnityEngine.Object asset)
+        {
+            if (asset == null) return;
+            if (Application.isPlaying) Destroy(asset);
+            else DestroyImmediate(asset);
         }
 
         public void SyncWithDay(int dayIndex, bool publish = true)
@@ -270,15 +282,32 @@ namespace TuanTuanTown.WorldLoop
             vel.y = new ParticleSystem.MinMaxCurve(-1.2f, -0.5f);
             vel.z = new ParticleSystem.MinMaxCurve(-0.6f, 0.6f);
 
+            var rotOverLife = _ambientParticles.rotationOverLifetime;
+            rotOverLife.enabled = true;
+            rotOverLife.z = new ParticleSystem.MinMaxCurve(-1.4f, 1.4f);
+
+            var colorOverLife = _ambientParticles.colorOverLifetime;
+            colorOverLife.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[]
+                {
+                    new GradientAlphaKey(0f, 0f),
+                    new GradientAlphaKey(1f, 0.14f),
+                    new GradientAlphaKey(1f, 0.78f),
+                    new GradientAlphaKey(0f, 1f)
+                });
+            colorOverLife.color = new ParticleSystem.MinMaxGradient(grad);
+
             var rend = go.GetComponent<ParticleSystemRenderer>();
             if (rend != null)
             {
-                Shader sh = Shader.Find("Universal Render Pipeline/Unlit");
+                Shader sh = Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Unlit");
                 if (sh != null)
                 {
                     _particleMat = new Material(sh) { hideFlags = HideFlags.DontSave };
-                    _particleMat.SetFloat("_Surface", 1f);
-                    _particleMat.SetColor("_BaseColor", Color.white);
+                    _particleMat.color = Color.white;
                     rend.sharedMaterial = _particleMat;
                 }
                 rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -286,9 +315,90 @@ namespace TuanTuanTown.WorldLoop
             }
         }
 
+        private void EnsureSeasonTextures()
+        {
+            if (_petalTex == null) _petalTex = BuildPetalTexture();
+            if (_snowTex == null) _snowTex = BuildSnowflakeTexture();
+            if (_leafTex == null) _leafTex = BuildLeafTexture();
+            if (_glowTex == null) _glowTex = BuildGlowDotTexture();
+        }
+
+        private static Texture2D CreateParticleTex(string name, Func<float, float, float> alphaFn)
+        {
+            const int sz = 48;
+            var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false)
+            {
+                name = name,
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.DontSave
+            };
+            var px = new Color32[sz * sz];
+            for (int y = 0; y < sz; y++)
+            {
+                float v = (y + 0.5f) / sz * 2f - 1f;
+                for (int x = 0; x < sz; x++)
+                {
+                    float u = (x + 0.5f) / sz * 2f - 1f;
+                    float a = Mathf.Clamp01(alphaFn(u, v));
+                    byte ab = (byte)Mathf.RoundToInt(a * 255f);
+                    px[y * sz + x] = new Color32(255, 255, 255, ab);
+                }
+            }
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+            return tex;
+        }
+
+        private static Texture2D BuildPetalTexture()
+        {
+            return CreateParticleTex("_SeasonPetalTex", (u, v) =>
+            {
+                // Soft sakura petal heart-oval with subtle top notch
+                float x = u * 1.25f;
+                float y = v * 0.95f - 0.05f;
+                float notch = v > 0.35f ? Mathf.Exp(-x * x * 18f) * (v - 0.35f) * 0.65f : 0f;
+                float d = Mathf.Sqrt(x * x + (y + notch) * (y + notch));
+                return 1f - Mathf.SmoothStep(0.58f, 0.86f, d);
+            });
+        }
+
+        private static Texture2D BuildSnowflakeTexture()
+        {
+            return CreateParticleTex("_SeasonSnowTex", (u, v) =>
+            {
+                float r = Mathf.Sqrt(u * u + v * v);
+                if (r > 0.96f) return 0f;
+                float softCore = 1f - Mathf.SmoothStep(0.15f, 0.78f, r);
+                float angle = Mathf.Atan2(v, u);
+                float rays = Mathf.Pow(Mathf.Abs(Mathf.Cos(angle * 3f)), 10f) * (1f - Mathf.SmoothStep(0.25f, 0.92f, r));
+                return Mathf.Clamp01(softCore * 0.88f + rays * 0.55f);
+            });
+        }
+
+        private static Texture2D BuildLeafTexture()
+        {
+            return CreateParticleTex("_SeasonLeafTex", (u, v) =>
+            {
+                float d = Mathf.Abs(u) * 1.45f + Mathf.Abs(v) * 0.88f + u * u * 0.25f;
+                return 1f - Mathf.SmoothStep(0.62f, 0.92f, d);
+            });
+        }
+
+        private static Texture2D BuildGlowDotTexture()
+        {
+            return CreateParticleTex("_SeasonGlowTex", (u, v) =>
+            {
+                float r = Mathf.Sqrt(u * u + v * v);
+                float a = 1f - Mathf.SmoothStep(0.05f, 0.95f, r);
+                return a * a;
+            });
+        }
+
         private void ApplySeasonParticles()
         {
             EnsureParticleSystem();
+            EnsureSeasonTextures();
             if (_ambientParticles == null) return;
             if (_particleSeason == _season && _ambientParticles.isPlaying) return;
             _particleSeason = _season;
@@ -298,24 +408,28 @@ namespace TuanTuanTown.WorldLoop
             switch (_season)
             {
                 case TownSeason.Spring:
-                    main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.78f, 0.86f, 0.85f), new Color(1f, 0.90f, 0.94f, 0.75f));
-                    main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.25f);
-                    emission.rateOverTime = ActiveFestival != TownFestivalType.None ? 16f : 7f;
+                    if (_particleMat != null) _particleMat.mainTexture = _petalTex;
+                    main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.72f, 0.84f, 0.92f), new Color(1f, 0.88f, 0.94f, 0.82f));
+                    main.startSize = new ParticleSystem.MinMaxCurve(0.20f, 0.34f);
+                    emission.rateOverTime = ActiveFestival != TownFestivalType.None ? 20f : 11f;
                     break;
                 case TownSeason.Summer:
-                    main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.98f, 0.96f, 0.62f, 0.70f), new Color(0.75f, 0.97f, 0.82f, 0.55f));
-                    main.startSize = new ParticleSystem.MinMaxCurve(0.09f, 0.16f);
-                    emission.rateOverTime = ActiveFestival != TownFestivalType.None ? 10f : 4f;
+                    if (_particleMat != null) _particleMat.mainTexture = _glowTex;
+                    main.startColor = new ParticleSystem.MinMaxGradient(new Color(1.00f, 0.96f, 0.58f, 0.82f), new Color(0.75f, 0.98f, 0.80f, 0.65f));
+                    main.startSize = new ParticleSystem.MinMaxCurve(0.16f, 0.28f);
+                    emission.rateOverTime = ActiveFestival != TownFestivalType.None ? 14f : 7f;
                     break;
                 case TownSeason.Autumn:
-                    main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.96f, 0.62f, 0.24f, 0.88f), new Color(0.94f, 0.79f, 0.32f, 0.82f));
-                    main.startSize = new ParticleSystem.MinMaxCurve(0.16f, 0.28f);
-                    emission.rateOverTime = ActiveFestival != TownFestivalType.None ? 15f : 8f;
+                    if (_particleMat != null) _particleMat.mainTexture = _leafTex;
+                    main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.98f, 0.58f, 0.22f, 0.92f), new Color(0.98f, 0.80f, 0.30f, 0.86f));
+                    main.startSize = new ParticleSystem.MinMaxCurve(0.22f, 0.36f);
+                    emission.rateOverTime = ActiveFestival != TownFestivalType.None ? 18f : 10f;
                     break;
                 case TownSeason.Winter:
-                    main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.94f, 0.98f, 1.00f, 0.92f), new Color(0.82f, 0.92f, 1.00f, 0.82f));
-                    main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.22f);
-                    emission.rateOverTime = ActiveFestival != TownFestivalType.None ? 20f : 12f;
+                    if (_particleMat != null) _particleMat.mainTexture = _snowTex;
+                    main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.96f, 0.99f, 1.00f, 0.94f), new Color(0.84f, 0.93f, 1.00f, 0.82f));
+                    main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.32f);
+                    emission.rateOverTime = ActiveFestival != TownFestivalType.None ? 24f : 15f;
                     break;
             }
             if (!_ambientParticles.isPlaying) _ambientParticles.Play();

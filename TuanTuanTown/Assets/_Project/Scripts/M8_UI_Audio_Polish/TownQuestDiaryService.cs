@@ -232,19 +232,37 @@ namespace TuanTuanTown.UIAudioPolish
             Changed?.Invoke();
         }
 
-        public void RecordPostcard(string filePath, string tuanziName, string locationName, int dayIndex, string seasonName)
+        public void RecordPostcard(string filePath, string tuanziName, string locationName, int dayIndex, string seasonName, bool isGlobalPhoto = false)
         {
+            string normalized = string.IsNullOrEmpty(filePath) ? string.Empty : System.IO.Path.GetFullPath(filePath);
+            if (!string.IsNullOrEmpty(normalized))
+            {
+                for (int i = 0; i < Album.Count; i++)
+                {
+                    if (!string.IsNullOrEmpty(Album[i].filePath) &&
+                        string.Equals(System.IO.Path.GetFullPath(Album[i].filePath), normalized, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return;
+                    }
+                }
+            }
+
+            string who = string.IsNullOrEmpty(tuanziName) ? (isGlobalPhoto ? "小镇全景" : "小团子") : tuanziName;
+            string where = string.IsNullOrEmpty(locationName) ? (isGlobalPhoto ? "团团镇" : "团团镇街角") : locationName;
             Album.Insert(0, new TownPostcardEntry
             {
                 filePath = filePath ?? string.Empty,
-                tuanziName = string.IsNullOrEmpty(tuanziName) ? "小团子" : tuanziName,
-                locationName = string.IsNullOrEmpty(locationName) ? "团团镇街角" : locationName,
+                tuanziName = who,
+                locationName = where,
                 dayIndex = Mathf.Max(1, dayIndex),
                 seasonName = string.IsNullOrEmpty(seasonName) ? "春" : seasonName,
                 capturedDateText = DateTime.Now.ToString("yyyy-MM-dd HH:mm")
             });
             while (Album.Count > MaxAlbumEntries) Album.RemoveAt(Album.Count - 1);
-            RecordDiary("打卡", $"明信片 · {tuanziName}", $"第 {dayIndex} 天（{seasonName}）在「{locationName}」留下了一张可爱第一视角打卡照！");
+            if (isGlobalPhoto)
+                RecordDiary("拍照", $"风景留念 · {where}", $"第 {dayIndex} 天（{seasonName}）拍下了一张小镇全景照片。");
+            else
+                RecordDiary("打卡", $"明信片 · {who}", $"第 {dayIndex} 天（{seasonName}）在「{where}」留下了一张可爱第一视角打卡照！");
             Changed?.Invoke();
         }
 

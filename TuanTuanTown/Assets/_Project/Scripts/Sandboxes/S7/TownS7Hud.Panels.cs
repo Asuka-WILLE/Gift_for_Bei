@@ -67,6 +67,7 @@ namespace TuanTuanTown.Sandbox.S7
         private Image _overviewIdleBg;
         private Text _milestoneStar, _milestoneProgress, _promoteHint, _zoneTitle, _zoneStatus, _zoneRequirements, _zoneHint, _zonesComplete;
         private Text _tooltipTitle, _tooltipNote, _tooltipStock, _tooltipStats, _tooltipHint;
+        private ILayoutElement _tooltipTitleMetrics, _tooltipNoteMetrics, _tooltipStockMetrics, _tooltipStatsMetrics, _tooltipHintMetrics, _inspectCostsMetrics;
         private RectTransform _warehouseTooltip;
         private Image _warehouseTipTierBg;
         private Text _warehouseTipTitle, _warehouseTipTier, _warehouseTipStock, _warehouseTipSource, _warehouseTipUsage;
@@ -80,7 +81,9 @@ namespace TuanTuanTown.Sandbox.S7
         private int _displayedGoalStar;
         private float _leftDrawerTop = PanelTop;
         private Text _volumeText, _qualityText;
-        private Button _ordersRefresh, _showBuildings, _showFacilities, _showWorkers, _upgrade, _assign, _unassign, _fill, _relocate, _recruit, _rally, _overviewRecruit;
+        private Button _ordersRefresh, _showBuildings, _showFacilities, _showWorkers, _upgrade, _assign, _unassign, _fill, _relocate, _demolish, _recruit, _rally, _overviewRecruit;
+        private PlacedBuildingInstance _demolishConfirmBuilding;
+        private float _demolishConfirmUntil;
         private Text _overviewRecruitLabel;
         private Button _promote, _unlock, _fullscreenButton, _qualityPrev, _qualityNext;
         private Image _progress;
@@ -472,14 +475,13 @@ namespace TuanTuanTown.Sandbox.S7
                 ? ResourceInventory.ResourceCount
                 : 14;
             int rows = (visibleCount + 1) / 2;
-            int height = Mathf.Max(266, 58 + rows * (int)WarehouseRowStep + 10);
+            int height = Mathf.Max(250, 42 + rows * (int)WarehouseRowStep + 10);
             RectTransform root = Drawer(Panel.Warehouse, "仓库 · 全部资源", TopLeft, 12f, (int)WarehousePanelWidth, height);
-            Label(root, "仓库提示", "鼠标悬停资源可查看获取途径与用途", 12f, 40f, WarehousePanelWidth - 24f, 16f, 11, Subtle, TextAnchor.MiddleLeft);
 
             for (int i = 0; i < visibleCount && i < _stockRows.Length; i++)
             {
                 float x = 12f + (i % 2) * (WarehouseCellWidth + 6f);
-                float y = 58f + (i / 2) * WarehouseRowStep;
+                float y = 42f + (i / 2) * WarehouseRowStep;
                 Color baseColor = (i / 2) % 2 == 0 ? Card : Cream;
                 Image cell = CardBox(root, "库存_" + ((TownResourceType)i), x, y, WarehouseCellWidth, WarehouseCellHeight, baseColor, raycast: true);
                 RectTransform cellRect = cell.rectTransform;
@@ -555,7 +557,7 @@ namespace TuanTuanTown.Sandbox.S7
             _zoneStatus = Label(_zoneStatusBadge.rectTransform, "状态", string.Empty, 3f, 0f, 62f, 20f, 11, Cocoa, TextAnchor.MiddleCenter, true);
             _zoneRequirements = Label(_zoneDetails, "资源需求", string.Empty, 10f, 26f, 350f, 24f, 11, Ink, wrap: true);
             _zoneHint = Label(_zoneDetails, "解锁提示", string.Empty, 10f, 51f, 350f, 24f, 11, Subtle, wrap: true);
-            _zonesComplete = Label(_zoneCard, "片区完成提示", "全部片区已解锁 · 尽情建设理想团团镇！", 10f, 0f, 350f, 78f, 14,
+            _zonesComplete = Label(_zoneCard, "片区完成提示", "全部片区已解锁", 10f, 0f, 350f, 78f, 14,
                 MilestoneMintInk, TextAnchor.MiddleCenter, true, wrap: true);
 
             _promote = MilestoneButton(root, "晋升星级", 14f, () => _town.TryPromoteStarLevel(), Honey);
@@ -852,8 +854,9 @@ namespace TuanTuanTown.Sandbox.S7
 
             _upgrade = PillButton(root, "升级", "升级", 12f, 130f, 92f, 30f, () => _town.Upgrade(_inspected), 12, Honey);
             _relocate = PillButton(root, "搬迁", "搬迁", 109f, 130f, 86f, 30f, () => _town.Relocate(_inspected), 12);
-            PillButton(root, "拆除", "拆除", 200f, 130f, 92f, 30f, () => _town.Demolish(_inspected), 12);
+            _demolish = PillButton(root, "拆除", "拆除", 200f, 130f, 92f, 30f, OnDemolishClicked, 12);
             _inspectCosts = Label(root, "费用", string.Empty, 12f, 164f, 280f, 36f, 12, Subtle, TextAnchor.UpperLeft, false, true);
+            _inspectCostsMetrics = ResolveTextLayoutMetrics(_inspectCosts);
             _inspectJobs = Label(root, "岗位", string.Empty, 12f, 204f, 140f, 28f, 12, Ink);
             _unassign = CozyHudWidgets.CircleGlyphButton(root, "减员", "−", TopLeft, TopLeft, new Vector2(158f, -204f), 28f,
                 Act(() => _town.Unassign(_inspected)), _iconSet);
@@ -875,11 +878,16 @@ namespace TuanTuanTown.Sandbox.S7
                 new Vector2(204f, 104f), null, true, true);
             _tooltip = (RectTransform)panel.transform;
             _blockers.Add(_tooltip);
-            _tooltipTitle = Label(_tooltip, "名称", string.Empty, 12f, 8f, 92f, 24f, 15, Ink, TextAnchor.MiddleLeft, true);
-            _tooltipNote = Label(_tooltip, "构成", string.Empty, 56f, 10f, 140f, 20f, 11, Subtle, TextAnchor.MiddleLeft);
-            _tooltipStock = Label(_tooltip, "库存", string.Empty, 12f, 34f, 180f, 20f, 13, Ink, TextAnchor.MiddleLeft);
-            _tooltipStats = Label(_tooltip, "产耗", string.Empty, 12f, 56f, 180f, 20f, 13, Ink, TextAnchor.MiddleLeft);
-            _tooltipHint = Label(_tooltip, "窗口", string.Empty, 12f, 78f, 180f, 20f, 11, Subtle, TextAnchor.MiddleLeft);
+            _tooltipTitle = Label(_tooltip, "名称", string.Empty, 12f, 8f, 180f, 24f, 15, Ink, TextAnchor.MiddleLeft, true);
+            _tooltipNote = Label(_tooltip, "构成", string.Empty, 56f, 10f, 180f, 20f, 11, Subtle, TextAnchor.MiddleLeft);
+            _tooltipStock = Label(_tooltip, "库存", string.Empty, 12f, 34f, 260f, 20f, 13, Ink, TextAnchor.MiddleLeft);
+            _tooltipStats = Label(_tooltip, "产耗", string.Empty, 12f, 56f, 260f, 20f, 13, Ink, TextAnchor.MiddleLeft);
+            _tooltipHint = Label(_tooltip, "窗口", string.Empty, 12f, 78f, 260f, 20f, 11, Subtle, TextAnchor.MiddleLeft);
+            _tooltipTitleMetrics = ResolveTextLayoutMetrics(_tooltipTitle);
+            _tooltipNoteMetrics = ResolveTextLayoutMetrics(_tooltipNote);
+            _tooltipStockMetrics = ResolveTextLayoutMetrics(_tooltipStock);
+            _tooltipStatsMetrics = ResolveTextLayoutMetrics(_tooltipStats);
+            _tooltipHintMetrics = ResolveTextLayoutMetrics(_tooltipHint);
             _tooltip.gameObject.SetActive(false);
 
             BuildWarehouseTooltip();
@@ -1056,48 +1064,48 @@ namespace TuanTuanTown.Sandbox.S7
             {
                 case TownResourceType.Wood:
                     tier = "1★ 基础"; tierColor = MilestoneApricot;
-                    source = "「伐木营地」安排团子采集（无需原料）。";
+                    source = "「伐木营地」采集。";
                     usage = "建造与升级 1★~2★ 建筑、招募团子、解锁 2★ 河畔农区，以及在「建材加工坊」加工木板。";
                     break;
                 case TownResourceType.Wheat:
                     tier = "1★ 基础"; tierColor = MilestoneApricot;
-                    source = "「麦田农场」种植收获（无需原料）。";
+                    source = "「麦田农场」种植收获。";
                     usage = "在「温馨面包房」烘焙软绵面包、在「手作杂货坊」制作手作饰品，以及交付商队订单。";
                     break;
                 case TownResourceType.Bread:
                     tier = "1★ 食物"; tierColor = MilestoneApricot;
-                    source = "温馨面包房消耗 2 小麦。莓果甜点屋另加 1 草莓，同时产出爱心。";
+                    source = "温馨面包房消耗 2 小麦；莓果甜点屋另加 1 草莓，同时产出爱心。";
                     usage = "团子日常主食（恢复饱食与心情）、招募团子、小卖部零售、商队订单，以及制作奶茶与暖心料理。";
                     break;
                 case TownResourceType.Gold:
                     tier = "1★ 货币"; tierColor = Honey;
-                    source = "各生产建筑附带产出、「镇长广场」、「团子小卖部」零售、商队订单、「露天温泉」与「抓娃娃游乐厅」。";
+                    source = "各生产建筑、「镇长广场」、「团子小卖部」零售、商队订单、「露天温泉」与「抓娃娃游乐厅」。";
                     usage = "建造与升级全部建筑、招募团子、解锁新片区与研究院科技。";
                     break;
                 case TownResourceType.Stone:
                     tier = "1★ 基础"; tierColor = MilestoneApricot;
-                    source = "「采石小站」开采产出（无需原料）。";
+                    source = "「采石小站」开采。";
                     usage = "建造仓库/工坊/果园与「露天温泉」、解锁 2★ 河畔农区，以及在「建材加工坊」烧制石砖。";
                     break;
                 case TownResourceType.Plank:
                     tier = "2★ 建材"; tierColor = CozyUiTheme.FromHex("#DCEEFF");
-                    source = "「建材加工坊」精加工产出（消耗 原木×2、石块×2）。";
+                    source = "「建材加工坊」加工（消耗 原木×2、石块×2）。";
                     usage = "建造 2★~5★ 建筑与摩天轮奇观、解锁 3★/4★ 片区，以及制作手作饰品、盲盒与高阶工艺品。";
                     break;
                 case TownResourceType.Brick:
                     tier = "2★ 建材"; tierColor = CozyUiTheme.FromHex("#DCEEFF");
-                    source = "建材加工坊或彩釉窑坊烧制。窑坊需先研究节能窑炉。";
+                    source = "建材加工坊或彩釉窑坊烧制（窑坊需先研究节能窑炉）。";
                     usage = "建造 2★~5★ 建筑与摩天轮奇观、解锁 3★/4★ 片区，以及在「精致工艺厂」烧制高阶建材。";
                     break;
                 case TownResourceType.Strawberry:
                     tier = "2★ 农产"; tierColor = CozyUiTheme.FromHex("#FFDCE5");
-                    source = "「草莓果园」采摘收获（无需原料）。";
-                    usage = "「街角咖啡馆」产出爱心与照料、小卖部零售、商队订单，以及制作奶茶、料理、奶油蛋糕与豪华便当。";
+                    source = "「草莓果园」采摘收获。";
+                    usage = "「街角咖啡馆」产出爱心、小卖部零售、商队订单，以及制作奶茶、料理、奶油蛋糕与豪华便当。";
                     break;
                 case TownResourceType.Milk:
                     tier = "3★ 农产"; tierColor = CozyUiTheme.FromHex("#DCEEFF");
-                    source = "「奶牛牧场」新鲜挤取（无需原料）。";
-                    usage = "用于制作鲜草奶茶、暖心料理、招牌奶油蛋糕与豪华大福便当，也可交付商队订单。";
+                    source = "「奶牛牧场」挤取。";
+                    usage = "制作鲜草奶茶、暖心料理、招牌奶油蛋糕与豪华大福便当，以及交付商队订单。";
                     break;
                 case TownResourceType.MilkTea:
                     tier = "3★ 饮品"; tierColor = CozyUiTheme.FromHex("#FFDCE5");
@@ -1166,7 +1174,7 @@ namespace TuanTuanTown.Sandbox.S7
             relay.OnExit = () => HideRecruitTooltip(rect);
         }
 
-        private void ShowRecruitTooltip(RectTransform anchor)
+        public void ShowRecruitTooltip(RectTransform anchor)
         {
             if (_tooltip == null || anchor == null) return;
             _hovered = -1;
@@ -1174,11 +1182,11 @@ namespace TuanTuanTown.Sandbox.S7
             _tooltipLayer?.SetAsLastSibling();
             _tooltip.gameObject.SetActive(true);
             _tooltip.SetAsLastSibling();
-            PositionTooltip();
             RefreshTooltip();
+            PositionTooltip();
         }
 
-        private void HideRecruitTooltip(RectTransform anchor = null)
+        public void HideRecruitTooltip(RectTransform anchor = null)
         {
             if (anchor != null && _hoveredRecruitTarget != anchor) return;
             _hoveredRecruitTarget = null;
@@ -1186,7 +1194,7 @@ namespace TuanTuanTown.Sandbox.S7
                 _tooltip.gameObject.SetActive(false);
         }
 
-        private void ShowTooltip(int index)
+        public void ShowTooltip(int index)
         {
             if (_tooltip == null || index < 0 || index >= _resources.Length || _resources[index] == null) return;
             _hoveredRecruitTarget = null;
@@ -1194,11 +1202,11 @@ namespace TuanTuanTown.Sandbox.S7
             _tooltipLayer?.SetAsLastSibling();
             _tooltip.gameObject.SetActive(true);
             _tooltip.SetAsLastSibling();
-            PositionTooltip();
             RefreshTooltip();
+            PositionTooltip();
         }
 
-        private void HideTooltip(int index = -1)
+        public void HideTooltip(int index = -1)
         {
             if (index < 0)
             {
@@ -1220,10 +1228,16 @@ namespace TuanTuanTown.Sandbox.S7
             Vector2 screen = RectTransformUtility.WorldToScreenPoint(cam,
                 item.TransformPoint(new Vector3(item.rect.width * 0.5f, -item.rect.height, 0f)));
             RectTransformUtility.ScreenPointToLocalPointInRectangle(_tooltipLayer, screen, cam, out Vector2 local);
-            float half = _tooltipLayer.rect.width * 0.5f;
-            float tooltipHalf = _tooltip.sizeDelta.x * 0.5f;
-            local.x = Mathf.Clamp(local.x, -half + tooltipHalf + 8f, half - tooltipHalf - 8f);
-            _tooltip.anchoredPosition = local + new Vector2(0f, -8f);
+            float halfW = _tooltipLayer.rect.width * 0.5f;
+            float halfH = _tooltipLayer.rect.height * 0.5f;
+            float tooltipHalfW = _tooltip.sizeDelta.x * 0.5f;
+            float tooltipH = _tooltip.sizeDelta.y;
+            local.x = Mathf.Clamp(local.x, -halfW + tooltipHalfW + 8f, halfW - tooltipHalfW - 8f);
+            float desiredY = local.y - 8f;
+            float minY = -halfH + tooltipH + 8f;
+            float maxY = halfH - 8f;
+            local.y = Mathf.Clamp(desiredY, minY, maxY);
+            _tooltip.anchoredPosition = local;
         }
 
         private void RefreshTooltip()
@@ -1239,12 +1253,12 @@ namespace TuanTuanTown.Sandbox.S7
                 var econ = _town.Economy;
                 bool canRecruit = econ.CanRecruitTuanzi(out string reason);
                 _tooltipTitle.text = "招募新团子";
-                _tooltipNote.text = "在镇长广场报到";
+                _tooltipNote.text = string.Empty;
                 _tooltipStock.text = $"当前人口  {econ.CurrentPopulation} / {econ.PopulationCapacity}";
                 _tooltipStats.text = "费用  " + econ.FormatRecruitCost();
-                _tooltipHint.text = canRecruit
-                    ? "点击立即招募一位新团子加入小镇"
-                    : (string.IsNullOrEmpty(reason) ? "暂不可招募（新建或升级住宅可提升上限）" : reason);
+                _tooltipHint.text = canRecruit ? string.Empty : (string.IsNullOrEmpty(reason) ? "暂不可招募" : reason);
+                LayoutTooltip();
+                PositionTooltip();
                 return;
             }
             if (_hovered < 0) return;
@@ -1269,10 +1283,77 @@ namespace TuanTuanTown.Sandbox.S7
             bool ready = _statsSeconds >= StatsMinSeconds;
             _tooltipStats.text = ready
                 ? $"产出 +{produced} · 消耗 {consumed} · 净 {Signed(produced - consumed)}"
-                : "净产耗  暂无统计";
-            _tooltipHint.text = ready
-                ? $"以上为近 {Mathf.RoundToInt(_statsSeconds)} 秒实测（读档后重新统计）"
-                : "统计窗口不足 5 秒";
+                : "净产耗  —";
+            _tooltipHint.text = string.Empty;
+            LayoutTooltip();
+            PositionTooltip();
+        }
+
+        private void LayoutTooltip()
+        {
+            if (_tooltip == null) return;
+            const float padX = 14f;
+            const float padTop = 9f;
+            const float padBottom = 10f;
+            const float titleNoteGap = 10f;
+
+            bool hasNote = !string.IsNullOrEmpty(_tooltipNote.text);
+            bool hasHint = !string.IsNullOrEmpty(_tooltipHint.text);
+            _tooltipNote.gameObject.SetActive(hasNote);
+            _tooltipHint.gameObject.SetActive(hasHint);
+
+            // Force TMP text sync before measuring preferredWidth so inline sprites are included accurately.
+            _tooltipTitle.SetVerticesDirty();
+            if (hasNote) _tooltipNote.SetVerticesDirty();
+            _tooltipStock.SetVerticesDirty();
+            _tooltipStats.SetVerticesDirty();
+            if (hasHint) _tooltipHint.SetVerticesDirty();
+
+            float titleW = MeasureSingleLineWidth(_tooltipTitle, _tooltipTitleMetrics);
+            float noteW = hasNote ? MeasureSingleLineWidth(_tooltipNote, _tooltipNoteMetrics) : 0f;
+            float stockW = MeasureSingleLineWidth(_tooltipStock, _tooltipStockMetrics);
+            float statsW = MeasureSingleLineWidth(_tooltipStats, _tooltipStatsMetrics);
+            float hintW = hasHint ? MeasureSingleLineWidth(_tooltipHint, _tooltipHintMetrics) : 0f;
+
+            float headerRowW = hasNote ? titleW + titleNoteGap + noteW : titleW;
+            float contentW = Mathf.Max(156f, headerRowW, stockW, statsW, hintW);
+            float panelW = Mathf.Clamp(Mathf.Ceil(contentW) + padX * 2f + 10f, 188f, 440f);
+            float innerW = panelW - padX * 2f;
+
+            _tooltipTitle.rectTransform.anchoredPosition = new Vector2(padX, -padTop);
+            _tooltipTitle.rectTransform.sizeDelta = new Vector2(Mathf.Min(innerW, Mathf.Ceil(titleW) + 4f), 24f);
+            if (hasNote)
+            {
+                float noteX = padX + Mathf.Ceil(titleW) + titleNoteGap;
+                _tooltipNote.rectTransform.anchoredPosition = new Vector2(noteX, -(padTop + 2f));
+                _tooltipNote.rectTransform.sizeDelta = new Vector2(Mathf.Max(20f, panelW - padX - noteX), 20f);
+            }
+
+            float y = padTop + 26f;
+            _tooltipStock.rectTransform.anchoredPosition = new Vector2(padX, -y);
+            _tooltipStock.rectTransform.sizeDelta = new Vector2(innerW, 20f);
+            y += 22f;
+
+            _tooltipStats.rectTransform.anchoredPosition = new Vector2(padX, -y);
+            _tooltipStats.rectTransform.sizeDelta = new Vector2(innerW, 20f);
+            y += 22f;
+
+            if (hasHint)
+            {
+                _tooltipHint.rectTransform.anchoredPosition = new Vector2(padX, -y);
+                _tooltipHint.rectTransform.sizeDelta = new Vector2(innerW, 20f);
+                y += 22f;
+            }
+
+            _tooltip.sizeDelta = new Vector2(panelW, y + padBottom);
+        }
+
+        private static float MeasureSingleLineWidth(Text label, ILayoutElement metrics)
+        {
+            if (label == null || string.IsNullOrEmpty(label.text)) return 0f;
+            float preferred = metrics != null ? metrics.preferredWidth : label.preferredWidth;
+            if (preferred > 1f) return preferred;
+            return label.text.Length * label.fontSize * 0.95f;
         }
 
         private static string Signed(int value) => value > 0 ? "+" + value : value.ToString();
@@ -1479,7 +1560,7 @@ namespace TuanTuanTown.Sandbox.S7
             _promote.interactable = !maxStar;
             CozyHudWidgets.SetButtonTint(_promote, allDone ? CozyUiTheme.PositiveGreen : Honey);
             _promote.GetComponentInChildren<Text>().color = allDone ? HeaderText : Ink;
-            _promoteHint.text = maxStar ? "已达最高星级" : allDone ? "目标全部完成，可以晋升" : $"还有 {pending} 项目标未完成";
+            _promoteHint.text = maxStar ? "已达最高星级" : allDone ? "可晋升" : $"还差 {pending} 项";
             _promoteHint.color = allDone && !maxStar ? MilestoneMintInk : Subtle;
 
             var grid = _town.GridBuilding;
@@ -1496,8 +1577,8 @@ namespace TuanTuanTown.Sandbox.S7
             _zoneStatusBadge.color = canUnlock ? CozyUiTheme.PositiveGreen : NoticeWarning;
             _zoneStatus.color = canUnlock ? HeaderText : MilestoneCaramel;
             _zoneRequirements.text = cost.Length > 0 ? $"需求：{requiredStar}★ · {FormatResources(cost)}" : $"需求：{requiredStar}★";
-            _zoneHint.text = canUnlock ? "已满足全部解锁条件，点击下方立即拓展！" :
-                star < requiredStar ? $"当前需先将小镇晋升至 {requiredStar}★" : reason;
+            _zoneHint.text = canUnlock ? "可解锁" :
+                star < requiredStar ? $"需 {requiredStar}★" : reason;
             _zoneHint.color = canUnlock ? MilestoneMintInk : Subtle;
         }
 
@@ -1647,12 +1728,13 @@ namespace TuanTuanTown.Sandbox.S7
             if (_overviewScroll != null)
             {
                 if (_journal) _rosterEmpty.gameObject.SetActive(count == 0);
-                float contentHeight = _journal ? Mathf.Max(310, count * 79 - 7) : count > 0
+                float viewH = _journal ? 342f : OverviewViewportHeight;
+                float contentHeight = _journal ? Mathf.Max(viewH, count * 79 - 7) : count > 0
                     ? Mathf.Max(OverviewViewportHeight, 2f + count * (OverviewRowHeight + OverviewRowGap) - OverviewRowGap + 4f)
                     : OverviewViewportHeight;
                 if (!Mathf.Approximately(_overviewScroll.content.sizeDelta.y, contentHeight))
                     _overviewScroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, contentHeight);
-                bool canScroll = contentHeight > (_journal ? 310 : OverviewViewportHeight) + 1f;
+                bool canScroll = contentHeight > viewH + 1f;
                 _overviewScroll.vertical = canScroll;
                 if (_overviewScrollbar != null) _overviewScrollbar.gameObject.SetActive(canScroll);
                 if (!canScroll) _overviewScroll.ResetScrollImmediate();
@@ -1751,7 +1833,7 @@ namespace TuanTuanTown.Sandbox.S7
             row.Details.rectTransform.sizeDelta = new Vector2(192f, 20f);
             if (!constructed)
             {
-                row.Details.text = "建造施工中 · 完工后自动开放排班";
+                row.Details.text = "施工中";
                 row.Details.color = SkyTagInk;
             }
             else if (missingInput)
@@ -1928,9 +2010,7 @@ namespace TuanTuanTown.Sandbox.S7
             if (rule != null && rule.populationCapBonus > 0)
             {
                 int pop = rule.GetPopulationBonus(level);
-                desc = rule.staminaRecoveryBonus > 0.01f
-                    ? $"团子住所 · 提升人口并加快休息回体"
-                    : "团子温馨住所 · 无需排班自动生效";
+                desc = rule.staminaRecoveryBonus > 0.01f ? "住宅 · 加快回体" : "团子住宅";
                 pillLabel = $"人口上限 +{pop}";
                 pillBg = SourceTagBg;
                 pillInk = MilestoneMintInk;
@@ -1939,7 +2019,7 @@ namespace TuanTuanTown.Sandbox.S7
             if (rule != null && rule.warehouseCapacityBonus > 0)
             {
                 int cap = rule.GetWarehouseBonus(level);
-                desc = "扩展全镇 19 种物资库存上限";
+                desc = "全镇物资仓容";
                 pillLabel = $"仓容 +{cap}";
                 pillBg = UsageTagBg;
                 pillInk = MilestoneCaramel;
@@ -1947,7 +2027,7 @@ namespace TuanTuanTown.Sandbox.S7
             }
             if (buildingId == "B_ResearchInstitute")
             {
-                desc = "探索四个领域的 20 项科技";
+                desc = "4 领域 · 20 项科技";
                 pillLabel = "科研设施";
                 pillBg = SkyTagBg;
                 pillInk = SkyTagInk;
@@ -1955,14 +2035,14 @@ namespace TuanTuanTown.Sandbox.S7
             }
             if (buildingId == "B_DreamFerrisWheel")
             {
-                desc = "5★ 梦想摩天轮奇观 · 盛大烟花地标";
+                desc = "5★ 梦想摩天轮";
                 pillLabel = "终局奇观";
                 pillBg = CozyUiTheme.FromHex("#F0E0FF");
                 pillInk = CozyUiTheme.FromHex("#6B3FA0");
                 return;
             }
 
-            desc = "自动提供小镇设施加成";
+            desc = "小镇设施";
             pillLabel = "设施效果";
             pillBg = SkyTagBg;
             pillInk = SkyTagInk;
@@ -2064,15 +2144,42 @@ namespace TuanTuanTown.Sandbox.S7
             }
         }
 
+        private void OnDemolishClicked()
+        {
+            if (_inspected == null) return;
+            if (_demolishConfirmBuilding == _inspected && Time.unscaledTime <= _demolishConfirmUntil)
+            {
+                var target = _inspected;
+                _demolishConfirmBuilding = null;
+                _demolishConfirmUntil = 0f;
+                _town.Demolish(target);
+                return;
+            }
+            _demolishConfirmBuilding = _inspected;
+            _demolishConfirmUntil = Time.unscaledTime + 3.0f;
+            _town.Feedback(true, $"再点一次确认拆除「{_inspected.DisplayName}」哦");
+            RefreshInspector();
+        }
+
         private void RefreshInspector()
         {
             var building = _town.GridBuilding.SelectedBuilding;
-            if (_inspected != building) _inspectorDismissed = false;
+            if (_inspected != building)
+            {
+                _inspectorDismissed = false;
+                _demolishConfirmBuilding = null;
+                _demolishConfirmUntil = 0f;
+            }
             _inspected = building;
             bool visible = building != null && !_inspectorDismissed && !IsOpen(Panel.Saves) && !IsOpen(Panel.Load) && !IsOpen(Panel.Milestones) && !IsSystemMenuOpen;
             bool wasVisible = _panels[Panel.Inspector].gameObject.activeSelf;
             _panels[Panel.Inspector].gameObject.SetActive(visible);
-            if (!visible) return;
+            if (!visible)
+            {
+                _demolishConfirmBuilding = null;
+                _demolishConfirmUntil = 0f;
+                return;
+            }
             if (!wasVisible) PanelOpened?.Invoke(Panel.Inspector);
             var economy = _town.Economy;
             var production = economy.GetProductionState(building);
@@ -2110,26 +2217,48 @@ namespace TuanTuanTown.Sandbox.S7
             bool isWonder = building.BuildingId == "B_DreamFerrisWheel";
             _upgrade.interactable = !isWonder && building.IsConstructed && building.CurrentLevel < 4;
             _upgrade.GetComponentInChildren<Text>().text = isWonder
-                ? "请至奇观面板推进"
+                ? "查看奇观"
                 : (building.CurrentLevel == 4 ? "Lv4 已满级" : $"升至 Lv{building.CurrentLevel + 1}");
             _relocate.interactable = building.IsConstructed;
+            if (_demolish != null)
+            {
+                bool confirming = _demolishConfirmBuilding == building && Time.unscaledTime <= _demolishConfirmUntil;
+                if (!confirming && _demolishConfirmBuilding == building) _demolishConfirmBuilding = null;
+                var label = _demolish.GetComponentInChildren<Text>();
+                if (label != null) label.text = confirming ? "确认拆除" : "拆除";
+                CozyHudWidgets.SetButtonTint(_demolish, confirming ? SoftRed : Card);
+            }
             _inspectCosts.text = isWonder || building.CurrentLevel == 4 ? string.Empty : "升级费用  " + FormatResources(economy.GetUpgradeStepCost(building.BuildingId, building.CurrentLevel + 1));
-            _inspectJobs.text = $"岗位  {count}/{max}";
-            _assign.interactable = _fill.interactable = building.IsConstructed && count < max;
-            _unassign.interactable = count > 0;
             bool plaza = building.BuildingId == "B_TownPlaza" && building.IsConstructed;
-            _recruit.gameObject.SetActive(plaza);
-            _rally.gameObject.SetActive(plaza);
-            _rally.interactable = economy.RallyCooldownRemaining <= 0f;
-            float targetHeight = plaza ? 286f : 256f;
-            RectTransform inspectorRoot = _panels[Panel.Inspector];
-            if (!Mathf.Approximately(inspectorRoot.sizeDelta.y, targetHeight))
-                inspectorRoot.sizeDelta = new Vector2(inspectorRoot.sizeDelta.x, targetHeight);
             if (plaza)
             {
                 string recruitCost = "招募费用  " + economy.FormatRecruitCost();
                 _inspectCosts.text = string.IsNullOrEmpty(_inspectCosts.text) ? recruitCost : _inspectCosts.text + "\n" + recruitCost;
             }
+
+            float costsH = string.IsNullOrEmpty(_inspectCosts.text)
+                ? 0f
+                : MeasureWrappedTextHeight(_inspectCosts, _inspectCostsMetrics, 280f, minHeight: 20f);
+            _inspectCosts.rectTransform.sizeDelta = new Vector2(280f, costsH);
+            float jobsY = costsH > 0f ? 164f + costsH + 8f : 168f;
+            _inspectJobs.rectTransform.anchoredPosition = new Vector2(12f, -jobsY);
+            ((RectTransform)_unassign.transform).anchoredPosition = new Vector2(158f, -jobsY);
+            ((RectTransform)_assign.transform).anchoredPosition = new Vector2(194f, -jobsY);
+            ((RectTransform)_fill.transform).anchoredPosition = new Vector2(230f, -jobsY);
+            float plazaY = jobsY + 38f;
+            ((RectTransform)_recruit.transform).anchoredPosition = new Vector2(12f, -plazaY);
+            ((RectTransform)_rally.transform).anchoredPosition = new Vector2(156f, -plazaY);
+
+            _inspectJobs.text = $"岗位  {count}/{max}";
+            _assign.interactable = _fill.interactable = building.IsConstructed && count < max;
+            _unassign.interactable = count > 0;
+            _recruit.gameObject.SetActive(plaza);
+            _rally.gameObject.SetActive(plaza);
+            _rally.interactable = economy.RallyCooldownRemaining <= 0f;
+            float targetHeight = plaza ? plazaY + 44f : jobsY + 42f;
+            RectTransform inspectorRoot = _panels[Panel.Inspector];
+            if (!Mathf.Approximately(inspectorRoot.sizeDelta.y, targetHeight))
+                inspectorRoot.sizeDelta = new Vector2(inspectorRoot.sizeDelta.x, targetHeight);
         }
     }
 }

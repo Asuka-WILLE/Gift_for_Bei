@@ -68,6 +68,7 @@ namespace TuanTuanTown.Sandbox.S10
         private TownTutorialController _tutorialController;
         private PauseSettingsModal _pauseModal;
         private Image _fadeOverlay;
+        private Text _fadeTipText;
         private float _fadeAlpha = 1f;
         private bool _fadingOut;
         private Action _onFadeOutComplete;
@@ -84,6 +85,11 @@ namespace TuanTuanTown.Sandbox.S10
         public PauseSettingsModal PauseModal => _pauseModal;
         public bool IsTypingInInputField => _customizePanel != null && _customizePanel.IsTypingName;
         public bool IsFadingOut => _fadingOut;
+        public bool IsAnyFullScreenModalOpen =>
+            (_pauseModal != null && _pauseModal.IsOpen) ||
+            (_encyclopediaPanel != null && _encyclopediaPanel.IsOpen) ||
+            (_chroniclePanels != null && _chroniclePanels.AnyOpen) ||
+            (_town != null && _town.WonderHud != null && (_town.WonderHud.IsWonderPanelOpen || _town.WonderHud.IsGraduationCardOpen));
 
         public void Build(TownReleaseController town, TownS7Hud baseHud, CozyUiIconSetSO iconSet)
         {
@@ -127,9 +133,13 @@ namespace TuanTuanTown.Sandbox.S10
                 onOpenSaves: () => _baseHud.SetPanelOpen(TownS7Hud.Panel.Saves, true),
                 onReturnMainMenu: _town.ReturnToMainMenu,
                 onQuitGame: _town.QuitGame,
-                onRestartTutorial: () => _town.Progression?.RestartTutorial(),
+                onRestartTutorial: _town.RestartTutorialFresh,
                 getAutoSaveStatus: _town.GetAutoSaveStatusText,
                 onOpenLoadSaves: () => _baseHud.SetPanelOpen(TownS7Hud.Panel.Load, true));
+
+            _baseHud.BlockBuildBarShortcut = () =>
+                IsAnyFullScreenModalOpen || IsTypingInInputField || IsFadingOut || _firstPersonHudActive ||
+                (_town.PhotoMode != null && _town.PhotoMode.IsPhotoModeActive);
 
             // Wire top-right Gear icon in TownS7Hud to open our full S10 Pause & Settings modal!
             _baseHud.OnGearClickedOverride = () =>
@@ -152,6 +162,10 @@ namespace TuanTuanTown.Sandbox.S10
             _fadeOverlay = fadeRect.gameObject.AddComponent<Image>();
             _fadeOverlay.color = new Color(0.98f, 0.95f, 0.89f, _fadeAlpha);
             _fadeOverlay.raycastTarget = false;
+            _fadeTipText = CozyHudWidgets.Label(fadeRect, "FadeTip", "", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(460f, 44f), 20, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleCenter, true, _iconSet);
+            _fadeTipText.raycastTarget = false;
+            _fadeTipText.gameObject.SetActive(false);
 
             EventBus.Subscribe<CameraFollowStartedEvent>(OnCameraFollowStarted);
             EventBus.Subscribe<CameraFirstPersonChangedEvent>(OnCameraFirstPersonChanged);
@@ -236,12 +250,19 @@ namespace TuanTuanTown.Sandbox.S10
             _fadeAlpha = 0f;
             _fadingOut = false;
             if (_fadeOverlay != null) _fadeOverlay.color = new Color(0.98f, 0.95f, 0.89f, 0f);
+            if (_fadeTipText != null) _fadeTipText.gameObject.SetActive(false);
         }
 
-        public void FadeOutAndRun(Action onComplete)
+        public void FadeOutAndRun(Action onComplete, string loadingTip = null)
         {
             _fadingOut = true;
             _onFadeOutComplete = onComplete;
+            if (_fadeTipText != null)
+            {
+                bool hasTip = !string.IsNullOrEmpty(loadingTip);
+                _fadeTipText.text = loadingTip ?? string.Empty;
+                _fadeTipText.gameObject.SetActive(hasTip);
+            }
             if (_fadeOverlay != null)
             {
                 _fadeOverlay.raycastTarget = true;
@@ -286,10 +307,10 @@ namespace TuanTuanTown.Sandbox.S10
 
         private void BuildFirstPersonHud()
         {
-            _firstPersonHud = J.Box(_root, "S10_FirstPersonHud", "paper", 0, -16, 650, 198, true, BottomCenter).rectTransform;
+            _firstPersonHud = J.Box(_root, "S10_FirstPersonHud", "paper", 0, -16, 650, 214, true, BottomCenter).rectTransform;
             _baseHud.RegisterExternalBlocker(_firstPersonHud);
             J.Icon(_firstPersonHud, "art_tuan", 14, 10, 38);
-            _fpTitleLabel = J.Text(_firstPersonHud, _iconSet, "", 58, 13, 128, 29, 18, J.Ink, TextAnchor.MiddleLeft);
+            _fpTitleLabel = J.Text(_firstPersonHud, _iconSet, "", 58, 14, 128, 28, 18, J.Ink, TextAnchor.MiddleLeft);
             _fpTitleLabel.name = "FpTitle";
             _fpTitleLabel.supportRichText = false;
             _fpTitleLabel.resizeTextForBestFit = true;
@@ -298,8 +319,8 @@ namespace TuanTuanTown.Sandbox.S10
 
             _fpDetails = CozyHudWidgets.CreateStretched(_firstPersonHud, "FpDetails").gameObject;
             var body = _fpDetails.transform;
-            _fpProfession = J.Text(body, _iconSet, "", 186, 13, 82, 29, 16, J.Mint, TextAnchor.MiddleLeft);
-            _fpStats = J.Text(body, _iconSet, "", 268, 13, 314, 29, 14, J.Muted, TextAnchor.MiddleRight);
+            _fpProfession = J.Text(body, _iconSet, "", 186, 14, 82, 28, 16, J.Mint, TextAnchor.MiddleLeft);
+            _fpStats = J.Text(body, _iconSet, "", 268, 14, 314, 28, 14, J.Muted, TextAnchor.MiddleRight);
             J.Tile(body, "Task", 18, 53, 614, 40, J.Leaf);
             J.Text(body, _iconSet, "当前任务", 24, 53, 77, 40, 15, J.Mint);
             _fpStatusLabel = J.Text(body, _iconSet, "", 110, 53, 510, 40, 16, J.Ink, TextAnchor.MiddleLeft);
@@ -341,11 +362,11 @@ namespace TuanTuanTown.Sandbox.S10
             _fpFeedbackPill.gameObject.SetActive(false);
 
             // Navigation row
-            J.Text(body, _iconSet, "按住右键环顾", 19, 148, 132, 36, 14, J.Muted);
-            ActionButton("FpPrevBtn", "‹ 上一只", 160, 148, 104, () => _town.CycleFirstPersonTuanzi(-1), J.Sand);
-            ActionButton("FpNextBtn", "下一只 ›", 274, 148, 104, () => _town.CycleFirstPersonTuanzi(1), J.Sand);
-            ActionButton("FpThirdBtn", "第三视角", 388, 148, 112, () => _town.ExitFirstPersonObservation(true), J.Leaf);
-            ActionButton("FpExitBtn", "退出 (Esc)", 510, 148, 122, () => _town.ExitFirstPersonObservation(), J.Honey);
+            ActionButton("FpPrevBtn", "‹ 上一只", 18, 148, 146, () => _town.CycleFirstPersonTuanzi(-1), J.Sand);
+            ActionButton("FpNextBtn", "下一只 ›", 174, 148, 146, () => _town.CycleFirstPersonTuanzi(1), J.Sand);
+            ActionButton("FpThirdBtn", "第三视角", 330, 148, 146, () => _town.ExitFirstPersonObservation(true), J.Leaf);
+            ActionButton("FpExitBtn", "退出 (Esc)", 486, 148, 146, () => _town.ExitFirstPersonObservation(), J.Honey);
+            J.Text(body, _iconSet, "按住鼠标右键拖动可环顾四周 · 随时点击右上角箭头折叠/展开", 18, 190, 614, 18, 11, J.Muted, TextAnchor.MiddleCenter, false);
 
             var toggle = J.Button(_firstPersonHud, "FpToggle", () => SetFirstPersonExpanded(!_fpExpanded),
                 0, 0, 38, 36, J.Mint);
@@ -370,13 +391,13 @@ namespace TuanTuanTown.Sandbox.S10
         private void UpdateFirstPersonSize()
         {
             float t = Mathf.SmoothStep(0, 1, _fpReveal);
-            _firstPersonHud.sizeDelta = Vector2.Lerp(new Vector2(236, 60), new Vector2(650, 198), t);
+            _firstPersonHud.sizeDelta = Vector2.Lerp(new Vector2(236, 60), new Vector2(650, 214), t);
             _fpDetails.SetActive(_fpReveal >= 1f);
         }
 
         private void TickFirstPersonCard(float dt)
         {
-            if (_fpExpanded && (_fpSecondsLeft -= dt) <= 0f) SetFirstPersonExpanded(false);
+            // Keep the First-Person control card open until the player explicitly folds it with the arrow button.
             float goal = _fpExpanded ? 1f : 0f;
             if (_fpReveal == goal) return;
             _fpReveal = Mathf.MoveTowards(_fpReveal, goal, dt / .18f);

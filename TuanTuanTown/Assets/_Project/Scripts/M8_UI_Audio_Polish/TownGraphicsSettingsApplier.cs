@@ -29,7 +29,6 @@ namespace TuanTuanTown.UIAudioPolish
         private static PropertyInfo _piShadowDistance;
         private static PropertyInfo _piShadowCascadeCount;
         private static FieldInfo _fiRendererDataList;
-        private static FieldInfo _fiRendererFeatures;
 
         public static void ApplyCurrentSettings()
         {
@@ -103,20 +102,29 @@ namespace TuanTuanTown.UIAudioPolish
                 TrySetMember(asset, _piShadowDistance, shadowDistance, "shadowDistance");
                 TrySetMember(asset, _piShadowCascadeCount, cascades, "shadowCascadeCount");
 
+                const BindingFlags all = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
                 var rendererDataList = _fiRendererDataList?.GetValue(asset) as Array;
                 if (rendererDataList == null) return;
                 foreach (var rendererData in rendererDataList)
                 {
                     if (rendererData == null) continue;
-                    var features = _fiRendererFeatures?.GetValue(rendererData) as IList;
+                    Type rdType = rendererData.GetType();
+                    IList features = null;
+                    PropertyInfo propFeatures = rdType.GetProperty("rendererFeatures", all);
+                    if (propFeatures != null) features = propFeatures.GetValue(rendererData) as IList;
+                    if (features == null)
+                    {
+                        FieldInfo fiFeatures = rdType.GetField("m_RendererFeatures", all)
+                            ?? rdType.BaseType?.GetField("m_RendererFeatures", all);
+                        if (fiFeatures != null) features = fiFeatures.GetValue(rendererData) as IList;
+                    }
                     if (features == null) continue;
                     foreach (var feature in features)
                     {
                         if (feature == null) continue;
                         if (feature.GetType().Name.IndexOf("ScreenSpaceAmbientOcclusion", StringComparison.Ordinal) < 0) continue;
                         MethodInfo setActive = feature.GetType().GetMethod("SetActive",
-                            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
-                            null, new[] { typeof(bool) }, null);
+                            all, null, new[] { typeof(bool) }, null);
                         if (setActive != null)
                         {
                             try { setActive.Invoke(feature, new object[] { ssao }); }
@@ -135,6 +143,36 @@ namespace TuanTuanTown.UIAudioPolish
         {
             try
             {
+                const BindingFlags all = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+                // Toggle ONLY the Bloom VolumeComponent via reflection (zero URP assembly reference!)
+                // so ACES Tonemapping & ColorAdjustments stay intact when the user turns Bloom off!
+                bool toggledVolumeBloom = false;
+                var behaviours = UnityEngine.Object.FindObjectsOfType<MonoBehaviour>(true);
+                for (int i = 0; i < behaviours.Length; i++)
+                {
+                    var mb = behaviours[i];
+                    if (mb == null || mb.GetType().Name != "Volume") continue;
+                    Type volType = mb.GetType();
+                    object profile = volType.GetProperty("sharedProfile", all)?.GetValue(mb)
+                                     ?? volType.GetField("sharedProfile", all)?.GetValue(mb);
+                    if (profile == null) continue;
+                    Type profType = profile.GetType();
+                    var comps = (profType.GetField("components", all)?.GetValue(profile)
+                                 ?? profType.GetProperty("components", all)?.GetValue(profile)) as IList;
+                    if (comps == null) continue;
+                    for (int c = 0; c < comps.Count; c++)
+                    {
+                        var vc = comps[c];
+                        if (vc == null || vc.GetType().Name != "Bloom") continue;
+                        FieldInfo fiActive = vc.GetType().GetField("active", all) ?? vc.GetType().BaseType?.GetField("active", all);
+                        if (fiActive != null)
+                        {
+                            fiActive.SetValue(vc, bloom);
+                            toggledVolumeBloom = true;
+                        }
+                    }
+                }
+
                 foreach (var cam in Camera.allCameras)
                 {
                     if (cam == null) continue;
@@ -144,16 +182,15 @@ namespace TuanTuanTown.UIAudioPolish
                     {
                         if (comp == null || comp.GetType().Name != "UniversalAdditionalCameraData") continue;
                         Type type = comp.GetType();
-                        PropertyInfo prop = type.GetProperty("renderPostProcessing",
-                            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                        bool desiredPost = toggledVolumeBloom ? true : bloom;
+                        PropertyInfo prop = type.GetProperty("renderPostProcessing", all);
                         if (prop != null && prop.CanWrite)
                         {
-                            TrySetMember(comp, prop, bloom, "renderPostProcessing");
+                            TrySetMember(comp, prop, desiredPost, "renderPostProcessing");
                             continue;
                         }
-                        FieldInfo field = type.GetField("renderPostProcessing",
-                            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                        if (field != null) TrySetMember(comp, field, bloom, "renderPostProcessing");
+                        FieldInfo field = type.GetField("renderPostProcessing", all);
+                        if (field != null) TrySetMember(comp, field, desiredPost, "renderPostProcessing");
                     }
                 }
             }
@@ -173,7 +210,6 @@ namespace TuanTuanTown.UIAudioPolish
             _piShadowDistance = assetType.GetProperty("shadowDistance", all);
             _piShadowCascadeCount = assetType.GetProperty("shadowCascadeCount", all);
             _fiRendererDataList = assetType.GetField("m_RendererDataList", all);
-            _fiRendererFeatures = assetType.GetField("rendererFeatures", all);
         }
 
         private static void TrySetMember(object target, MemberInfo member, object value, string memberName)

@@ -93,7 +93,7 @@ namespace TuanTuanTown.UIAudioPolish
                 _iconSet, 13, JournalUi.Sand);
 
             Image toast = CozyHudWidgets.Pill(root, "PhotoSavedToast", BottomCenter, BottomCenter,
-                new Vector2(0f, 74f), new Vector2(492f, 34f), CozyUiTheme.HeaderRibbon, true);
+                new Vector2(0f, 86f), new Vector2(492f, 34f), CozyUiTheme.HeaderRibbon, true);
             _toastCard = toast.rectTransform;
             _toastText = CozyHudWidgets.Label(_toastCard, "ToastText", "", TopLeft, TopLeft,
                 new Vector2(12f, 0f), new Vector2(468f, 34f), 12, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleCenter, true, _iconSet);
@@ -176,24 +176,23 @@ namespace TuanTuanTown.UIAudioPolish
 
         public string ResolveScreenshotsDirectory()
         {
-            if (!string.IsNullOrWhiteSpace(_customOutputDir)) return _customOutputDir;
+            if (!string.IsNullOrWhiteSpace(_customOutputDir))
+            {
+                Directory.CreateDirectory(_customOutputDir);
+                return _customOutputDir;
+            }
+            string releaseDir = Path.Combine(Application.persistentDataPath, "Release", "Screenshots");
             try
             {
-                string parent = Directory.GetParent(Application.dataPath)?.FullName;
-                if (!string.IsNullOrEmpty(parent))
-                {
-                    string localDir = Path.Combine(parent, "Screenshots");
-                    Directory.CreateDirectory(localDir);
-                    return localDir;
-                }
+                Directory.CreateDirectory(releaseDir);
+                return releaseDir;
             }
             catch
             {
-                // Fallback to persistentDataPath if install folder is read-only
+                string fallback = Path.Combine(Application.persistentDataPath, "Screenshots");
+                Directory.CreateDirectory(fallback);
+                return fallback;
             }
-            string fallback = Path.Combine(Application.persistentDataPath, "Screenshots");
-            Directory.CreateDirectory(fallback);
-            return fallback;
         }
 
         /// <summary>
@@ -245,7 +244,7 @@ namespace TuanTuanTown.UIAudioPolish
                 _flashAlpha = 1f;
                 if (_toastCard != null && _toastText != null)
                 {
-                    _toastText.text = $"已保存高清留念 · Screenshots/{fileName}";
+                    _toastText.text = $"已存入相册 · {fileName}";
                     _toastCard.gameObject.SetActive(true);
                     _toastTimer = 4.2f;
                 }

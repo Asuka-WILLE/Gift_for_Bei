@@ -15,6 +15,8 @@ namespace TuanTuanTown.Core
         int CurrentPopulation { get; }
         int PopulationCapacity { get; }
 
+        bool IsBuildingUnlocked(string buildingId, out string reason);
+        ResourceAmount[] GetBuildCost(string buildingId, int level);
         bool CanAffordBuild(string buildingId, int level, out string reason);
         bool TrySpendForBuild(string buildingId, int level, out string reason);
         bool CanAffordUpgrade(string buildingId, int fromLevel, int toLevel, out string reason);

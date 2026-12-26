@@ -108,7 +108,9 @@ namespace TuanTuanTown.UIAudioPolish
             bool right = LeftDrawerOpen && (_buildBar == null || !_buildBar.gameObject.activeInHierarchy);
             Vector2 anchor = right ? Vector2.right : TopLeft;
             _cardRoot.anchorMin = _cardRoot.anchorMax = _cardRoot.pivot = anchor;
-            _cardRoot.anchoredPosition = (right ? new Vector2(-24, 83) : new Vector2(24, -118)) * scale;
+            bool showBelowGoalNote = !right && _tracker != null && _tracker.TutorialStepIndex >= TownProgressionTracker.TutorialStepCount - 1;
+            float leftY = showBelowGoalNote ? -260f : -118f;
+            _cardRoot.anchoredPosition = (right ? new Vector2(-24, 83) : new Vector2(24, leftY)) * scale;
             _cardRoot.localScale = new Vector3(scale, scale, 1f);
         }
 

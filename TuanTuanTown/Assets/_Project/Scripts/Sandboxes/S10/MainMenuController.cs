@@ -40,11 +40,14 @@ namespace TuanTuanTown.Sandbox.S10
         private RectTransform _titleEmblem;
         private RectTransform _savesDrawer;
         private Image _fadeOverlay;
+        private Text _loadingLabel;
+        private bool _asyncLoadingStarted;
 
         private Text _startTitle, _slotLabel, _slotDate, _slotStars, _slotPopulation, _slotBuildings, _drawerSub;
         private RectTransform _recent, _landscape;
         private RectTransform _newTown, _loadTown, _settings, _exit;
         private RectTransform _friends, _heart;
+        private CanvasGroup _friendsGroup;
         private float _greeting;
         private static readonly Vector2 TitleRest = new Vector2(0, 204);
         // Center the modal in the stage to the right of the journal.
@@ -120,6 +123,7 @@ namespace TuanTuanTown.Sandbox.S10
             SetupAudio();
             // Apply saved graphics quality / render scale / VSync presets before building any UI.
             TownGraphicsSettingsApplier.ApplyCurrentSettings();
+            ApplyCozyMenuCursor();
             BuildMenuUi();
             RefreshContinueAndSlots();
             UpdateCameraOrbit(0f);
@@ -193,8 +197,8 @@ namespace TuanTuanTown.Sandbox.S10
                         row.Detail.text = $"{info.starLevel} 星  ·  {info.populationCount} 只团子  ·  {info.buildingCount} 栋建筑";
                     }
                     else if (empty) row.Detail.text = "尚未保存";
-                    else if (!info.exists) row.Detail.text = "仅有备份，可恢复后进入";
-                    else row.Detail.text = backup ? "主存档损坏，发现备份" : "存档文件损坏";
+                    else if (!info.exists) row.Detail.text = "可恢复备份";
+                    else row.Detail.text = backup ? "存档损坏 · 有备份" : "存档损坏";
                 }
             }
 
@@ -214,7 +218,11 @@ namespace TuanTuanTown.Sandbox.S10
             }
 
             if (_drawerSub != null)
-                _drawerSub.text = latestSummary != null ? "选择要继续经营的小镇" : "暂无可读取的存档";
+            {
+                bool showSub = latestSummary == null;
+                _drawerSub.gameObject.SetActive(showSub);
+                _drawerSub.text = showSub ? "暂无存档" : string.Empty;
+            }
             for (int i = 0; i < _slotRows.Count; i++)
             {
                 bool latest = TownS7Controller.SlotKeys[i] == _latestValidSlotKey;
@@ -258,22 +266,33 @@ namespace TuanTuanTown.Sandbox.S10
         public void StartNewTown()
         {
             if (_transitioning) return;
-            TownSessionLaunchRequest.RequestNewGame(_storage?.SaveDirectory, TownSessionLaunchRequest.GenerateFreshRandomSeed());
-            BeginSceneTransition(TownReleasePaths.TownReleaseSceneName);
+            // Always roll a fresh seed on the dreamy Sakura Spring biome (index 0) so Day 1 Spring matches pink blossoms!
+            int seed = TownSessionLaunchRequest.GenerateFreshRandomSeed();
+            for (int tries = 0; tries < 64; tries++)
+            {
+                int candidate = seed + tries * 17;
+                if (new System.Random(candidate).Next(5) == 0)
+                {
+                    seed = candidate;
+                    break;
+                }
+            }
+            TownSessionLaunchRequest.RequestNewGame(_storage?.SaveDirectory, seed);
+            BeginSceneTransition(TownReleasePaths.TownReleaseSceneName, "小团子们正在给贝贝铺樱花草地…");
         }
 
         public void ContinueLatestTown()
         {
             if (_transitioning || string.IsNullOrEmpty(_latestValidSlotKey)) return;
             TownSessionLaunchRequest.RequestLoadSlot(_latestValidSlotKey, _storage?.SaveDirectory);
-            BeginSceneTransition(TownReleasePaths.TownReleaseSceneName);
+            BeginSceneTransition(TownReleasePaths.TownReleaseSceneName, "正在打开贝贝的团团镇…");
         }
 
         public void LoadSpecificSlot(string slotKey)
         {
             if (_transitioning || string.IsNullOrEmpty(slotKey)) return;
             TownSessionLaunchRequest.RequestLoadSlot(slotKey, _storage?.SaveDirectory);
-            BeginSceneTransition(TownReleasePaths.TownReleaseSceneName);
+            BeginSceneTransition(TownReleasePaths.TownReleaseSceneName, "正在打开贝贝的团团镇…");
         }
 
         public void RecoverBackupSlot(string slotKey)
@@ -282,7 +301,10 @@ namespace TuanTuanTown.Sandbox.S10
             bool restored = _storage.TryRestoreBackupToPrimary(slotKey, out _);
             RefreshContinueAndSlots();
             if (!restored && _drawerSub != null)
-                _drawerSub.text = "备份读取失败，请检查存档文件";
+            {
+                _drawerSub.gameObject.SetActive(true);
+                _drawerSub.text = "备份恢复失败";
+            }
         }
 
         public void QuitGame()
@@ -371,13 +393,19 @@ namespace TuanTuanTown.Sandbox.S10
                 _titleEmblem.anchoredPosition = TitleRest + Vector2.up * (Mathf.Sin(_stageTime * Mathf.PI / 2) * 3.5f);
             if (_friends != null)
             {
-                _greeting = Mathf.MoveTowards(_greeting, 0f, dt / .82f);
+                // Give the sticker its own hold and fade, independent of the camera push.
+                // Both ends of the 32-second loop meet at full opacity.
+                float away = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(6.5f, 9.5f, _stageTime))
+                           - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(28f, 31.5f, _stageTime));
+                _friendsGroup.alpha = 1f - away;
+                _friendsGroup.interactable = _friendsGroup.blocksRaycasts = away < .65f;
+                _greeting = Mathf.MoveTowards(_greeting, 0f, dt / 1.35f);
                 float t = 1f - _greeting;
                 float hop = Mathf.Sin(Mathf.Clamp01(t * 2f) * Mathf.PI);
-                _friends.anchoredPosition = new Vector2(-14, 10 + Mathf.Sin(_stageTime * Mathf.PI / 2) * 3 + hop * 14 - retreat * 190);
+                _friends.anchoredPosition = new Vector2(-18, 15 + Mathf.Sin(_stageTime * Mathf.PI / 2) * 3 + hop * 11 - away * 32);
                 if (_heart.gameObject.activeSelf)
                 {
-                    _heart.anchoredPosition = new Vector2(-104 - 12 * t, 160 + 74 * t - retreat * 190);
+                    _heart.anchoredPosition = new Vector2(-87 - 12 * t, 123 + 68 * t);
                     _heart.localScale = Vector3.one * Mathf.Sin(t * Mathf.PI);
                     if (_greeting <= 0f) _heart.gameObject.SetActive(false);
                 }
@@ -409,14 +437,27 @@ namespace TuanTuanTown.Sandbox.S10
             _playground.Play(_stageTime, _greeting > 0 ? 1 - _greeting : 0);
         }
 
-        private void BeginSceneTransition(string targetScene)
+        private static void ApplyCozyMenuCursor()
+        {
+            if (Application.isBatchMode) return;
+            var openTex = Resources.Load<Texture2D>("Cursors/Cursor_HandOpen");
+            if (openTex != null) Cursor.SetCursor(openTex, new Vector2(8f, 6f), CursorMode.Auto);
+        }
+
+        private void BeginSceneTransition(string targetScene, string loadingTip = "正在前往团团镇…")
         {
             _transitioning = true;
+            _asyncLoadingStarted = false;
             _pendingSceneToLoad = targetScene;
             if (_fadeOverlay != null)
             {
                 _fadeOverlay.transform.SetAsLastSibling();
                 _fadeOverlay.raycastTarget = true;
+            }
+            if (_loadingLabel != null)
+            {
+                _loadingLabel.text = loadingTip;
+                _loadingLabel.gameObject.SetActive(true);
             }
         }
 
@@ -425,20 +466,25 @@ namespace TuanTuanTown.Sandbox.S10
             if (_fadeOverlay == null) return;
             if (_transitioning)
             {
-                _fadeAlpha = Mathf.MoveTowards(_fadeAlpha, 1f, dt / 0.28f);
+                _fadeAlpha = Mathf.MoveTowards(_fadeAlpha, 1f, dt / 0.25f);
                 _fadeOverlay.color = new Color(0.98f, 0.95f, 0.89f, _fadeAlpha);
-                if (_fadeAlpha >= 0.99f && !string.IsNullOrEmpty(_pendingSceneToLoad))
+                if (_fadeAlpha >= 0.99f && !string.IsNullOrEmpty(_pendingSceneToLoad) && !_asyncLoadingStarted)
                 {
+                    _asyncLoadingStarted = true;
                     string scene = _pendingSceneToLoad;
                     _pendingSceneToLoad = null;
-                    SceneManager.LoadScene(scene);
+                    SceneManager.LoadSceneAsync(scene);
                 }
             }
             else if (_fadeAlpha > 0f)
             {
                 _fadeAlpha = Mathf.MoveTowards(_fadeAlpha, 0f, dt / 0.35f);
                 _fadeOverlay.color = new Color(0.98f, 0.95f, 0.89f, _fadeAlpha);
-                if (_fadeAlpha <= 0.01f) _fadeOverlay.raycastTarget = false;
+                if (_fadeAlpha <= 0.01f)
+                {
+                    _fadeOverlay.raycastTarget = false;
+                    if (_loadingLabel != null) _loadingLabel.gameObject.SetActive(false);
+                }
             }
         }
 
@@ -470,11 +516,14 @@ namespace TuanTuanTown.Sandbox.S10
             _settingsModal.Build(_root, _audio, uiIconSet, isInGame: false);
             _settingsModal.DialogRoot.anchoredPosition = StageCenter;
 
-            // Fullscreen smooth fade overlay on top
+            // Fullscreen smooth fade overlay on top with friendly loading text
             RectTransform fadeRect = CozyHudWidgets.CreateStretched(_root, "ScreenFade");
             _fadeOverlay = fadeRect.gameObject.AddComponent<Image>();
             _fadeOverlay.color = new Color(0.98f, 0.95f, 0.89f, _fadeAlpha);
             _fadeOverlay.raycastTarget = false;
+            _loadingLabel = CozyHudWidgets.Label(fadeRect, "LoadingTip", "小团子们正在准备中…", Center, Center,
+                Vector2.zero, new Vector2(480f, 44f), 22, J.Ink, TextAnchor.MiddleCenter, true, uiIconSet);
+            _loadingLabel.gameObject.SetActive(false);
 
             if (stageCamera != null) TownS7Hud.BindScreenSpaceCamera(_canvas, stageCamera);
             else _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -516,9 +565,9 @@ namespace TuanTuanTown.Sandbox.S10
             _slotDate = J.Text(_recent, uiIconSet, "", 238, 15, 95, 24, 14, J.Muted, TextAnchor.MiddleRight, false);
             J.Icon(_recent, "art_star", 147, 50, 26);
             _slotStars = J.Text(_recent, uiIconSet, "", 175, 49, 35, 28, 16, J.Ink, TextAnchor.MiddleLeft);
-            J.Icon(_recent, "art_tuan", 203, 47, 30);
+            J.Icon(_recent, "art_tuan", 203, 48, 30);
             _slotPopulation = J.Text(_recent, uiIconSet, "", 235, 49, 38, 28, 16, J.Ink, TextAnchor.MiddleLeft);
-            J.Icon(_recent, "art_build", 271, 48, 28);
+            J.Icon(_recent, "art_build", 271, 49, 28);
             _slotBuildings = J.Text(_recent, uiIconSet, "", 301, 49, 40, 28, 16, J.Ink, TextAnchor.MiddleLeft);
 
             var start = J.Box(hero, "BtnStart", "journal_play", 0, 61, 372, 88, true, Center);
@@ -542,10 +591,13 @@ namespace TuanTuanTown.Sandbox.S10
             CozyHudWidgets.Label(hero, "Version", "v" + Application.version, Center, Center, new Vector2(0, -279),
                 new Vector2(140, 22), 14, J.Muted, TextAnchor.MiddleCenter, true, uiIconSet);
 
-            var hello = Artwork(_root, "Friends", BottomRight, BottomRight, new Vector2(-14, -20),
-                new Vector2(367, 163), true);
+            var welcome = CozyHudWidgets.CreateRect(_root, "Welcome", BottomRight, BottomRight, Vector2.zero,
+                new Vector2(336, 210));
+            _friendsGroup = welcome.gameObject.AddComponent<CanvasGroup>();
+            var hello = Artwork(welcome, "Friends", BottomRight, BottomRight, new Vector2(-18, 15),
+                new Vector2(306, 136), true);
             _friends = hello.rectTransform;
-            _heart = Artwork(_root, "Heart", BottomRight, Center, Vector2.zero, new Vector2(35, 35)).rectTransform;
+            _heart = Artwork(welcome, "Heart", BottomRight, Center, Vector2.zero, new Vector2(35, 35)).rectTransform;
             _heart.gameObject.SetActive(false);
             CozyHudWidgets.AttachButton(_friends, () =>
             {
@@ -574,7 +626,7 @@ namespace TuanTuanTown.Sandbox.S10
             const float h = 454;
             _savesDrawer = CozyHudWidgets.ModalScrim(_root, "MainMenuSavesScrim", () => SetSavesDrawerOpen(false));
             var page = J.Box(_savesDrawer, "MainMenuSavesDrawer", "paper", StageCenter.x, 0, w, h, true, Center).rectTransform;
-            _drawerSub = J.Heading(page, uiIconSet, "art_book", "小镇存档", () => SetSavesDrawerOpen(false));
+            _drawerSub = J.Heading(page, uiIconSet, "art_book", "小镇存档", () => SetSavesDrawerOpen(false), hasSubtitle: false);
 
             _slotRows.Clear();
             for (int i = 0; i < TownS7Controller.SlotKeys.Count; i++)
@@ -583,7 +635,10 @@ namespace TuanTuanTown.Sandbox.S10
                 var bg = J.Box(page, "Slot_" + key, "flat", 22, 77 + i * 89, w - 44, 80);
                 var rect = bg.rectTransform;
                 var art = J.Icon(rect, J.Plants[i], 13, 13, 54);
-                var title = J.Text(rect, uiIconSet, "", 78, 10, 90, 27, 18, J.Ink, TextAnchor.MiddleLeft);
+                var title = J.Text(rect, uiIconSet, "", 78, 10, 84, 27, 18, J.Ink, TextAnchor.MiddleLeft);
+                title.resizeTextForBestFit = true;
+                title.resizeTextMinSize = 13;
+                title.resizeTextMaxSize = 18;
                 var badge = J.Text(rect, uiIconSet, "最近游玩", 164, 12, 72, 24, 13, J.Mint);
                 var detail = J.Text(rect, uiIconSet, "", 78, 42, 296, 24, 14, J.Muted, TextAnchor.MiddleLeft, false);
                 Button loadBtn = J.ActionButton(rect, uiIconSet, "进入小镇", () => LoadSpecificSlot(key), 376, 19, 104, 42, true, 15);

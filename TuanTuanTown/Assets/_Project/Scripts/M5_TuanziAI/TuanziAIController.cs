@@ -30,6 +30,7 @@ namespace TuanTuanTown.TuanziAI
             public float yaw;
             public int professionId;
             public int plantId;
+            public bool preferCustomPlant;
             public float satiety;
             public float stamina;
             public float mood;
@@ -1535,6 +1536,7 @@ namespace TuanTuanTown.TuanziAI
                 yaw = transform.eulerAngles.y,
                 professionId = (int)saveProf,
                 plantId = (int)CurrentPlant,
+                preferCustomPlant = _wardrobe != null && _wardrobe.PreferCustomPlant,
                 satiety = needs.satiety,
                 stamina = needs.stamina,
                 mood = needs.mood,
@@ -1597,6 +1599,10 @@ namespace TuanTuanTown.TuanziAI
                 TuanziPlantId restoredPlant = Enum.IsDefined(typeof(TuanziPlantId), payload.plantId)
                     ? (TuanziPlantId)payload.plantId
                     : TuanziPlantId.Default;
+                if (_wardrobe != null)
+                {
+                    _wardrobe.PreferCustomPlant = payload.preferCustomPlant || restoredPlant != TuanziPlantId.Default;
+                }
                 SetPlant(restoredPlant);
 
                 ITownBuilding restoredBuilding = ResolveRestoredBuilding(
@@ -1607,6 +1613,10 @@ namespace TuanTuanTown.TuanziAI
                     ? (TuanziProfessionId)payload.professionId
                     : TuanziProfessionId.Citizen;
                 SetProfession(restoredProf, restoredBuilding, showBubble: false);
+                if (_wardrobe != null && _wardrobe.PreferCustomPlant)
+                {
+                    _wardrobe.ClearHeadHat();
+                }
             }
             finally
             {

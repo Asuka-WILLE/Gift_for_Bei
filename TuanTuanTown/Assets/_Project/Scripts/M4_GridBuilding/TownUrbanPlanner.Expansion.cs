@@ -162,15 +162,15 @@ namespace TuanTuanTown.GridBuilding
             bool Available(Vector2Int c) => !occupied.Contains(c) && !(plan.Build && lot.Contains(c)) && Clear(c);
             if ((works & DistrictWorks.Ground) != 0)
             {
-                string id = tier == 2 ? "RichFarmSoil" : tier == 3 ? "SoftDirtPath" : "CreamCourtyard";
+                string id = "CreamCourtyard";
                 plan.Material = grid.Catalog.FindGroundMaterial(id);
                 if (plan.Material != null)
-                for (int dx = -10; dx <= 10; dx++)
-                for (int dy = -2; dy <= 2; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -2; dy <= -1; dy++)
                 {
                     var c = anchor + new Vector2Int(dx, dy);
                     int old = paint.GetCellMaterial(c);
-                    if ((old <= 4 || old == 10) && old != plan.Material.shaderIndex && Available(c)) plan.Ground.Add(c);
+                    if (old == 0 && Available(c)) plan.Ground.Add(c);
                 }
             }
             if ((works & DistrictWorks.Garden) != 0)
@@ -181,7 +181,7 @@ namespace TuanTuanTown.GridBuilding
                 for (int i = -9; i <= 9; i += 3)
                 {
                     var c = anchor + new Vector2Int(i, -2);
-                    var plant = grid.Catalog.FindDecoration(i % 2 != 0 ? tree : i == 0 ? "E_Bush_TrimmedHedge" : lamp);
+                    var plant = grid.Catalog.FindDecoration(Mathf.Abs(i) == 9 ? tree : i % 2 == 0 ? lamp : "E_Flower_TulipBed");
                     if (plant == null || !Available(c) || plant.subFootprint.x > SubCells || plant.subFootprint.y > SubCells) continue;
                     var sub = c * SubCells;
                     if (garden.CanPlace(plant, sub, plant.subFootprint, false)) plan.Garden.Add((plant, sub));

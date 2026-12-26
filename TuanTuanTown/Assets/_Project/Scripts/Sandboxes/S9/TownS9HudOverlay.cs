@@ -236,8 +236,8 @@ namespace TuanTuanTown.Sandbox.S9
                 () => SetGraduationCardOpen(false), _iconSet);
 
             CozyHudWidgets.Label(_graduationCard, "Wish",
-                "「团团梦想摩天轮 & 庆典钟楼」在璀璨烟花与欢呼声中圆满落成！\n每一只圆滚滚的长草颜团子都感谢镇长的悉心照料（与温柔抓扔）~",
-                TopLeft, TopLeft, new Vector2(18f, -54f), new Vector2(width - 36f, 52f), 12, CozyUiTheme.HeaderCocoa,
+                "「团团梦想摩天轮 & 庆典钟楼」圆满落成！",
+                TopLeft, TopLeft, new Vector2(18f, -54f), new Vector2(width - 36f, 52f), 14, CozyUiTheme.HeaderCocoa,
                 TextAnchor.MiddleCenter, true, _iconSet, wrap: true);
 
             Image statsBox = CozyHudWidgets.Card(_graduationCard, "StatsBox", TopLeft, TopLeft,
@@ -369,31 +369,29 @@ namespace TuanTuanTown.Sandbox.S9
 
                 if (!wonder.IsWonderPlaced)
                 {
-                    _wonderStageDetail.text = "达到 4★ 后，在底部建造栏「4★+」中选择「梦想摩天轮」奠基即可开启 3 阶段奇观建造！";
+                    _wonderStageDetail.text = "需 4★ 建造「梦想摩天轮」";
                     _wonderCostText.text = "地基费用：木板×20 石砖×20 彩绘玻璃×6 精致构件×6 金币×150";
                     _advanceStageBtn.interactable = false;
-                    _advanceStageLabel.text = "请先放置奇观地基";
+                    _advanceStageLabel.text = "尚未奠基";
                 }
                 else if (wonder.WonderStage < 3)
                 {
                     var nextCost = WonderAndCelebrationController.GetNextStageCost(wonder.WonderStage);
                     bool canAdv = wonder.CanAdvanceWonderStage(out string reason);
                     _wonderStageDetail.text = wonder.WonderStage == 1
-                        ? "投入高阶建材搭起双塔支架、庆典钟楼与巨型轮框（阶段 2/3）！"
-                        : "投入彩绘玻璃、精致构件与庆典烟花包完成彩灯座舱竣工，盛启 5★ 烟花庆典！";
+                        ? "下一阶段：支架钟楼与主轮框"
+                        : "下一阶段：彩灯座舱竣工";
                     _wonderCostText.text = $"阶段 {wonder.WonderStage + 1}/3 需求：{ResourceInventory.FormatCosts(nextCost)}" +
-                                           (canAdv ? "\n状态：建材已齐备，可立即推进！" : $"\n提示：{reason}");
+                                           (canAdv || string.IsNullOrEmpty(reason) ? string.Empty : $"\n{reason}");
                     _advanceStageBtn.interactable = canAdv;
-                    _advanceStageLabel.text = $"投入建材 · 推进至阶段 {wonder.WonderStage + 1}/3";
+                    _advanceStageLabel.text = $"推进至阶段 {wonder.WonderStage + 1}/3";
                 }
                 else
                 {
-                    _wonderStageDetail.text = wonder.IsEndlessSandbox
-                        ? "梦想摩天轮与庆典钟楼正在闪耀旋转！无尽沙盒已开启，可随时重放全镇烟花庆典。"
-                        : "梦想摩天轮已圆满竣工！随时重放全镇烟花庆典或打开毕业贺卡进入无尽沙盒~";
-                    _wonderCostText.text = $"累计举办烟花庆典：{wonder.CelebrationCount} 次 · 转轮角度：{wonder.WheelAngleDegrees:0}°";
+                    _wonderStageDetail.text = wonder.IsEndlessSandbox ? "无尽沙盒模式" : "奇观已竣工";
+                    _wonderCostText.text = $"烟花庆典：{wonder.CelebrationCount} 次 · 转轮角度：{wonder.WheelAngleDegrees:0}°";
                     _advanceStageBtn.interactable = !wonder.IsEndlessSandbox;
-                    _advanceStageLabel.text = wonder.IsEndlessSandbox ? "无尽沙盒模式运行中 ★" : "打开 5★ 毕业贺卡 / 无尽沙盒";
+                    _advanceStageLabel.text = wonder.IsEndlessSandbox ? "无尽沙盒模式 ★" : "打开 5★ 毕业贺卡";
                 }
                 _panelFireworksBtn.interactable = wonder.IsWonderComplete || wonder.HasGraduated;
             }

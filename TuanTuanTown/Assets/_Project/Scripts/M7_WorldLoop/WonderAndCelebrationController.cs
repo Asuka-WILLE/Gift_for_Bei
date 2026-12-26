@@ -126,10 +126,10 @@ namespace TuanTuanTown.WorldLoop
         {
             switch (stage)
             {
-                case 0: return "尚未奠基（请在 4★~5★ 建造栏放置「团团梦想摩天轮」）";
+                case 0: return "尚未奠基";
                 case 1: return "阶段 1/3 · 地基与塔基脚手架";
                 case 2: return "阶段 2/3 · 支架钟楼与主轮框";
-                default: return "阶段 3/3 · 完整梦想摩天轮 & 庆典钟楼（旋转运行中！）";
+                default: return "阶段 3/3 · 梦想摩天轮 & 庆典钟楼";
             }
         }
 
@@ -389,6 +389,20 @@ namespace TuanTuanTown.WorldLoop
             StartFireworksCelebration(isFirstGraduation: false);
             message = "已开启全镇烟花庆典！";
             return true;
+        }
+
+        /// <summary>Launches a joyful mini fireworks burst over the town square anytime (zero graduation side effects).</summary>
+        public void TriggerCozyMiniFireworks(Vector3 center)
+        {
+            EnsureInitialized();
+            if (_vfx == null) return;
+            _vfx.BeginFireworksShow(center, spawnImmediateSalvo: true);
+            TriggerTownWideCheering(center);
+            if (!_isCelebrationActive)
+            {
+                _celebrationTimer = 6.5f;
+                _isCelebrationActive = true;
+            }
         }
 
         public void StopFireworksCelebration(bool showGraduationCard = false, bool clearVfxImmediate = false)

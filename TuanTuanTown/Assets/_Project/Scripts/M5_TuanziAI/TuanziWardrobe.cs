@@ -36,6 +36,8 @@ namespace TuanTuanTown.TuanziAI
         public TuanziProfessionId CurrentProfession => currentProfession;
         public TuanziPlantId CurrentPlant => currentPlant;
         public TuanziProfessionCatalogSO Catalog => professionCatalog;
+        /// <summary>When true, keeps Socket_Head bare so the player's customized head plant stays visible across reloads/job changes.</summary>
+        public bool PreferCustomPlant { get; set; }
 
         private void Awake()
         {
@@ -96,7 +98,7 @@ namespace TuanTuanTown.TuanziAI
             BuildingPropOverride props = string.IsNullOrEmpty(buildingId)
                 ? null
                 : spec?.buildingPropOverrides?.Find(entry => entry != null && entry.buildingId == buildingId);
-            GameObject head = spec?.headPrefab;
+            GameObject head = PreferCustomPlant ? null : spec?.headPrefab;
             GameObject overrideHand = props?.handRPrefab;
             GameObject overrideBack = props?.backPrefab;
             GameObject hand = overrideHand != null ? overrideHand : spec?.handRPrefab;
@@ -182,6 +184,7 @@ namespace TuanTuanTown.TuanziAI
         public void ClearHeadHat()
         {
             EnsureVisualBindings();
+            PreferCustomPlant = true;
             ClearSocket(SocketHead);
             UpdateDefaultSproutVisibility();
         }

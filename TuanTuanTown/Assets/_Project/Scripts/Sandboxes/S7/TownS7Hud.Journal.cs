@@ -37,7 +37,10 @@ namespace TuanTuanTown.Sandbox.S7
                 relay.OnEnter = () => ShowTooltip(index);
                 relay.OnExit = () => HideTooltip(index);
                 Icon(entry.Rect, CozyUiTheme.GetResourceIcon(_iconSet, ResourceIcons[i]), 0, 12, 23);
-                entry.Value = J.Text(entry.Rect, _iconSet, "", 30, 0, 66, 46, 17, J.Ink, TextAnchor.MiddleLeft);
+                entry.Value = J.Text(entry.Rect, _iconSet, "", 28, 0, 62, 46, 17, J.Ink, TextAnchor.MiddleLeft);
+                entry.Value.resizeTextForBestFit = true;
+                entry.Value.resizeTextMinSize = 12;
+                entry.Value.resizeTextMaxSize = 17;
             }
             _resourceArrow = J.Icon(TopBar, "arrow", 0, 14, 19, J.Ink).rectTransform;
             _resourceArrow.pivot = Center;

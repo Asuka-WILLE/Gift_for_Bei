@@ -3,7 +3,7 @@
 > **融合「物理抓扔解压互动」与「温馨吃喝住玩小镇经营」的 3D 休闲模拟经营游戏**  
 > 主角为 **长草颜团子**，PC（Windows）平台，基于 **团结引擎（Tuanjie / Unity URP）** 与 **Blender 5.3** 构建。
 
-> **当前正式版本：`v1.2.0`（2026-12-22）** — 奶油手帐焕新 · 20 项科研与新区自动规划 · 商业化精修 · 四大玩法纵深（SemVer 2.0.0）
+> **当前正式版本：`v1.3.0`（2026-12-26）** — 贝贝专属精修版 · 视觉穿帮根治 · 手绘爪爪光标 · 换装持久化与退出防丢档 · 智能街区规划（SemVer 2.0.0）
 
 **直达链接**：[v1.2.0 完整版本说明](Docs/Update_2026-12-22_v1.2.0.md) · [新区规划与 20 项科研](Docs/TownPlanning_2026-12-21.md) · [玩法纵深验收报告](ReviewCaptures/GameplayDepth/GAMEPLAY_DEPTH_REPORT.md) · [商业化精修验收报告](ReviewCaptures/CommercialPolish/COMMERCIAL_POLISH_REPORT.md) · [历史更新说明（2026-12-13）](Docs/Update_2026-12-13.md) · [配乐与音效](ArtSource/Audio/README.md)
 

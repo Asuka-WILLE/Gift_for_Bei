@@ -211,6 +211,7 @@ namespace TuanTuanTown.Sandbox.S7
 
         public Canvas Canvas => _canvas;
         public RectTransform RootRect => _root;
+        public Func<bool> BlockBuildBarShortcut { get; set; }
         /// <summary>Resource capsule of the top bar (the rect the pointer review hits).</summary>
         public RectTransform TopBar { get; private set; }
         public RectTransform BuildBar { get; private set; }
@@ -512,7 +513,7 @@ namespace TuanTuanTown.Sandbox.S7
                 _choices[4].Add(new BuildChoice
                 {
                     Name = road.displayName,
-                    Detail = "按住拖动画路",
+                    Detail = string.Empty,
                     Road = road,
                     Activate = () => _town.BeginPlaceRoad(road.styleId),
                     Selected = () => grid.CurrentMode == BuildToolMode.PlaceRoad && grid.ActiveRoadStyle == road
@@ -532,36 +533,36 @@ namespace TuanTuanTown.Sandbox.S7
 
             _choices[7].Add(new BuildChoice
             {
-                Name = "抓取 / 投掷", Detail = "右键可取消工具", Activate = _town.EnterGrabMode,
+                Name = "抓取 / 投掷", Detail = string.Empty, Activate = _town.EnterGrabMode,
                 Selected = () => grid.CurrentMode == BuildToolMode.None, Icon = CozyUiIconId.Population
             });
             _choices[7].Add(new BuildChoice
             {
-                Name = "拆除", Detail = "点击建筑或装饰", Activate = _town.BeginDemolish,
+                Name = "拆除", Detail = string.Empty, Activate = _town.BeginDemolish,
                 Selected = () => grid.CurrentMode == BuildToolMode.Demolish, Icon = CozyUiIconId.ToolTab
             });
             _choices[7].Add(new BuildChoice
             {
-                Name = "擦除道路", Detail = "按住拖动擦除", Activate = _town.BeginEraseRoad,
+                Name = "擦除道路", Detail = string.Empty, Activate = _town.BeginEraseRoad,
                 Selected = () => grid.CurrentMode == BuildToolMode.EraseRoad, Icon = CozyUiIconId.RoadTab
             });
             _choices[7].Add(new BuildChoice
             {
-                Name = "镜头归位", Detail = "镜头回到小镇", Activate = _town.ResetCamera, Icon = CozyUiIconId.Gear
+                Name = "镜头归位", Detail = string.Empty, Activate = _town.ResetCamera, Icon = CozyUiIconId.Gear
             });
             _choices[7].Add(new BuildChoice
             {
-                Name = "门前接路", Detail = "连通入户道路", Icon = CozyUiIconId.RoadTab,
+                Name = "门前接路", Detail = string.Empty, Icon = CozyUiIconId.RoadTab,
                 Activate = () => AddNotice($"门前接路 · 新增 {grid.RunAutoConnectFrontDoorRoads()} 格道路", false, null)
             });
             _choices[7].Add(new BuildChoice
             {
-                Name = "等距路灯", Detail = "沿道路补灯", Icon = CozyUiIconId.DecorTab,
+                Name = "等距路灯", Detail = string.Empty, Icon = CozyUiIconId.DecorTab,
                 Activate = () => AddNotice($"等距路灯 · 新增 {grid.RunAutoEquidistantStreetlamps(6)} 盏路灯", false, null)
             });
             _choices[7].Add(new BuildChoice
             {
-                Name = "街区绿化", Detail = "种植与添置家具", Icon = CozyUiIconId.GroundTab,
+                Name = "街区绿化", Detail = string.Empty, Icon = CozyUiIconId.GroundTab,
                 Activate = () => AddNotice($"街区绿化 · 新增 {grid.RunAutoBeautifyDistricts()} 处绿化与家具", false, null)
             });
         }
@@ -818,10 +819,7 @@ namespace TuanTuanTown.Sandbox.S7
             }
 
             if (_journal) JournalTabState(chipCount);
-            bool noteVisible = chipCount == 0;
-            _toolNote.gameObject.SetActive(noteVisible);
-            if (chipCount == 0)
-                _toolNote.text = grid.CurrentMode == BuildToolMode.None ? "拖拽团子抓抛" : "R 旋转 · 右键取消";
+            if (_toolNote != null) _toolNote.gameObject.SetActive(false);
 
             int count = _choices[_category].Count;
             while (_cards.Count < count) _cards.Add(CreateCard(_cards.Count));
@@ -1058,7 +1056,8 @@ namespace TuanTuanTown.Sandbox.S7
 
         private void Update()
         {
-            if (IsVisible && (!_journal || TopBar.parent.gameObject.activeInHierarchy) && Time.timeScale > 0f && Input.GetKeyDown(KeyCode.B))
+            if (IsVisible && (!_journal || TopBar.parent.gameObject.activeInHierarchy) && Time.timeScale > 0f && Input.GetKeyDown(KeyCode.B)
+                && (BlockBuildBarShortcut == null || !BlockBuildBarShortcut()))
             {
                 var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
                 if (selected == null || !selected.TryGetComponent(out InputField input) || !input.isFocused)
@@ -1076,6 +1075,8 @@ namespace TuanTuanTown.Sandbox.S7
 
             _statsSeconds += delta;
             _hudClock += delta;
+            if (_pendingPlan != null) TickNeighborhood(delta);
+            if (_siteOverlay != null) TrackPlanningView(delta);
             if (_statsSeconds >= StatsWindowSeconds) ResetResourceStats();
             FlushReadyIncomeBuckets(forceAll: false);
 
@@ -1233,6 +1234,12 @@ namespace TuanTuanTown.Sandbox.S7
 
         private void OnGameRestored(GameRestoredEvent restored)
         {
+            if (restored.Success && _journal)
+            {
+                _pendingPlan = null;
+                _planTier = 0;
+                ResetPreview();
+            }
             ResetResourceStats();
             _incomeBuckets.Clear();
             if (_tooltip != null && _tooltip.gameObject.activeSelf) RefreshTooltip();

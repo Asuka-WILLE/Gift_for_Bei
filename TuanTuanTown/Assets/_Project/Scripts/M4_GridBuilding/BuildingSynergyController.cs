@@ -440,12 +440,12 @@ namespace TuanTuanTown.GridBuilding
         {
             while (_arcPool.Count <= index) _arcPool.Add(CreateArcVisual(_arcPool.Count));
             var visual = _arcPool[index];
-            Vector3 p0 = new Vector3(posA.x, 1.35f, posA.z);
-            Vector3 p2 = new Vector3(posB.x, 1.35f, posB.z);
+            Vector3 p0 = new Vector3(posA.x, 1.95f, posA.z);
+            Vector3 p2 = new Vector3(posB.x, 1.95f, posB.z);
             float dist = XZDist(posA, posB);
-            Vector3 mid = (p0 + p2) * 0.5f + Vector3.up * Mathf.Clamp(dist * 0.28f, 1.4f, 4.2f);
+            Vector3 mid = (p0 + p2) * 0.5f + Vector3.up * Mathf.Clamp(dist * 0.30f, 1.8f, 4.4f);
 
-            const int segs = 18;
+            const int segs = 20;
             visual.Line.positionCount = segs;
             for (int i = 0; i < segs; i++)
             {
@@ -465,10 +465,12 @@ namespace TuanTuanTown.GridBuilding
             var lr = go.AddComponent<LineRenderer>();
             lr.sharedMaterial = _arcMat;
             lr.useWorldSpace = true;
-            lr.startWidth = 0.14f;
-            lr.endWidth = 0.14f;
-            lr.startColor = new Color(1.00f, 0.84f, 0.34f, 0.92f);
-            lr.endColor = new Color(0.45f, 0.92f, 0.72f, 0.92f);
+            lr.numCapVertices = 4;
+            lr.numCornerVertices = 4;
+            lr.startWidth = 0.09f;
+            lr.endWidth = 0.09f;
+            lr.startColor = new Color(1.00f, 0.84f, 0.36f, 0.72f);
+            lr.endColor = new Color(0.42f, 0.88f, 0.72f, 0.72f);
             lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             lr.receiveShadows = false;
             lr.enabled = false;
@@ -485,7 +487,7 @@ namespace TuanTuanTown.GridBuilding
                 rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 rend.receiveShadows = false;
             }
-            badge.transform.localScale = Vector3.one * 0.38f;
+            badge.transform.localScale = Vector3.one * 0.24f;
             badge.SetActive(false);
 
             return new SynergyArcVisual { Line = lr, Badge = badge };
@@ -494,10 +496,9 @@ namespace TuanTuanTown.GridBuilding
         private void EnsureArcMaterial()
         {
             if (_arcMat != null) return;
-            Shader sh = Shader.Find("Universal Render Pipeline/Unlit");
+            Shader sh = Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Unlit");
             _arcMat = new Material(sh) { hideFlags = HideFlags.DontSave };
-            _arcMat.SetFloat("_Surface", 1f);
-            _arcMat.SetColor("_BaseColor", new Color(1.00f, 0.86f, 0.36f, 0.95f));
+            _arcMat.color = new Color(1.00f, 0.90f, 0.56f, 0.76f);
             _arcMat.renderQueue = 3100;
         }
 

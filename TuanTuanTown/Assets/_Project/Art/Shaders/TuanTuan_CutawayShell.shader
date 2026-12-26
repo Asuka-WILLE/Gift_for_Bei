@@ -28,8 +28,8 @@ Shader "TuanTuanTown/CutawayShell"
 
         [Header(Dollhouse Translucent Roof Cutaway)]
         _CutawayAmount ("Cutaway Amount", Range(0.0, 1.0)) = 0.0
-        _RoofAlpha ("Translucent Roof Base Alpha", Range(0.05, 0.8)) = 0.22
-        _RoofRimAlpha ("Translucent Roof Fresnel Rim Alpha", Range(0.05, 0.9)) = 0.38
+        _RoofAlpha ("Translucent Roof Base Alpha", Range(0.05, 0.8)) = 0.11
+        _RoofRimAlpha ("Translucent Roof Fresnel Rim Alpha", Range(0.05, 0.9)) = 0.23
         _CutawayCenterWS ("Cutaway Center WS", Vector) = (0, 0, 0, 0)
         _CutawayForwardWS ("Cutaway Back Axis WS", Vector) = (0, 0, 1, 0)
         _CutawayRightWS ("Cutaway Right Axis WS (w=MinFrontCutY)", Vector) = (1, 0, 0, 0.42)

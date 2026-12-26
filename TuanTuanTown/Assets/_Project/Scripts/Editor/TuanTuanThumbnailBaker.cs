@@ -140,6 +140,25 @@ namespace TuanTuanTown.Editor
             return specs.Count;
         }
 
+        [MenuItem("TuanTuanTown/Art/Rebake Inline Resource Sprite Asset", false, 34)]
+        public static void RebakeInlineResourceSpriteAssetFromBatchMode()
+        {
+            TMP_SpriteAsset inlineAsset = BakeInlineResourceSpriteAsset();
+            if (inlineAsset == null)
+                throw new InvalidOperationException("Failed to bake inline resource sprite asset.");
+            var iconSet = AssetDatabase.LoadMainAssetAtPath(IconSetAssetPath);
+            if (iconSet != null)
+            {
+                var so = new SerializedObject(iconSet);
+                SerializedProperty prop = so.FindProperty("resourceSpriteAsset");
+                if (prop != null) prop.objectReferenceValue = inlineAsset;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(iconSet);
+                AssetDatabase.SaveAssets();
+            }
+            Debug.Log("[ThumbnailBaker] Rebaked CozyResourceSpriteAsset with optically centered CJK metrics.");
+        }
+
         private static TMP_SpriteAsset BakeInlineResourceSpriteAsset()
         {
             const int cols = 6;
@@ -283,9 +302,10 @@ namespace TuanTuanTown.Editor
                 int originY = (rows - 1 - row) * tile;
 
                 var glyphRect = new GlyphRect(originX, originY, tile, tile);
-                // Optically sized & vertically centered for CJK text: crisp 1.40x scale with clean left gap.
-                var metrics = new GlyphMetrics(tile, tile, 5f, 56f, 72f);
-                var glyph = new TMP_SpriteGlyph((uint)i, metrics, glyphRect, 1.40f, 0);
+                // Optically sized & vertically centered for CJK text (HarmonyOS Sans SC ascent=40.83, cap=33):
+                // 1.12x scale with bearingY=52.5 centers the icon at +14.65 font units, matching CJK midpoint.
+                var metrics = new GlyphMetrics(tile, tile, 4f, 52.5f, 72f);
+                var glyph = new TMP_SpriteGlyph((uint)i, metrics, glyphRect, 1.12f, 0);
                 spriteAsset.spriteGlyphTable.Add(glyph);
 
                 var character = new TMP_SpriteCharacter(0xE000u + (uint)i, spriteAsset, glyph)

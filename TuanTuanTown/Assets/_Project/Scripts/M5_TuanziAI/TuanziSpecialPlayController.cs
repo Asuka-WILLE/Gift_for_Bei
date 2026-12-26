@@ -22,8 +22,11 @@ namespace TuanTuanTown.TuanziAI
             public readonly List<TuanziAIController> Members = new List<TuanziAIController>(6);
             public Vector3 BasePos;
             public float WobblePhase;
+            public float ElapsedSeconds;
         }
 
+        private const float MaxTowerDurationSeconds = 24f;
+        private const float MaxVolleyIdleSeconds = 75f;
         private TownWorkforceCoordinator _workforce;
         private readonly List<MochiStackTower> _towers = new List<MochiStackTower>(4);
         private bool _eventsBound;
@@ -32,6 +35,7 @@ namespace TuanTuanTown.TuanziAI
         private GameObject _volleyBallGo;
         private Vector3 _ballPos;
         private Vector3 _ballVel;
+        private Vector3 _volleyHomePos;
         private Material _ballMat;
         private bool _volleyActive;
         private int _volleyCombo;
@@ -39,6 +43,7 @@ namespace TuanTuanTown.TuanziAI
         private int _windRescueCombo;
         private int _bestStackHeight = 1;
         private float _volleyDecayTimer;
+        private float _volleyIdleTimer;
 
         public int CurrentMaxStackHeight
         {
@@ -86,6 +91,7 @@ namespace TuanTuanTown.TuanziAI
             EventBus.Subscribe<TuanziGrabbedEvent>(OnTuanziGrabbed);
             EventBus.Subscribe<TuanziLandedEvent>(OnTuanziLanded);
             EventBus.Subscribe<WorldEventStartedEvent>(OnWorldEventStarted);
+            EventBus.Subscribe<WorldEventEndedEvent>(OnWorldEventEnded);
             EventBus.Subscribe<GameWillRestoreEvent>(OnGameWillRestore);
         }
 
@@ -96,6 +102,7 @@ namespace TuanTuanTown.TuanziAI
             EventBus.Unsubscribe<TuanziGrabbedEvent>(OnTuanziGrabbed);
             EventBus.Unsubscribe<TuanziLandedEvent>(OnTuanziLanded);
             EventBus.Unsubscribe<WorldEventStartedEvent>(OnWorldEventStarted);
+            EventBus.Unsubscribe<WorldEventEndedEvent>(OnWorldEventEnded);
             EventBus.Unsubscribe<GameWillRestoreEvent>(OnGameWillRestore);
         }
 
@@ -103,6 +110,15 @@ namespace TuanTuanTown.TuanziAI
         {
             ClearAllStacks();
             DestroyVolleyBall();
+            _bestStackHeight = 1;
+            _bestVolleyCombo = 0;
+            _volleyCombo = 0;
+            _windRescueCombo = 0;
+        }
+
+        private void OnWorldEventEnded(WorldEventEndedEvent evt)
+        {
+            if (evt.EventType == WorldEventType.MochiVolleyContest) DestroyVolleyBall();
         }
 
         private void OnWorldEventStarted(WorldEventStartedEvent evt)
@@ -216,7 +232,10 @@ namespace TuanTuanTown.TuanziAI
                     members[m].transform.position = p;
                     members[m].transform.rotation = Quaternion.Euler(0f, members[m].transform.eulerAngles.y, 0f);
                     if (members[m].Agent != null && members[m].Agent.enabled && members[m].Agent.isOnNavMesh)
+                    {
                         members[m].Agent.Warp(p);
+                        members[m].Agent.isStopped = false;
+                    }
                 }
             }
             _towers.Clear();
@@ -229,7 +248,7 @@ namespace TuanTuanTown.TuanziAI
             {
                 var sh = Shader.Find("Universal Render Pipeline/Unlit");
                 _ballMat = new Material(sh) { hideFlags = HideFlags.DontSave };
-                _ballMat.SetColor("_BaseColor", new Color(0.98f, 0.78f, 0.42f, 1f));
+                _ballMat.SetColor("_BaseColor", new Color(1.00f, 0.72f, 0.78f, 1f));
             }
 
             _volleyBallGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -240,12 +259,14 @@ namespace TuanTuanTown.TuanziAI
             var col = _volleyBallGo.GetComponent<Collider>();
             if (col != null) col.isTrigger = true;
 
+            _volleyHomePos = new Vector3(plazaSpot.x, 0f, plazaSpot.z);
             _ballPos = new Vector3(plazaSpot.x, 2.2f, plazaSpot.z);
             _ballVel = new Vector3(0.4f, 4.5f, 0.3f);
             _volleyBallGo.transform.position = _ballPos;
             _volleyActive = true;
             _volleyCombo = 0;
             _volleyDecayTimer = 8f;
+            _volleyIdleTimer = MaxVolleyIdleSeconds;
         }
 
         public void BounceVolleyBall(Vector3 towardPos)
@@ -258,6 +279,7 @@ namespace TuanTuanTown.TuanziAI
             _volleyCombo++;
             if (_volleyCombo > _bestVolleyCombo) _bestVolleyCombo = _volleyCombo;
             _volleyDecayTimer = 6.5f;
+            _volleyIdleTimer = MaxVolleyIdleSeconds;
 
             EventBus.Publish(new TownSpecialPlayVfxEvent(_volleyCombo % 5 == 0 ? "Confetti" : "Note", _ballPos, _volleyCombo % 5 == 0 ? 12 : 5));
             EventBus.Publish(new VolleyComboEvent(_volleyCombo, _bestVolleyCombo, _ballPos));
@@ -287,18 +309,17 @@ namespace TuanTuanTown.TuanziAI
             for (int i = _towers.Count - 1; i >= 0; i--)
             {
                 var tower = _towers[i];
+                tower.ElapsedSeconds += dt;
+                bool needsDisband = tower.ElapsedSeconds >= MaxTowerDurationSeconds;
                 for (int m = tower.Members.Count - 1; m >= 0; m--)
                 {
-                    if (tower.Members[m] == null) tower.Members.RemoveAt(m);
+                    var mem = tower.Members[m];
+                    if (mem == null) { tower.Members.RemoveAt(m); continue; }
+                    if (mem.Satiety < 22f || mem.Stamina < 18f) needsDisband = true;
                 }
-                if (tower.Members.Count <= 1)
+                if (needsDisband || tower.Members.Count <= 1)
                 {
-                    if (tower.Members.Count == 1 && tower.Members[0] != null)
-                    {
-                        var p = tower.Members[0].transform.position;
-                        p.y = 0f;
-                        tower.Members[0].transform.position = p;
-                    }
+                    ReleaseTowerMembers(tower);
                     _towers.RemoveAt(i);
                     continue;
                 }
@@ -308,12 +329,36 @@ namespace TuanTuanTown.TuanziAI
 
             if (_volleyActive && _volleyBallGo != null)
             {
+                // Allow clicking directly on the candy volleyball to bounce it playfully!
+                if (Application.isPlaying && Input.GetMouseButtonDown(0) && Camera.main != null)
+                {
+                    Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+                    Vector3 toBall = _ballPos - ray.origin;
+                    float proj = Vector3.Dot(toBall, ray.direction);
+                    if (proj > 0f && (toBall - ray.direction * proj).sqrMagnitude <= 0.72f * 0.72f)
+                    {
+                        BounceVolleyBall(_volleyHomePos + new Vector3(Random.Range(-2.4f, 2.4f), 0f, Random.Range(-2.4f, 2.4f)));
+                    }
+                }
+
                 _ballVel.y -= 9.8f * dt;
                 _ballPos += _ballVel * dt;
+                // Soft tether to plaza courtyard so the ball never flies off the map
+                Vector2 offsetXZ = new Vector2(_ballPos.x - _volleyHomePos.x, _ballPos.z - _volleyHomePos.z);
+                if (offsetXZ.magnitude > 9.5f)
+                {
+                    Vector2 back = -offsetXZ.normalized;
+                    _ballPos.x = _volleyHomePos.x - back.x * 9.4f;
+                    _ballPos.z = _volleyHomePos.z - back.y * 9.4f;
+                    _ballVel.x = back.x * Mathf.Max(1.6f, Mathf.Abs(_ballVel.x) * 0.7f);
+                    _ballVel.z = back.y * Mathf.Max(1.6f, Mathf.Abs(_ballVel.z) * 0.7f);
+                }
                 if (_ballPos.y <= 0.31f)
                 {
                     _ballPos.y = 0.31f;
                     _ballVel.y = Mathf.Max(3.6f, Mathf.Abs(_ballVel.y) * 0.72f);
+                    _ballVel.x *= 0.92f;
+                    _ballVel.z *= 0.92f;
                     // Auto bounce playfully toward nearest Tuanzi if close
                     if (_workforce != null)
                     {
@@ -334,6 +379,8 @@ namespace TuanTuanTown.TuanziAI
 
                 _volleyDecayTimer -= dt;
                 if (_volleyDecayTimer <= 0f) _volleyCombo = 0;
+                _volleyIdleTimer -= dt;
+                if (_volleyIdleTimer <= 0f) DestroyVolleyBall();
             }
         }
 
@@ -344,40 +391,58 @@ namespace TuanTuanTown.TuanziAI
             return null;
         }
 
+        private static void ReleaseTowerMembers(MochiStackTower tower, int skipScatterIdx = -1)
+        {
+            var members = tower.Members;
+            for (int m = 0; m < members.Count; m++)
+            {
+                var mem = members[m];
+                if (mem == null) continue;
+                var p = mem.transform.position;
+                p.y = 0f;
+                if (m != skipScatterIdx && m > 0)
+                {
+                    float ang = m * 2.1f;
+                    p.x += Mathf.Cos(ang) * 0.48f;
+                    p.z += Mathf.Sin(ang) * 0.48f;
+                }
+                mem.transform.position = p;
+                mem.transform.rotation = Quaternion.Euler(0f, mem.transform.eulerAngles.y, 0f);
+                if (mem.Agent != null && mem.Agent.enabled && mem.Agent.isOnNavMesh)
+                {
+                    mem.Agent.Warp(p);
+                    mem.Agent.isStopped = false;
+                }
+            }
+        }
+
         private void RemoveFromStacks(TuanziAIController t)
         {
             for (int i = _towers.Count - 1; i >= 0; i--)
             {
-                var members = _towers[i].Members;
-                int idx = members.IndexOf(t);
+                int idx = _towers[i].Members.IndexOf(t);
                 if (idx < 0) continue;
-                // Unstack everyone cleanly from this tower
-                for (int m = 0; m < members.Count; m++)
-                {
-                    if (members[m] == null) continue;
-                    var p = members[m].transform.position;
-                    p.y = 0f;
-                    p.x += (m == idx ? 0f : (m % 2 == 0 ? 0.45f : -0.45f));
-                    members[m].transform.position = p;
-                    members[m].transform.rotation = Quaternion.Euler(0f, members[m].transform.eulerAngles.y, 0f);
-                }
+                ReleaseTowerMembers(_towers[i], idx);
                 _towers.RemoveAt(i);
             }
         }
 
         private static void PositionTowerMembers(MochiStackTower tower)
         {
-            const float layerHeight = 0.84f;
+            // Keep comfortable vertical spacing so hats/sprouts never clip into the Tuanzi above
+            float curY = 0f;
             for (int i = 0; i < tower.Members.Count; i++)
             {
                 var m = tower.Members[i];
                 if (m == null) continue;
                 if (m.Agent != null && m.Agent.enabled && m.Agent.isOnNavMesh) m.Agent.isStopped = true;
-                float swayX = Mathf.Sin(tower.WobblePhase + i * 0.65f) * (i * 0.035f);
-                float swayZ = Mathf.Cos(tower.WobblePhase * 0.8f + i * 0.5f) * (i * 0.025f);
-                m.transform.position = new Vector3(tower.BasePos.x + swayX, i * layerHeight, tower.BasePos.z + swayZ);
-                float tilt = Mathf.Sin(tower.WobblePhase + i * 0.6f) * (i * 2.2f);
+                float swayX = Mathf.Sin(tower.WobblePhase + i * 0.65f) * (i * 0.032f);
+                float swayZ = Mathf.Cos(tower.WobblePhase * 0.8f + i * 0.5f) * (i * 0.022f);
+                m.transform.position = new Vector3(tower.BasePos.x + swayX, curY, tower.BasePos.z + swayZ);
+                float tilt = Mathf.Sin(tower.WobblePhase + i * 0.6f) * (i * 2.0f);
                 m.transform.rotation = Quaternion.Euler(tilt, m.transform.eulerAngles.y, -tilt * 0.6f);
+                bool hasHat = m.Wardrobe != null && m.Wardrobe.HasEquippedAccessoryOnSocket("Head");
+                curY += hasHat ? 1.06f : 0.90f;
             }
         }
     }

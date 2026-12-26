@@ -6,6 +6,7 @@ using TuanTuanTown.GridBuilding;
 using TuanTuanTown.Sandbox.S7;
 using TuanTuanTown.Sandbox.S9;
 using TuanTuanTown.TuanziAI;
+using TuanTuanTown.TuanziVisual;
 using TuanTuanTown.UIAudioPolish;
 using UnityEngine;
 using UnityEngine.AI;
@@ -42,6 +43,10 @@ namespace TuanTuanTown.Sandbox.S10
         private float _lastMilestoneAutoSaveTime = -100f;
         private float _fpCheerCooldown;
         private float _fpWaveCooldown;
+        private Texture2D _cursorOpen;
+        private Texture2D _cursorGrab;
+        private bool _cursorIsGrabbing;
+        private bool _exitAutoSaved;
 
         public TownAudioController AudioController => _audioController;
         public TownProgressionTracker Progression => _progression;
@@ -113,6 +118,7 @@ namespace TuanTuanTown.Sandbox.S10
             if (_photoMode == null) _photoMode = gameObject.AddComponent<PhotoModeController>();
             var worldCamera = CameraController != null ? CameraController.ControlledCamera : UnityEngine.Camera.main;
             _photoMode.Build(worldCamera, UiIconSet, visible => Hud?.SetVisible(visible));
+            _photoMode.SetOutputDirectoryOverride(TownReleasePaths.GetReleaseScreenshotsDirectory());
             var photoCanvas = _photoMode.ControlBar.GetComponentInParent<Canvas>(true);
             if (worldCamera != null && photoCanvas != null)
                 TownS7Hud.BindScreenSpaceCamera(photoCanvas, worldCamera);
@@ -165,12 +171,18 @@ namespace TuanTuanTown.Sandbox.S10
                 // Fresh New Game always rolls a unique procedurally planned map & town layout!
                 ApplyRandomNewGameTown(mapSeed, announceToast: true);
             }
-            else if (TownAudioSettings.HasCompletedTutorialGlobally)
+            else
             {
-                // Returning player entering scene directly doesn't get interrupted if tutorial was already finished
-                _progression.SkipTutorial();
+                PersonalizeBeibeiStarterTuanzis();
+                if (TownAudioSettings.HasCompletedTutorialGlobally)
+                {
+                    // Returning player entering scene directly doesn't get interrupted if tutorial was already finished
+                    _progression.SkipTutorial();
+                }
             }
 
+            InitAutoSaveRingIndex();
+            InitCozyCursors();
             SyncProgressionFromLiveTown();
             EventBus.Subscribe<GameRestoredEvent>(OnReleaseGameRestored);
             TownAudioSettings.AutoSaveSettingsChanged += ResetAutoSaveTimer;
@@ -242,6 +254,7 @@ namespace TuanTuanTown.Sandbox.S10
                 RehomeStarterResidentsForNewLayout();
             }
 
+            PersonalizeBeibeiStarterTuanzis();
             Economy?.RefreshDerived();
             _scenicVista?.RefreshClearableMounds(GridBuilding);
             FrameCameraOnCurrentTown();
@@ -256,11 +269,101 @@ namespace TuanTuanTown.Sandbox.S10
 
             if (announceToast)
             {
-                Feedback(true, $"全新随机小镇 · {result.BiomeName} · {result.TopologyName} (#{result.Seed})");
+                Feedback(true, $"欢迎贝贝来到专属「{result.BiomeName}」· {result.TopologyName}！");
             }
 
             Debug.Log($"[TownRelease] Random New Game generated: seed={result.Seed}, biome={result.BiomeName}, topology={result.TopologyName}, audit={result.Audit.SummaryText}");
             return result;
+        }
+
+        private void PersonalizeBeibeiStarterTuanzis()
+        {
+            foreach (var t in Tuanzis)
+            {
+                if (t == null || t.IsTemporaryVisitor) continue;
+                if (string.Equals(t.DisplayName, "镇民糯米", StringComparison.Ordinal))
+                {
+                    t.VisualFacade?.SetDisplayName("小贝贝");
+                    t.VisualFacade?.ExpressionController?.SetCandyTintPreset(TuanziExpressionController.CandyTintPreset.SakuraPink);
+                    t.Wardrobe?.ClearHeadHat();
+                    t.SetPlant(TuanziPlantId.Strawberry);
+                }
+                else if (string.Equals(t.DisplayName, "镇民麻薯", StringComparison.Ordinal))
+                {
+                    t.VisualFacade?.ExpressionController?.SetCandyTintPreset(TuanziExpressionController.CandyTintPreset.ButterCream);
+                    t.Wardrobe?.ClearHeadHat();
+                    t.SetPlant(TuanziPlantId.Clover);
+                }
+            }
+        }
+
+        public void TriggerCozyMiniFireworks()
+        {
+            var plaza = Workforce?.FindNearestBuilding(Vector3.zero, "B_TownPlaza", null, false);
+            Vector3 spot = TownBuildingRegistry.IsAlive(plaza) ? plaza.WorldCenter : Vector3.zero;
+            Wonder?.TriggerCozyMiniFireworks(spot);
+            _audioController?.PlayUiClick(1.26f);
+            Feedback(true, "砰！满天专属烟花送给贝贝~");
+        }
+
+        public void RestartTutorialFresh()
+        {
+            _camMovedForTutorial = false;
+            if (CameraController != null)
+            {
+                _initialCamPivot = CameraController.PivotPosition;
+                _initialCamDistance = CameraController.CurrentDistance;
+            }
+            _progression?.RestartTutorial();
+            _s10Hud?.Refresh();
+        }
+
+        private void InitAutoSaveRingIndex()
+        {
+            if (Storage == null) return;
+            var ringSlots = SaveLoadManager.AutoSaveRingSlots;
+            int oldestIdx = 0;
+            DateTime oldestUtc = DateTime.MaxValue;
+            for (int i = 0; i < ringSlots.Length; i++)
+            {
+                var info = Storage.InspectSlot(ringSlots[i]);
+                if (!info.exists || info.isCorrupted)
+                {
+                    _autoSaveRingIndex = i;
+                    return;
+                }
+                DateTime parsed = DateTime.TryParse(info.savedAtUtc, out DateTime dt) ? dt.ToUniversalTime() : DateTime.MinValue;
+                if (parsed < oldestUtc)
+                {
+                    oldestUtc = parsed;
+                    oldestIdx = i;
+                }
+            }
+            _autoSaveRingIndex = oldestIdx;
+        }
+
+        private void InitCozyCursors()
+        {
+            if (Application.isBatchMode) return;
+            _cursorOpen = Resources.Load<Texture2D>("Cursors/Cursor_HandOpen");
+            _cursorGrab = Resources.Load<Texture2D>("Cursors/Cursor_HandGrab");
+            _cursorIsGrabbing = false;
+            if (_cursorOpen != null)
+            {
+                Cursor.SetCursor(_cursorOpen, new Vector2(8f, 6f), CursorMode.Auto);
+            }
+        }
+
+        private void UpdateCozyCursor()
+        {
+            if (Application.isBatchMode || _cursorOpen == null || _cursorGrab == null) return;
+            bool grabbing = GodHand != null && GodHand.IsGrabbing;
+            if (grabbing == _cursorIsGrabbing) return;
+            _cursorIsGrabbing = grabbing;
+            Cursor.SetCursor(
+                grabbing ? _cursorGrab : _cursorOpen,
+                grabbing ? new Vector2(22f, 20f) : new Vector2(8f, 6f),
+                CursorMode.Auto);
         }
 
         private void RehomeStarterResidentsForNewLayout()
@@ -337,6 +440,10 @@ namespace TuanTuanTown.Sandbox.S10
 
         protected override void OnDestroy()
         {
+            if (!Application.isBatchMode)
+            {
+                Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+            }
             _footfalls?.Release();
             _relief.Release();
             TownFirstPersonInteractRegistry.Unregister(this);
@@ -395,6 +502,7 @@ namespace TuanTuanTown.Sandbox.S10
         {
             bool typing = BlockShortcutsForTextInput;
             bool pauseOpen = _s10Hud != null && _s10Hud.PauseModal != null && _s10Hud.PauseModal.IsOpen;
+            bool modalOpen = _s10Hud != null && _s10Hud.IsAnyFullScreenModalOpen;
             bool transitioning = _s10Hud != null && _s10Hud.IsFadingOut;
             bool photoActive = _photoMode != null && _photoMode.IsPhotoModeActive;
             bool firstPerson = IsFirstPersonObservationActive;
@@ -407,7 +515,7 @@ namespace TuanTuanTown.Sandbox.S10
             }
             _wasPhotoModeActive = photoActive;
 
-            if (pauseOpen || transitioning)
+            if (pauseOpen || modalOpen || transitioning)
             {
                 if (GridBuilding != null) GridBuilding.InputEnabled = false;
                 if (GodHand != null) GodHand.InputEnabled = false;
@@ -456,11 +564,17 @@ namespace TuanTuanTown.Sandbox.S10
             bool transitioning = _s10Hud != null && _s10Hud.IsFadingOut;
             if (typing || transitioning) return;
 
+            UpdateCozyCursor();
+
             if (_fpCheerCooldown > 0f) _fpCheerCooldown = Mathf.Max(0f, _fpCheerCooldown - Time.unscaledDeltaTime);
             if (_fpWaveCooldown > 0f) _fpWaveCooldown = Mathf.Max(0f, _fpWaveCooldown - Time.unscaledDeltaTime);
 
+            bool pauseOpen = _s10Hud != null && _s10Hud.PauseModal != null && _s10Hud.PauseModal.IsOpen;
+            bool modalOpen = _s10Hud != null && _s10Hud.IsAnyFullScreenModalOpen;
+            bool photoActive = _photoMode != null && _photoMode.IsPhotoModeActive;
+
             // First-Person View quick interactions: Space = Wave & Heart, E = Station Cheer Boost!
-            if (IsFirstPersonObservationActive && (_s10Hud?.PauseModal == null || !_s10Hud.PauseModal.IsOpen))
+            if (IsFirstPersonObservationActive && !pauseOpen && !modalOpen && !photoActive)
             {
                 if (Input.GetKeyDown(KeyCode.Space))
                 {
@@ -475,7 +589,7 @@ namespace TuanTuanTown.Sandbox.S10
             // H key: Pure Photo Mode toggle!
             if (Input.GetKeyDown(KeyCode.H))
             {
-                if (_s10Hud?.PauseModal == null || !_s10Hud.PauseModal.IsOpen)
+                if (!pauseOpen && (!modalOpen || photoActive))
                 {
                     _s10Hud?.CloseNonModalS10Panels();
                     _photoMode?.TogglePhotoMode();
@@ -486,7 +600,7 @@ namespace TuanTuanTown.Sandbox.S10
             // Home key: camera reset shortcut in Release mode
             if (Input.GetKeyDown(KeyCode.Home))
             {
-                if (_s10Hud?.PauseModal == null || !_s10Hud.PauseModal.IsOpen)
+                if (!pauseOpen && !modalOpen)
                 {
                     ResetCamera();
                 }
@@ -499,14 +613,10 @@ namespace TuanTuanTown.Sandbox.S10
                 UpdateGrabInput();
             }
 
-            // Periodic Auto-Save while actively playing (real-time pace, skipped while paused/dragging/photo mode)
-            bool pauseOpen = _s10Hud != null && _s10Hud.PauseModal != null && _s10Hud.PauseModal.IsOpen;
-            bool photoActive = _photoMode != null && _photoMode.IsPhotoModeActive;
-
             // Ctrl/Cmd+Z = Undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y = Redo (build actions only)
             bool modifierHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) ||
                                 Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand);
-            if (modifierHeld && !pauseOpen && !photoActive && !IsFirstPersonObservationActive)
+            if (modifierHeld && !pauseOpen && !modalOpen && !photoActive && !IsFirstPersonObservationActive)
             {
                 if (Input.GetKeyDown(KeyCode.Z))
                 {
@@ -519,9 +629,10 @@ namespace TuanTuanTown.Sandbox.S10
                 }
             }
 
+            // Periodic Auto-Save while actively playing (real-time pace, skipped while paused/modal/dragging/photo mode)
             bool busyInteracting = (GodHand != null && GodHand.IsGrabbing) ||
                                    (GridBuilding != null && GridBuilding.CurrentMode != BuildToolMode.None);
-            if (!pauseOpen && !photoActive && !busyInteracting && Time.timeScale > 0.001f)
+            if (!pauseOpen && !modalOpen && !photoActive && !busyInteracting && Time.timeScale > 0.001f)
             {
                 StepAutoSaveTimer(Time.unscaledDeltaTime);
             }
@@ -660,39 +771,50 @@ namespace TuanTuanTown.Sandbox.S10
 
             string dir = !string.IsNullOrEmpty(outputDirOverride)
                 ? outputDirOverride
-                : System.IO.Path.GetFullPath(System.IO.Path.Combine(TownReleasePaths.GetReleaseSaveDirectory(), "..", "Screenshots", "Postcards"));
-            System.IO.Directory.CreateDirectory(dir);
-            savedPath = System.IO.Path.Combine(dir, $"Postcard_{DateTime.Now:yyyyMMdd_HHmmss_fff}.png");
+                : TownReleasePaths.GetReleaseScreenshotsDirectory();
 
             bool prevCardVis = _s10Hud != null && _s10Hud.FirstPersonHud != null && _s10Hud.FirstPersonHud.gameObject.activeSelf;
+            var uiOverlay = cam.transform.Find("UI Overlay Camera")?.GetComponent<UnityEngine.Camera>();
+            bool prevOverlayEnabled = uiOverlay != null && uiOverlay.enabled;
             if (prevCardVis) _s10Hud.SetFirstPersonHudForCleanCapture(true);
+            RenderTexture prevTarget = cam.targetTexture;
+            RenderTexture prevActive = RenderTexture.active;
+            RenderTexture rt = null;
+            Texture2D tex = null;
             try
             {
-                var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
-                RenderTexture prevTarget = cam.targetTexture;
-                RenderTexture prevActive = RenderTexture.active;
-                try
-                {
-                    rt.Create();
-                    cam.targetTexture = rt;
-                    cam.Render();
-                    RenderTexture.active = rt;
-                    var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
-                    tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
-                    tex.Apply();
-                    System.IO.File.WriteAllBytes(savedPath, tex.EncodeToPNG());
-                    UnityEngine.Object.DestroyImmediate(tex);
-                }
-                finally
-                {
-                    cam.targetTexture = prevTarget;
-                    RenderTexture.active = prevActive;
-                    rt.Release();
-                    UnityEngine.Object.DestroyImmediate(rt);
-                }
+                System.IO.Directory.CreateDirectory(dir);
+                savedPath = System.IO.Path.Combine(dir, $"Postcard_{DateTime.Now:yyyyMMdd_HHmmss_fff}.png");
+
+                rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+                rt.Create();
+                cam.targetTexture = rt;
+                if (prevOverlayEnabled) uiOverlay.enabled = false;
+                cam.Render();
+                RenderTexture.active = rt;
+                tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+                tex.Apply();
+                System.IO.File.WriteAllBytes(savedPath, tex.EncodeToPNG());
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[TownRelease] CaptureFirstPersonPostcard failed: {ex.Message}");
+                savedPath = null;
+                Feedback(false, "拍照保存失败了，请稍后再试~");
+                return false;
             }
             finally
             {
+                cam.targetTexture = prevTarget;
+                RenderTexture.active = prevActive;
+                if (prevOverlayEnabled && uiOverlay != null) uiOverlay.enabled = true;
+                if (tex != null) UnityEngine.Object.DestroyImmediate(tex);
+                if (rt != null)
+                {
+                    rt.Release();
+                    UnityEngine.Object.DestroyImmediate(rt);
+                }
                 if (prevCardVis) _s10Hud.SetFirstPersonHudForCleanCapture(false);
             }
 
@@ -743,15 +865,12 @@ namespace TuanTuanTown.Sandbox.S10
 
         public string GetAutoSaveStatusText()
         {
-            if (!TownAudioSettings.AutoSaveEnabled) return "已暂停定时自动存档";
+            if (!TownAudioSettings.AutoSaveEnabled) return "已关闭";
             if (LastAutoSaveTime.HasValue)
             {
-                string ring = !string.IsNullOrEmpty(LastAutoSaveRingSlot) && LastAutoSaveRingSlot.Length > 9
-                    ? $"轮转 #{LastAutoSaveRingSlot.Substring(9)}"
-                    : "快速存档";
-                return $"上次自动存档 {LastAutoSaveTime.Value:HH:mm}（{ring}槽）";
+                return $"上次保存 {LastAutoSaveTime.Value:HH:mm}";
             }
-            return $"每 {TownAudioSettings.AutoSaveIntervalMinutes} 分钟写入快速存档与轮转槽";
+            return string.Empty;
         }
 
         public bool StepAutoSaveTimer(float elapsedSeconds, bool showToast = true)
@@ -877,21 +996,43 @@ namespace TuanTuanTown.Sandbox.S10
             _s10Hud?.Refresh();
         }
 
+        private void TryExitAutoSave()
+        {
+            if (!Application.isPlaying || Application.isBatchMode) return;
+            if (_exitAutoSaved || !TownAudioSettings.AutoSaveEnabled) return;
+            _exitAutoSaved = true;
+            try
+            {
+                TryPerformAutoSave(showToast: false, "退出保护");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[TownRelease] Exit auto-save skipped: {ex.Message}");
+            }
+        }
+
+        private void OnApplicationQuit()
+        {
+            TryExitAutoSave();
+        }
+
         public void ReturnToMainMenu()
         {
+            TryExitAutoSave();
             Time.timeScale = 1f;
             if (_s10Hud != null)
             {
-                _s10Hud.FadeOutAndRun(() => SceneManager.LoadScene(TownReleasePaths.MainMenuSceneName));
+                _s10Hud.FadeOutAndRun(() => SceneManager.LoadSceneAsync(TownReleasePaths.MainMenuSceneName), "正在返回贝贝的团团手帐…");
             }
             else
             {
-                SceneManager.LoadScene(TownReleasePaths.MainMenuSceneName);
+                SceneManager.LoadSceneAsync(TownReleasePaths.MainMenuSceneName);
             }
         }
 
         public void QuitGame()
         {
+            TryExitAutoSave();
             Time.timeScale = 1f;
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
@@ -935,6 +1076,11 @@ namespace TuanTuanTown.Sandbox.S10
                 return;
             }
 
+            if (_s10Hud != null && _s10Hud.ChroniclePanels != null && _s10Hud.ChroniclePanels.IsAlbumDetailOpen)
+            {
+                _s10Hud.ChroniclePanels.CloseAlbumDetail();
+                return;
+            }
             if (_s10Hud != null &&
                 ((_s10Hud.EncyclopediaPanel != null && _s10Hud.EncyclopediaPanel.IsOpen) ||
                  (_s10Hud.CustomizePanel != null && _s10Hud.CustomizePanel.IsOpen) ||
@@ -976,6 +1122,7 @@ namespace TuanTuanTown.Sandbox.S10
         {
             if (evt.Success)
             {
+                _exitAutoSaved = false;
                 _scenicVista?.RefreshClearableMounds(GridBuilding);
                 SyncProgressionFromLiveTown();
                 _s10Hud?.Refresh();
