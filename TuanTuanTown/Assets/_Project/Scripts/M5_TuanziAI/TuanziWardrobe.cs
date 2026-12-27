@@ -278,8 +278,24 @@ namespace TuanTuanTown.TuanziAI
             }
         }
 
+        private bool _holdingSnack;
+
+        public void SetSnackInHand(bool eating, string buildingId)
+        {
+            if (_holdingSnack == eating || professionCatalog == null) return;
+            _holdingSnack = eating;
+            var spec = professionCatalog.GetSpec(currentProfession);
+            var props = spec?.buildingPropOverrides?.Find(entry => entry != null && entry.buildingId == buildingId);
+            var hand = eating ? professionCatalog.GetSpec(TuanziProfessionId.Chef)?.handRPrefab :
+                (props?.handRPrefab != null ? props.handRPrefab : spec?.handRPrefab);
+            ClearSocket(SocketHandR);
+            EquipPrefabOnSocket(hand, SocketHandR);
+            if (eating && _handRInstance != null) _handRInstance.transform.localScale *= 0.62f;
+        }
+
         private void ClearProfessionSockets()
         {
+            _holdingSnack = false;
             ClearSocket(SocketHead);
             ClearSocket(SocketHandR);
             ClearSocket(SocketBack);

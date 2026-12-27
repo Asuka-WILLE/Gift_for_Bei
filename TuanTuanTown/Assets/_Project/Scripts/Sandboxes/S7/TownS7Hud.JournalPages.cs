@@ -19,6 +19,7 @@ namespace TuanTuanTown.Sandbox.S7
         private CozyScrollRect _ticketList;
         private Scrollbar _ticketTrack;
         private Text _staffInfo;
+        private Button _scheduleMode;
 
         private RectTransform Page(Panel panel, string title, string art, out Text subtitle, bool hasSubtitle = true)
         {
@@ -267,10 +268,11 @@ namespace TuanTuanTown.Sandbox.S7
             _overviewRecruitLabel = _overviewRecruit.GetComponentInChildren<Text>();
             BindRecruitTooltip(_overviewRecruit);
             J.ActionButton(root, _iconSet, "一键排班", Act(() => _town.AutoAssign()), 313, 17, 96, 34, true);
+            _scheduleMode = J.ActionButton(root, _iconSet, "智能中 · 切手动", Act(() => _town.ToggleAutoSchedule()), 327, 430, 121, 30, false, 12);
             _showBuildings = J.ActionButton(root, _iconSet, "岗位排班", () => SetOverviewTab(OverviewTab.Workplaces), 20, 69, 139, 34);
             _showFacilities = J.ActionButton(root, _iconSet, "设施建筑", () => SetOverviewTab(OverviewTab.Facilities), 166, 69, 139, 34);
             _showWorkers = J.ActionButton(root, _iconSet, "全部员工", () => SetOverviewTab(OverviewTab.Workers), 312, 69, 139, 34);
-            _overviewScroll = J.List(root, "排班视口", 20, 113, 428, 342, 79, out _overviewScrollbar);
+            _overviewScroll = J.List(root, "排班视口", 20, 113, 428, 310, 79, out _overviewScrollbar);
             _rosterEmpty = J.Text(root, _iconSet, "暂无记录", 20, 235, 430, 40, 16, J.Muted);
         }
 

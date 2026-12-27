@@ -32,6 +32,7 @@ namespace TuanTuanTown.TuanziVisual
         RanchTend = 16,       // 牧场挤奶喂草：俯身双臂交替挤奶 -> 起身轻拍安抚 -> 扬草投喂
         ShopShelfSort = 17,   // 杂货铺理货：蹲箱取货踮脚摆上层 -> 双手横向理齐+扫视 -> 拍手开心
         WokCook = 18,         // 大食堂颠锅炒菜：单手高频率颠锅 + 另手撒料 -> 舀汤品尝 -> 满意点头
+        EatSnack = 20,
         ArcadeOperate = 19    // 抓娃娃机微操：前倾双手游标微调 -> 猛拍落爪大按钮 -> 踮脚紧盯期待
     }
 
@@ -681,6 +682,7 @@ namespace TuanTuanTown.TuanziVisual
                 {
                     bool allowFlourish = _isWorking &&
                                          _style != TuanziWorkMotionStyle.CozySleepBed &&
+                                         _style != TuanziWorkMotionStyle.EatSnack &&
                                          _style != TuanziWorkMotionStyle.CottageLounge;
                     if (allowFlourish)
                     {
@@ -1139,6 +1141,9 @@ namespace TuanTuanTown.TuanziVisual
                     break;
                 case TuanziWorkMotionStyle.TelescopePeer:
                     ApplyTelescopePeer(t, weight, allowParticles);
+                    break;
+                case TuanziWorkMotionStyle.EatSnack:
+                    ApplySnack(t, weight);
                     break;
                 case TuanziWorkMotionStyle.CozySleepBed:
                     ApplyCozySleepBed(t, weight, allowParticles);
@@ -1899,6 +1904,18 @@ namespace TuanTuanTown.TuanziVisual
         }
 
         // 11. CottageLounge (CottageTable — 小屋茶桌小憩):
+        private void ApplySnack(float t, float w)
+        {
+            float phase = Mathf.Repeat(t, 1.2f) / 1.2f;
+            float bite = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(1f - Mathf.Abs(phase - 0.32f) * 3.2f));
+            float chew = phase > 0.42f ? Mathf.Sin((phase - 0.42f) * 32f) * Mathf.Sin((phase - 0.42f) * 5.42f) : 0f;
+            ApplyBone(_pelvis, w, Vector3.zero, Vector3.zero, SquashScale(1f - 0.055f * bite + 0.025f * chew));
+            ApplyBone(_head, w, Vector3.zero, new Vector3(13f * bite + 5f * chew, 0f, 3f * chew), Vector3.one);
+            ApplyArm(_armUpperR, _armLowerR, _sideSignR, w, 22f + 32f * bite, 42f + 24f * bite, 25f + 24f * bite);
+            ApplyArm(_armUpperL, _armLowerL, _sideSignL, w, 22f + 32f * bite, 42f + 24f * bite, 25f + 24f * bite);
+            ApplySprout(w, -8f * bite, 0f, 8f * chew);
+        }
+
         private void ApplyCottageLounge(float t, float w)
         {
             float sway = Mathf.Sin(t * 1.9f);

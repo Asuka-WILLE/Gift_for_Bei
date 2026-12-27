@@ -6,6 +6,7 @@ using TuanTuanTown.UIAudioPolish;
 using TuanTuanTown.WorldLoop;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace TuanTuanTown.Sandbox.S9
 {
@@ -154,6 +155,20 @@ namespace TuanTuanTown.Sandbox.S9
                 () => _town.ReplayFireworksCelebration(), CozyUiTheme.FromHex("#F5A6B8"));
         }
 
+        private float _nextWonderClick;
+
+        private void AdvanceFromPanel(bool allowGraduation)
+        {
+            if (!IsWonderPanelOpen || _town.Wonder == null || Time.unscaledTime < _nextWonderClick) return;
+            if (_town.Wonder.IsWonderComplete)
+            {
+                if (allowGraduation && !_town.Wonder.IsEndlessSandbox) SetGraduationCardOpen(true);
+                return;
+            }
+            if (_town.AdvanceWonderStage(bypassCost: false))
+                _nextWonderClick = Time.unscaledTime + 0.4f;
+        }
+
         private void BuildWonderConstructionPanel()
         {
             const float width = 404f;
@@ -163,6 +178,16 @@ namespace TuanTuanTown.Sandbox.S9
             Image panel = CozyHudWidgets.Panel(_wonderScrim, "S9_WonderPanel", TopRight, TopRight,
                 new Vector2(-80f, -58f), new Vector2(width, height), CozyUiTheme.PanelCream, true, true);
             _wonderPanel = panel.rectTransform;
+            // Child buttons handle their own clicks. The non-interactive panel surface
+            // receives clicks over the title, progress bar, description and cost card.
+            var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
+            click.callback.AddListener(data =>
+            {
+                if (data is PointerEventData pointer && pointer.button == PointerEventData.InputButton.Left &&
+                    pointer.clickCount == 2 && !pointer.dragging)
+                    AdvanceFromPanel(false);
+            });
+            panel.gameObject.AddComponent<EventTrigger>().triggers.Add(click);
 
             CozyHudWidgets.RibbonHeader(_wonderPanel, "梦想摩天轮与庆典钟楼", width - 20f, 30f,
                 () => SetWonderPanelOpen(false), _iconSet);
@@ -188,13 +213,7 @@ namespace TuanTuanTown.Sandbox.S9
                 TextAnchor.UpperLeft, true, _iconSet, wrap: true);
 
             _advanceStageBtn = MakeMiniButton(_wonderPanel, "AdvanceStageBtn", "投入建材推进阶段", 14f, 218f, width - 28f, 34f,
-                () =>
-                {
-                    if (_town.Wonder != null && _town.Wonder.IsWonderComplete && !_town.Wonder.IsEndlessSandbox)
-                        SetGraduationCardOpen(true);
-                    else
-                        _town.AdvanceWonderStage(bypassCost: false);
-                }, CozyUiTheme.HighlightHoney);
+                () => AdvanceFromPanel(true), CozyUiTheme.HighlightHoney);
             _advanceStageLabel = _advanceStageBtn.GetComponentInChildren<Text>();
 
             _panelFireworksBtn = MakeMiniButton(_wonderPanel, "ReplayFireworksBtn", "重放全镇烟花庆典", 14f, 258f, width - 28f, 30f,
@@ -381,6 +400,7 @@ namespace TuanTuanTown.Sandbox.S9
                     _wonderStageDetail.text = wonder.WonderStage == 1
                         ? "下一阶段：支架钟楼与主轮框"
                         : "下一阶段：彩灯座舱竣工";
+                    _wonderStageDetail.text += "\n双击面板可投入下方建材，推进一个阶段";
                     _wonderCostText.text = $"阶段 {wonder.WonderStage + 1}/3 需求：{ResourceInventory.FormatCosts(nextCost)}" +
                                            (canAdv || string.IsNullOrEmpty(reason) ? string.Empty : $"\n{reason}");
                     _advanceStageBtn.interactable = canAdv;

@@ -34,7 +34,8 @@ namespace TuanTuanTown.TuanziVisual
             SupplyCrate,
             JoystickSlap,
             PorcelainTeacup,
-            QuiltedBlanket
+            QuiltedBlanket,
+            SoftRoll
         }
 
         private readonly struct ToolClearanceProfile
@@ -1886,7 +1887,7 @@ namespace TuanTuanTown.TuanziVisual
 
         private static bool IsCenterMasterProp(PropKind kind)
         {
-            return kind == PropKind.BreadPeel || kind == PropKind.RollingPin ||
+            return kind == PropKind.SoftRoll || kind == PropKind.BreadPeel || kind == PropKind.RollingPin ||
                    kind == PropKind.MilkTeaShaker || kind == PropKind.JamJar ||
                    kind == PropKind.SupplyCrate || kind == PropKind.QuiltedBlanket;
         }
@@ -2189,6 +2190,19 @@ namespace TuanTuanTown.TuanziVisual
                     posR = new Vector3(0.160f, -0.160f + 0.028f * slap, 0.295f);
                     rotR = new Vector3(-8f - 18f * slap, -14f, 6f);
                     return PropKind.JoystickSlap;
+                }
+                case TuanziWorkMotionStyle.EatSnack:
+                {
+                    float bite = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(1f - Mathf.Abs(Mathf.Repeat(t, 1.2f) / 1.2f - 0.32f) * 3.2f));
+                    useToolMaster = true;
+                    toolFrontExtent = 0.06f;
+                    toolPos = new Vector3(0, -0.158f + 0.064f * bite, 0.28f - 0.084f * bite);
+                    toolRot = new Vector3(-14f * bite, 0, 0);
+                    posL = new Vector3(-0.096f, -0.016f, 0);
+                    posR = new Vector3(0.096f, -0.016f, 0);
+                    rotL = new Vector3(-12, 20, -8);
+                    rotR = new Vector3(-12, -20, 8);
+                    return PropKind.SoftRoll;
                 }
                 case TuanziWorkMotionStyle.CottageLounge:
                 {
@@ -2533,6 +2547,12 @@ namespace TuanTuanTown.TuanziVisual
             var d = new SimpleMeshBuilder();
             switch (kind)
             {
+                case PropKind.SoftRoll:
+                    d.AddSphere(Vector3.zero, 0.064f, 18, 12, new Vector3(1.32f, 0.77f, 0.94f), 17);
+                    for (int i = -1; i <= 1; i++)
+                        d.AddBox(new Vector3(i * 0.028f, 0.048f - Mathf.Abs(i) * 0.003f, 0f),
+                            new Vector3(0.009f, 0.005f, 0.038f), Quaternion.Euler(0f, 22f, 0f), 16);
+                    break;
                 case PropKind.BreadPeel:
                     // RPG bread peel: handle spans z=-0.20..+0.055 (rear grip z=-0.105, front grip z=+0.005), beveled blade & golden sourdough loaf
                     d.AddCapsule(new Vector3(0f, 0f, -0.20f), new Vector3(0f, 0.008f, 0.058f), 0.0135f, 0.0135f, 12, 2);

@@ -1350,7 +1350,7 @@ namespace TuanTuanTown.EconomyProd
             return assigned;
         }
 
-        private bool CanScheduleAt(ITownBuilding building)
+        public bool CanScheduleAt(ITownBuilding building)
         {
             if (!IsOperational(building) || !IsBuildingUnlocked(building.BuildingId, out _)) return false;
             var rule = config.FindRule(building.BuildingId);

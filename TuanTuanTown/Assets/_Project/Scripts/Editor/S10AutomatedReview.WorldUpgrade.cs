@@ -20,6 +20,159 @@ namespace TuanTuanTown.Editor
 {
     public static partial class S10AutomatedReview
     {
+        public static void VerifyMixedRoads()
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene(S10ReleaseSetup.TownReleaseScenePath);
+            SessionState.SetBool("Town.MixedRoads", true);
+            EditorApplication.EnterPlaymode();
+        }
+
+        [InitializeOnLoadMethod]
+        private static void BindRoadProbe()
+        {
+            EditorApplication.playModeStateChanged += state =>
+            {
+                if (state != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool("Town.MixedRoads", false)) return;
+                SessionState.EraseBool("Town.MixedRoads");
+                try
+                {
+                    var town = Object.FindObjectOfType<TownReleaseController>();
+                    town.Initialize(new TownSaveStorage(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString())));
+                    town.SetSimSpeed(1);
+                    var grid = town.GridBuilding;
+                    var t = town.Tuanzis.First(z => z.AssignedBuilding == null && !z.IsTemporaryVisitor);
+                    var start = Vector3.zero;
+                    var end = Vector3.zero;
+                    bool found = false;
+                    foreach (var road in grid.GetAllRoads())
+                    {
+                        var cell = road.PrimaryCell;
+                        if (grid.GetRoadAt(cell + Vector2Int.right) == null || grid.GetRoadAt(cell + Vector2Int.right * 2) != null) continue;
+                        start = grid.Grid.GetPrimaryFootprintWorldCenter(cell, Vector2Int.one);
+                        end = start + Vector3.right * 6f;
+                        if (!UnityEngine.AI.NavMesh.SamplePosition(end, out var hit, 0.35f, -1) ||
+                            UnityEngine.AI.NavMesh.Raycast(start, hit.position, out _, -1)) continue;
+                        grid.TryPaintGroundBrush(cell + Vector2Int.right * 2, "SakuraGrass");
+                        grid.TryPaintGroundBrush(cell + Vector2Int.right * 3, "WarmBeachSand");
+                        found = true;
+                        end = hit.position;
+                        break;
+                    }
+                    Require(found && t.Agent.Warp(start), "Road start");
+                    const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                    typeof(TuanziAIController).GetMethod("EnterState", flags).Invoke(t, new object[]{ TuanziAIState.Wander, "RoadTest" });
+                    typeof(TuanziAIController).GetMethod("MoveAgentToward", flags).Invoke(t, new object[]{ end });
+                    t.Agent.isStopped = true;
+                    t.Agent.updatePosition = false;
+                    double began = EditorApplication.timeSinceStartup;
+                    bool paved = false;
+                    void Tick()
+                    {
+                        paved |= t.IsOnRoad;
+                        bool reached = Vector3.Distance(t.transform.position, end) < 0.7f;
+                        if (!reached && EditorApplication.timeSinceStartup - began < 25) return;
+                        EditorApplication.update -= Tick;
+                        Debug.Log($"LIFE road {start} to {end} actual {t.transform.position} paved={paved} reached={reached} state={t.CurrentState}");
+                        EditorApplication.Exit(reached && paved ? 0 : 1);
+                    }
+                    EditorApplication.update += Tick;
+                }
+                catch (Exception ex) { Debug.LogException(ex); EditorApplication.Exit(1); }
+            };
+        }
+
+        public static void VerifyDailyLife()
+        {
+            bool voice = UIAudioPolish.TownAudioSettings.VoiceEnabled;
+            float volume = UIAudioPolish.TownAudioSettings.VoiceVolume;
+            try
+            {
+                Debug.Log(typeof(CommercialPolishAudit).GetMethod("VerifyGibberishVoice", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null));
+            }
+            finally
+            {
+                UIAudioPolish.TownAudioSettings.VoiceEnabled = voice;
+                UIAudioPolish.TownAudioSettings.VoiceVolume = volume;
+            }
+            var town = OpenReleaseTown(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()));
+            town.Progression.SkipTutorial();
+            foreach (string id in new[]{"B_CraftWorkshop","B_MushroomCottage","B_CozyBakery"})
+            {
+                var b = town.GridBuilding.GetAllBuildings().First(z => z.BuildingId == id);
+                var t = town.Tuanzis.First(z => z != null && !z.IsInsideOrTransitioningInterior &&
+                    (id == "B_CraftWorkshop" ? ReferenceEquals(z.AssignedBuilding, b) : z.AssignedBuilding == null));
+                var p = ((ITownBuildingInterior)b).DoorOuterStandWorldPosition;
+                t.transform.position = p;
+                if (t.Agent != null && t.Agent.isOnNavMesh) t.Agent.Warp(p);
+                t.Needs.mood = t.Needs.satiety = t.Needs.stamina = 95f;
+                if (id == "B_CraftWorkshop") town.Workforce.AssignWorkerToBuilding(t,b);
+                if (id == "B_MushroomCottage") t.Needs.stamina = 4;
+                if (id == "B_CozyBakery") t.ForceHungry();
+                int seated = 0;
+                for (int n=0;n<360;n++)
+                {
+                    t.StepSimulation(.05f);
+                    if (t.IsInsideBuildingInterior && !t.IsTransitioningInterior) seated++;
+                    if (id == "B_CozyBakery" && seated == 0) Require(t.Needs.satiety <= 12, "Ate before sitting down");
+                    if (id == "B_MushroomCottage" && seated == 0) Require(t.Needs.stamina <= 4, "Recovered before reaching bed");
+                    if (seated == 15 && id != "B_CraftWorkshop")
+                        Require(t.VisualFacade.WorkMotionDriver.CurrentStyle == (id == "B_CozyBakery" ?
+                            TuanziWorkMotionStyle.EatSnack : TuanziWorkMotionStyle.CozySleepBed), "Missing care animation");
+                }
+                Debug.Log($"LIFE {id} seated {seated}");
+                Require(seated >= (id == "B_MushroomCottage" ? 118 : 70), id + " visit too short");
+                if (id != "B_CraftWorkshop") Require(!t.IsInsideOrTransitioningInterior, id + " exit blocked");
+            }
+
+            var resident = town.Tuanzis.First(z => z.AssignedBuilding == null);
+            var panel = town.S10Hud.CustomizePanel;
+            panel.OpenForTuanzi(resident, false);
+            panel.ApplyCustomName("小柑橘");
+            var saved = resident.CaptureStateJson();
+            panel.ApplyCustomName("小苹果");
+            resident.RestoreStateJson(saved);
+            Require(resident.DisplayName == "小柑橘", "Name lost after restore");
+            panel.SetOpen(false);
+            Require(Enumerable.Range(0, 200).Select(_ => town.PickResidentName()).Distinct().Count() > 135, "Name diversity");
+            Require(town.EnterFirstPersonObservation(resident), "Cannot start observation");
+            town.CycleFirstPersonTuanzi(1);
+            Require(town.ObservedFirstPersonTuanzi != resident, "Next resident");
+            town.CycleFirstPersonTuanzi(-1);
+            Require(town.ObservedFirstPersonTuanzi == resident, "Previous resident");
+            town.CycleObservedJob();
+            Require(resident.AssignedBuilding != null && resident.CurrentProfession != TuanziProfessionId.Citizen, "Job switch");
+            town.ExitFirstPersonObservation();
+            town.WorldLoop.TechTree.RestoreSaveData(new[] { 0, 1, 2, 3 }, true, 0);
+            Require(town.ToggleAutoSchedule() && !town.SmartScheduleActive && town.ToggleAutoSchedule() && town.SmartScheduleActive, "Schedule toggle");
+            Debug.Log("LIFE rename, save, observation, jobs and schedule PASS");
+
+            var grid = town.GridBuilding;
+            var bakery = grid.GetAllBuildings().First(z => z.BuildingId == "B_CozyBakery");
+            object occupant = new object();
+            Require(bakery.TryReserveWorkStation(occupant, out var seat, true) && seat.IsIndoor &&
+                !bakery.TryReserveWorkStation(new object(), out _, true), "Unexpected counter capacity");
+            bakery.ReleaseWorkStation(occupant);
+            var road = grid.GetAllRoads().OrderByDescending(r => (r.transform.position - bakery.WorldCenter).sqrMagnitude).First();
+            Vector2Int cell = road.PrimaryCell;
+            Vector3 gp = grid.Grid.GetPrimaryFootprintWorldCenter(cell, Vector2Int.one);
+            var box = bakery.gameObject.AddComponent<BoxCollider>();
+            box.center = bakery.transform.InverseTransformPoint(gp + Vector3.up * 3f);
+            Physics.SyncTransforms();
+            var pick = typeof(GridBuildingController).GetMethod("DemolishAt", BindingFlags.NonPublic | BindingFlags.Instance);
+            int count = grid.BuildingCount;
+            pick.Invoke(grid, new object[]{new Ray(gp + Vector3.up * 20f, Vector3.down), gp});
+            Require(grid.GetRoadAt(cell) == null && grid.BuildingCount == count, "Clicked through an empty selection box");
+            Object.DestroyImmediate(box);
+            grid.TryPaintGroundBrush(cell, "SakuraGrass");
+            Require(grid.GroundPaintController.GetCellMaterial(cell) == 2, "Paint test setup");
+            pick.Invoke(grid, new object[]{new Ray(gp + Vector3.up * 20f, Vector3.down), gp});
+            Require(grid.GroundPaintController.GetCellMaterial(cell) == 0, "Ground tile not erased");
+            gp = bakery.WorldCenter;
+            pick.Invoke(grid, new object[]{new Ray(gp + Vector3.up * 20f, Vector3.down), gp});
+            Require(grid.BuildingCount == count - 1 && bakery == null, "Visible building not picked");
+            Debug.Log("LIFE full counter and demolition PASS");
+        }
+
         // R3-09: Centralized strict acceptance tolerances shared across static, real-AI, dynamic audit & FP checks
         private const float StationArrivalMaxXZ = 0.015f;
         private const float FootSupportMaxErr = 0.015f;
@@ -32,6 +185,7 @@ namespace TuanTuanTown.Editor
         {
             switch (style)
             {
+                case TuanziWorkMotionStyle.EatSnack:        return 1.2f;
                 case TuanziWorkMotionStyle.CozySleepBed:    return 2f * Mathf.PI / 1.05f; // ~5.984s
                 case TuanziWorkMotionStyle.CottageLounge:   return 2f * Mathf.PI / 1.25f; // ~5.027s
                 case TuanziWorkMotionStyle.OvenBake:        return 2f * Mathf.PI / 2.10f; // ~2.992s
@@ -631,7 +785,7 @@ namespace TuanTuanTown.Editor
             var allStyles = (TuanziWorkMotionStyle[])Enum.GetValues(typeof(TuanziWorkMotionStyle));
             var allStations = (WorkStationKind[])Enum.GetValues(typeof(WorkStationKind));
             var allGaits = (TuanziWalkGaitStyle[])Enum.GetValues(typeof(TuanziWalkGaitStyle));
-            Require(allStyles.Length == 20, $"TuanziWorkMotionStyle 数量应为 20，实际 {allStyles.Length}");
+            Require(allStyles.Length == 21, $"TuanziWorkMotionStyle 数量应为 21，实际 {allStyles.Length}");
             Require(allStations.Length == 22, $"WorkStationKind 数量应为 22，实际 {allStations.Length}");
             Require(allGaits.Length == 6, $"TuanziWalkGaitStyle 数量应为 6，实际 {allGaits.Length}");
 

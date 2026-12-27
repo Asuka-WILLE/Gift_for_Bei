@@ -105,26 +105,30 @@ namespace TuanTuanTown.UIAudioPolish
         }
 
         /// <summary>
-        /// Ten distinct cute phonemes ("ji / gu / bu / ma / mi / pu / en / da / hu / la"):
-        /// f0 340-520 Hz with a soft consonant-like onset glide in the first 18%,
-        /// gentle 2nd harmonic (0.28x), formant-modulated 3rd harmonic (0.10x),
-        /// a low-passed breath puff on attack (first 12ms), raised-cosine
-        /// attack (10ms) / release (18ms) envelopes, peak normalized to 0.68.
+        /// Ten voiced syllables with a shared register and changing vowel resonances.
         /// </summary>
         private static AudioClip SynthesizePhoneme(int index)
         {
-            float f0 = 340f + index * 20f; // 340..520 Hz across the ten phonemes
-            float duration = Mathf.Lerp(0.065f, 0.095f, index / (PhonemeCount - 1f));
+            float[] first = { 360, 420, 480, 850, 350, 440, 570, 790, 500, 740 };
+            float[] second = { 2450, 980, 1160, 1460, 2520, 910, 1880, 1680, 1040, 1520 };
+            float f0 = 264f + (index % 4) * 8f;
+            float duration = 0.142f + 0.008f * (index % 3);
             int samples = Mathf.Max(1, Mathf.RoundToInt(duration * SampleRate));
-            float attack = Mathf.Min(0.010f, duration * 0.30f);
-            float release = Mathf.Min(0.018f, duration * 0.45f);
+            float attack = Mathf.Min(0.022f, duration * 0.30f);
+            float release = Mathf.Min(0.045f, duration * 0.45f);
             float glideWindow = duration * 0.18f;
             float breathLength = Mathf.Min(0.012f, duration * 0.35f);
             float[] data = new float[samples];
 
             float phase1 = 0f;
-            float phase2 = 0f;
-            float phase3 = 0f;
+            float[] weights = new float[13];
+            for (int h = 1; h < weights.Length; h++)
+            {
+                float hz = h * f0;
+                float a = (hz - first[index]) / 180f;
+                float b = (hz - second[index]) / 270f;
+                weights[h] = 0.64f / (h * h) + 0.52f * Mathf.Exp(-a * a) + 0.16f * Mathf.Exp(-b * b);
+            }
             float breathLp = 0f;
             float invRate = 1f / SampleRate;
             float twoPi = Mathf.PI * 2f;
@@ -133,30 +137,20 @@ namespace TuanTuanTown.UIAudioPolish
             {
                 float t = n * invRate;
 
-                // Soft consonant-like pitch onset: tiny upward sweep into the vowel.
-                float freq = f0;
-                if (t < glideWindow)
-                {
-                    float glide = t / glideWindow;
-                    freq = f0 * (0.82f + 0.18f * glide);
-                }
-
+                float u = t / duration;
+                float opening = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / glideWindow));
+                float freq = f0 * (0.95f + 0.07f * opening + 0.035f * Mathf.Sin(Mathf.PI * u) - 0.10f * u * u);
                 phase1 += freq * invRate;
-                phase2 += freq * 2f * invRate;
-                // Gentle formant wobble so the 3rd harmonic sounds plush, not a beep.
-                float formant = 1f + 0.16f * Mathf.Sin(twoPi * (34f + index * 3f) * t + index * 0.9f);
-                phase3 += freq * 3f * formant * invRate;
-
-                float sample = Mathf.Sin(twoPi * phase1)
-                    + 0.28f * Mathf.Sin(twoPi * phase2)
-                    + 0.10f * Mathf.Sin(twoPi * phase3);
+                float sample = 0f;
+                for (int h = 1; h < weights.Length; h++)
+                    sample += weights[h] * (h == 1 ? 1f : opening) * Mathf.Sin(twoPi * h * phase1);
 
                 // Light filtered breath puff on attack.
                 if (t < breathLength)
                 {
                     float noise = DeterministicNoise(n, index) * 2f - 1f;
                     breathLp += (noise - breathLp) * 0.22f; // one-pole low-pass = soft puff
-                    sample += breathLp * 0.55f * (1f - t / breathLength);
+                    sample += breathLp * 0.26f * (1f - t / breathLength);
                 }
 
                 // Raised-cosine attack/release so there are zero clicks or pops.
@@ -232,14 +226,14 @@ namespace TuanTuanTown.UIAudioPolish
                 steps = new[] { 0.085f, 0.085f, 0.085f };
                 gain = 0.90f;
             }
-            else if (hasExclaim)
+            else if (hasExclaim && tone != TuanziVoiceTone.Panic)
             {
                 // Bouncy bright energetic cheer.
                 pitches = new[] { 1.04f, 1.18f, 1.12f, 1.28f };
                 steps = new[] { 0.080f, 0.080f, 0.080f, 0.080f };
                 gain = 0.98f;
             }
-            else if (hasSleepy || hasEllipsis)
+            else if ((hasSleepy || hasEllipsis) && tone != TuanziVoiceTone.Dizzy)
             {
                 // Slow gentle descending lullaby warble.
                 pitches = new[] { 0.92f, 0.85f, 0.77f };
@@ -284,7 +278,7 @@ namespace TuanTuanTown.UIAudioPolish
             else
             {
                 // Happy / Neutral: cute conversational babble softly scaled by text length.
-                int count = Mathf.Clamp(2 + safe.Length / 6, 2, 5);
+                int count = Mathf.Clamp(2 + safe.Length / 10, 2, 3);
                 pitches = new float[count];
                 steps = new float[count];
                 for (int i = 0; i < count; i++)
@@ -296,7 +290,11 @@ namespace TuanTuanTown.UIAudioPolish
                 gain = 0.88f;
             }
 
-            // Deterministic per-Tuanzi base timbre, smoothly mapped into [0.88, 1.24].
+            for (int i = 0; i < pitches.Length; i++)
+            {
+                pitches[i] = Mathf.Lerp(1f, pitches[i], 0.52f);
+                steps[i] = Mathf.Clamp(steps[i] * 2.1f, 0.168f, 0.29f);
+            }
             unchecked
             {
                 uint h = (uint)voiceSeed * 2654435761u + 144665u;
@@ -308,7 +306,7 @@ namespace TuanTuanTown.UIAudioPolish
                 var plan = new IntonationPlan
                 {
                     SyllableCount = pitches.Length,
-                    BasePitch = Mathf.Lerp(0.88f, 1.24f, smooth),
+                    BasePitch = Mathf.Lerp(0.92f, 1.12f, smooth),
                     Gain = gain,
                     PitchMultipliers = pitches,
                     StepDurations = steps,
@@ -356,7 +354,7 @@ namespace TuanTuanTown.UIAudioPolish
                 float invTempo = 1f / Mathf.Clamp(evt.TempoMultiplier, 0.65f, 1.55f);
                 for (int i = 0; i < plan.StepDurations.Length; i++)
                 {
-                    plan.StepDurations[i] = Mathf.Clamp(plan.StepDurations[i] * invTempo, 0.04f, 0.24f);
+                    plan.StepDurations[i] = Mathf.Clamp(plan.StepDurations[i] * invTempo, 0.155f, 0.32f);
                 }
             }
             int slot = AllocateSlot(highPriority);
@@ -457,7 +455,7 @@ namespace TuanTuanTown.UIAudioPolish
             AudioClip clip = clipIndex >= 0 && clipIndex < _clips.Length ? _clips[clipIndex] : null;
             if (clip == null) return;
             float multiplier = syllableIndex < plan.PitchMultipliers.Length ? plan.PitchMultipliers[syllableIndex] : 1f;
-            source.pitch = Mathf.Clamp(plan.BasePitch * multiplier, 0.1f, 3f);
+            source.pitch = Mathf.Clamp(plan.BasePitch * multiplier, 0.8f, 1.25f);
             source.PlayOneShot(clip, Mathf.Clamp01(phrase.VoiceGain));
         }
 

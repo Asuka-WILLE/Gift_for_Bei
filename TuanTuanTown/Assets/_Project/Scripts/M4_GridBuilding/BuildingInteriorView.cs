@@ -800,7 +800,7 @@ namespace TuanTuanTown.GridBuilding
             }
         }
 
-        public bool TryReserveWorkStation(object worker, out WorkStationSlot slot)
+        public bool TryReserveWorkStation(object worker, out WorkStationSlot slot, bool visitor = false)
         {
             slot = WorkStationSlot.Invalid;
             if (!IsBuildingOperable() || _profile == null || !_profile.HasVisibleInterior || _profile.Slots == null || _profile.Slots.Length == 0)
@@ -821,6 +821,23 @@ namespace TuanTuanTown.GridBuilding
                         return true;
                     }
                 }
+            }
+
+            // Keep diners out of kitchens and sleepers off tables. Occupancy is shared
+            // with staff, so guests never overlap a working clerk or an existing sleeper.
+            if (visitor)
+            {
+                for (int i = 0; i < _slotOccupants.Length; i++)
+                {
+                    var def = _profile.Slots[i];
+                    if (_slotOccupants[i] != null || !def.IsIndoor) continue;
+                    if (def.Kind != WorkStationKind.CottageBed && def.Kind != WorkStationKind.ShopCounter &&
+                        def.Kind != WorkStationKind.BakeryCounter) continue;
+                    _slotOccupants[i] = worker;
+                    slot = BuildWorldSlot(i, def);
+                    return true;
+                }
+                return false;
             }
 
             // Find first free verified slot (never spawn unverified overflow slots that could clip furniture/walls)

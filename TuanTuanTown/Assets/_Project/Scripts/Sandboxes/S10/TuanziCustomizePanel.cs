@@ -42,23 +42,6 @@ namespace TuanTuanTown.Sandbox.S10
         };
 
         // Signature goofy-cute modifiers (呆呆/笨笨/傻傻/唐唐 appear with higher weight for extra charm!)
-        private static readonly string[] CuteNamePrefixes =
-        {
-            "呆呆", "笨笨", "傻傻", "唐唐",
-            "呆呆", "笨笨", "傻傻", "唐唐",
-            "憨憨", "迷糊", "软软", "胖胖", "圆圆", "懒懒",
-            "团团", "乖乖", "糯糯", "甜甜", "皮皮", "嘟嘟",
-            "懵懵", "萌萌", "糊涂", "晃晃"
-        };
-
-        private static readonly string[] CuteNameRoots =
-        {
-            "糯米", "泡芙", "芋圆", "布丁", "麻薯", "团仔",
-            "奶昔", "豆包", "汤圆", "奶盖", "栗子", "曲奇",
-            "小饼", "奶糖", "大福", "年糕", "米糕", "脆脆",
-            "豆豆", "糖糖", "桃桃", "芝芝", "可可", "柚子"
-        };
-
         private TownReleaseController _town;
         private CozyUiIconSetSO _iconSet;
         private RectTransform _root;
@@ -74,8 +57,6 @@ namespace TuanTuanTown.Sandbox.S10
         private Text _firstPersonBtnLabel;
         private readonly Button[] _plantButtons = new Button[PlantChoices.Length];
         private readonly Image[] _tintRings = new Image[TintChoices.Length];
-        private int _lastPrefixIndex = -1;
-        private int _lastRootIndex = -1;
         private bool _built;
 
         public RectTransform PanelRoot => _root;
@@ -124,16 +105,17 @@ namespace TuanTuanTown.Sandbox.S10
             _traitsLabel.resizeTextMaxSize = 11;
 
             // Custom Name section
-            CozyHudWidgets.Label(_root, "NameSec", "团子昵称", TopLeft, TopLeft,
+            CozyHudWidgets.Label(_root, "NameSec", "自定义昵称（最多 12 字）", TopLeft, TopLeft,
                 new Vector2(10f, -140f), new Vector2(width - 20f, 18f), 11, CozyUiTheme.HeaderCocoa, TextAnchor.MiddleLeft, true, _iconSet);
 
             Image inputBg = CozyHudWidgets.Card(_root, "NameInputBg", TopLeft, TopLeft,
-                new Vector2(10f, -162f), new Vector2(204f, 30f), CozyUiTheme.FromHex("#FFFFFF"), false, true);
+                new Vector2(10f, -162f), new Vector2(148f, 30f), CozyUiTheme.FromHex("#FFFFFF"), false, true);
+            inputBg.raycastTarget = true;
             var inputRect = (RectTransform)inputBg.transform;
             Text placeholder = CozyHudWidgets.Label(inputRect, "Placeholder", "输入昵称", TopLeft, TopLeft,
-                new Vector2(9f, 0f), new Vector2(186f, 30f), 12, CozyUiTheme.SubtleText, TextAnchor.MiddleLeft, false, _iconSet);
+                new Vector2(9f, 0f), new Vector2(130f, 30f), 12, CozyUiTheme.SubtleText, TextAnchor.MiddleLeft, false, _iconSet);
             Text inputText = CozyHudWidgets.Label(inputRect, "Text", "", TopLeft, TopLeft,
-                new Vector2(9f, 0f), new Vector2(186f, 30f), 12, CozyUiTheme.InkText, TextAnchor.MiddleLeft, true, _iconSet);
+                new Vector2(9f, 0f), new Vector2(130f, 30f), 12, CozyUiTheme.InkText, TextAnchor.MiddleLeft, true, _iconSet);
             inputText.supportRichText = false;
             _nameInput = inputRect.gameObject.AddComponent<InputField>();
             _nameInput.targetGraphic = inputBg;
@@ -145,6 +127,7 @@ namespace TuanTuanTown.Sandbox.S10
             _nameInput.onValueChanged.AddListener(val => PreviewCustomName(val));
             _nameInput.onEndEdit.AddListener(val => ApplyCustomName(val, silentIfUnchanged: true));
 
+            MakePillBtn(_root, "SaveNameBtn", "确定", 162f, 162f, 54f, 30f, () => ApplyCustomName(_nameInput.text, true), CozyUiTheme.PositiveGreen);
             MakePillBtn(_root, "RandNameBtn", "随机萌名", 220f, 162f, 76f, 30f, ApplyRandomName, CozyUiTheme.HighlightHoney);
 
             // 6 Head Plants section
@@ -388,28 +371,7 @@ namespace TuanTuanTown.Sandbox.S10
 
         private void ApplyRandomName()
         {
-            string current = _target != null ? _target.DisplayName : string.Empty;
-            string pick = current;
-
-            for (int attempt = 0; attempt < 12; attempt++)
-            {
-                int pIdx = UnityEngine.Random.Range(0, CuteNamePrefixes.Length);
-                int rIdx = UnityEngine.Random.Range(0, CuteNameRoots.Length);
-                if (pIdx == _lastPrefixIndex && CuteNamePrefixes.Length > 1)
-                    pIdx = (pIdx + 1) % CuteNamePrefixes.Length;
-                if (rIdx == _lastRootIndex && CuteNameRoots.Length > 1)
-                    rIdx = (rIdx + 1) % CuteNameRoots.Length;
-
-                string candidate = CuteNamePrefixes[pIdx] + CuteNameRoots[rIdx];
-                if (!string.Equals(candidate, current, StringComparison.Ordinal))
-                {
-                    _lastPrefixIndex = pIdx;
-                    _lastRootIndex = rIdx;
-                    pick = candidate;
-                    break;
-                }
-            }
-
+            string pick = _town.PickResidentName();
             ApplyCustomName(pick);
         }
 

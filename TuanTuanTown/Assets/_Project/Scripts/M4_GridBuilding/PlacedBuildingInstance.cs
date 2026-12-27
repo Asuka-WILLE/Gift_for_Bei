@@ -121,9 +121,9 @@ namespace TuanTuanTown.GridBuilding
             if (_interiorView != null) _interiorView.StepDoorAnimation(dt);
         }
 
-        public bool TryReserveWorkStation(object worker, out WorkStationSlot slot)
+        public bool TryReserveWorkStation(object worker, out WorkStationSlot slot, bool visitor = false)
         {
-            return EnsureInteriorView().TryReserveWorkStation(worker, out slot);
+            return EnsureInteriorView().TryReserveWorkStation(worker, out slot, visitor);
         }
 
         public void ReleaseWorkStation(object worker)

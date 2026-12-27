@@ -1533,27 +1533,45 @@ namespace TuanTuanTown.GridBuilding
             if (!Input.GetMouseButtonDown(0) || raycastCamera == null) return;
 
             Ray ray = raycastCamera.ScreenPointToRay(Input.mousePosition);
-            if (Physics.Raycast(ray, out RaycastHit hit, 250f))
-            {
-                var b = hit.collider.GetComponentInParent<PlacedBuildingInstance>();
-                if (b != null)
-                {
-                    TryDemolishBuilding(b);
-                    return;
-                }
-                var d = hit.collider.GetComponentInParent<PlacedDecorInstance>();
-                if (d != null)
-                {
-                    TryRemoveDecor(d);
-                    return;
-                }
-            }
+            if (!TryGetMouseGroundPoint(out Vector3 gp)) return;
+            DemolishAt(ray, gp);
+        }
 
-            if (TryGetMouseGroundPoint(out Vector3 gp))
+        private void DemolishAt(Ray ray, Vector3 gp)
+        {
+            float closest = Vector3.Distance(ray.origin, gp);
+            Component selected = null;
+
+            // Test actual visible triangles, never click boxes, door triggers or camera proxies.
+            // Only cook meshes whose world bounds overlap this one click.
+            void Test(Component owner)
             {
-                Vector2Int cell = _grid.WorldToPrimaryCell(gp);
-                TryEraseRoad(cell);
+                if (owner == null) return;
+                foreach (var r in owner.GetComponentsInChildren<MeshRenderer>())
+                {
+                    if (!r.enabled || r.forceRenderingOff || (raycastCamera.cullingMask & (1 << r.gameObject.layer)) == 0 ||
+                        !r.bounds.IntersectRay(ray, out float entry) || entry > closest ||
+                        !r.TryGetComponent<MeshFilter>(out var filter) || filter.sharedMesh == null) continue;
+                    var probe = new GameObject("DemolishPick") { hideFlags = HideFlags.HideAndDontSave };
+                    probe.transform.SetParent(r.transform, false);
+                    var mesh = probe.AddComponent<MeshCollider>();
+                    mesh.sharedMesh = filter.sharedMesh;
+                    if (mesh.Raycast(ray, out var hit, closest))
+                    {
+                        closest = hit.distance;
+                        selected = owner;
+                    }
+                    probe.SetActive(false);
+                    if (Application.isPlaying) Destroy(probe);
+                    else DestroyImmediate(probe);
+                }
             }
+            foreach (var building in _buildings.Values) Test(building);
+            foreach (var decor in _decorations.Values) Test(decor);
+            if (selected is PlacedBuildingInstance b) { TryDemolishBuilding(b); return; }
+            if (selected is PlacedDecorInstance d) { TryRemoveDecor(d); return; }
+            Vector2Int cell = _grid.WorldToPrimaryCell(gp);
+            if (!TryEraseRoad(cell)) TryPaintGroundBrush(cell, "PastelMeadow", 1);
         }
 
         private readonly RaycastHit[] _clickHits = new RaycastHit[32];

@@ -362,10 +362,11 @@ namespace TuanTuanTown.Sandbox.S10
             _fpFeedbackPill.gameObject.SetActive(false);
 
             // Navigation row
-            ActionButton("FpPrevBtn", "‹ 上一只", 18, 148, 146, () => _town.CycleFirstPersonTuanzi(-1), J.Sand);
-            ActionButton("FpNextBtn", "下一只 ›", 174, 148, 146, () => _town.CycleFirstPersonTuanzi(1), J.Sand);
-            ActionButton("FpThirdBtn", "第三视角", 330, 148, 146, () => _town.ExitFirstPersonObservation(true), J.Leaf);
-            ActionButton("FpExitBtn", "退出 (Esc)", 486, 148, 146, () => _town.ExitFirstPersonObservation(), J.Honey);
+            ActionButton("FpPrevBtn", "← 上一只", 18, 148, 114, () => _town.CycleFirstPersonTuanzi(-1), J.Sand);
+            ActionButton("FpNextBtn", "下一只 →", 142, 148, 114, () => _town.CycleFirstPersonTuanzi(1), J.Sand);
+            ActionButton("FpJobBtn", "换职业 (J)", 266, 148, 118, _town.CycleObservedJob, J.Mint);
+            ActionButton("FpThirdBtn", "第三视角", 394, 148, 114, () => _town.ExitFirstPersonObservation(true), J.Leaf);
+            ActionButton("FpExitBtn", "退出 (Esc)", 518, 148, 114, () => _town.ExitFirstPersonObservation(), J.Honey);
             J.Text(body, _iconSet, "按住鼠标右键拖动可环顾四周 · 随时点击右上角箭头折叠/展开", 18, 190, 614, 18, 11, J.Muted, TextAnchor.MiddleCenter, false);
 
             var toggle = J.Button(_firstPersonHud, "FpToggle", () => SetFirstPersonExpanded(!_fpExpanded),

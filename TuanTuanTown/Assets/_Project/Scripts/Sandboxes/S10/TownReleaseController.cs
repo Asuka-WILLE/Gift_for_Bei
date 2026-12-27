@@ -255,6 +255,9 @@ namespace TuanTuanTown.Sandbox.S10
             }
 
             PersonalizeBeibeiStarterTuanzis();
+            foreach (var resident in Tuanzis)
+                if (resident != null && !resident.IsTemporaryVisitor && resident.DisplayName != "小贝贝")
+                    resident.VisualFacade?.SetDisplayName(PickResidentName());
             Economy?.RefreshDerived();
             _scenicVista?.RefreshClearableMounds(GridBuilding);
             FrameCameraOnCurrentTown();
@@ -480,6 +483,33 @@ namespace TuanTuanTown.Sandbox.S10
             UpdateGrabInput();
         }
 
+        public void CycleObservedJob()
+        {
+            var actor = ObservedFirstPersonTuanzi;
+            if (actor == null || actor.IsTemporaryVisitor || Workforce == null || Economy == null) return;
+            var options = new SortedDictionary<int, ITownBuilding>();
+            foreach (var b in TownBuildingRegistry.Buildings)
+            {
+                if (!TownBuildingRegistry.IsAlive(b) || !b.IsConstructed || !Economy.CanScheduleAt(b) ||
+                    Workforce.GetAssignedWorkerCount(b) >= Economy.GetMaxWorkers(b)) continue;
+                var profession = TuanziProfessionCatalogSO.ResolveProfessionForBuilding(b.BuildingId, true);
+                if (profession == actor.CurrentProfession || profession == TuanziProfessionId.Citizen) continue;
+                int key = (int)profession;
+                if (!options.TryGetValue(key, out var prev) ||
+                    (b.WorldCenter - actor.transform.position).sqrMagnitude < (prev.WorldCenter - actor.transform.position).sqrMagnitude)
+                    options[key] = b;
+            }
+            ITownBuilding next = null;
+            foreach (var option in options)
+            {
+                if (next == null) next = option.Value;
+                if (option.Key > (int)actor.CurrentProfession) { next = option.Value; break; }
+            }
+            if (next != null) Workforce.AssignWorkerToBuilding(actor, next, true, "FirstPerson");
+            _s10Hud?.ShowFirstPersonFeedback(next == null ? "其他职业暂时没有空岗" :
+                $"{actor.DisplayName} 已调往{next.DisplayName}", CozyUiTheme.PositiveGreen);
+        }
+
         public void CycleFirstPersonTuanzi(int delta)
         {
             if (delta == 0) return;
@@ -576,7 +606,10 @@ namespace TuanTuanTown.Sandbox.S10
             // First-Person View quick interactions: Space = Wave & Heart, E = Station Cheer Boost!
             if (IsFirstPersonObservationActive && !pauseOpen && !modalOpen && !photoActive)
             {
-                if (Input.GetKeyDown(KeyCode.Space))
+                if (Input.GetKeyDown(KeyCode.LeftArrow)) CycleFirstPersonTuanzi(-1);
+                else if (Input.GetKeyDown(KeyCode.RightArrow)) CycleFirstPersonTuanzi(1);
+                else if (Input.GetKeyDown(KeyCode.J)) CycleObservedJob();
+                else if (Input.GetKeyDown(KeyCode.Space))
                 {
                     TriggerWaveAndHeart(out _, out _);
                 }

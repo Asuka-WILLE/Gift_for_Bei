@@ -92,6 +92,12 @@ namespace TuanTuanTown.TuanziAI
         private Vector3 _currentMoveTarget;
         private Vector3 _lastSafePosition;
         private bool _needActionArrived;
+        private float _mealBonus;
+        private float _careSeconds;
+        private float _careWait;
+        private bool _patioVisit;
+        private Vector3 _patioPosition;
+        private bool _replanned;
         private bool _pendingDropIsCareVisit;
         private bool _initialized;
         private bool _eventsBound;
@@ -270,6 +276,7 @@ namespace TuanTuanTown.TuanziAI
 
         private void OnDisable()
         {
+            _wardrobe?.SetSnackInHand(false, _assignedBuilding?.BuildingId);
             UnregisterForIndoorOccupancyScan();
             ReleaseOnsenSeatOnly();
             ReleaseInteriorOnDisableOrDestroy();
@@ -1427,19 +1434,15 @@ namespace TuanTuanTown.TuanziAI
             }
             if (_agent == null || !_agent.enabled) return;
 
-            if (!NavMesh.SamplePosition(transform.position, out _, 0.6f, _walkableAreaMask))
+            if (!_agent.isOnNavMesh || !NavMesh.SamplePosition(transform.position, out _, 0.6f, _walkableAreaMask))
             {
                 if (TryFindNearestWalkablePosition(transform.position, BoundsMin, BoundsMax, out Vector3 safePos, _lastSafePosition))
                 {
-                    transform.position = safePos;
-                    if (_agent.isOnNavMesh)
-                    {
-                        _agent.Warp(safePos);
-                    }
+                    _agent.Warp(safePos);
                 }
             }
 
-            if (_agent.isOnNavMesh && IsMovingState(_state))
+            if (_agent.isOnNavMesh && IsMovingState(_state) && !_needActionArrived)
             {
                 if (TryFindNearestWalkablePosition(_currentMoveTarget, BoundsMin, BoundsMax, out Vector3 targetSafe, _lastSafePosition))
                 {
@@ -1740,7 +1743,7 @@ namespace TuanTuanTown.TuanziAI
             }
 
             UpdateStuckProgress(dt);
-            if (_stuckTimer > StuckNearArrivalSeconds &&
+            if (!hasInterior && _stuckTimer > StuckNearArrivalSeconds &&
                 distToEntrance <= _assignedBuilding.DropZoneRadius + NearBuildingExtraRadius)
             {
                 EnterState(TuanziAIState.Working, "ArrivedNearCrowdedSlot");
@@ -1798,8 +1801,10 @@ namespace TuanTuanTown.TuanziAI
         {
             if (!IsBuildingOperational(_targetNeedBuilding))
             {
+                _patioVisit = false;
                 _targetNeedBuilding = FindFoodBuilding();
                 _needActionArrived = false;
+                _mealBonus = 0f;
                 _mealEvaluatedForVisit = false;
                 _mealUsedFallback = false;
                 _mealMoodGainRemaining = 0f;
@@ -1823,9 +1828,8 @@ namespace TuanTuanTown.TuanziAI
                 return;
             }
 
-            CurrentSpeed = 0f;
-            SyncStationaryNavPosition();
-            FacePositionXZ(_targetNeedBuilding.WorldCenter, dt);
+            if (!StepCareAtDestination(dt, simDt)) return;
+            _wardrobe?.SetSnackInHand(true, _assignedBuilding?.BuildingId);
 
             var econ = TownEconomyServiceRegistry.Current;
             bool hasEconomy = TownEconomyServiceRegistry.IsAlive(econ);
@@ -1840,7 +1844,7 @@ namespace TuanTuanTown.TuanziAI
                     _mealMoodGainRemaining = moodGain;
                     if (econ.MultiStarProgressionEnabled)
                     {
-                        needs.satiety += satietyGain;
+                        _mealBonus = satietyGain;
                         needs.stamina += staminaGain;
                     }
                     string food = ResourceAmount.GetDisplayName(consumedResource);
@@ -1869,7 +1873,9 @@ namespace TuanTuanTown.TuanziAI
             }
             else
             {
-                needs.satiety += EatRecoveryPerSec * simDt;
+                float portion = _mealBonus * Mathf.Clamp01(simDt / Mathf.Max(simDt, 3.6f - _careSeconds + simDt));
+                _mealBonus -= portion;
+                needs.satiety += EatRecoveryPerSec * simDt + portion;
                 if (_mealMoodGainRemaining > 0f)
                 {
                     float give = Mathf.Min(_mealMoodGainRemaining, 8f * simDt);
@@ -1879,7 +1885,7 @@ namespace TuanTuanTown.TuanziAI
             }
             needs.ClampAll();
 
-            if (needs.satiety >= eatTarget)
+            if (_careSeconds >= 3.6f && needs.satiety >= eatTarget)
             {
                 if (_mealMoodGainRemaining > 0f)
                 {
@@ -1940,16 +1946,7 @@ namespace TuanTuanTown.TuanziAI
                 return;
             }
 
-            if (_targetNeedBuilding.BuildingRole == TownBuildingRole.Residence && IsInsideOrTransitioningInterior)
-            {
-                StepIndoorRestAtResidence(dt, simDt);
-            }
-            else
-            {
-                CurrentSpeed = 0f;
-                SyncStationaryNavPosition();
-                FacePositionXZ(_targetNeedBuilding.WorldCenter, dt);
-            }
+            if (!StepCareAtDestination(dt, simDt)) return;
 
             var econ = TownEconomyServiceRegistry.Current;
             bool hasEconomy = TownEconomyServiceRegistry.IsAlive(econ);
@@ -2016,7 +2013,7 @@ namespace TuanTuanTown.TuanziAI
                 needs.mood += CottageRestMoodPerSec * moodRateMul * synergyRestMul * seasonRestMul * simDt;
                 needs.ClampAll();
 
-                if (needs.stamina >= RestTargetStamina && !needs.IsPouting(needsConfig))
+                if (_careSeconds >= 6f && needs.stamina >= RestTargetStamina && !needs.IsPouting(needsConfig))
                 {
                     if (villaMoodBonus > 0f)
                     {
@@ -2053,7 +2050,7 @@ namespace TuanTuanTown.TuanziAI
             needs.stamina -= MoveStaminaDrain * staminaDrainMul * simDt;
             needs.ClampAll();
 
-            Vector3 targetPos = GetNeedApproachDestination(_targetNeedBuilding, activeState);
+            Vector3 targetPos = _patioVisit ? _patioPosition : GetNeedApproachDestination(_targetNeedBuilding, activeState);
             MoveAgentToward(targetPos);
 
             float distToEntrance = XZDistance(transform.position, _targetNeedBuilding.EntranceWorldPosition);
@@ -2064,7 +2061,7 @@ namespace TuanTuanTown.TuanziAI
                             distToEntrance <= _targetNeedBuilding.DropZoneRadius + 0.65f);
 
             UpdateStuckProgress(dt);
-            if (arrived || (_stuckTimer > StuckNearArrivalSeconds &&
+            if ((UsesCareRoom || _patioVisit ? XZDistance(transform.position, targetPos) <= 0.65f : arrived) || (!UsesCareRoom && !_patioVisit && _stuckTimer > StuckNearArrivalSeconds &&
                             distToEntrance <= _targetNeedBuilding.DropZoneRadius + NearBuildingExtraRadius))
             {
                 BeginNeedCareAtTarget(activeState);
@@ -2311,19 +2308,74 @@ namespace TuanTuanTown.TuanziAI
         private static bool IsFoodBuilding(string buildingId)
             => buildingId == "B_CozyBakery" || buildingId == "B_WarmCanteen" || buildingId == "B_MilkTeaShop";
 
+        private bool UsesCareRoom => !_patioVisit && _targetNeedBuilding != null &&
+            (_state == TuanziAIState.SeekFood || _targetNeedBuilding.BuildingRole == TownBuildingRole.Residence) &&
+            HasOperationalInterior(_targetNeedBuilding, out _);
+
+        private bool StepCareAtDestination(float dt, float simDt)
+        {
+            if (UsesCareRoom)
+            {
+                if (_indoorPhase == IndoorPhase.None)
+                {
+                    _careWait += simDt;
+                    _indoorRetryTimer -= simDt;
+                    if (_indoorRetryTimer > 0f || !TryBeginIndoorWorkForBuilding(_targetNeedBuilding, true))
+                    {
+                        if (_careWait >= 2f && _state == TuanziAIState.SeekFood &&
+                            _targetNeedBuilding is ITownBuildingInterior room)
+                        {
+                            // A fully staffed shop can hold the counter indefinitely. Walk
+                            // to a reachable spot beside the entrance for takeaway instead.
+                            var front = room.DoorOuterStandWorldPosition;
+                            var side = Vector3.Cross(Vector3.up, room.DoorThresholdWorldPosition - front).normalized;
+                            float sign = (GetInstanceID() & 2) == 0 ? 1f : -1f;
+                            for (int i = 0; i < 4; i++)
+                            {
+                                var point = front + side * (sign * (1.5f + i / 2 * 0.85f));
+                                sign = -sign;
+                                if (!NavMesh.SamplePosition(point, out var spot, 0.6f, _walkableAreaMask) ||
+                                    XZDistance(spot.position, front) < 1.1f ||
+                                    NavMesh.Raycast(transform.position, spot.position, out _, _walkableAreaMask) ||
+                                    IsCandidateBlockedByOtherWorker(spot.position, transform.position)) continue;
+                                _patioVisit = true;
+                                _patioPosition = spot.position;
+                                _needActionArrived = false;
+                                ApplyAgentModeForState(_state);
+                                MoveAgentToward(_patioPosition);
+                                return false;
+                            }
+                        }
+                        if (_careWait >= 9f)
+                        {
+                            _needActionArrived = false;
+                            _targetNeedBuilding = null;
+                            EnterState(_state == TuanziAIState.SeekRest ? TuanziAIState.SlackSleep : TuanziAIState.Idle, "CareRoomBusy");
+                        }
+                        return false;
+                    }
+                }
+                StepIndoorCare(dt, simDt);
+                if (_indoorPhase != IndoorPhase.AtStation) return false;
+            }
+            else
+            {
+                CurrentSpeed = 0f;
+                SyncStationaryNavPosition();
+                FacePositionXZ(_targetNeedBuilding.WorldCenter, dt);
+            }
+            _careSeconds += simDt;
+            return true;
+        }
+
         private void BeginNeedCareAtTarget(TuanziAIState state)
         {
             _needActionArrived = true;
             _stuckTimer = 0f;
 
-            bool enteredResidenceBed = state == TuanziAIState.SeekRest &&
-                                       _targetNeedBuilding != null &&
-                                       _targetNeedBuilding.BuildingRole == TownBuildingRole.Residence &&
-                                       TryBeginIndoorWorkForBuilding(_targetNeedBuilding, isRestVisit: true);
-            if (!enteredResidenceBed)
-            {
-                ApplyStationaryLock();
-            }
+            _careSeconds = _careWait = 0f;
+            bool enteredCareRoom = UsesCareRoom && TryBeginIndoorWorkForBuilding(_targetNeedBuilding, true);
+            if (!enteredCareRoom) ApplyStationaryLock();
 
             if (state == TuanziAIState.SeekFood)
             {
@@ -2335,7 +2387,7 @@ namespace TuanTuanTown.TuanziAI
             }
             else
             {
-                ShowQuipInternal(PickCategoryQuip(QuipCategory.Sleepy, new[] { enteredResidenceBed ? "回屋里躺床上歇会儿~" : "坐下来歇一会儿~" }), BubbleIcon.Sleep, BubbleTone.Sleep);
+                ShowQuipInternal(PickCategoryQuip(QuipCategory.Sleepy, new[] { enteredCareRoom ? "回屋里躺床上歇会儿~" : "坐下来歇一会儿~" }), BubbleIcon.Sleep, BubbleTone.Sleep);
             }
 
             RefreshExpressionAndAnim(state, forceImmediate: false);
@@ -2393,7 +2445,8 @@ namespace TuanTuanTown.TuanziAI
             float distToSlot = XZDistance(transform.position, slotPos);
             float distToEntrance = XZDistance(transform.position, building.EntranceWorldPosition);
 
-            if (distToSlot <= Mathf.Max(DefaultArrivalDistance, building.DropZoneRadius * 0.75f) ||
+            if (HasOperationalInterior(building, out _) ? distToSlot <= 0.72f :
+                distToSlot <= Mathf.Max(DefaultArrivalDistance, building.DropZoneRadius * 0.75f) ||
                 distToEntrance <= building.DropZoneRadius + 0.35f)
             {
                 EnterState(TuanziAIState.Working, reason);
@@ -2412,13 +2465,17 @@ namespace TuanTuanTown.TuanziAI
         {
             TuanziAIState oldState = _state;
             _state = newState;
+            _patioVisit = false;
             _stateTimer = 0f;
             _stuckTimer = 0f;
+            _replanned = false;
             _pendingAnimResync = false;
             _prevFramePos = transform.position;
 
             if (oldState == TuanziAIState.SeekFood || newState == TuanziAIState.SeekFood)
             {
+                _wardrobe?.SetSnackInHand(false, _assignedBuilding?.BuildingId);
+                _mealBonus = 0f;
                 _mealEvaluatedForVisit = false;
                 _mealUsedFallback = false;
                 _mealMoodGainRemaining = 0f;
@@ -2624,28 +2681,9 @@ namespace TuanTuanTown.TuanziAI
                         ? TuanziAIState.SeekFood
                         : TuanziAIState.SeekRest;
 
-                    Vector3 targetPos = ReserveOrGetDestination(droppedBuilding, reserveSlot: false);
-                    float distToTarget = XZDistance(transform.position, targetPos);
-                    float distToEntrance = XZDistance(transform.position, droppedBuilding.EntranceWorldPosition);
-                    bool arrived = distToTarget <= Mathf.Max(DefaultArrivalDistance, droppedBuilding.DropZoneRadius * 0.90f) ||
-                                   distToEntrance <= droppedBuilding.DropZoneRadius + 0.55f;
-
-                    _needActionArrived = arrived;
+                    _needActionArrived = false;
                     EnterState(careState, "RecoveredIntoCareDropZone");
-                    if (arrived)
-                    {
-                        bool enteredResidence = careState == TuanziAIState.SeekRest &&
-                                                droppedBuilding.BuildingRole == TownBuildingRole.Residence &&
-                                                TryBeginIndoorWorkForBuilding(droppedBuilding, isRestVisit: true);
-                        if (!enteredResidence)
-                        {
-                            ApplyStationaryLock();
-                        }
-                    }
-                    else
-                    {
-                        MoveAgentToward(targetPos);
-                    }
+                    MoveAgentToward(GetNeedApproachDestination(droppedBuilding, careState));
                 }
                 else
                 {
@@ -2995,22 +3033,42 @@ namespace TuanTuanTown.TuanziAI
 
         private void UpdateStuckProgress(float dt)
         {
-            if (!Application.isPlaying || _agent == null || !_agent.enabled || !_agent.isOnNavMesh)
+            if (!Application.isPlaying || _agent == null || SimulationSpeedMultiplier <= 0f) return;
+            if (!_agent.enabled || !_agent.isOnNavMesh)
             {
-                _stuckTimer = 0f;
+                // A rebuild can detach an otherwise valid agent on a road boundary.
+                _stuckTimer += dt;
+                if (_stuckTimer >= 0.2f && NavMesh.SamplePosition(transform.position, out var near, 1.2f, _walkableAreaMask))
+                {
+                    _agent.enabled = true;
+                    if (_agent.Warp(near.position))
+                    {
+                        _agent.isStopped = false;
+                        _agent.updatePosition = true;
+                        MoveAgentToward(_currentMoveTarget);
+                    }
+                }
                 return;
             }
 
-            if (_agent.pathPending) return;
-
             float movedSpeed = dt > 0.0001f ? XZDistance(transform.position, _prevFramePos) / dt : 0f;
-            if (movedSpeed < StuckSpeedThreshold)
+            if (movedSpeed < Mathf.Min(StuckSpeedThreshold, _agent.speed * 0.35f) || _agent.isStopped || !_agent.updatePosition)
             {
                 _stuckTimer += dt;
+                if (!_replanned && _stuckTimer >= 0.65f)
+                {
+                    _replanned = true;
+                    _agent.ResetPath();
+                    _agent.updatePosition = true;
+                    _agent.isStopped = false;
+                    _agent.avoidancePriority = 30 + Mathf.Abs(GetInstanceID() % 35);
+                    MoveAgentToward(_currentMoveTarget);
+                }
             }
             else
             {
                 _stuckTimer = 0f;
+                _replanned = false;
                 _lastSafePosition = transform.position;
             }
         }
@@ -3094,6 +3152,10 @@ namespace TuanTuanTown.TuanziAI
                     {
                         _facade.SetWorkMotion(true, ResolveWorkMotionStyle(), speedMul);
                     }
+                }
+                else if (state == TuanziAIState.SeekFood && _needActionArrived && _careSeconds > 0f)
+                {
+                    _facade.SetWorkMotion(true, TuanziWorkMotionStyle.EatSnack, Mathf.Clamp(SimulationSpeedMultiplier, 0.7f, 2f));
                 }
                 else if (state == TuanziAIState.SeekRest &&
                          _needActionArrived &&
@@ -3234,7 +3296,8 @@ namespace TuanTuanTown.TuanziAI
 
         private TuanziVisualFacade.TuanziAnimState GetDesiredAnimForState(TuanziAIState state)
         {
-            if (IsHoldingIndoorStance)
+            if (IsHoldingIndoorStance || (_needActionArrived && UsesCareRoom && _indoorPhase == IndoorPhase.None) ||
+                (!IsInsideOrTransitioningInterior && _stuckTimer > 0.35f))
             {
                 return TuanziVisualFacade.TuanziAnimState.Idle;
             }

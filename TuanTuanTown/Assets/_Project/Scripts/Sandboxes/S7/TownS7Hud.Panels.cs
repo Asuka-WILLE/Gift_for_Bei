@@ -1612,6 +1612,11 @@ namespace TuanTuanTown.Sandbox.S7
 
         private void RefreshOverview()
         {
+            if (_scheduleMode != null)
+            {
+                _scheduleMode.gameObject.SetActive(_town.HasSmartSchedule);
+                _scheduleMode.GetComponentInChildren<Text>(true).text = _town.SmartScheduleActive ? "智能中 · 切手动" : "手动中 · 切智能";
+            }
             var economy = _town.Economy;
             economy.GetOverviewBuildingRows(_buildings);
             economy.GetOverviewWorkerRows(_workers);
@@ -1728,7 +1733,7 @@ namespace TuanTuanTown.Sandbox.S7
             if (_overviewScroll != null)
             {
                 if (_journal) _rosterEmpty.gameObject.SetActive(count == 0);
-                float viewH = _journal ? 342f : OverviewViewportHeight;
+                float viewH = _journal ? 310f : OverviewViewportHeight;
                 float contentHeight = _journal ? Mathf.Max(viewH, count * 79 - 7) : count > 0
                     ? Mathf.Max(OverviewViewportHeight, 2f + count * (OverviewRowHeight + OverviewRowGap) - OverviewRowGap + 4f)
                     : OverviewViewportHeight;

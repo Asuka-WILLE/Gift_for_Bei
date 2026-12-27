@@ -103,7 +103,10 @@ namespace TuanTuanTown.Sandbox.S8
             return ok;
         }
 
-        public bool ToggleAutoSchedule()
+        public override bool HasSmartSchedule => worldLoop != null && worldLoop.TechTree != null && worldLoop.IsTechUnlocked(TownTechId.SmartAutoSchedule);
+        public override bool SmartScheduleActive => HasSmartSchedule && worldLoop.TechTree.AutoScheduleEnabled;
+
+        public override bool ToggleAutoSchedule()
         {
             if (worldLoop == null || worldLoop.TechTree == null || !worldLoop.IsTechUnlocked(TownTechId.SmartAutoSchedule))
                 return false;

@@ -158,7 +158,7 @@ namespace TuanTuanTown.Core
         /// For residences (MushroomCottage, CreamApartment, GardenVilla), reserves CottageBed / CottageTable slots.
         /// Returns false only when the building is not constructed, hidden, or has no available slot.
         /// </summary>
-        bool TryReserveWorkStation(object worker, out WorkStationSlot slot);
+        bool TryReserveWorkStation(object worker, out WorkStationSlot slot, bool visitor = false);
 
         /// <summary>
         /// Releases any workstation slot reserved by <paramref name="worker"/> and clears its inside-interior presence.

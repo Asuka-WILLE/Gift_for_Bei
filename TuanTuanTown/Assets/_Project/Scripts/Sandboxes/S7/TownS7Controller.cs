@@ -18,13 +18,36 @@ namespace TuanTuanTown.Sandbox.S7
     {
         public static IReadOnlyList<string> SlotKeys { get; } = Array.AsReadOnly(new[] { SaveLoadManager.QuicksaveSlot, "slot_1", "slot_2", "slot_3" });
         public static IReadOnlyList<float> Speeds { get; } = Array.AsReadOnly(new[] { 1f, 2f, 3f, 5f });
-        private static readonly string[] Names =
+        private static readonly string[] NameRoots =
+            "糯米 泡芙 芋圆 布丁 麻薯 团仔 奶昔 豆包 汤圆 奶盖 栗子 曲奇 焦糖 芝麻 豆花 年糕 桃酥 抹茶 乌梅 羊羹 春笋 薄荷 小麦 山竹 海盐 竹叶 银杏 桂花 花卷 蜜桃 柚子 松果 橘子 麦芽 南瓜 芋泥 奶糖 榛果 红豆 甜橙 饭团 可颂 布蕾 荔枝 山楂 青梅 蘑菇 雪梨 云朵 星星 月牙 露珠 雪球 风铃 泡泡 灯笼 贝壳 石子 铃铛 水滴 海星 茉莉 雏菊 向日葵".Split(' ');
+        private static readonly string[] NameStarts =
+            "小 阿 软软 圆圆 甜甜 呆呆 唐唐 笨笨 迷糊 暖暖 糯糯 跳跳 慢慢 弯弯 乖乖 懒懒".Split(' ');
+        private static readonly string[] Nicknames =
+            "春分 夏至 白露 冬青 小满 谷雨 初晴 阿眠 晚星 朝朝 暮暮 叮咚 啵啵 橙七 团九 咕噜 圆宝 一朵 云吞 小尾巴 月亮船 桃花酿 软绵绵 棉花糖 一口酥 小不点 半颗糖 雨点儿 风小满 星小米 栗子球 甜豆沙".Split(' ');
+
+        public string PickResidentName()
         {
-            "呆呆糯米", "笨笨团仔", "傻傻布丁", "唐唐泡芙",
-            "软软奶昔", "憨憨麻薯", "迷糊豆包", "圆圆汤圆",
-            "甜甜可可", "胖胖桃桃", "乖乖芝芝", "嘟嘟栗子",
-            "唐唐大福", "笨笨芋圆", "呆呆年糕", "傻傻曲奇"
-        };
+            var taken = new HashSet<string>();
+            foreach (var resident in Tuanzis)
+                if (resident != null) taken.Add(resident.DisplayName);
+            int total = NameRoots.Length * (NameStarts.Length + 1) + Nicknames.Length;
+            int start = UnityEngine.Random.Range(0, total);
+            for (int i = 0; i < total; i++)
+            {
+                int n = (start + i) % total - Nicknames.Length;
+                if (n < 0 && !taken.Contains(Nicknames[~n])) return Nicknames[~n];
+                if (n < 0) continue;
+                string root = NameRoots[n % NameRoots.Length];
+                int prefix = n / NameRoots.Length;
+                string name = prefix == 0 ? root : NameStarts[prefix - 1] + root;
+                if (!taken.Contains(name)) return name;
+            }
+            return "团子" + workforce.RecruitCounter;
+        }
+
+        public virtual bool HasSmartSchedule => false;
+        public virtual bool SmartScheduleActive => false;
+        public virtual bool ToggleAutoSchedule() => false;
 
         [SerializeField] private GridBuildingController gridBuilding;
         [SerializeField] private TownCameraController cameraController;
@@ -246,7 +269,7 @@ namespace TuanTuanTown.Sandbox.S7
 
             spawned = Instantiate(tuanziPrefab, position, Quaternion.Euler(0f, 180f, 0f), tuanziRoot);
             spawned.EnsureInitialized(workforce.ProfessionCatalog, workforce.NeedsConfig, workforce);
-            string name = Names[index % Names.Length] + (index >= Names.Length ? $"·{index / Names.Length + 1}" : "");
+            string name = PickResidentName();
             spawned.VisualFacade.ConfigureAppearance(name, TuanziExpressionController.TuanziExpression.Happy,
                 (TuanziExpressionController.CandyTintPreset)(index % 6), TuanziVisualFacade.TuanziAnimState.Idle, 0f);
             spawned.SetPlant((TuanziPlantId)(index % 4));

@@ -208,9 +208,7 @@ namespace TuanTuanTown.TuanziAI
 
         private Vector3 GetNeedApproachDestination(ITownBuilding building, TuanziAIState state)
         {
-            if (state == TuanziAIState.SeekRest &&
-                building != null &&
-                building.BuildingRole == TownBuildingRole.Residence &&
+            if (building != null && (state == TuanziAIState.SeekFood || building.BuildingRole == TownBuildingRole.Residence) &&
                 HasOperationalInterior(building, out var interior))
             {
                 return ResolveSafeDoorwayApproachPoint(building, interior);
@@ -377,7 +375,7 @@ namespace TuanTuanTown.TuanziAI
                 ForceExitInteriorImmediate(snapToNav: false);
             }
 
-            if (!interior.TryReserveWorkStation(this, out WorkStationSlot slot) || !slot.IsValid)
+            if (!interior.TryReserveWorkStation(this, out WorkStationSlot slot, isRestVisit) || !slot.IsValid)
             {
                 _indoorRetryTimer = IndoorRetryCooldownSeconds;
                 return false;
@@ -893,7 +891,7 @@ namespace TuanTuanTown.TuanziAI
             FacePositionXZ(_assignedBuilding.WorldCenter, dt);
         }
 
-        private void StepIndoorRestAtResidence(float dt, float simDt)
+        private void StepIndoorCare(float dt, float simDt)
         {
             if (_indoorPhase == IndoorPhase.OpeningDoor)
             {
@@ -1254,7 +1252,7 @@ namespace TuanTuanTown.TuanziAI
             float doorOpenFrac = _indoorInterior.DoorOpenFraction;
 
             // P0-B / R3-03: For outward-swinging doors, smoothly yield to DoorOuterYieldWorldPosition (validated against workers & solid proxies!)
-            if (_doorIsPullOutward)
+            if (_doorIsPullOutward && !_doorHandleReleased)
             {
                 float yieldT = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(doorOpenFrac / 0.85f));
                 Vector3 desiredStand = Vector3.Lerp(_indoorDoorYieldBasePos, _indoorDoorOuterYieldPos, yieldT);
@@ -1301,6 +1299,27 @@ namespace TuanTuanTown.TuanziAI
             if (!phaseBReady)
             {
                 return;
+            }
+
+            // After pulling an outward door, clear the latch jamb laterally before crossing.
+            // A diagonal from the yield stand to the sill intersects the frame in narrow shops.
+            if (_doorIsPullOutward)
+            {
+                Vector3 center = CenteredOuterStep();
+                Vector3 current = transform.position;
+                if (XZDistance(current, center) > IndoorArrivalEpsilon)
+                {
+                    Vector3 next = Vector3.MoveTowards(current, center, 2.25f * moveDt);
+                    if (TryValidateIndoorStep(current, next, false, out var safe))
+                    {
+                        transform.position = _indoorLastTrackedPos = safe;
+                        FaceDirectionXZ(_indoorDoorForwardIn, moveDt);
+                        _corridorYieldTimer = 0f;
+                    }
+                    else if ((_corridorYieldTimer += moveDt) >= CorridorYieldTimeoutSeconds)
+                        AbortOpeningDoorCleanly(false);
+                    return;
+                }
             }
 
             // P0-10 / P0-F: Before entering doorway/foyer, strictly yield if another worker occupies the foyer/door sweep corridor
@@ -2446,6 +2465,13 @@ namespace TuanTuanTown.TuanziAI
             }
         }
 
+        private Vector3 CenteredOuterStep()
+        {
+            Vector3 step = _indoorDoorPos - _indoorDoorForwardIn * 0.58f + _indoorDoorLatchSideDir * 0.055f;
+            step.y = _indoorDoorOuterPos.y;
+            return step;
+        }
+
         private Vector3 GetWalkOutSegmentTarget(int segIndex)
         {
             switch (segIndex)
@@ -2454,7 +2480,7 @@ namespace TuanTuanTown.TuanziAI
                 case 1: return _indoorInnerWaitPos;
                 case 2: return _indoorFoyerPos;
                 case 3: return _indoorDoorPos;
-                case 4: return _indoorUsesDoorway ? _indoorDoorOuterPos : _indoorExitNavPos;
+                case 4: return !_indoorUsesDoorway ? _indoorExitNavPos : _doorIsPullOutward ? CenteredOuterStep() : _indoorDoorOuterPos;
                 default: return _indoorExitNavPos;
             }
         }

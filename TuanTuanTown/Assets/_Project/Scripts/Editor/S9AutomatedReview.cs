@@ -415,6 +415,32 @@ namespace TuanTuanTown.Editor
         // 7: 1★~5★ Progression, 3-Stage Wonder Construction & Smooth Wheel Rotation
         // -------------------------------------------------------------------
 
+        public static void VerifyWonderDoubleClick()
+        {
+            var town = OpenTown<S9WonderSandboxController>(S9SandboxSetup.TestScenePath,
+                Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()));
+            town.GrantS9MaterialsForDebug();
+            town.WonderHud.SetWonderPanelOpen(true);
+            var panel = town.WonderHud.WonderPanel;
+            var glass = TownResourceType.StainedGlass;
+            int before = town.Economy.GetAmount(glass);
+            void Click(int count, PointerEventData.InputButton button)
+            {
+                var evt = new PointerEventData(EventSystem.current) { clickCount = count, button = button };
+                ExecuteEvents.ExecuteHierarchy(panel.Find("CostCard").gameObject, evt, ExecuteEvents.pointerClickHandler);
+            }
+            Click(1, PointerEventData.InputButton.Left);
+            Click(2, PointerEventData.InputButton.Right);
+            Require(town.Wonder.WonderStage == 1 && town.Economy.GetAmount(glass) == before, "Unexpected advance");
+            Click(2, PointerEventData.InputButton.Left);
+            int after = town.Economy.GetAmount(glass);
+            Require(town.Wonder.WonderStage == 2 && after < before, "Double-click failed");
+            Click(3, PointerEventData.InputButton.Left);
+            Click(2, PointerEventData.InputButton.Left);
+            Require(town.Wonder.WonderStage == 2 && town.Economy.GetAmount(glass) == after, "Duplicate advance");
+            Debug.Log($"Wonder double-click PASS 1/3 -> 2/3, glass {before} -> {after}");
+        }
+
         private static string VerifyWonder3StagesAndRotation(string temp, string outputDir, HashSet<string> generated)
         {
             var sb = OpenTown<S9WonderSandboxController>(S9SandboxSetup.TestScenePath, Path.Combine(temp, "Wonder3Stages"));
