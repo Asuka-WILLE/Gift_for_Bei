@@ -3,7 +3,7 @@
 > **融合「物理抓扔解压互动」与「温馨吃喝住玩小镇经营」的 3D 休闲模拟经营游戏**  
 > 主角为 **长草颜团子**，PC（Windows）平台，基于 **团结引擎（Tuanjie / Unity URP）** 与 **Blender 5.3** 构建。
 
-> **当前正式版本 · [v1.4.0 下载](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/tag/v1.4.0)（2026-12-27）** — 团子日常动画、自定义昵称、第一视角换职业、手动排班与摩天轮双击推进
+> **当前正式版本 · [v1.4.1 下载](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/tag/v1.4.1)（2026-12-28）** — 移除团子配音，保留文字气泡、动作和游戏音效
 
 **直达链接**：[v1.2.0 完整版本说明](Docs/Update_2026-12-22_v1.2.0.md) · [新区规划与 20 项科研](Docs/TownPlanning_2026-12-21.md) · [玩法纵深验收报告](ReviewCaptures/GameplayDepth/GAMEPLAY_DEPTH_REPORT.md) · [商业化精修验收报告](ReviewCaptures/CommercialPolish/COMMERCIAL_POLISH_REPORT.md) · [历史更新说明（2026-12-13）](Docs/Update_2026-12-13.md) · [配乐与音效](ArtSource/Audio/README.md)
 

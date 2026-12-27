@@ -37,8 +37,6 @@ namespace TuanTuanTown.UIAudioPolish
         private const string PrefSsaoEnabled = "TTT_Gfx_Ssao";
         private const string PrefBloomEnabled = "TTT_Gfx_Bloom";
         private const string PrefVSyncEnabled = "TTT_Gfx_VSync";
-        public const string KeyVoiceEnabled = "TTT_Audio_VoiceEnabled";
-        public const string KeyVoiceVolume = "TTT_Audio_Voice";
 
         public static readonly int[] AutoSaveIntervalMinutesPresets = { 1, 3, 5, 10 };
         public static readonly int[] FrameRatePresets = { 30, 60, 90, 120, 0 };
@@ -50,7 +48,6 @@ namespace TuanTuanTown.UIAudioPolish
 
         public static event Action AutoSaveSettingsChanged;
         public static event Action<int> UiScaleChanged;
-        public static event Action VoiceSettingsChanged;
         public static event Action GraphicsSettingsChanged;
 
         public static readonly Vector2Int[] ResolutionPresets =
@@ -111,28 +108,6 @@ namespace TuanTuanTown.UIAudioPolish
         {
             get => Mathf.Clamp01(PlayerPrefs.GetFloat(PrefUi, 0.82f));
             set => PlayerPrefs.SetFloat(PrefUi, Mathf.Clamp01(value));
-        }
-
-        /// <summary>Master toggle for Tuanzi gibberish mumble voices. Default on.</summary>
-        public static bool VoiceEnabled
-        {
-            get => PlayerPrefs.GetInt(KeyVoiceEnabled, 1) == 1;
-            set
-            {
-                PlayerPrefs.SetInt(KeyVoiceEnabled, value ? 1 : 0);
-                VoiceSettingsChanged?.Invoke();
-            }
-        }
-
-        /// <summary>Dedicated voice volume for Tuanzi gibberish mumbles (0..1, default 0.85).</summary>
-        public static float VoiceVolume
-        {
-            get => Mathf.Clamp01(PlayerPrefs.GetFloat(KeyVoiceVolume, 0.85f));
-            set
-            {
-                PlayerPrefs.SetFloat(KeyVoiceVolume, Mathf.Clamp01(value));
-                VoiceSettingsChanged?.Invoke();
-            }
         }
 
         public static void SaveImmediate()
@@ -348,7 +323,6 @@ namespace TuanTuanTown.UIAudioPolish
             _cachedUiScalePercent = DefaultUiScalePercent;
             UiScaleChanged = null;
             AutoSaveSettingsChanged = null;
-            VoiceSettingsChanged = null;
             GraphicsSettingsChanged = null;
         }
 

@@ -83,17 +83,7 @@ namespace TuanTuanTown.Editor
 
         public static void VerifyDailyLife()
         {
-            bool voice = UIAudioPolish.TownAudioSettings.VoiceEnabled;
-            float volume = UIAudioPolish.TownAudioSettings.VoiceVolume;
-            try
-            {
-                Debug.Log(typeof(CommercialPolishAudit).GetMethod("VerifyGibberishVoice", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null));
-            }
-            finally
-            {
-                UIAudioPolish.TownAudioSettings.VoiceEnabled = voice;
-                UIAudioPolish.TownAudioSettings.VoiceVolume = volume;
-            }
+            Debug.Log(CommercialPolishAudit.VerifySilentBubbles());
             var town = OpenReleaseTown(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()));
             town.Progression.SkipTutorial();
             foreach (string id in new[]{"B_CraftWorkshop","B_MushroomCottage","B_CozyBakery"})

@@ -435,7 +435,7 @@ namespace TuanTuanTown.Core
                 0.95f, 1.05f, 0.85f, 0.94f, 0f, 0f, 1.40f, 1.40f, -0.03f, 0.86f, 1.25f),
             new TuanziTraitDef(TuanziTraitId.Fashionista, "爱美达人", "颜控", "心情更稳，换装超开心，商业店热情度高", "#F49AC2",
                 0.95f, 0.98f, 0.82f, 1.06f, 0f, 0f, 0.90f, 1.15f, 0.08f, 1.06f, 1.15f),
-            new TuanziTraitDef(TuanziTraitId.Chatterbox, "话痨", "叽叽", "冒泡和社交超积极，拟声语速更欢快", "#68C3D4",
+            new TuanziTraitDef(TuanziTraitId.Chatterbox, "话痨", "叽叽", "爱冒文字气泡，也爱找伙伴聊天", "#68C3D4",
                 1.00f, 1.00f, 0.88f, 1.03f, 0f, 0f, 1.00f, 1.05f, 0.06f, 1.18f, 1.50f),
             new TuanziTraitDef(TuanziTraitId.DessertLover, "甜品控", "爱甜", "奶茶/甜点/烘焙效率+20%，吃甜点超治愈", "#F6A6B2",
                 1.08f, 0.95f, 0.84f, 1.06f, 0f, 0f, 0.95f, 1.12f, 0.05f, 1.04f, 1.10f),

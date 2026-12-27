@@ -31,7 +31,7 @@ namespace TuanTuanTown.UIAudioPolish
         private Text _masterVal, _bgmVal, _sfxVal, _ambVal, _uiVal;
         private Text _resText, _qualityText, _fpsText, _autoSaveIntervalText, _autoSaveStatusText;
         private Button _fullscreenBtn, _autoSaveToggleBtn;
-        private Button _voiceToggleBtn, _ssaoToggleBtn, _bloomToggleBtn, _vsyncToggleBtn;
+        private Button _ssaoToggleBtn, _bloomToggleBtn, _vsyncToggleBtn;
         private Button[] _uiScaleBtns;
         private int _resIndex;
         private int _fpsIndex;
@@ -95,9 +95,6 @@ namespace TuanTuanTown.UIAudioPolish
                 new Vector2(sectionWidth - 116f, -6f), new Vector2(102f, 25f),
                 () => _audio?.PlaySfx(_audio.AudioBank?.sfxCoinChime, 0.62f, 0.35f, 0f),
                 _iconSet, 13, CozyUiTheme.PositiveGreen);
-            // Compact Tuanzi voice toggle pill left of the SFX preview button (x=256..364, y=6..31).
-            _voiceToggleBtn = MakeBtn(audioCard, "VoiceToggleBtn", "团子拟声：开", 256f, 6f, 108f, 25f,
-                ToggleVoice, CozyUiTheme.PositiveGreen, 12);
 
             BuildVolRow(audioCard, "主音量", 33f, _audio != null ? _audio.MasterVolume : TownAudioSettings.MasterVolume,
                 v => { if (_audio != null) _audio.SetMasterVolume(v); else TownAudioSettings.MasterVolume = v; },
@@ -303,17 +300,6 @@ namespace TuanTuanTown.UIAudioPolish
             if (_qualityText != null)
                 _qualityText.text = TownAudioSettings.FormatQualityTierLabel(TownAudioSettings.GraphicsQualityTier);
 
-            if (_voiceToggleBtn != null)
-            {
-                var voiceLbl = _voiceToggleBtn.GetComponentInChildren<Text>();
-                bool voiceOn = TownAudioSettings.VoiceEnabled;
-                if (voiceLbl != null)
-                {
-                    voiceLbl.text = voiceOn ? "团子拟声：开" : "团子拟声：关";
-                    voiceLbl.color = voiceOn ? Color.white : CozyUiTheme.InkText;
-                }
-                CozyHudWidgets.SetButtonTint(_voiceToggleBtn, voiceOn ? CozyUiTheme.PositiveGreen : JournalUi.Sand);
-            }
             RefreshTogglePill(_ssaoToggleBtn, "SSAO", TownAudioSettings.SsaoEnabled);
             RefreshTogglePill(_bloomToggleBtn, "柔光", TownAudioSettings.BloomEnabled);
             RefreshTogglePill(_vsyncToggleBtn, "垂直同步", TownAudioSettings.VSyncEnabled);
@@ -443,15 +429,6 @@ namespace TuanTuanTown.UIAudioPolish
             int next = ((int)TownAudioSettings.GraphicsQualityTier + delta) % count;
             if (next < 0) next += count;
             TownAudioSettings.ApplyGraphicsQualityPreset((TownGraphicsQualityTier)next);
-            Refresh();
-        }
-
-        public void ToggleVoice()
-        {
-            TownAudioSettings.VoiceEnabled = !TownAudioSettings.VoiceEnabled;
-            TownAudioSettings.SaveImmediate();
-            if (TownAudioSettings.VoiceEnabled)
-                _audio?.PlaySfx(_audio.AudioBank?.sfxCoinChime, 0.62f, 0.35f, 0f);
             Refresh();
         }
 

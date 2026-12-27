@@ -318,6 +318,7 @@ namespace TuanTuanTown.Editor
 
                 int beforeCount = ctrl.TotalSfxPlayedCount;
                 EventBus.Publish(new TuanziGrabbedEvent(go));
+                Require(ctrl.TotalSfxPlayedCount == beforeCount + 1, "Grab chirp routing");
                 EventBus.Publish(new TuanziLandedEvent(go, Vector3.zero, 5f));
                 EventBus.Publish(new UiButtonClickAudioEvent());
                 EventBus.Publish(new DayNightChangedEvent(1, 0.85f, true, "夜晚"));

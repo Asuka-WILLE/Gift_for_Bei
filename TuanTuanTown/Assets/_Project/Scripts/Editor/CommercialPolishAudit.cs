@@ -25,7 +25,7 @@ namespace TuanTuanTown.Editor
 {
     /// <summary>
     /// End-to-end automated verification & multi-resolution visual capture for all 8 Commercial Polish deliverables:
-    /// 1. Tuanzi Gibberish Voice (10 procedural syllables, intonation contours, AudioMixer routing, cooldown/distance).
+    /// 1. Silent speech bubbles and mixer routing.
     /// 2. Speech Bubble Deduplication, Active Cap, Distance Culling & 220+ Quip Library.
     /// 3. Pack4 Interior Texture/Shader & Lighting Polish (with Pack1-3 532 prefab UnsharedMatCount == 0).
     /// 4. Building/Interaction Juice VFX & 5. Full Build Undo/Redo (economy + NavMesh + ground/road/decor).
@@ -52,8 +52,6 @@ namespace TuanTuanTown.Editor
             var prevSetup = EditorSceneManager.GetSceneManagerSetup();
 
             // Preserve PlayerPrefs across test mutations
-            bool prevVoiceEnabled = TownAudioSettings.VoiceEnabled;
-            float prevVoiceVol = TownAudioSettings.VoiceVolume;
             TownGraphicsQualityTier prevTier = TownAudioSettings.GraphicsQualityTier;
             bool prevSsao = TownAudioSettings.SsaoEnabled;
             bool prevBloom = TownAudioSettings.BloomEnabled;
@@ -87,7 +85,7 @@ namespace TuanTuanTown.Editor
             Application.logMessageReceived += OnLog;
             try
             {
-                Check("1. 角色拟声配音（10 音素合成、语调曲线、AudioMixer 分组路由与事件联动）", VerifyGibberishVoice);
+                Check("1. 文字气泡静音与混音分组", VerifySilentBubbles);
                 Check("2. 气泡去重扩库（220+ 语料库、全局防重、同屏上限与距离裁切）", () => VerifyBubbleDedupAndQuips(tempDir));
                 Check("3. 室内质感/光影精修（Pack4 材质分材质微细节 + Pack1–3 532 预制体零改动）", () => VerifyPack4InteriorAndPack13Invariant(tempDir, outputDir));
                 Check("4 & 5. 建造 Juice 特效与撤销/重做（建筑全额无损退款、道路、装饰、地表笔刷）", () => VerifyJuiceAndUndoRedo(tempDir));
@@ -98,8 +96,6 @@ namespace TuanTuanTown.Editor
             finally
             {
                 Time.timeScale = 1f;
-                TownAudioSettings.VoiceEnabled = prevVoiceEnabled;
-                TownAudioSettings.VoiceVolume = prevVoiceVol;
                 TownAudioSettings.GraphicsQualityTier = prevTier;
                 TownAudioSettings.SsaoEnabled = prevSsao;
                 TownAudioSettings.BloomEnabled = prevBloom;
@@ -133,29 +129,8 @@ namespace TuanTuanTown.Editor
             Debug.Log("[CommercialPolish] ALL CHECKS PASSED · 0 Error");
         }
 
-        private static string VerifyGibberishVoice()
+        internal static string VerifySilentBubbles()
         {
-            TownAudioSettings.VoiceEnabled = true;
-            TownAudioSettings.VoiceVolume = 0.85f;
-
-            var qPlan = TuanziGibberishVoice.BuildIntonationPlan("今天烤什么面包好呢？", TuanziVoiceTone.Neutral, 101);
-            var ePlan = TuanziGibberishVoice.BuildIntonationPlan("面包出炉啦！", TuanziVoiceTone.Happy, 101);
-            var sPlan = TuanziGibberishVoice.BuildIntonationPlan("好困呀… zzz", TuanziVoiceTone.Sleepy, 101);
-            var pPlan = TuanziGibberishVoice.BuildIntonationPlan("呀！救命！", TuanziVoiceTone.Panic, 101);
-            var dPlan = TuanziGibberishVoice.BuildIntonationPlan("转晕啦~", TuanziVoiceTone.Dizzy, 101);
-            var seedA = TuanziGibberishVoice.BuildIntonationPlan("你好~", TuanziVoiceTone.Neutral, 11);
-            var seedB = TuanziGibberishVoice.BuildIntonationPlan("你好~", TuanziVoiceTone.Neutral, 7777);
-
-            Require(qPlan.SyllableCount >= 2 && qPlan.PitchMultipliers[qPlan.SyllableCount - 1] > qPlan.PitchMultipliers[0] + 0.12f,
-                "疑问句语调结尾音高应明显上扬");
-            Require(sPlan.PitchMultipliers[sPlan.SyllableCount - 1] < sPlan.PitchMultipliers[0] - 0.05f,
-                "困倦语调应呈柔和下行曲线");
-            Require(pPlan.PitchMultipliers.Max() > ePlan.PitchMultipliers.Min() && pPlan.StepDurations[0] < sPlan.StepDurations[0],
-                "惊慌语调应更高亢且节奏更快");
-            Require(dPlan.PitchMultipliers.Max() - dPlan.PitchMultipliers.Min() > 0.14f,
-                "眩晕语调应有明显起伏颤动");
-            Require(Mathf.Abs(seedA.BasePitch - seedB.BasePitch) > 0.01f,
-                "不同团子 VoiceSeed 应产生不同基础音色音高");
 
             var bank = AssetDatabase.LoadAssetAtPath<TownAudioBankSO>(S10AudioSetup.AudioBankAssetPath);
             Require(bank != null && bank.HasValidMixerAndGroups, "缺少有效 TownAudioBank_S10");
@@ -166,17 +141,12 @@ namespace TuanTuanTown.Editor
                 var ctrl = go.AddComponent<TownAudioController>();
                 ctrl.SetAudioBank(bank);
                 ctrl.EnsureInitialized();
-                Require(ctrl.AreAllSourcesRoutedToMixerGroups(), "含拟声池的全部 AudioSource 必须严格路由至 AudioMixerGroup");
-                Require(ctrl.GibberishVoice != null && ctrl.GibberishVoice.SynthesizedClipCount == 10,
-                    $"拟声合成音素数应为 10，实际={ctrl.GibberishVoice?.SynthesizedClipCount}");
-
+                Require(ctrl.AreAllSourcesRoutedToMixerGroups(), "混音分组异常");
+                int before = ctrl.TotalSfxPlayedCount;
+                Require(!go.GetComponentsInChildren<AudioSource>().Any(a => a.name.StartsWith("Voice_")), "残留团子语音源");
                 EventBus.Publish(new TuanziVoiceUtteranceEvent(go, 42, "今天面包香不香？", TuanziVoiceTone.Curious, Vector3.zero, 0.95f));
-                for (int i = 0; i < 8; i++) ctrl.StepAudio(0.08f);
-
-                Require(ctrl.GibberishVoice.TotalUtterancesPlayed >= 1 && ctrl.GibberishVoice.TotalSyllablesPlayed >= 3,
-                    $"拟声事件驱动播放异常: utterances={ctrl.GibberishVoice.TotalUtterancesPlayed}, syllables={ctrl.GibberishVoice.TotalSyllablesPlayed}");
-
-                return $"10 组程序化音素合成正常，疑问上扬({qPlan.PitchMultipliers[0]:F2}→{qPlan.PitchMultipliers[qPlan.SyllableCount - 1]:F2}) / 困倦下行({sPlan.PitchMultipliers[0]:F2}→{sPlan.PitchMultipliers[sPlan.SyllableCount - 1]:F2}) / 惊慌高频({pPlan.PitchMultipliers.Max():F2}) 曲线验证通过，AudioMixer 全路由，实播音节 {ctrl.GibberishVoice.TotalSyllablesPlayed}。";
+                Require(ctrl.TotalSfxPlayedCount == before, "气泡触发声音");
+                return "Silent bubbles PASS";
             }
             finally
             {
