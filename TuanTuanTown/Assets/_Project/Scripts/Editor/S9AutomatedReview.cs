@@ -656,9 +656,9 @@ namespace TuanTuanTown.Editor
                 "v3 读档预校验/原子回滚未能完整保留原城镇与进行中的烟花庆典");
             town.Wonder.StopFireworksCelebration(showGraduationCard: false, clearVfxImmediate: true);
 
-            // 6. Singleton Wonder guard: placing a 2nd B_DreamFerrisWheel must be rejected!
+            // 6. A second wheel starts at its own foundation.
             bool dupWonder = town.GridBuilding.TryPlaceBuilding("B_DreamFerrisWheel", 1, 0, new Vector2Int(22, 22), 0, false, out _, out _);
-            Require(!dupWonder, "奇观单实例约束失效：允许放置第二座梦想摩天轮");
+            Require(dupWonder && town.Wonder.HighestWonderStage == 3, "第二座摩天轮放置失败或影响已有奇观进度");
 
             // 7. Real Town_S8 (56x44) v2 save migrated cleanly into Town_S9 (68x56) without losing any building or worker!
             string migrationDir = Path.Combine(temp, "S8ToS9Migration");

@@ -272,7 +272,9 @@ namespace TuanTuanTown.Sandbox.S7
             _showBuildings = J.ActionButton(root, _iconSet, "岗位排班", () => SetOverviewTab(OverviewTab.Workplaces), 20, 69, 139, 34);
             _showFacilities = J.ActionButton(root, _iconSet, "设施建筑", () => SetOverviewTab(OverviewTab.Facilities), 166, 69, 139, 34);
             _showWorkers = J.ActionButton(root, _iconSet, "全部员工", () => SetOverviewTab(OverviewTab.Workers), 312, 69, 139, 34);
-            _overviewScroll = J.List(root, "排班视口", 20, 113, 428, 310, 79, out _overviewScrollbar);
+            BuildStaffFilters(root);
+            J.Text(root, _iconSet, "双击同类建筑展开或收起，单栋可独立排班", 20, 430, 298, 30, 12, J.Muted);
+            _overviewScroll = J.List(root, "排班视口", 20, 147, 428, 276, 79, out _overviewScrollbar);
             _rosterEmpty = J.Text(root, _iconSet, "暂无记录", 20, 235, 430, 40, 16, J.Muted);
         }
 
@@ -324,7 +326,7 @@ namespace TuanTuanTown.Sandbox.S7
 
         private void StyleStaffRow(RosterRow row, bool worker)
         {
-            row.CardBackground.color = Color.white;
+            row.CardBackground.color = !worker && row.Individual ? new Color(0.92f,0.98f,0.96f) : Color.white;
             row.ThumbFrame.color = worker ? J.Leaf : J.Sand;
             if (worker) row.ThumbIcon.sprite = J.Art("art_tuan");
             row.Title.rectTransform.sizeDelta = new Vector2(worker ? 120 : 146, 23);

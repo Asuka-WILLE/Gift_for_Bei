@@ -174,6 +174,7 @@ namespace TuanTuanTown.Camera
 
         private void OnDisable()
         {
+            Shader.SetGlobalVector(FollowPoint,Vector4.zero);
             ClearMouseGestures();
             if (_firstPersonTarget != null) StopFirstPersonView(false);
             if (_isCinematicOrbit)
@@ -351,6 +352,7 @@ namespace TuanTuanTown.Camera
 
             UpdateTargetValues();
             ApplySmoothTransform(Time.unscaledDeltaTime);
+            UpdateFollowCutaway();
         }
 
         private void HandleDoubleClickFollow(Vector2 mousePos)
@@ -400,6 +402,7 @@ namespace TuanTuanTown.Camera
             bool keyboardPanning = Mathf.Abs(h) > 0.01f || Mathf.Abs(v) > 0.01f;
             if (keyboardPanning)
             {
+                EndWatch(false);
                 if (IsFollowing) StopFollow();
 
                 Quaternion yawRot = Quaternion.Euler(0f, _targetYaw, 0f);
@@ -419,6 +422,7 @@ namespace TuanTuanTown.Camera
             if (Input.GetKey(KeyCode.E)) rotInput += 1f;
             if (Mathf.Abs(rotInput) > 0.01f)
             {
+                EndWatch(false);
                 _targetYaw += rotInput * KeyboardRotateSpeed * dt;
             }
 
@@ -445,7 +449,7 @@ namespace TuanTuanTown.Camera
             float scroll = Input.mouseScrollDelta.y;
             if (!overUi && Mathf.Abs(scroll) > 0.001f)
             {
-                if (IsFollowing)
+                if (IsFollowing || (IsWatching && _targetDistance < MinDistance))
                 {
                     _targetDistance = Mathf.Clamp(_targetDistance - scroll * (ScrollZoomSensitivity * 0.35f), 2.1f, 6.5f);
                 }
@@ -540,6 +544,7 @@ namespace TuanTuanTown.Camera
 
         private void PanFromMouseDelta(Vector2 mousePos, float dt)
         {
+            EndWatch(false);
             Vector3 appliedDelta = Vector3.zero;
             // Both rays use the camera pose from before this frame's smoothing step.
             if (TryRaycastGround(_lastPanMousePos, out Vector3 prevWorld) && TryRaycastGround(mousePos, out Vector3 curWorld))
@@ -939,6 +944,12 @@ namespace TuanTuanTown.Camera
                 return;
             }
 
+            if (IsWatching)
+            {
+                _targetPitch = _watchPitch;
+                _targetFov = DioramaFov;
+                return;
+            }
             if (IsFollowing)
             {
                 _targetPivot = _followTarget.FollowTransform.position + _followTarget.FollowOffset;
@@ -1003,6 +1014,7 @@ namespace TuanTuanTown.Camera
 
         private void OnGameWillRestore(GameWillRestoreEvent evt)
         {
+            EndWatch(false);
             _isCinematicOrbit = false;
             if (_firstPersonTarget != null) StopFirstPersonView(false);
             StopFollow();
@@ -1014,6 +1026,7 @@ namespace TuanTuanTown.Camera
             EnsureInitialized();
             if (evt.Active)
             {
+                EndWatch(true);
                 if (_firstPersonTarget != null) StopFirstPersonView(false);
                 if (!_isCinematicOrbit)
                 {
@@ -1060,6 +1073,7 @@ namespace TuanTuanTown.Camera
         public TownCameraSavePose CaptureCameraPose()
         {
             EnsureInitialized();
+            if (IsWatching) return _beforeWatch;
             if (IsFirstPersonView && _hasSavedDioramaPoseForFp)
             {
                 return new TownCameraSavePose
@@ -1085,6 +1099,7 @@ namespace TuanTuanTown.Camera
 
         public void ApplySavedPose(TownCameraSavePose pose)
         {
+            EndWatch(false);
             if (!pose.hasPose) return;
             if (_firstPersonTarget != null) StopFirstPersonView(false);
             StopFollow();
@@ -1140,12 +1155,86 @@ namespace TuanTuanTown.Camera
         // -------------------------------------------------------------------
         // Public Programmatic API (for UI, Cutscenes & Automated Verification)
         // -------------------------------------------------------------------
+        private int _watchIndex = -1;
+        private float _watchYaw, _watchPitch;
+        private TownCameraSavePose _beforeWatch;
+        public bool IsWatching => _watchIndex >= 0;
+        private static readonly int FollowPoint = Shader.PropertyToID("_TTFollowPoint");
+        private static readonly int FollowEye = Shader.PropertyToID("_TTFollowEye");
+
+        // Snapshot the viewpoint once. Watching never stores a transform or tracks movement.
+        public void WatchAt(Vector3 point,float facing)
+        {
+            EnsureInitialized();
+            if (IsFirstPersonView || _isCinematicOrbit) return;
+            if (IsFollowing) StopFollow();
+            if (!IsWatching) _beforeWatch = CaptureCameraPose();
+            ClearMouseGestures();
+            _panVelocity = Vector3.zero;
+            _targetPivot = point;
+            _targetDistance = 5.5f;
+            _watchYaw = facing + 180f;
+            _watchPitch = 19f;
+            _targetYaw = _watchYaw;
+            _targetPitch = _watchPitch;
+            _watchIndex = 0;
+        }
+
+        public string CycleWatchView()
+        {
+            EnsureInitialized();
+            if (IsFollowing)
+            {
+                var actor = _followTarget.FollowTransform;
+                WatchAt(actor.position + _followTarget.FollowOffset, actor.eulerAngles.y);
+                return "定点观看 · 正面";
+            }
+            if (!IsWatching)
+            {
+                _beforeWatch = CaptureCameraPose();
+                _watchYaw = _targetYaw;
+                _watchPitch = _targetPitch;
+                _watchIndex = 0;
+                ClearMouseGestures();
+                _panVelocity = Vector3.zero;
+            }
+            _watchIndex = (_watchIndex+1)%4;
+            _targetYaw = _watchYaw - 90f*_watchIndex;
+            return "定点观看 · 机位 " + (_watchIndex+1);
+        }
+
+        public void EndWatch(bool restore)
+        {
+            if (!IsWatching) return;
+            _watchIndex = -1;
+            Shader.SetGlobalVector(FollowPoint,Vector4.zero);
+            if (restore) ApplySavedPose(_beforeWatch);
+            else
+            {
+                _targetDistance = Mathf.Clamp(_targetDistance,MinDistance,MaxDistance);
+                _manualPitchOffset = Mathf.Clamp(_watchPitch,MinManualPitch,MaxManualPitch)-ComputeBasePitch(_targetDistance);
+            }
+        }
+
+        private void UpdateFollowCutaway()
+        {
+            if ((!IsFollowing && !IsWatching) || _isCinematicOrbit || targetCamera == null)
+            {
+                Shader.SetGlobalVector(FollowPoint, Vector4.zero);
+                return;
+            }
+            var point = IsWatching ? _targetPivot : _followTarget.FollowTransform.position + Vector3.up * .58f;
+            Shader.SetGlobalVector(FollowPoint,new Vector4(point.x,point.y,point.z,1));
+            Shader.SetGlobalVector(FollowEye,targetCamera.transform.position);
+        }
+
         public void StartFollow(ICameraFollowTarget target)
         {
             EnsureInitialized();
             if (target == null || target.FollowTransform == null) return;
             if (_firstPersonTarget != null) StopFirstPersonView(false);
 
+            EndWatch(true);
             if (!IsFollowing)
             {
                 _savedDioramaDistance = _targetDistance;
@@ -1169,6 +1258,7 @@ namespace TuanTuanTown.Camera
 
         public void StopFollow()
         {
+            Shader.SetGlobalVector(FollowPoint,Vector4.zero);
             EnsureInitialized();
             if (_followTarget == null) return;
 
@@ -1188,6 +1278,7 @@ namespace TuanTuanTown.Camera
         /// </summary>
         public void StartFirstPersonView(IFirstPersonViewTarget target)
         {
+            EndWatch(false);
             EnsureInitialized();
             if (target == null || target.FollowTransform == null) return;
 
@@ -1225,6 +1316,7 @@ namespace TuanTuanTown.Camera
                 _firstPersonTarget = null;
             }
 
+            Shader.SetGlobalVector(FollowPoint,Vector4.zero);
             if (_followTarget != null)
             {
                 _followTarget = null;
@@ -1329,6 +1421,7 @@ namespace TuanTuanTown.Camera
 
         public void ResetToHomeView()
         {
+            EndWatch(false);
             EnsureInitialized();
             if (_firstPersonTarget != null) StopFirstPersonView(false);
             if (IsFollowing) StopFollow();
@@ -1349,6 +1442,7 @@ namespace TuanTuanTown.Camera
         /// <summary>Adjusts camera Yaw and Pitch smoothly (used by Middle-Mouse drag & tests).</summary>
         public void AdjustAngle(float deltaYawDegrees, float deltaPitchDegrees)
         {
+            EndWatch(false);
             EnsureInitialized();
             _targetYaw += deltaYawDegrees;
 
@@ -1368,6 +1462,7 @@ namespace TuanTuanTown.Camera
 
         public void SetTargetPivot(Vector3 worldPos)
         {
+            EndWatch(false);
             EnsureInitialized();
             if (IsFollowing) StopFollow();
             _targetPivot = ClampPivot(worldPos);

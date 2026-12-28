@@ -63,7 +63,7 @@ namespace TuanTuanTown.UIAudioPolish
                 bool store = spec.Family == FestivalCatalog.Depot;
                 buildings.Add(new EncyclopediaEntryInfo {
                     Id = spec.Id, Name = spec.Name, Tag = spec.Star + "★ " + (wonder ? "奇观" : store ? "仓库" : "住宅"),
-                    Description = wonder ? "分三阶段建成，可开启全镇烟花庆典。每镇限选一座奇观。" :
+                    Description = wonder ? "分三阶段建成，可开启全镇烟花庆典。同款也可重复建造。" :
                         (store ? "仓储容量" : "人口上限") + $" +{spec.Capacity}，每次升级再增加 {spec.Growth}。"
                 });
             }

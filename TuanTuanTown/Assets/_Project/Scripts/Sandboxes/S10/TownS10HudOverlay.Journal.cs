@@ -364,7 +364,7 @@ namespace TuanTuanTown.Sandbox.S10
             _population.text = $"居民 {economy.CurrentPopulation}/{economy.PopulationCapacity}";
             _album.text = $"图鉴 {_town.Progression.UnlockedAchievementCount}/{_town.Progression.TotalAchievementCount}";
             var wonder = _town.Wonder;
-            _wonder.text = $"奇观 {wonder.WonderStage}/3";
+            _wonder.text = $"奇观 {wonder.HighestWonderStage}/3";
             var tech = world.TechTree;
             bool unlocked = tech.IsUnlocked(TownTechId.WakeupMegaphone);
             bool canBroadcast = unlocked && tech.WakeupCooldownRemaining <= 0;

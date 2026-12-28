@@ -18,7 +18,7 @@ namespace TuanTuanTown.Sandbox.S7
         private const float OverviewRowHeight = 54f;
         private const float OverviewRowGap = 6f;
         private const float OverviewViewportWidth = 388f;
-        private const float OverviewViewportHeight = 240f;
+        private const float OverviewViewportHeight = 208f;
         private const float OverviewCardInsetX = 3f;
         private const float OverviewCardWidth = OverviewViewportWidth - OverviewCardInsetX * 2f;
         private const float OverviewStatBarWidth = 72f;
@@ -91,6 +91,7 @@ namespace TuanTuanTown.Sandbox.S7
         private RectTransform _tooltipLayer, _tooltip, _systemMenu, _hoveredRecruitTarget;
         private int _hovered = -1;
         private PlacedBuildingInstance _inspected;
+        public System.Action<ITownBuilding> OpenWonderBuilding { get; set; }
         private bool _inspectorDismissed;
         private OverviewTab _overviewTab = OverviewTab.Workplaces;
         private string _deletePending;
@@ -130,6 +131,7 @@ namespace TuanTuanTown.Sandbox.S7
 
         private sealed class RosterRow
         {
+            public bool Individual;
             public RectTransform Root;
             public Image CardBackground, AccentBar, ThumbFrame, ThumbIcon, BadgeBackground;
             public Text Title, Details, Badge;
@@ -640,9 +642,10 @@ namespace TuanTuanTown.Sandbox.S7
             _showFacilities = PillButton(tabRect, "设施建筑", "设施建筑", 134f, 3f, 128f, 22f, () => SetOverviewTab(OverviewTab.Facilities), 11, CozyUiTheme.SoftRecess);
             _showWorkers = PillButton(tabRect, "全部员工", "全部员工", 265f, 3f, 128f, 22f, () => SetOverviewTab(OverviewTab.Workers), 11, CozyUiTheme.SoftRecess);
 
+            BuildStaffFilters(root);
             // Section 3: Inset CozyScrollRect viewport (3px horizontal & 2px vertical breathing room prevents border clipping)
             RectTransform viewport = CozyHudWidgets.HitArea(root, "排班视口", TopLeft, TopLeft,
-                new Vector2(12f, -116f), new Vector2(OverviewViewportWidth, OverviewViewportHeight)).rectTransform;
+                new Vector2(12f, -148f), new Vector2(OverviewViewportWidth, OverviewViewportHeight)).rectTransform;
             viewport.gameObject.AddComponent<RectMask2D>();
             _overviewScroll = viewport.gameObject.AddComponent<CozyScrollRect>();
             _overviewScroll.viewport = viewport;
@@ -655,7 +658,7 @@ namespace TuanTuanTown.Sandbox.S7
             _overviewScroll.decelerationRate = 0.08f;
             _overviewScroll.WheelStepPixels = OverviewRowHeight + OverviewRowGap;
 
-            Image track = CardBox(root, "排班滚动条", 404f, 118f, 4f, OverviewViewportHeight - 4f, CozyUiTheme.SoftRecess, true);
+            Image track = CardBox(root, "排班滚动条", 404f, 150f, 4f, OverviewViewportHeight - 4f, CozyUiTheme.SoftRecess, true);
             RectTransform slidingArea = CozyHudWidgets.CreateStretched(track.rectTransform, "滑动区");
             Image handle = CardBox(slidingArea, "滑块", 0f, 0f, 0f, 0f, CozyUiTheme.FromHex("#D6B688"), true);
             _overviewScrollbar = track.gameObject.AddComponent<Scrollbar>();
@@ -702,12 +705,12 @@ namespace TuanTuanTown.Sandbox.S7
             Image stepperBg = Pill(row.Root, "派岗控制", 262f, 9f, 110f, 36f, CozyUiTheme.FromHex("#F6EFE2"), false);
             row.StepperRoot = stepperBg.rectTransform;
             row.Remove = CozyHudWidgets.CircleGlyphButton(row.StepperRoot, "减员", "−", TopLeft, TopLeft, new Vector2(5f, -6f), 24f,
-                Act(() => _town.Unassign(row.Building)), _iconSet);
+                Act(() => AdjustStaff(row,false)), _iconSet);
             row.SlotCountText = Label(row.StepperRoot, "岗位数", "0/0", 32f, 2f, 46f, 20f, 12, Ink, TextAnchor.MiddleCenter, true);
             Image slotTrack = CardBox(row.StepperRoot, "岗位进度轨", 36f, 24f, 38f, 5f, Cream);
             row.SlotFillBar = CardBox(slotTrack.rectTransform, "岗位进度值", 0f, 0f, 0f, 5f, CozyUiTheme.PositiveGreen);
             row.Add = CozyHudWidgets.CircleGlyphButton(row.StepperRoot, "增员", "+", TopLeft, TopLeft, new Vector2(81f, -6f), 24f,
-                Act(() => _town.Assign(row.Building)), _iconSet);
+                Act(() => AdjustStaff(row,true)), _iconSet);
 
             // Right control B (Facilities): clean effect badge, no dead -/+ buttons
             row.FacilityPillBg = Pill(row.Root, "设施效果徽章", 264f, 15f, 108f, 24f, SkyTagBg, false);
@@ -746,8 +749,8 @@ namespace TuanTuanTown.Sandbox.S7
         private void SetOverviewTab(OverviewTab tab)
         {
             _overviewTab = tab;
-            _overviewScroll?.ResetScrollImmediate();
             RefreshOverview();
+            ResetStaffScroll();
         }
 
         private void FocusRosterRow(RosterRow row)
@@ -762,6 +765,7 @@ namespace TuanTuanTown.Sandbox.S7
             }
             else if (row.Building != null)
             {
+                if (ToggleGroupOnDoubleClick(row)) return;
                 if (_town.CameraController != null)
                 {
                     _town.CameraController.SetTargetPivot(row.Building.WorldCenter);
@@ -852,7 +856,12 @@ namespace TuanTuanTown.Sandbox.S7
                     58f + 56f * i, 94f, 52f, 28f, () => _town.SetVariant(_inspected, index), 12);
             }
 
-            _upgrade = PillButton(root, "升级", "升级", 12f, 130f, 92f, 30f, () => _town.Upgrade(_inspected), 12, Honey);
+            _upgrade = PillButton(root, "升级", "升级", 12f, 130f, 92f, 30f, () =>
+            {
+                if (_inspected == null) return;
+                if (FestivalCatalog.IsWonder(_inspected.BuildingId)) OpenWonderBuilding?.Invoke(_inspected);
+                else _town.Upgrade(_inspected);
+            }, 12, Honey);
             _relocate = PillButton(root, "搬迁", "搬迁", 109f, 130f, 86f, 30f, () => _town.Relocate(_inspected), 12);
             _demolish = PillButton(root, "拆除", "拆除", 200f, 130f, 92f, 30f, OnDemolishClicked, 12);
             _inspectCosts = Label(root, "费用", string.Empty, 12f, 164f, 280f, 36f, 12, Subtle, TextAnchor.UpperLeft, false, true);
@@ -1630,26 +1639,8 @@ namespace TuanTuanTown.Sandbox.S7
             // Partition into real workplaces (production/retail/service with worker slots) vs pure facilities.
             _workplaceRows.Clear();
             _facilityRows.Clear();
-            int totalWorkAssigned = 0;
-            int totalWorkCapacity = 0;
-            for (int i = 0; i < _buildings.Count; i++)
-            {
-                var b = _buildings[i];
-                var rule = economy.Config != null ? economy.Config.FindRule(b.Building.BuildingId) : null;
-                bool isWorkplace = b.MaxWorkers > 0 && (rule == null || rule.hasRecipe || rule.isRetailStore);
-                if (isWorkplace)
-                {
-                    _workplaceRows.Add(b);
-                    totalWorkAssigned += b.AssignedWorkerCount;
-                    totalWorkCapacity += b.MaxWorkers;
-                }
-                else
-                {
-                    _facilityRows.Add(b);
-                }
-            }
-
-            // Smart sort workplaces: bottlenecks first -> understaffed workshops -> staffed workshops -> TownPlaza last.
+            GroupStaff(economy, out int totalWorkAssigned, out int totalWorkCapacity);
+            // Keep rows stationary when the player repeatedly clicks + or -.
             _workplaceRows.Sort((a, b) => CompareWorkplacePriority(economy, a, b));
             _facilityRows.Sort((a, b) =>
             {
@@ -1667,7 +1658,9 @@ namespace TuanTuanTown.Sandbox.S7
             // Update top status readout, action buttons & segmented tab counters
             if (_journal)
             {
-                _staffInfo.text = $"在岗 {totalWorkAssigned}/{totalWorkCapacity}   ·   待分配 {idle}";
+                _staffInfo.text = _staffMask!=0 && _overviewTab!=OverviewTab.Workers
+                    ? $"选中岗位 {totalWorkAssigned}/{totalWorkCapacity}   ·   空闲 {idle}"
+                    : $"在岗 {totalWorkAssigned}/{totalWorkCapacity}   ·   待分配 {idle}";
                 J.Tint(_overviewRecruit, economy.CanRecruitTuanzi(out _) ? J.Honey : J.Sand);
             }
             else
@@ -1697,6 +1690,8 @@ namespace TuanTuanTown.Sandbox.S7
             SetTabButtonState(_showFacilities, $"设施建筑 ({_facilityRows.Count})", _overviewTab == OverviewTab.Facilities);
             SetTabButtonState(_showWorkers, $"全部员工 ({_workers.Count})", _overviewTab == OverviewTab.Workers);
 
+            if (_overviewTab == OverviewTab.Workplaces) ExpandGroups(_workplaceRows);
+            if (_overviewTab == OverviewTab.Facilities) ExpandGroups(_facilityRows);
             int count = _overviewTab == OverviewTab.Workplaces ? _workplaceRows.Count
                 : _overviewTab == OverviewTab.Facilities ? _facilityRows.Count
                 : _workers.Count;
@@ -1732,8 +1727,12 @@ namespace TuanTuanTown.Sandbox.S7
 
             if (_overviewScroll != null)
             {
-                if (_journal) _rosterEmpty.gameObject.SetActive(count == 0);
-                float viewH = _journal ? 310f : OverviewViewportHeight;
+                if (_journal)
+                {
+                    _rosterEmpty.text = _staffMask != 0 && _overviewTab != OverviewTab.Workers ? "所选星级暂无建筑，点「全部」清除筛选" : "暂无记录";
+                    _rosterEmpty.gameObject.SetActive(count == 0);
+                }
+                float viewH = _journal ? 276f : OverviewViewportHeight;
                 float contentHeight = _journal ? Mathf.Max(viewH, count * 79 - 7) : count > 0
                     ? Mathf.Max(OverviewViewportHeight, 2f + count * (OverviewRowHeight + OverviewRowGap) - OverviewRowGap + 4f)
                     : OverviewViewportHeight;
@@ -1766,25 +1765,11 @@ namespace TuanTuanTown.Sandbox.S7
 
         private static int CompareWorkplacePriority(TownEconomyManager economy, OverviewBuildingRow a, OverviewBuildingRow b)
         {
-            int rankA = GetWorkplaceSortBucket(economy, a);
-            int rankB = GetWorkplaceSortBucket(economy, b);
-            if (rankA != rankB) return rankA.CompareTo(rankB);
             int prioA = economy.Config?.FindRule(a.Building.BuildingId)?.productionPriority ?? 50;
             int prioB = economy.Config?.FindRule(b.Building.BuildingId)?.productionPriority ?? 50;
             if (prioA != prioB) return prioA.CompareTo(prioB);
             int nameCmp = string.CompareOrdinal(a.Building.BuildingId, b.Building.BuildingId);
             return nameCmp != 0 ? nameCmp : a.Building.InstanceId.CompareTo(b.Building.InstanceId);
-        }
-
-        private static int GetWorkplaceSortBucket(TownEconomyManager economy, OverviewBuildingRow row)
-        {
-            if (!row.Building.IsConstructed) return 5;
-            if (row.Building.BuildingId == "B_TownPlaza") return 4;
-            bool missingInput = !string.IsNullOrEmpty(row.StatusText) && row.StatusText.Contains("缺");
-            if (missingInput) return 0; // Bottlenecks first!
-            if (row.AssignedWorkerCount == 0) return 1; // Unstaffed workshops next!
-            if (row.AssignedWorkerCount < row.MaxWorkers) return 2; // Partially staffed workshops
-            return 3; // Fully staffed
         }
 
         private void BindOverviewWorkplaceRow(RosterRow row, OverviewBuildingRow b, TownEconomyManager economy, int idle, int index)
@@ -1799,7 +1784,9 @@ namespace TuanTuanTown.Sandbox.S7
             row.ThumbFrame.color = MilestoneCream;
 
             row.Title.rectTransform.sizeDelta = new Vector2(132f, 20f);
-            row.Title.text = $"{b.DisplayName} · Lv{b.Level}";
+            var group = _staffGroups[b.Building.BuildingId];
+            row.Title.text = BindGroupTitle(row,b,group);
+            if (row.Individual) row.CardBackground.color = CozyUiTheme.SoftRecess;
             row.BadgeBackground.rectTransform.anchoredPosition = new Vector2(196f, -7f);
             row.BadgeBackground.rectTransform.sizeDelta = new Vector2(54f, 18f);
             row.Badge.rectTransform.sizeDelta = new Vector2(50f, 18f);
@@ -1829,7 +1816,8 @@ namespace TuanTuanTown.Sandbox.S7
             {
                 accentColor = CozyUiTheme.PositiveGreen;
                 var rule = economy.Config?.FindRule(b.Building.BuildingId);
-                string activeTag = rule != null && rule.isRetailStore ? "营业中" : "生产中";
+                string activeTag = b.ActiveWorkerCount == 0 ? "已排班" :
+                    rule != null && rule.isRetailStore ? "营业中" : "生产中";
                 SetRowBadge(row, activeTag, SourceTagBg, MilestoneMintInk);
             }
             row.AccentBar.color = accentColor;
@@ -1853,13 +1841,21 @@ namespace TuanTuanTown.Sandbox.S7
             }
 
             // Right unified stepper: [-]  assigned/max + bar  [+]
-            row.SlotCountText.text = $"{b.AssignedWorkerCount} / {b.MaxWorkers}";
+            if (!row.Individual && group.Count > 1)
+            {
+                row.Details.text = $"{group.Ready} 栋可用 · {b.ActiveWorkerCount} 人工作中" +
+                    (missingInput ? " · 缺料" : "");
+            }
+            row.SlotCountText.resizeTextForBestFit = true;
+            row.SlotCountText.resizeTextMinSize = 9;
+            row.SlotCountText.resizeTextMaxSize = 14;
+            row.SlotCountText.text = $"{b.AssignedWorkerCount}/{b.MaxWorkers}";
             row.SlotCountText.color = full ? MilestoneMintInk : (hasWorkers ? Ink : Subtle);
             float fillRatio = b.MaxWorkers > 0 ? Mathf.Clamp01(b.AssignedWorkerCount / (float)b.MaxWorkers) : 0f;
             row.SlotFillBar.rectTransform.sizeDelta = new Vector2(38f * fillRatio, 5f);
             row.SlotFillBar.color = full ? CozyUiTheme.PositiveGreen : (hasWorkers ? Honey : CozyUiTheme.PillDivider);
 
-            bool canAdd = idle > 0 && b.AssignedWorkerCount < b.MaxWorkers && constructed;
+            bool canAdd = idle > 0 && (row.Individual ? constructed && b.AssignedWorkerCount < b.MaxWorkers : group.AddTarget != null);
             bool canRemove = b.AssignedWorkerCount > 0;
             row.Add.interactable = canAdd;
             row.Remove.interactable = canRemove;
@@ -1878,7 +1874,9 @@ namespace TuanTuanTown.Sandbox.S7
             row.ThumbFrame.color = MilestoneCream;
 
             row.Title.rectTransform.sizeDelta = new Vector2(132f, 20f);
-            row.Title.text = $"{b.DisplayName} · Lv{b.Level}";
+            var group = _staffGroups[b.Building.BuildingId];
+            row.Title.text = BindGroupTitle(row,b,group);
+            if (row.Individual) row.CardBackground.color = CozyUiTheme.SoftRecess;
             row.BadgeBackground.rectTransform.anchoredPosition = new Vector2(196f, -7f);
             row.BadgeBackground.rectTransform.sizeDelta = new Vector2(54f, 18f);
             row.Badge.rectTransform.sizeDelta = new Vector2(50f, 18f);
@@ -1892,7 +1890,10 @@ namespace TuanTuanTown.Sandbox.S7
             row.Details.text = desc;
             row.Details.color = Subtle;
             row.FacilityPillBg.color = pillBg;
-            row.FacilityPillText.text = pillLabel;
+            if (!row.Individual && group.Count > 1) row.Details.text = $"已建成 {group.Ready} 栋 · 施工中 {group.Count-group.Ready} 栋";
+            row.FacilityPillText.text = row.Individual ? (constructed ? pillLabel : "尚未生效") : group.Ready == 0 ? "尚未生效" :
+                group.Population > 0 ? $"人口上限 +{group.Population}" :
+                group.Storage > 0 ? $"仓容 +{group.Storage}" : pillLabel;
             row.FacilityPillText.color = pillInk;
         }
 
@@ -2220,7 +2221,7 @@ namespace TuanTuanTown.Sandbox.S7
             }
 
             bool isWonder = FestivalCatalog.IsWonder(building.BuildingId);
-            _upgrade.interactable = !isWonder && building.IsConstructed && building.CurrentLevel < 4;
+            _upgrade.interactable = isWonder ? OpenWonderBuilding != null : building.IsConstructed && building.CurrentLevel < 4;
             _upgrade.GetComponentInChildren<Text>().text = isWonder
                 ? "查看奇观"
                 : (building.CurrentLevel == 4 ? "Lv4 已满级" : $"升至 Lv{building.CurrentLevel + 1}");

@@ -283,7 +283,7 @@ namespace TuanTuanTown.GridBuilding
                 var desired = v.ComputeDesiredDisplayState(cam);
                 bool stateChanged = !v._lastDisplayState.Initialized || !v._lastDisplayState.Equals(desired);
                 if (stateChanged ||
-                    v.WorkerInsideCount > 0 || v._inspectCutaway || v._cutawayAmount > 0.001f ||
+                    v.WorkerInsideCount > 0 || v.BlocksFollowView() || v._inspectCutaway || v._cutawayAmount > 0.001f ||
                     v._doorOpenAmount > 0.001f || v._doorRequesters.Count > 0 ||
                     desired.FpInside || desired.FpNearDoor)
                 {
@@ -993,7 +993,7 @@ namespace TuanTuanTown.GridBuilding
                 }
                 else
                 {
-                    bool openByWorker = WorkerInsideCount > 0 && IsCameraWithinAutoCutawayRange(mainCam);
+                    bool openByWorker = (WorkerInsideCount > 0 && IsCameraWithinAutoCutawayRange(mainCam)) || BlocksFollowView();
                     float desiredCut = (_inspectCutaway || openByWorker) ? 1f : 0f;
                     if (!Mathf.Approximately(_targetCutaway, desiredCut))
                     {
@@ -1049,6 +1049,18 @@ namespace TuanTuanTown.GridBuilding
             ApplyCutawayVisuals(force: transformChanged || doorNeedsStep || stateChanged, mainCam);
         }
 
+        private bool BlocksFollowView()
+        {
+            Vector4 target = Shader.GetGlobalVector("_TTFollowPoint");
+            if (target.w < .5f || _owner == null || _owner.Definition == null) return false;
+            Vector3 eye = Shader.GetGlobalVector("_TTFollowEye");
+            Vector3 delta = (Vector3)target - eye;
+            var size = _owner.Definition.primaryFootprint;
+            var bounds = new Bounds(new Vector3(0,3,0),new Vector3(size.x*2+1,7,size.y*2+1));
+            var ray = new Ray(transform.InverseTransformPoint(eye),transform.InverseTransformDirection(delta));
+            return bounds.IntersectRay(ray,out var d) && d <= delta.magnitude;
+        }
+
         private void RecomputeTargetCutaway()
         {
             RecomputeTargetCutaway(Camera.main);
@@ -1071,7 +1083,7 @@ namespace TuanTuanTown.GridBuilding
                 }
                 else
                 {
-                    bool openByWorker = WorkerInsideCount > 0 && IsCameraWithinAutoCutawayRange(referenceCamera);
+                    bool openByWorker = (WorkerInsideCount > 0 && IsCameraWithinAutoCutawayRange(referenceCamera)) || BlocksFollowView();
                     _targetCutaway = (_inspectCutaway || openByWorker) ? 1f : 0f;
                 }
             }
@@ -1976,6 +1988,15 @@ namespace TuanTuanTown.GridBuilding
 
         private WorkStationSlot BuildWorldSlot(int index, LocalSlotDef def)
         {
+            // The level-one A-frame has a solid log stack under its roof.
+            // Keep the approach and working stance on the clear apron outside it.
+            if (_owner != null && _owner.BuildingId == "B_LumberCamp" &&
+                _owner.CurrentLevel == 1 && _owner.CurrentVariant == 1)
+            {
+                var stand = new Vector3((index - 1) * 1.13f, .15f, -2.12f);
+                def = new LocalSlotDef(stand, Vector3.forward, def.Kind, false,
+                    stand + new Vector3(0,.58f,.81f), stand, .15f);
+            }
             Vector3 worldPos = transform.TransformPoint(def.LocalPos);
             Vector3 facing = transform.TransformDirection(def.LocalFacing);
             facing.y = 0f;

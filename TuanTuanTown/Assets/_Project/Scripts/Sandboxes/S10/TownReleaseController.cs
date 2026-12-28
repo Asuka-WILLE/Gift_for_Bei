@@ -476,6 +476,20 @@ namespace TuanTuanTown.Sandbox.S10
             return CameraController.IsFirstPersonView;
         }
 
+        public void WatchFromFixedCamera(TuanziAIController actor)
+        {
+            if (actor == null || CameraController == null || CameraController.IsCinematicOrbit) return;
+            if (IsFirstPersonObservationActive) ExitFirstPersonObservation();
+            GridBuilding?.ExitBuildMode();
+            GridBuilding?.SelectBuilding(null);
+            GodHand?.CancelGrab();
+            _s10Hud?.CloseNonModalS10Panels();
+            Hud?.CloseAllLeftDrawers();
+            CameraController.WatchAt(actor.transform.position + Vector3.up * .58f, actor.transform.eulerAngles.y);
+            UpdateGrabInput();
+            Feedback(true,"定点观看 · V 切换机位 · Esc 退出");
+        }
+
         public void ExitFirstPersonObservation(bool toThirdPerson = false)
         {
             if (CameraController == null || !CameraController.IsFirstPersonView) return;
@@ -618,6 +632,10 @@ namespace TuanTuanTown.Sandbox.S10
                     TriggerStationCheer(out _, out _);
                 }
             }
+
+            if (!pauseOpen && !modalOpen && !IsFirstPersonObservationActive && CameraController != null &&
+                !CameraController.IsCinematicOrbit && Input.GetKeyDown(KeyCode.V))
+                Feedback(true, CameraController.CycleWatchView() + " · V 切换 · Esc 退出");
 
             // H key: Pure Photo Mode toggle!
             if (Input.GetKeyDown(KeyCode.H))
@@ -1024,7 +1042,7 @@ namespace TuanTuanTown.Sandbox.S10
                 plants,
                 Economy.CurrentStarLevel,
                 techs,
-                Wonder != null && Wonder.IsWonderComplete,
+                Wonder != null && Wonder.HighestWonderStage >= 3,
                 Wonder != null && Wonder.HasGraduated);
             _s10Hud?.Refresh();
         }
@@ -1142,6 +1160,11 @@ namespace TuanTuanTown.Sandbox.S10
                 return;
             }
 
+            if (CameraController != null && CameraController.IsWatching)
+            {
+                CameraController.EndWatch(true);
+                return;
+            }
             if (CameraController != null && CameraController.IsFollowing)
             {
                 CameraController.StopFollow();

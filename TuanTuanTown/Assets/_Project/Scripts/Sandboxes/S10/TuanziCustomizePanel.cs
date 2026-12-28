@@ -174,12 +174,15 @@ namespace TuanTuanTown.Sandbox.S10
                     Vector2.zero, 14f, TuanziExpressionController.GetPresetColor(preset));
             }
 
-            // Bottom camera view buttons: 3rd-person follow + 1st-person pure observation (side-by-side 138px pills, 8px gap)
-            _followBtn = MakePillBtn(_root, "FollowBtn", "第三视角跟拍", 11f, 390f, 138f, 32f, ToggleFollowTarget, CozyUiTheme.PositiveGreen);
+            MakePillBtn(_root, "WatchBtn", "定点观看", 107f, 390f, 90f, 32f, () =>
+            {
+                _town.WatchFromFixedCamera(_target);
+            }, CozyUiTheme.FromHex("#F8C566"));
+            _followBtn = MakePillBtn(_root, "FollowBtn", "跟拍", 11f, 390f, 90f, 32f, ToggleFollowTarget, CozyUiTheme.PositiveGreen);
             _followBtnLabel = _followBtn.GetComponentInChildren<Text>();
             if (_followBtnLabel != null) _followBtnLabel.color = CozyUiTheme.HeaderText;
 
-            _firstPersonBtn = MakePillBtn(_root, "FirstPersonBtn", "第一视角观看", 157f, 390f, 138f, 32f, EnterFirstPersonTarget, CozyUiTheme.FromHex("#5DA9E9"));
+            _firstPersonBtn = MakePillBtn(_root, "FirstPersonBtn", "第一视角", 203f, 390f, 92f, 32f, EnterFirstPersonTarget, CozyUiTheme.FromHex("#5DA9E9"));
             _firstPersonBtnLabel = _firstPersonBtn.GetComponentInChildren<Text>();
             if (_firstPersonBtnLabel != null) _firstPersonBtnLabel.color = CozyUiTheme.HeaderText;
 
@@ -353,7 +356,7 @@ namespace TuanTuanTown.Sandbox.S10
                 bool followingThis = _town.CameraController != null &&
                                      _town.CameraController.IsFollowing &&
                                      ReferenceEquals(_town.CameraController.CurrentFollowTarget, _target.VisualFacade);
-                _followBtnLabel.text = followingThis ? "退出跟拍" : "第三视角跟拍";
+                _followBtnLabel.text = followingThis ? "退出跟拍" : "跟拍";
                 CozyHudWidgets.SetButtonTint(_followBtn, followingThis ? CozyUiTheme.HighlightHoney : CozyUiTheme.PositiveGreen);
                 _followBtnLabel.color = followingThis ? CozyUiTheme.InkText : CozyUiTheme.HeaderText;
             }
@@ -363,7 +366,7 @@ namespace TuanTuanTown.Sandbox.S10
                 bool observingThis = _town.CameraController != null &&
                                      _town.CameraController.IsFirstPersonView &&
                                      ReferenceEquals(_town.CameraController.CurrentFirstPersonTarget, _target.VisualFacade);
-                _firstPersonBtnLabel.text = observingThis ? "退出第一视角" : "第一视角观看";
+                _firstPersonBtnLabel.text = observingThis ? "退出第一视角" : "第一视角";
                 CozyHudWidgets.SetButtonTint(_firstPersonBtn, observingThis ? CozyUiTheme.HighlightHoney : JournalUi.Mint);
                 _firstPersonBtnLabel.color = observingThis ? CozyUiTheme.InkText : CozyUiTheme.HeaderText;
             }

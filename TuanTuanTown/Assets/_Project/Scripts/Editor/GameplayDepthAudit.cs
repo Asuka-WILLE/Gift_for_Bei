@@ -488,7 +488,7 @@ namespace TuanTuanTown.Editor
             }
         }
 
-        private static void Capture(UnityEngine.Camera camera, string outputPath)
+        internal static void Capture(UnityEngine.Camera camera, string outputPath)
         {
             const int width = 1280;
             const int height = 720;

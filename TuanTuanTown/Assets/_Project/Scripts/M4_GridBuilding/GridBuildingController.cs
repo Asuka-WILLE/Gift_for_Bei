@@ -489,6 +489,7 @@ namespace TuanTuanTown.GridBuilding
                 case BuildToolMode.PaintGround:
                 case BuildToolMode.Relocate:
                 case BuildToolMode.Demolish:
+                case BuildToolMode.Template:
                     return true;
                 default:
                     return false;
@@ -571,23 +572,6 @@ namespace TuanTuanTown.GridBuilding
             {
                 failReason = PlacementFailReason.MissingCatalog;
                 return false;
-            }
-
-            // P1-01: Enforce singleton Wonder building per town to prevent split/conflicting Wonder state
-            if (FestivalCatalog.IsWonder(def.buildingId))
-            {
-                foreach (var existing in _buildings.Values)
-                {
-                    if (existing != null && FestivalCatalog.IsWonder(existing.BuildingId))
-                    {
-                        failReason = PlacementFailReason.Occupied;
-                        if (!_isRestoringState)
-                        {
-                            EventBus.Publish(new EconomyActionFeedbackEvent("每座小镇只能建造一座奇观（四选一）！", true, Vector3.zero, false));
-                        }
-                        return false;
-                    }
-                }
             }
 
             int normRot = GridMath.NormalizeRotationSteps(rotationSteps);
@@ -1551,7 +1535,16 @@ namespace TuanTuanTown.GridBuilding
             float closest = Vector3.Distance(ray.origin, gp);
             Component selected = null;
 
-            // Test actual visible triangles, never click boxes, door triggers or camera proxies.
+            // Prefer the visible triangle. Keep a separate tolerant hit for narrow street furniture.
+            PlacedDecorInstance narrow = null;
+            float narrowDistance = closest;
+            bool Slim(PlacedDecorInstance d)
+            {
+                var def = d.Definition;
+                return def != null && (def.decorId.Contains("Fence") ||
+                    (def.category == DecorCategory.Lamps && def.decorId != "E_Lamp_FestivalArch" &&
+                     def.decorId != "E_Lamp_CommercialString"));
+            }
             // Only cook meshes whose world bounds overlap this one click.
             void Test(Component owner)
             {
@@ -1559,8 +1552,24 @@ namespace TuanTuanTown.GridBuilding
                 foreach (var r in owner.GetComponentsInChildren<MeshRenderer>())
                 {
                     if (!r.enabled || r.forceRenderingOff || (raycastCamera.cullingMask & (1 << r.gameObject.layer)) == 0 ||
-                        !r.bounds.IntersectRay(ray, out float entry) || entry > closest ||
                         !r.TryGetComponent<MeshFilter>(out var filter) || filter.sharedMesh == null) continue;
+                    var bounds = r.bounds;
+                    if (owner is PlacedDecorInstance item && Slim(item))
+                    {
+                        var padded = bounds;
+                        // Roughly four screen pixels at normal zoom. Cap the world-space tolerance
+                        // so an adjacent decoration cannot steal a click at maximum zoom.
+                        float depth = Vector3.Distance(ray.origin,bounds.center);
+                        float margin = Mathf.Clamp(8f * depth * Mathf.Tan(raycastCamera.fieldOfView * Mathf.Deg2Rad * .5f)
+                            / Mathf.Max(1,raycastCamera.pixelHeight), .045f, .19f);
+                        padded.Expand(margin * 2);
+                        if (padded.IntersectRay(ray,out float near) && near < narrowDistance)
+                        {
+                            narrow = item;
+                            narrowDistance = near;
+                        }
+                    }
+                    if (!bounds.IntersectRay(ray, out float entry) || entry > closest) continue;
                     var probe = new GameObject("DemolishPick") { hideFlags = HideFlags.HideAndDontSave };
                     probe.transform.SetParent(r.transform, false);
                     var mesh = probe.AddComponent<MeshCollider>();
@@ -1577,8 +1586,21 @@ namespace TuanTuanTown.GridBuilding
             }
             foreach (var building in _buildings.Values) Test(building);
             foreach (var decor in _decorations.Values) Test(decor);
-            if (selected is PlacedBuildingInstance b) { TryDemolishBuilding(b); return; }
             if (selected is PlacedDecorInstance d) { TryRemoveDecor(d); return; }
+            // A gap between fence slats should not demolish the house behind the fence.
+            if (narrow != null && narrowDistance < closest)
+            {
+                TryRemoveDecor(narrow);
+                return;
+            }
+            if (selected is PlacedBuildingInstance b) { TryDemolishBuilding(b); return; }
+            // Road-overlay decorations own the base cell even if the ray missed every triangle.
+            if (_decorations.TryGetValue(_grid.GetOccupantAtWorld(gp),out var atBase) &&
+                atBase != null && atBase.gameObject.activeInHierarchy && Slim(atBase))
+            {
+                TryRemoveDecor(atBase);
+                return;
+            }
             Vector2Int cell = _grid.WorldToPrimaryCell(gp);
             if (!TryEraseRoad(cell)) TryPaintGroundBrush(cell, "PastelMeadow", 1);
         }
@@ -1842,15 +1864,12 @@ namespace TuanTuanTown.GridBuilding
                 simGrid.OccupyPrimary(cell, Vector2Int.one, GridOccupantKind.Road, simInstanceId++);
             }
 
-            int wonderCount = 0;
             for (int i = 0; i < buildings.Count; i++)
             {
                 var b = buildings[i];
                 var def = b != null ? catalog.FindBuilding(b.id) : null;
                 if (def == null)
                     throw new InvalidOperationException($"存档包含未知建筑 ({b?.id})。");
-                if (FestivalCatalog.IsWonder(def.buildingId) && ++wonderCount > 1)
-                    throw new InvalidOperationException("存档包含重复的奇观。");
                 int normRot = GridMath.NormalizeRotationSteps(b.rot);
                 Vector2Int rotSize = GridMath.GetRotatedSize(def.primaryFootprint, normRot);
                 var origin = new Vector2Int(b.px, b.pz);
@@ -1942,7 +1961,7 @@ namespace TuanTuanTown.GridBuilding
             foreach (var b in _buildings.Values)
             {
                 if (b == null || !FestivalCatalog.IsWonder(b.BuildingId)) continue;
-                if (evt.BuildingInstanceId > 0 && b.InstanceId != evt.BuildingInstanceId) continue;
+                if (b.InstanceId != evt.BuildingInstanceId) continue;
                 int desiredLevel = Mathf.Max(targetLevel, b.CurrentLevel >= 4 ? 4 : targetLevel);
                 if (b.CurrentLevel != desiredLevel || !b.IsConstructed)
                 {

@@ -38,7 +38,7 @@ namespace TuanTuanTown.Sandbox.S7
         private const float PanelTop = 58f;
         private float BottomMargin => _journal ? 0f : 10f;
         private float BuildBarWidth => _journal ? 864f : 606f;
-        private float BuildBarHeight => _journal ? 194f : 142f;
+        private float BuildBarHeight => (_journal ? 194f : 142f) + DecorRowHeight;
         private float BuildViewportWidth => _journal ? 836f : 586f;
         private float BuildViewportHeight => _journal ? 128f : 98f;
         private float CardWidth => _journal ? 132f : 88f;
@@ -85,7 +85,7 @@ namespace TuanTuanTown.Sandbox.S7
 
         // Acceptance index mapping is preserved (0/1/2 building stars, 3 decoration subset, 4 roads,
         // 5 all decorations, 6 ground, 7 tools, 8 4★~5★ Pack3 buildings). These names are internal only.
-        private static readonly string[] Categories = { "1★建筑", "2★建筑", "3★建筑", "街景小品", "道路", "全部装饰", "地表刷", "工具", "4★~5★建筑" };
+        private static readonly string[] Categories = { "1★建筑", "2★建筑", "3★建筑", "街景小品", "道路", "全部装饰", "地表刷", "工具", "4★~5★建筑", "路灯", "树木", "花草", "街具", "景观", "动物" };
         private static readonly string[] TabNames = { "建筑", "道路", "装饰", "地表", "工具" };
         private static readonly CozyUiIconId[] TabIcons =
         {
@@ -93,7 +93,7 @@ namespace TuanTuanTown.Sandbox.S7
         };
         private static readonly string[] StarChipLabels = { "1★", "2★", "3★" };
         private static readonly string[] StarChipLabels5 = { "1★", "2★", "3★", "4★+" };
-        private static readonly string[] DecorChipLabels = { "全部", "街景小品" };
+        private static readonly string[] DecorChipLabels = { "全部", "花草", "树木", "路灯", "街具", "景观", "动物", "街景精选" };
         private static readonly string[] BrushChipLabels = { "1 格", "2 格", "3 格" };
         private static readonly string[] NoChipLabels = Array.Empty<string>();
         private static readonly Panel[] LeftPanels =
@@ -123,8 +123,8 @@ namespace TuanTuanTown.Sandbox.S7
         private readonly ResourceEntry[] _resources = new ResourceEntry[ResourceTypes.Length];
         private readonly Button[] _speedButtons = new Button[3];
         private readonly Button[] _tabs = new Button[TabNames.Length];
-        private readonly Button[] _chips = new Button[4];
-        private readonly Text[] _chipLabels = new Text[4];
+        private readonly Button[] _chips = new Button[DecorChipLabels.Length];
+        private readonly Text[] _chipLabels = new Text[DecorChipLabels.Length];
         private readonly List<BuildCard> _cards = new List<BuildCard>(16);
         private readonly List<Notice> _notices = new List<Notice>();
         private readonly Dictionary<int, IncomeBucket> _incomeBuckets = new Dictionary<int, IncomeBucket>();
@@ -150,7 +150,10 @@ namespace TuanTuanTown.Sandbox.S7
         private Button _populationButton, _topRecruitButton;
         private Text _topRecruitLabel;
         private int _tab, _starFilter, _category;
-        private bool _decorSubset;
+        // Preserve original category IDs 3 (Pack 2) and 5 (all) for existing callers.
+        private static readonly int[] DecorTabs = { 5, 11, 10, 9, 12, 13, 14, 3 };
+        private int _decorFilter;
+        private float DecorRowHeight => _tab == 2 ? (_journal ? 40f : 32f) : 0f;
         private float _untilRefresh;
         private float _statsSeconds;
 
@@ -309,6 +312,7 @@ namespace TuanTuanTown.Sandbox.S7
 
         private void OnDestroy()
         {
+            if (_outlineInk != null) Destroy(_outlineInk);
             TownAudioSettings.UiScaleChanged -= OnUiScaleChanged;
             RenderPipelineManager.beginCameraRendering -= OnBeginCameraRendering;
             EventBus.Unsubscribe<EconomyActionFeedbackEvent>(OnFeedback);
@@ -505,6 +509,8 @@ namespace TuanTuanTown.Sandbox.S7
                     Selected = () => grid.CurrentMode == BuildToolMode.PlaceDecor && grid.ActiveDecorDef == decor
                 };
                 _choices[5].Add(choice);
+                int category = 9 + (int)decor.category;
+                if (category >= 9 && category < _choices.Length) _choices[category].Add(choice);
                 if (pack2.Contains(decor.decorId)) _choices[3].Add(choice);
             }
 
@@ -535,6 +541,11 @@ namespace TuanTuanTown.Sandbox.S7
             {
                 Name = "抓取 / 投掷", Detail = string.Empty, Activate = _town.EnterGrabMode,
                 Selected = () => grid.CurrentMode == BuildToolMode.None, Icon = CozyUiIconId.Population
+            });
+            _choices[7].Add(new BuildChoice
+            {
+                Name = "建筑模板", Detail = "跨存档复用", Activate = OpenTemplates,
+                Selected = () => grid.CurrentMode == BuildToolMode.Template, Icon = CozyUiIconId.ToolTab
             });
             _choices[7].Add(new BuildChoice
             {
@@ -744,10 +755,10 @@ namespace TuanTuanTown.Sandbox.S7
                 _tab = 0;
                 _starFilter = 3;
             }
-            else if (_category == 3)
+            else if (_category == 3 || _category >= 9)
             {
                 _tab = 2;
-                _decorSubset = true;
+                _decorFilter = Array.IndexOf(DecorTabs, _category);
             }
             else if (_category == 4)
             {
@@ -756,7 +767,7 @@ namespace TuanTuanTown.Sandbox.S7
             else if (_category == 5)
             {
                 _tab = 2;
-                _decorSubset = false;
+                _decorFilter = 0;
             }
             else if (_category == 6)
             {
@@ -775,7 +786,7 @@ namespace TuanTuanTown.Sandbox.S7
         {
             _tab = Mathf.Clamp(tab, 0, TabNames.Length - 1);
             int buildCat = _starFilter == 3 ? 8 : _starFilter;
-            _category = _tab == 0 ? buildCat : _tab == 1 ? 4 : _tab == 2 ? (_decorSubset ? 3 : 5) : _tab == 3 ? 6 : 7;
+            _category = _tab == 0 ? buildCat : _tab == 1 ? 4 : _tab == 2 ? DecorTabs[_decorFilter] : _tab == 3 ? 6 : 7;
             _buildScroll?.ResetScrollImmediate();
             RefreshBuildBar();
         }
@@ -790,7 +801,7 @@ namespace TuanTuanTown.Sandbox.S7
             }
             else if (_tab == 2)
             {
-                _decorSubset = index == 1;
+                _decorFilter = index;
                 SelectTab(2);
             }
             else if (_tab == 3)
@@ -808,6 +819,9 @@ namespace TuanTuanTown.Sandbox.S7
             if (!_journal)
                 for (int i = 0; i < _tabs.Length; i++) CozyHudWidgets.SetButtonTint(_tabs[i], i == _tab ? Honey : Card);
 
+            BuildBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, BuildBarHeight);
+            _buildScroll.viewport.anchoredPosition = new Vector2(_journal ? 14 : 10, -(_journal ? 56 : 34) - DecorRowHeight);
+            ((RectTransform)_buildScrollbar.transform).anchoredPosition = new Vector2(14, 8-BuildBarHeight);
             string[] chipLabels = ChipLabels(out int chipCount);
             for (int i = 0; i < _chips.Length; i++)
             {
@@ -815,7 +829,15 @@ namespace TuanTuanTown.Sandbox.S7
                 _chips[i].gameObject.SetActive(show);
                 if (!show) continue;
                 _chipLabels[i].text = chipLabels[i];
-                if (!_journal) CozyHudWidgets.SetButtonTint(_chips[i], ChipActive(i) ? Honey : Card);
+                if (!_journal)
+                {
+                    float w = _tab == 2 ? 68 : ChipWidth;
+                    var rect = (RectTransform)_chips[i].transform;
+                    rect.anchoredPosition = _tab == 2 ? new Vector2(10+i*74,-35) : new Vector2(ChipStartX+i*(ChipWidth+ChipGap),-5);
+                    rect.sizeDelta = new Vector2(w,26);
+                    _chipLabels[i].rectTransform.sizeDelta = new Vector2(w-4,26);
+                    CozyHudWidgets.SetButtonTint(_chips[i], ChipActive(i) ? Honey : Card);
+                }
             }
 
             if (_journal) JournalTabState(chipCount);
@@ -858,7 +880,7 @@ namespace TuanTuanTown.Sandbox.S7
                     count = 3;
                     return StarChipLabels;
                 case 2:
-                    count = 2;
+                    count = DecorChipLabels.Length;
                     return DecorChipLabels;
                 case 3:
                     count = 3;
@@ -874,7 +896,7 @@ namespace TuanTuanTown.Sandbox.S7
             switch (_tab)
             {
                 case 0: return index == _starFilter;
-                case 2: return index == (_decorSubset ? 1 : 0);
+                case 2: return index == _decorFilter;
                 case 3: return _town.GridBuilding.GroundBrushSize == index + 1;
                 default: return false;
             }
@@ -1063,6 +1085,7 @@ namespace TuanTuanTown.Sandbox.S7
                 if (selected == null || !selected.TryGetComponent(out InputField input) || !input.isFocused)
                     ToggleBuildBar();
             }
+            UpdateTemplates();
             Tick(Time.unscaledDeltaTime);
         }
 

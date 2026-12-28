@@ -83,7 +83,8 @@ namespace TuanTuanTown.Sandbox.S10
         public AchievementToastBanner AchievementToast => _achievementToast;
         public TownTutorialController TutorialController => _tutorialController;
         public PauseSettingsModal PauseModal => _pauseModal;
-        public bool IsTypingInInputField => _customizePanel != null && _customizePanel.IsTypingName;
+        public bool IsTypingInInputField => (_customizePanel != null && _customizePanel.IsTypingName) ||
+            (_baseHud != null && _baseHud.TypingTemplateName);
         public bool IsFadingOut => _fadingOut;
         public bool IsAnyFullScreenModalOpen =>
             (_pauseModal != null && _pauseModal.IsOpen) ||
@@ -365,7 +366,7 @@ namespace TuanTuanTown.Sandbox.S10
             ActionButton("FpPrevBtn", "← 上一只", 18, 148, 114, () => _town.CycleFirstPersonTuanzi(-1), J.Sand);
             ActionButton("FpNextBtn", "下一只 →", 142, 148, 114, () => _town.CycleFirstPersonTuanzi(1), J.Sand);
             ActionButton("FpJobBtn", "换职业 (J)", 266, 148, 118, _town.CycleObservedJob, J.Mint);
-            ActionButton("FpThirdBtn", "第三视角", 394, 148, 114, () => _town.ExitFirstPersonObservation(true), J.Leaf);
+            ActionButton("FpThirdBtn", "第三视角", 394, 148, 114, () => _town.WatchFromFixedCamera(_town.ObservedFirstPersonTuanzi), J.Leaf);
             ActionButton("FpExitBtn", "退出 (Esc)", 518, 148, 114, () => _town.ExitFirstPersonObservation(), J.Honey);
             J.Text(body, _iconSet, "按住鼠标右键拖动可环顾四周 · 随时点击右上角箭头折叠/展开", 18, 190, 614, 18, 11, J.Muted, TextAnchor.MiddleCenter, false);
 

@@ -59,11 +59,24 @@ Shader "TuanTuanTown/CutawayShell"
     // Signed vertical distance relative to the smooth architectural cutaway plane:
     //   <= 0 : opaque lower shell (foundation plinth, lower rear/side walls)
     //   >  0 : silky semi-transparent roof & upper front facade
+    float4 _TTFollowPoint;
+    float4 _TTFollowEye;
+
     float EvaluateCutawaySignedDist(float3 positionWS, float amount, float3 center, float3 backAxis, float minFrontCutY, float4 params)
     {
         if (amount <= 0.001)
             return -10.0;
 
+        // Route the sight corridor through the existing translucent shell passes.
+        if (_TTFollowPoint.w > 0.5 && positionWS.y > center.y + 0.18)
+        {
+            float3 axis = _TTFollowEye.xyz - _TTFollowPoint.xyz;
+            float3 relTarget = positionWS - _TTFollowPoint.xyz;
+            float t = dot(relTarget, axis) / max(0.001, dot(axis,axis));
+            float3 side = relTarget - axis * t;
+            if (t >= -0.015 && t <= 1.0 && dot(side,side) < 1.44)
+                return 0.35;
+        }
         float minCutY = max(0.38, minFrontCutY);
         float cutWallH = max(minCutY, params.y);
         float halfD = max(1.0, params.z);

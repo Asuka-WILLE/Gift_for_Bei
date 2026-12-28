@@ -66,14 +66,10 @@ namespace TuanTuanTown.WorldLoop
         private WonderFireworksVfx _vfx;
 
         private ITownBuilding _cachedWonder;
-        private Transform _cachedWheelRotor;
-        private Quaternion _rotorRestLocalRot = Quaternion.identity;
-        private Vector3 _rotorLocalAxle = Vector3.forward;
-        private readonly List<Transform> _cachedGondolas = new List<Transform>(12);
-        private readonly List<Quaternion> _gondolaRestLocalRots = new List<Quaternion>(12);
-        private readonly List<Vector3> _gondolaLocalAxles = new List<Vector3>(12);
+        private readonly List<ITownBuilding> _wonders = new List<ITownBuilding>();
+        private readonly Dictionary<ITownBuilding, WheelMotion> _wheels = new Dictionary<ITownBuilding, WheelMotion>();
+        private ITownBuilding _celebrationHost;
 
-        private int _wonderStage;
         private bool _hasGraduated;
         private bool _isEndlessSandbox;
         private int _celebrationCount;
@@ -93,9 +89,25 @@ namespace TuanTuanTown.WorldLoop
         private bool _registered;
 
         public string SaveKey => TownSaveServiceRegistry.WonderKey;
-        public int WonderStage => _wonderStage;
+        public bool HasMultipleWonders => _wonders.Count > 1;
+        public ITownBuilding SelectedWonder => FindWonderBuilding();
+        public int WonderStage => StageOf(SelectedWonder);
+        public int HighestWonderStage
+        {
+            get
+            {
+                int best = 0;
+                foreach (var building in _wonders)
+                    best = Mathf.Max(best, StageOf(building));
+                return best;
+            }
+        }
+
+        // Town milestones use the most advanced project regardless of the open panel.
+        int ITownWonderService.WonderStage => HighestWonderStage;
+        bool ITownWonderService.IsWonderComplete => HighestWonderStage >= 3;
         public bool IsWonderPlaced => TownBuildingRegistry.IsAlive(FindWonderBuilding());
-        public bool IsWonderComplete => _wonderStage >= 3;
+        public bool IsWonderComplete => WonderStage >= 3;
         public bool IsCelebrationActive => _isCelebrationActive;
         public bool HasGraduated => _hasGraduated;
         public bool IsEndlessSandbox => _isEndlessSandbox;
@@ -150,7 +162,6 @@ namespace TuanTuanTown.WorldLoop
             }
 
             RegisterServices();
-            SyncWonderFromRegistry(allowVisualBroadcast: false);
             _initialized = true;
         }
 
@@ -184,10 +195,9 @@ namespace TuanTuanTown.WorldLoop
             if (!_initialized) EnsureInitialized();
             if (dt <= 0f) return;
 
-            SyncWonderFromRegistry(allowVisualBroadcast: false);
 
-            // Smooth continuous Ferris Wheel rotation once Stage 3 (complete) is reached (or gentle test spin at Stage 2)
-            if (_wonderStage >= 3)
+            // Smooth continuous Ferris Wheel rotation once Stage 3 (complete) is reached
+            if (HighestWonderStage >= 3)
             {
                 float speed = _isCelebrationActive ? wheelCelebrationDegPerSec : wheelNormalDegPerSec * Mathf.Max(0.5f, Mathf.Min(SimulationSpeedMultiplier, 3f));
                 _wheelAngleDeg = Mathf.Repeat(_wheelAngleDeg + speed * dt, 360f);
@@ -214,16 +224,20 @@ namespace TuanTuanTown.WorldLoop
         public bool CanAdvanceWonderStage(out string reason)
         {
             EnsureInitialized();
-            SyncWonderFromRegistry(allowVisualBroadcast: false);
 
             if (!IsWonderPlaced)
             {
                 reason = "请先在地图上放置「奇观」（地基阶段 1/3）";
                 return false;
             }
-            if (_wonderStage >= 3)
+            if (!SelectedWonder.IsConstructed)
             {
-                reason = "奇观已全部建成！";
+                reason = "奇观地基仍在施工中";
+                return false;
+            }
+            if (IsWonderComplete)
+            {
+                reason = "这座奇观已建成！";
                 return false;
             }
             if (_economy == null)
@@ -236,7 +250,7 @@ namespace TuanTuanTown.WorldLoop
                 reason = string.Empty;
                 return true;
             }
-            return _economy.CanAffordResources(GetNextStageCost(_wonderStage), out reason);
+            return _economy.CanAffordResources(GetNextStageCost(WonderStage), out reason);
         }
 
         public bool TryAdvanceWonderStage(out string message, bool bypassCostForDebug = false)
@@ -248,7 +262,6 @@ namespace TuanTuanTown.WorldLoop
                 return false;
             }
 
-            SyncWonderFromRegistry(allowVisualBroadcast: false);
             var wonder = FindWonderBuilding();
 
             if (!TownBuildingRegistry.IsAlive(wonder))
@@ -261,7 +274,8 @@ namespace TuanTuanTown.WorldLoop
                 message = "奇观地基仍在施工中，请待地基完工后再推进阶段！";
                 return false;
             }
-            if (_wonderStage >= 3)
+            int oldStage = StageOf(wonder);
+            if (oldStage >= 3)
             {
                 message = "「奇观」已达最高 3/3 建成阶段！";
                 return false;
@@ -270,8 +284,8 @@ namespace TuanTuanTown.WorldLoop
             _advanceInProgress = true;
             try
             {
-                int targetStage = Mathf.Clamp(_wonderStage + 1, 1, 3);
-                ResourceAmount[] cost = GetNextStageCost(_wonderStage);
+                int targetStage = oldStage + 1;
+                ResourceAmount[] cost = GetNextStageCost(oldStage);
                 if (!bypassCostForDebug && _economy != null && !_economy.FreeBuildMode)
                 {
                     if (!_economy.TrySpendResources(cost, $"奇观阶段 {targetStage} 建造", out message))
@@ -281,15 +295,12 @@ namespace TuanTuanTown.WorldLoop
                     }
                 }
 
-                int oldStage = _wonderStage;
-                _wonderStage = targetStage;
-                EventBus.Publish(new WonderVisualSyncRequestEvent(_wonderStage, playBounce: true, buildingInstanceId: wonder.InstanceId));
-                InvalidateRotorCache();
-                AcquireWheelRotor();
+                EventBus.Publish(new WonderVisualSyncRequestEvent(targetStage, playBounce: true, buildingInstanceId: wonder.InstanceId));
+                _wheels.Remove(wonder);
                 ApplyWheelRotationImmediate();
 
-                bool complete = _wonderStage >= 3;
-                EventBus.Publish(new WonderStageAdvancedEvent(oldStage, _wonderStage, WonderWorldCenter, complete));
+                bool complete = targetStage >= 3;
+                EventBus.Publish(new WonderStageAdvancedEvent(oldStage, targetStage, WonderWorldCenter, complete));
 
                 if (complete)
                 {
@@ -303,7 +314,7 @@ namespace TuanTuanTown.WorldLoop
                 }
                 else
                 {
-                    message = $"奇观推进至 {GetStageTitle(_wonderStage)}！";
+                    message = $"奇观推进至 {GetStageTitle(targetStage)}！";
                     EventBus.Publish(new EconomyActionFeedbackEvent(message, false, WonderWorldCenter + Vector3.up * 5f, true));
                     _economy?.RefreshDerived();
                 }
@@ -323,7 +334,6 @@ namespace TuanTuanTown.WorldLoop
         public bool StartFireworksCelebration(bool isFirstGraduation = false)
         {
             EnsureInitialized();
-            SyncWonderFromRegistry(allowVisualBroadcast: false);
 
             if (_isCelebrationActive)
             {
@@ -331,6 +341,7 @@ namespace TuanTuanTown.WorldLoop
                 return true;
             }
 
+            _celebrationHost = SelectedWonder;
             _isCelebrationActive = true;
             _currentCelebrationIsFirstGraduation = isFirstGraduation;
             _celebrationTimer = Mathf.Max(4f, celebrationDurationSeconds);
@@ -401,7 +412,8 @@ namespace TuanTuanTown.WorldLoop
             if (!_isCelebrationActive)
             {
                 _celebrationTimer = 6.5f;
-                _isCelebrationActive = true;
+                _celebrationHost = SelectedWonder;
+            _isCelebrationActive = true;
             }
         }
 
@@ -435,7 +447,7 @@ namespace TuanTuanTown.WorldLoop
         public void EnterEndlessSandbox()
         {
             EnsureInitialized();
-            if (!_hasGraduated && _wonderStage < 3)
+            if (!_hasGraduated && HighestWonderStage < 3)
             {
                 EventBus.Publish(new EconomyActionFeedbackEvent("请先完成 5★ 奇观毕业后再进入无尽沙盒模式~", true, Vector3.zero, false));
                 return;
@@ -471,118 +483,125 @@ namespace TuanTuanTown.WorldLoop
             }
         }
 
+        private static int StageOf(ITownBuilding building) =>
+            TownBuildingRegistry.IsAlive(building) && !building.IsHiddenForRelocation
+                ? Mathf.Clamp(building.Level, 1, 3) : 0;
+
+        private void TrackWonder(ITownBuilding building)
+        {
+            if (!FestivalCatalog.IsWonder(building.BuildingId) || _wonders.Contains(building)) return;
+            _wonders.Add(building);
+        }
+
+        private void ForgetWonder(ITownBuilding building)
+        {
+            if (!_wonders.Remove(building)) return;
+            _wheels.Remove(building);
+            if (ReferenceEquals(_cachedWonder, building)) _cachedWonder = null;
+            if (ReferenceEquals(_celebrationHost, building) && _isCelebrationActive)
+                StopFireworksCelebration(showGraduationCard: false, clearVfxImmediate: true);
+        }
+
+        public void SelectWonder(ITownBuilding building)
+        {
+            if (StageOf(building) == 0 || !_wonders.Contains(building)) return;
+            _cachedWonder = building;
+        }
+
+        public void NextWonder()
+        {
+            int start = _wonders.IndexOf(SelectedWonder);
+            for (int i = 1; i <= _wonders.Count; i++)
+            {
+                var next = _wonders[(start + i) % _wonders.Count];
+                if (StageOf(next) == 0) continue;
+                SelectWonder(next);
+                return;
+            }
+        }
+
         private ITownBuilding FindWonderBuilding()
         {
-            if (TownBuildingRegistry.IsAlive(_cachedWonder) && !_cachedWonder.IsHiddenForRelocation &&
-                FestivalCatalog.IsWonder(_cachedWonder.BuildingId))
-            {
-                return _cachedWonder;
-            }
-
+            if (StageOf(_cachedWonder) > 0) return _cachedWonder;
             _cachedWonder = null;
-            var list = TownBuildingRegistry.Buildings;
-            for (int i = 0; i < list.Count; i++)
-            {
-                var b = list[i];
-                if (TownBuildingRegistry.IsAlive(b) && !b.IsHiddenForRelocation && FestivalCatalog.IsWonder(b.BuildingId))
-                {
-                    _cachedWonder = b;
-                    break;
-                }
-            }
+            foreach (var building in _wonders)
+                if (StageOf(building) > StageOf(_cachedWonder)) _cachedWonder = building;
             return _cachedWonder;
         }
 
-        private void SyncWonderFromRegistry(bool allowVisualBroadcast)
+        private sealed class WheelMotion
         {
-            var wonder = FindWonderBuilding();
-            if (!TownBuildingRegistry.IsAlive(wonder))
-            {
-                InvalidateRotorCache();
-                if (_wonderStage > 0) _wonderStage = 0;
-                return;
-            }
+            private Transform _cachedWheelRotor;
+            private Quaternion _rotorRestLocalRot = Quaternion.identity;
+            private Vector3 _rotorLocalAxle = Vector3.forward;
+            private readonly List<Transform> _cachedGondolas = new List<Transform>(12);
+            private readonly List<Quaternion> _gondolaRestLocalRots = new List<Quaternion>(12);
+            private readonly List<Vector3> _gondolaLocalAxles = new List<Vector3>(12);
 
-            int bldStage = Mathf.Clamp(wonder.Level, 1, 3);
-            if (_wonderStage == 0)
-            {
-                _wonderStage = bldStage;
-            }
-            else if (allowVisualBroadcast && wonder.Level < _wonderStage)
-            {
-                EventBus.Publish(new WonderVisualSyncRequestEvent(_wonderStage, playBounce: false, buildingInstanceId: wonder.InstanceId));
-                InvalidateRotorCache();
-            }
+            public bool Valid => _cachedWheelRotor != null;
 
-            if (_cachedWheelRotor == null && _wonderStage >= 2)
+            public WheelMotion(ITownBuilding wonder)
             {
-                AcquireWheelRotor();
-            }
-        }
-
-        private void InvalidateRotorCache()
-        {
-            _cachedWheelRotor = null;
-            _rotorRestLocalRot = Quaternion.identity;
-            _rotorLocalAxle = Vector3.forward;
-            _cachedGondolas.Clear();
-            _gondolaRestLocalRots.Clear();
-            _gondolaLocalAxles.Clear();
-        }
-
-        private void AcquireWheelRotor()
-        {
-            InvalidateRotorCache();
-            var wonder = FindWonderBuilding();
-            if (!TownBuildingRegistry.IsAlive(wonder) || wonder.BuildingId != WonderBuildingId || wonder.GameObject == null) return;
-
-            var transforms = wonder.GameObject.GetComponentsInChildren<Transform>(true);
-            for (int i = 0; i < transforms.Length; i++)
-            {
-                Transform tr = transforms[i];
-                if (tr != null && tr.name.StartsWith("WheelRotor", StringComparison.Ordinal))
+                var transforms = wonder.GameObject.GetComponentsInChildren<Transform>(true);
+                for (int i = 0; i < transforms.Length; i++)
                 {
-                    _cachedWheelRotor = tr;
-                    break;
-                }
-            }
-
-            if (_cachedWheelRotor != null)
-            {
-                _rotorRestLocalRot = _cachedWheelRotor.localRotation;
-                // Compute true wheel axle from the Wonder root's forward axis so Blender FBX (-90° X)
-                // and any 90°/180°/270° building placement rotation spin strictly in the wheel plane!
-                Vector3 worldAxle = wonder.GameObject.transform.forward;
-                Vector3 localAxle = _cachedWheelRotor.InverseTransformDirection(worldAxle);
-                _rotorLocalAxle = localAxle.sqrMagnitude > 0.0001f ? localAxle.normalized : Vector3.up;
-
-                for (int i = 0; i < _cachedWheelRotor.childCount; i++)
-                {
-                    Transform ch = _cachedWheelRotor.GetChild(i);
-                    if (ch != null && ch.name.StartsWith("Gondola_", StringComparison.Ordinal))
+                    Transform tr = transforms[i];
+                    if (tr != null && tr.name.StartsWith("WheelRotor", StringComparison.Ordinal))
                     {
-                        _cachedGondolas.Add(ch);
-                        _gondolaRestLocalRots.Add(ch.localRotation);
-                        Vector3 gAxle = ch.InverseTransformDirection(worldAxle);
-                        _gondolaLocalAxles.Add(gAxle.sqrMagnitude > 0.0001f ? gAxle.normalized : _rotorLocalAxle);
+                        _cachedWheelRotor = tr;
+                        break;
+                    }
+                }
+
+                if (_cachedWheelRotor != null)
+                {
+                    _rotorRestLocalRot = _cachedWheelRotor.localRotation;
+                    // Compute true wheel axle from the Wonder root's forward axis so Blender FBX (-90° X)
+                    // and any 90°/180°/270° building placement rotation spin strictly in the wheel plane!
+                    Vector3 worldAxle = wonder.GameObject.transform.forward;
+                    Vector3 localAxle = _cachedWheelRotor.InverseTransformDirection(worldAxle);
+                    _rotorLocalAxle = localAxle.sqrMagnitude > 0.0001f ? localAxle.normalized : Vector3.up;
+
+                    for (int i = 0; i < _cachedWheelRotor.childCount; i++)
+                    {
+                        Transform ch = _cachedWheelRotor.GetChild(i);
+                        if (ch != null && ch.name.StartsWith("Gondola_", StringComparison.Ordinal))
+                        {
+                            _cachedGondolas.Add(ch);
+                            _gondolaRestLocalRots.Add(ch.localRotation);
+                            Vector3 gAxle = ch.InverseTransformDirection(worldAxle);
+                            _gondolaLocalAxles.Add(gAxle.sqrMagnitude > 0.0001f ? gAxle.normalized : _rotorLocalAxle);
+                        }
                     }
                 }
             }
+
+            public void Apply(float _wheelAngleDeg)
+            {
+                _cachedWheelRotor.localRotation = _rotorRestLocalRot * Quaternion.AngleAxis(_wheelAngleDeg, _rotorLocalAxle);
+                for (int i = 0; i < _cachedGondolas.Count; i++)
+                {
+                    Transform gondola = _cachedGondolas[i];
+                    if (gondola != null)
+                    {
+                        gondola.localRotation = _gondolaRestLocalRots[i] * Quaternion.AngleAxis(-_wheelAngleDeg, _gondolaLocalAxles[i]);
+                    }
+                }
+            }
+
         }
 
         public void ApplyWheelRotationImmediate()
         {
-            if (_cachedWheelRotor == null) AcquireWheelRotor();
-            if (_cachedWheelRotor == null) return;
-
-            _cachedWheelRotor.localRotation = _rotorRestLocalRot * Quaternion.AngleAxis(_wheelAngleDeg, _rotorLocalAxle);
-            for (int i = 0; i < _cachedGondolas.Count; i++)
+            foreach (var building in _wonders)
             {
-                Transform gondola = _cachedGondolas[i];
-                if (gondola != null)
+                if (StageOf(building) < 3 || building.BuildingId != WonderBuildingId) continue;
+                if (!_wheels.TryGetValue(building, out var wheel) || !wheel.Valid)
                 {
-                    gondola.localRotation = _gondolaRestLocalRots[i] * Quaternion.AngleAxis(-_wheelAngleDeg, _gondolaLocalAxles[i]);
+                    wheel = new WheelMotion(building);
+                    _wheels[building] = wheel;
                 }
+                if (wheel.Valid) wheel.Apply(_wheelAngleDeg);
             }
         }
 
@@ -595,7 +614,7 @@ namespace TuanTuanTown.WorldLoop
             EnsureInitialized();
             var payload = new WonderSavePayload
             {
-                wonderStage = Mathf.Clamp(_wonderStage, 0, 3),
+                wonderStage = HighestWonderStage,
                 hasGraduated = _hasGraduated,
                 isEndlessSandbox = _isEndlessSandbox,
                 celebrationCount = Mathf.Max(0, _celebrationCount),
@@ -656,24 +675,14 @@ namespace TuanTuanTown.WorldLoop
 
             WonderSavePayload payload = ParseAndValidatePayload(json);
 
-            _wonderStage = payload.wonderStage;
             _hasGraduated = payload.hasGraduated;
             _isEndlessSandbox = payload.isEndlessSandbox;
             _celebrationCount = payload.celebrationCount;
             _wheelAngleDeg = Mathf.Repeat(payload.wheelAngleDeg, 360f);
 
-            InvalidateRotorCache();
-            var wonder = FindWonderBuilding();
-            if (_wonderStage > 0 && TownBuildingRegistry.IsAlive(wonder))
-            {
-                EventBus.Publish(new WonderVisualSyncRequestEvent(_wonderStage, playBounce: false, buildingInstanceId: wonder.InstanceId));
-                AcquireWheelRotor();
-                ApplyWheelRotationImmediate();
-            }
-            else if (!TownBuildingRegistry.IsAlive(wonder))
-            {
-                _wonderStage = 0;
-            }
+            // Grid saves carry each instance's level. Never copy one town-wide stage to its neighbours.
+            _cachedWonder = null;
+            ApplyWheelRotationImmediate();
             _economy?.RefreshDerived();
         }
 
@@ -685,15 +694,13 @@ namespace TuanTuanTown.WorldLoop
                 _hasPreCelebrationWeather = false;
                 StopFireworksCelebration(showGraduationCard: false, clearVfxImmediate: true);
             }
-            _wonderStage = 0;
             _hasGraduated = false;
             _isEndlessSandbox = false;
             _celebrationCount = 0;
             _wheelAngleDeg = 0f;
             _hasPreCelebrationTime = false;
             _hasPreCelebrationWeather = false;
-            InvalidateRotorCache();
-            SyncWonderFromRegistry(allowVisualBroadcast: false);
+            _cachedWonder = null;
             _economy?.RefreshDerived();
         }
 
@@ -701,6 +708,12 @@ namespace TuanTuanTown.WorldLoop
         {
             if (_registered) return;
             _registered = true;
+            TownBuildingRegistry.OnRegistered += TrackWonder;
+            TownBuildingRegistry.OnUnregistered += ForgetWonder;
+            _wonders.Clear();
+            _wheels.Clear();
+            _cachedWonder = null;
+            foreach (var building in TownBuildingRegistry.Buildings) TrackWonder(building);
             TownWonderServiceRegistry.Register(this);
             TownSaveServiceRegistry.Register(this);
             EventBus.Subscribe<GameWillRestoreEvent>(OnGameWillRestore);
@@ -712,6 +725,8 @@ namespace TuanTuanTown.WorldLoop
         {
             if (!_registered) return;
             _registered = false;
+            TownBuildingRegistry.OnRegistered -= TrackWonder;
+            TownBuildingRegistry.OnUnregistered -= ForgetWonder;
             TownWonderServiceRegistry.Unregister(this);
             TownSaveServiceRegistry.Unregister(this);
             EventBus.Unsubscribe<GameWillRestoreEvent>(OnGameWillRestore);
@@ -732,9 +747,6 @@ namespace TuanTuanTown.WorldLoop
         private void OnBuildingCompleted(BuildingConstructionCompletedEvent evt)
         {
             if (!FestivalCatalog.IsWonder(evt.BuildingId)) return;
-            if (_wonderStage < 1) _wonderStage = 1;
-            InvalidateRotorCache();
-            AcquireWheelRotor();
             ApplyWheelRotationImmediate();
             _economy?.RefreshDerived();
         }
@@ -742,11 +754,6 @@ namespace TuanTuanTown.WorldLoop
         private void OnBuildingDemolished(BuildingDemolishedEvent evt)
         {
             if (!FestivalCatalog.IsWonder(evt.BuildingId)) return;
-            if (_isCelebrationActive) StopFireworksCelebration(showGraduationCard: false, clearVfxImmediate: true);
-            _cachedWonder = null;
-            InvalidateRotorCache();
-            // P1-01: Separate historical graduation flag from live Wonder entity stage so rebuilding starts cleanly at Stage 1
-            _wonderStage = 0;
             _economy?.RefreshDerived();
         }
     }

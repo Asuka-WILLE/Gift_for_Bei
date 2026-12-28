@@ -21,6 +21,7 @@ namespace TuanTuanTown.Editor
             var grid=town.GridBuilding;
             grid.EnsureFestivalCatalog();
             grid.EnforceEconomyCosts=false;
+            grid.SetUnlockedZoneTier(grid.MaxTier);
             var rect=grid.Grid.UnlockedPrimaryRect;
             var social=town.Workforce.SocialController;
             for(int i=5;i<=8;i++)
@@ -59,6 +60,57 @@ namespace TuanTuanTown.Editor
             if(!town.Wonder.IsWonderComplete || !town.Save("slot_1") || !town.Load("slot_1") ||
                 grid.GetAllBuildings().Count(b=>FestivalCatalog.FamilyOf(b.BuildingId)!=b.BuildingId)!=10)
                 throw new Exception("Release save round trip failed");
+            var first=grid.GetAllBuildings().Single(b=>b.BuildingId=="B_StarCarousel");
+            var second=PlaceExtra("B_StarCarousel");
+            var third=PlaceExtra("B_CloudCastle");
+            town.Wonder.SelectWonder(second);
+            if(!town.Wonder.TryAdvanceWonderStage(out var error,true) || first.CurrentLevel!=3 ||
+               second.CurrentLevel!=2 || third.CurrentLevel!=1 || town.Wonder.HighestWonderStage!=3)
+                throw new Exception("Independent stages failed "+error);
+            if(!town.Save("slot_1") || !town.Load("slot_1")) throw new Exception("Multi-wonder load failed");
+            var restored=grid.GetAllBuildings().Where(b=>FestivalCatalog.IsWonder(b.BuildingId)).OrderBy(b=>b.CurrentLevel).ToArray();
+            if(!restored.Select(b=>b.CurrentLevel).SequenceEqual(new[]{1,2,3}) ||
+                !grid.TryDemolishBuilding(restored[2]) || town.Wonder.HighestWonderStage!=2 ||
+                !town.Wonder.HasGraduated || restored[0].CurrentLevel!=1)
+                throw new Exception("Multi-wonder restore/demolish failed");
+
+            grid.EnforceEconomyCosts=false;
+            var size=grid.Catalog.FindBuilding(FestivalCatalog.Wheel).primaryFootprint;
+            var pairSize=new Vector2Int(size.x*2,size.y);
+            Vector2Int FindSite()
+            {
+                for(int x=rect.xMin;x<rect.xMax;x++)
+                for(int y=rect.yMin;y<rect.yMax;y++)
+                    if(grid.Grid.CanPlaceBuilding(new Vector2Int(x,y),pairSize,0,out _)) return new Vector2Int(x,y);
+                throw new Exception("No room for wheel pair");
+            }
+            var site=FindSite();
+            for(int i=0;i<2;i++)
+                if(!grid.TryPlaceBuilding(FestivalCatalog.Wheel,3,0,site+new Vector2Int(size.x*i,0),0,false,out _,out _))
+                    throw new Exception("Wheel placement failed");
+            var rotors=grid.GetAllBuildings().Where(b=>b.BuildingId==FestivalCatalog.Wheel)
+                .Select(b=>b.GetComponentsInChildren<Transform>(true).First(t=>t.name.StartsWith("WheelRotor"))).ToArray();
+            var rotations=rotors.Select(r=>r.localRotation).ToArray();
+            town.Wonder.StepSimulation(.5f);
+            if(rotors.Length!=2 || rotors.Where((r,i)=>r.localRotation==rotations[i]).Any())
+                throw new Exception("Both wheels should rotate");
+            var template=grid.CaptureTemplate(new RectInt(site,pairSize));
+            var result=grid.PlaceTemplate(template,FindSite());
+            if(result!=null || grid.GetAllBuildings().Count(b=>b.BuildingId==FestivalCatalog.Wheel && b.CurrentLevel==1)!=2)
+                throw new Exception("Wheel template failed "+result);
+
+            PlacedBuildingInstance PlaceExtra(string id)
+            {
+                var def=grid.Catalog.FindBuilding(id);
+                for(int x=rect.xMin;x<rect.xMax;x++)
+                for(int y=rect.yMin;y<rect.yMax;y++)
+                {
+                    var cell=new Vector2Int(x,y);
+                    if(grid.Grid.CanPlaceBuilding(cell,def.primaryFootprint,0,out _) &&
+                        grid.TryPlaceBuilding(id,1,0,cell,0,false,out var result,out _)) return result;
+                }
+                throw new Exception("No space for "+id);
+            }
             Debug.Log("[FestivalAudit] RELEASE PASS: interactions, bonuses, construction, wonder graduation and save/load");
         }
 
@@ -165,13 +217,14 @@ namespace TuanTuanTown.Editor
             TownEconomyServiceRegistry.Unregister(economy);
             var grid=owner.AddComponent<GridBuildingController>();
             grid.SetCatalog(catalog);
+            grid.SetUnlockedZoneTier(grid.MaxTier);
             var cell=grid.Grid.UnlockedPrimaryRect.min+Vector2Int.one;
             foreach(var id in new[]{FestivalCatalog.Wheel,"B_SugarCoaster","B_StarCarousel","B_CloudCastle"})
             {
                 if(!grid.TryPlaceBuilding(id,3,1,cell,1,false,out var building,out var reason))
                     throw new Exception(id+" "+reason);
-                if(grid.TryPlaceBuilding("B_CloudCastle",1,0,cell+new Vector2Int(7,0),0,false,out _,out _))
-                    throw new Exception("Duplicate wonder allowed");
+                if(!grid.TryPlaceBuilding("B_CloudCastle",1,0,cell+new Vector2Int(building.Definition.primaryFootprint.y+1,0),0,false,out _,out var failure))
+                    throw new Exception("Could not place another wonder "+id+" "+failure);
                 var json=grid.CaptureStateJson();
                 grid.ValidateStateJson(json);
                 grid.RestoreStateJson(json);
