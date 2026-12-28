@@ -2579,7 +2579,7 @@ namespace TuanTuanTown.TuanziAI
                 }
                 bool isHungryAtFood = needs.IsHungry(needsConfig) && (multiStar ? IsFoodBuilding(buildingId) : buildingId == "B_CozyBakery");
                 bool isCareAtRest = (tired || pouting) && (buildingId == "B_MushroomCottage" ||
-                    (multiStar && (buildingId == "B_CreamApartment" || buildingId == "B_GardenVilla" || buildingId == "B_CornerCafe" || buildingId == "B_OnsenBathhouse")));
+                    (multiStar && (FestivalCatalog.FamilyOf(buildingId) == FestivalCatalog.Flat || FestivalCatalog.FamilyOf(buildingId) == FestivalCatalog.Villa || buildingId == "B_CornerCafe" || buildingId == "B_OnsenBathhouse")));
                 bool isCheerAtPlaza = buildingId == "B_TownPlaza" && (pouting || (multiStar && tired));
 
                 if (isHungryAtFood || isCareAtRest || isCheerAtPlaza)
@@ -3483,7 +3483,7 @@ namespace TuanTuanTown.TuanziAI
                 ITownBuilding b = buildings[i];
                 if (!TownBuildingRegistry.IsAlive(b) || b.IsHiddenForRelocation) continue;
                 if (requireConstructed && !b.IsConstructed) continue;
-                if (!string.IsNullOrEmpty(buildingId) && !string.Equals(b.BuildingId, buildingId, StringComparison.Ordinal)) continue;
+                if (!string.IsNullOrEmpty(buildingId) && b.BuildingId != buildingId && FestivalCatalog.FamilyOf(b.BuildingId) != buildingId) continue;
                 if (role.HasValue && b.BuildingRole != role.Value) continue;
 
                 Vector3 diff = b.EntranceWorldPosition - pos;

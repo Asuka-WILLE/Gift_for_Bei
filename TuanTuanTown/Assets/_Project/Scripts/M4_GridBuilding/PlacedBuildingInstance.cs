@@ -550,6 +550,8 @@ namespace TuanTuanTown.GridBuilding
                 childColliders[i].enabled = false;
             }
 
+            if (CurrentLevel >= 3 && (BuildingId == "B_StarCarousel" || BuildingId == "B_SugarCoaster"))
+                _activeModelGo.AddComponent<FestivalRide>();
             var interior = EnsureInteriorView();
             interior.Initialize(this);
             interior.BindExteriorModel(_activeModelGo);

@@ -928,8 +928,23 @@ namespace TuanTuanTown.WorldLoop
                 WorldEventType.OnsenFreePass,
                 WorldEventType.FireflyEvening,
                 WorldEventType.BakerMidnightOven,
-                WorldEventType.MochiVolleyContest
+                WorldEventType.MochiVolleyContest,
+                WorldEventType.WoodFair,
+                WorldEventType.GemRush,
+                WorldEventType.BuilderRelay,
+                WorldEventType.SoupNight,
+                WorldEventType.GlassDay,
+                WorldEventType.BerrySwap
             };
+            // A saved cursor reproduces a shuffled season without touching Unity's global RNG.
+            var rng = new System.Random(7919 + _nextEventCursor / order.Length);
+            for (int i = order.Length - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                var temp = order[i];
+                order[i] = order[j];
+                order[j] = temp;
+            }
             WorldEventType chosen = order[_nextEventCursor % order.Length];
             _nextEventCursor++;
             return chosen;
@@ -985,6 +1000,30 @@ namespace TuanTuanTown.WorldLoop
                 case WorldEventType.OnsenFreePass:
                     EventBus.Publish(new TownSpecialPlayVfxEvent("SteamBubble", plaza + Vector3.up * 1.2f, 14));
                     PopEventQuips("今天温泉免票! 冲去泡汤啦~", BubbleIcon.Sleep);
+                    break;
+                case WorldEventType.WoodFair:
+                    EventBus.Publish(new TownSpecialPlayVfxEvent("Note", plaza + Vector3.up * 2, 12));
+                    PopEventQuips("木屑像雪花一样飞！", BubbleIcon.Sparkle);
+                    break;
+                case WorldEventType.GemRush:
+                    EventBus.Publish(new TownSpecialPlayVfxEvent("Confetti", plaza + Vector3.up * 2, 12));
+                    PopEventQuips("这块石头像星星！", BubbleIcon.Sparkle);
+                    break;
+                case WorldEventType.BuilderRelay:
+                    EventBus.Publish(new TownSpecialPlayVfxEvent("CheerRing", plaza + Vector3.up * 2, 12));
+                    PopEventQuips("下一块，接稳喽！", BubbleIcon.Sparkle);
+                    break;
+                case WorldEventType.SoupNight:
+                    EventBus.Publish(new TownSpecialPlayVfxEvent("SteamBubble", plaza + Vector3.up * 2, 12));
+                    PopEventQuips("给你多舀一颗丸子～", BubbleIcon.Sparkle);
+                    break;
+                case WorldEventType.GlassDay:
+                    EventBus.Publish(new TownSpecialPlayVfxEvent("Heart", plaza + Vector3.up * 2, 12));
+                    PopEventQuips("帮我找一块湖蓝色！", BubbleIcon.Sparkle);
+                    break;
+                case WorldEventType.BerrySwap:
+                    EventBus.Publish(new TownSpecialPlayVfxEvent("Confetti", plaza + Vector3.up * 2, 12));
+                    PopEventQuips("用大草莓换你的心形莓！", BubbleIcon.Sparkle);
                     break;
                 case WorldEventType.MochiVolleyContest:
                     EventBus.Publish(new TownSpecialPlayVfxEvent("Confetti", plaza + Vector3.up * 2.2f, 12));

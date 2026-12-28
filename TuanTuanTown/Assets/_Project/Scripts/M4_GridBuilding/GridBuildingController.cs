@@ -166,6 +166,7 @@ namespace TuanTuanTown.GridBuilding
             bool createdGrid = _grid == null;
             if (createdGrid)
             {
+                if (Application.isPlaying) EnsureFestivalCatalog();
                 var cfg = catalog != null ? catalog.config : null;
                 int pw = cfg != null ? cfg.primaryGridWidth : GridConstants.DefaultPrimaryWidth;
                 int ph = cfg != null ? cfg.primaryGridHeight : GridConstants.DefaultPrimaryHeight;
@@ -300,6 +301,14 @@ namespace TuanTuanTown.GridBuilding
                 go.transform.SetParent(transform, false);
                 decorationsContainer = go.transform;
             }
+        }
+
+        public void EnsureFestivalCatalog()
+        {
+            if (catalog == null || catalog.FindBuilding(FestivalCatalog.Wheel) == null ||
+                catalog.FindBuilding(FestivalCatalog.All[0].Id) != null) return;
+            catalog = Instantiate(catalog);
+            FestivalModels.Expand(catalog, transform);
         }
 
         public void SetCatalog(GridBuildingCatalogSO newCatalog)
@@ -565,16 +574,16 @@ namespace TuanTuanTown.GridBuilding
             }
 
             // P1-01: Enforce singleton Wonder building per town to prevent split/conflicting Wonder state
-            if (def.buildingId == "B_DreamFerrisWheel")
+            if (FestivalCatalog.IsWonder(def.buildingId))
             {
                 foreach (var existing in _buildings.Values)
                 {
-                    if (existing != null && existing.BuildingId == "B_DreamFerrisWheel")
+                    if (existing != null && FestivalCatalog.IsWonder(existing.BuildingId))
                     {
                         failReason = PlacementFailReason.Occupied;
                         if (!_isRestoringState)
                         {
-                            EventBus.Publish(new EconomyActionFeedbackEvent("每座小镇只能建造一座「团团梦想摩天轮」奇观！", true, Vector3.zero, false));
+                            EventBus.Publish(new EconomyActionFeedbackEvent("每座小镇只能建造一座奇观（四选一）！", true, Vector3.zero, false));
                         }
                         return false;
                     }
@@ -1840,8 +1849,8 @@ namespace TuanTuanTown.GridBuilding
                 var def = b != null ? catalog.FindBuilding(b.id) : null;
                 if (def == null)
                     throw new InvalidOperationException($"存档包含未知建筑 ({b?.id})。");
-                if (def.buildingId == "B_DreamFerrisWheel" && ++wonderCount > 1)
-                    throw new InvalidOperationException("存档包含重复的梦幻摩天轮奇观。");
+                if (FestivalCatalog.IsWonder(def.buildingId) && ++wonderCount > 1)
+                    throw new InvalidOperationException("存档包含重复的奇观。");
                 int normRot = GridMath.NormalizeRotationSteps(b.rot);
                 Vector2Int rotSize = GridMath.GetRotatedSize(def.primaryFootprint, normRot);
                 var origin = new Vector2Int(b.px, b.pz);
@@ -1932,7 +1941,7 @@ namespace TuanTuanTown.GridBuilding
             var cfg = catalog != null ? catalog.config : null;
             foreach (var b in _buildings.Values)
             {
-                if (b == null || b.BuildingId != "B_DreamFerrisWheel") continue;
+                if (b == null || !FestivalCatalog.IsWonder(b.BuildingId)) continue;
                 if (evt.BuildingInstanceId > 0 && b.InstanceId != evt.BuildingInstanceId) continue;
                 int desiredLevel = Mathf.Max(targetLevel, b.CurrentLevel >= 4 ? 4 : targetLevel);
                 if (b.CurrentLevel != desiredLevel || !b.IsConstructed)

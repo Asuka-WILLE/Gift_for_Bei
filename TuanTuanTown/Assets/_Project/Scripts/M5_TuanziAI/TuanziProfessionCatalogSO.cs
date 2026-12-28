@@ -63,7 +63,7 @@ namespace TuanTuanTown.TuanziAI
                 return TuanziProfessionId.Lumber;
             }
 
-            switch (buildingId)
+            switch (TuanTuanTown.Core.FestivalCatalog.FamilyOf(buildingId))
             {
                 case "B_WheatFarm":
                 case "B_StrawberryOrchard":

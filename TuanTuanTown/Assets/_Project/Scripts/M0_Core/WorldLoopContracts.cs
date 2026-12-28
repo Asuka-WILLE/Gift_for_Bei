@@ -32,7 +32,13 @@ namespace TuanTuanTown.Core
         BlindBoxCraze = 15,
         OnsenFreePass = 16,
         FireflyEvening = 17,
-        MochiVolleyContest = 18
+        MochiVolleyContest = 18,
+        WoodFair = 19,
+        GemRush = 20,
+        BuilderRelay = 21,
+        SoupNight = 22,
+        GlassDay = 23,
+        BerrySwap = 24
     }
 
     /// <summary>Practical Research Institute technologies unlocked with Gold + HappyHeart.</summary>

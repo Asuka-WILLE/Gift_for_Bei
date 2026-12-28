@@ -75,16 +75,16 @@ namespace TuanTuanTown.Core
         {
             if (string.IsNullOrEmpty(buildingId)) return false;
             for (int i = 0; i < BuildingIdsA.Length; i++)
-                if (BuildingIdsA[i] == buildingId) return true;
+                if (BuildingIdsA[i] == FestivalCatalog.FamilyOf(buildingId)) return true;
             return false;
         }
 
         public bool MatchesB(string buildingId)
         {
             if (string.IsNullOrEmpty(buildingId)) return false;
-            if (AllowAnyBForWonder) return buildingId != "B_DreamFerrisWheel";
+            if (AllowAnyBForWonder) return !FestivalCatalog.IsWonder(buildingId);
             for (int i = 0; i < BuildingIdsB.Length; i++)
-                if (BuildingIdsB[i] == buildingId) return true;
+                if (BuildingIdsB[i] == FestivalCatalog.FamilyOf(buildingId)) return true;
             return false;
         }
 

@@ -69,7 +69,9 @@ namespace TuanTuanTown.EconomyProd
         private readonly CaravanOrderManager _caravan = new CaravanOrderManager();
         private readonly Dictionary<int, BuildingProductionState> _states = new Dictionary<int, BuildingProductionState>();
         private readonly List<BuildingStateSave> _pendingStates = new List<BuildingStateSave>();
-        private readonly List<ITownWorkerInfo> _scratchWorkers = new List<ITownWorkerInfo>(8);
+        private readonly List<ITownWorkerInfo> _scratchWorkers = new List<ITownWorkerInfo>(96);
+        private readonly Dictionary<int,List<ITownWorkerInfo>> _workersByBuilding = new Dictionary<int,List<ITownWorkerInfo>>();
+        private readonly Stack<List<ITownWorkerInfo>> _workerLists = new Stack<List<ITownWorkerInfo>>();
         private readonly List<ITownBuilding> _scratchBuildings = new List<ITownBuilding>(32);
         private readonly HashSet<int> _seenIds = new HashSet<int>();
         private readonly List<int> _removeIds = new List<int>(8);
@@ -210,6 +212,30 @@ namespace TuanTuanTown.EconomyProd
                 config.PopulateDefaultStar1Defaults();
             }
 
+            if (config.FindRule(FestivalCatalog.Wheel) != null && config.FindRule(FestivalCatalog.All[0].Id) == null)
+            {
+                config = Instantiate(config);
+                var rules = new List<BuildingEconomyRule>(config.buildingRules);
+                foreach (var item in FestivalCatalog.All)
+                {
+                    var rule = JsonUtility.FromJson<BuildingEconomyRule>(JsonUtility.ToJson(config.FindRule(item.Family)));
+                    rule.buildingId = item.Id;
+                    rule.unlockStar = item.Star;
+                    rule.buildCost = item.Cost;
+                    if (item.Family == FestivalCatalog.Depot)
+                    {
+                        rule.warehouseCapacityBonus = item.Capacity;
+                        rule.warehouseCapacityBonusPerExtraLevel = item.Growth;
+                    }
+                    else
+                    {
+                        rule.populationCapBonus = item.Capacity;
+                        rule.populationCapBonusPerExtraLevel = item.Growth;
+                    }
+                    rules.Add(rule);
+                }
+                config.buildingRules = rules.ToArray();
+            }
             _inventory.ResetFromConfig(config);
             CurrentStarLevel = 1;
             _legacyStar = 0;
@@ -299,7 +325,26 @@ namespace TuanTuanTown.EconomyProd
             }
 
             var wf = TownWorkforceServiceRegistry.Current;
-            bool hasWorkforce = TownWorkforceServiceRegistry.IsAlive(wf);
+            // Snapshot assignments once per economy tick, preserving the workforce order.
+            foreach (var list in _workersByBuilding.Values)
+            {
+                list.Clear();
+                _workerLists.Push(list);
+            }
+            _workersByBuilding.Clear();
+            _scratchWorkers.Clear();
+            if (TownWorkforceServiceRegistry.IsAlive(wf)) wf.GetAllWorkers(_scratchWorkers);
+            foreach (var worker in _scratchWorkers)
+            {
+                var target = worker?.AssignedBuilding;
+                if (!TownBuildingRegistry.IsAlive(target)) continue;
+                if (!_workersByBuilding.TryGetValue(target.InstanceId, out var group))
+                {
+                    group = _workerLists.Count > 0 ? _workerLists.Pop() : new List<ITownWorkerInfo>(8);
+                    _workersByBuilding.Add(target.InstanceId, group);
+                }
+                group.Add(worker);
+            }
 
             _scratchBuildings.Clear();
             var live = TownBuildingRegistry.Buildings;
@@ -322,9 +367,8 @@ namespace TuanTuanTown.EconomyProd
                 }
                 state.Building = b;
 
-                _scratchWorkers.Clear();
-                if (hasWorkforce) wf.GetWorkersAtBuilding(b, _scratchWorkers);
-                state.Step(simDt, config, _inventory, _scratchWorkers, CurrentStarLevel, HasRecipeResearch(b.BuildingId));
+                _workersByBuilding.TryGetValue(b.InstanceId, out var assigned);
+                state.Step(simDt, config, _inventory, assigned, CurrentStarLevel, HasRecipeResearch(b.BuildingId));
             }
 
             _removeIds.Clear();
@@ -494,7 +538,7 @@ namespace TuanTuanTown.EconomyProd
                     break;
                 case 3:
                     var third = config.star3Goals;
-                    AddCountGoal(results, "建起奶牛牧场、奶茶店、暖心食堂和奶油公寓", CountBuiltTypes(
+                    AddCountGoal(results, "建起奶牛牧场、奶茶店、暖心食堂和任一三星住宅", CountBuiltTypes(
                         "B_DairyRanch", "B_MilkTeaShop", "B_WarmCanteen", "B_CreamApartment"), 4);
                     AddCountGoal(results, "生产鲜草奶茶、暖心料理和团子盲盒", CountProducedTypes(
                         TownResourceType.MilkTea, TownResourceType.WarmMeal, TownResourceType.BlindBox), 3, MilestoneKind.Production);
@@ -502,7 +546,7 @@ namespace TuanTuanTown.EconomyProd
                     break;
                 case 4:
                     var fourth = config.star4Goals ?? new Star4GoalConfig();
-                    AddCountGoal(results, "建起花园别墅、精致工艺厂、温泉汤屋和游乐厅", CountBuiltTypes(
+                    AddCountGoal(results, "建起任一四星住宅、精致工艺厂、温泉汤屋和游乐厅", CountBuiltTypes(
                         "B_GardenVilla", "B_FineCraftFactory", "B_OnsenBathhouse", "B_ClawArcade"), 4);
                     AddCountGoal(results, "生产彩绘玻璃、精致构件和庆典烟花包", CountProducedTypes(
                         TownResourceType.StainedGlass, TownResourceType.FineComponent, TownResourceType.FireworkPack), 3, MilestoneKind.Production);
@@ -511,7 +555,7 @@ namespace TuanTuanTown.EconomyProd
                     {
                         var wonder = TownWonderServiceRegistry.Current;
                         int stage = TownWonderServiceRegistry.IsAlive(wonder) ? Mathf.Clamp(wonder.WonderStage, 0, 3) : 0;
-                        AddCountGoal(results, "分 3 阶段建成「团团梦想摩天轮 & 庆典钟楼」", stage, 3, MilestoneKind.Wonder);
+                        AddCountGoal(results, "任选一座奇观，完成 3 阶段建造", stage, 3, MilestoneKind.Wonder);
                     }
                     break;
                 case 5:
@@ -703,7 +747,7 @@ namespace TuanTuanTown.EconomyProd
             for (int i = 0; i < list.Count; i++)
             {
                 var b = list[i];
-                if (TownBuildingRegistry.IsAlive(b) && b.IsConstructed && b.BuildingId == buildingId) n++;
+                if (TownBuildingRegistry.IsAlive(b) && b.IsConstructed && FestivalCatalog.FamilyOf(b.BuildingId) == buildingId) n++;
             }
             return n;
         }
@@ -859,9 +903,9 @@ namespace TuanTuanTown.EconomyProd
         public bool CanAffordUpgrade(string buildingId, int fromLevel, int toLevel, out string reason)
         {
             reason = string.Empty;
-            if (buildingId == "B_DreamFerrisWheel" && toLevel <= 3)
+            if (FestivalCatalog.IsWonder(buildingId) && toLevel <= 3)
             {
-                reason = "请在奇观建造面板投入高阶建材推进摩天轮阶段";
+                reason = "请在奇观建造面板投入高阶建材推进奇观阶段";
                 return false;
             }
             if (freeBuildMode) return true;
@@ -874,9 +918,9 @@ namespace TuanTuanTown.EconomyProd
         public bool TrySpendForUpgrade(string buildingId, int fromLevel, int toLevel, out string reason)
         {
             reason = string.Empty;
-            if (buildingId == "B_DreamFerrisWheel" && toLevel <= 3)
+            if (FestivalCatalog.IsWonder(buildingId) && toLevel <= 3)
             {
-                reason = "请在奇观建造面板投入高阶建材推进摩天轮阶段";
+                reason = "请在奇观建造面板投入高阶建材推进奇观阶段";
                 return false;
             }
             if (freeBuildMode) return true;
@@ -929,7 +973,7 @@ namespace TuanTuanTown.EconomyProd
             if (rule == null) return;
 
             ResourceAmount[] cost;
-            if (buildingId == "B_DreamFerrisWheel")
+            if (FestivalCatalog.IsWonder(buildingId))
             {
                 // P1-02: Compute refund from actual Wonder Stage 1..3 investments instead of generic Lv* multiplier
                 var totals = new Dictionary<TownResourceType, int>();

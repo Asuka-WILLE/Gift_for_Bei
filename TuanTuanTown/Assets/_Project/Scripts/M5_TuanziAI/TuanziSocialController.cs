@@ -11,7 +11,7 @@ namespace TuanTuanTown.TuanziAI
         PlazaBallPlay = 1,
         ShareBread = 2,
         CheerCoworker = 3,
-        PlayfulBickerAndMakeup = 4
+        PlayfulBickerAndMakeup = 4, MirrorHop, EchoSong, Wish, JumpMatch
     }
 
     /// <summary>
@@ -98,7 +98,7 @@ namespace TuanTuanTown.TuanziAI
                             ? TuanziExpressionController.TuanziExpression.Pout
                             : TuanziExpressionController.TuanziExpression.Happy);
                     EventBus.Publish(new TownSpecialPlayVfxEvent(
-                        s.Kind == TuanziSocialKind.MilkTeaBuddy ? "Note" : "Heart", s.MidPoint + Vector3.up * 0.9f, 5));
+                        s.Kind == TuanziSocialKind.MilkTeaBuddy || s.Kind == TuanziSocialKind.EchoSong ? "Note" : "Heart", s.MidPoint + Vector3.up * 0.9f, 5));
                 }
 
                 if (s.Kind == TuanziSocialKind.PlayfulBickerAndMakeup && !s.Step3Done && s.Elapsed >= 3.3f)
@@ -123,11 +123,12 @@ namespace TuanTuanTown.TuanziAI
             _scanTimer -= dt;
             if (_scanTimer <= 0f)
             {
-                _scanTimer = 14f;
+                _scanTimer = 8f;
                 TryStartAutonomousInteraction();
             }
         }
 
+        private int _pairOffset;
         public bool TryStartAutonomousInteraction()
         {
             if (_workforce == null || _active.Count >= 2) return false;
@@ -136,19 +137,20 @@ namespace TuanTuanTown.TuanziAI
 
             for (int i = 0; i < workers.Count; i++)
             {
-                var a = workers[i];
+                var a = workers[(i + _pairOffset) % workers.Count];
                 if (!IsSocialCandidate(a)) continue;
                 for (int j = i + 1; j < workers.Count; j++)
                 {
-                    var b = workers[j];
+                    var b = workers[(j + _pairOffset) % workers.Count];
                     if (!IsSocialCandidate(b)) continue;
-                    if (Vector3.Distance(a.transform.position, b.transform.position) > 5.5f) continue;
+                    if ((a.transform.position - b.transform.position).sqrMagnitude > 30.25f) continue;
 
                     bool bickerPair = (a.PrimaryTrait == TuanziTraitId.Workaholic && b.PrimaryTrait == TuanziTraitId.SlackerPro) ||
                                       (b.PrimaryTrait == TuanziTraitId.Workaholic && a.PrimaryTrait == TuanziTraitId.SlackerPro);
+                    _pairOffset = (_pairOffset + i + 1) % workers.Count;
                     TuanziSocialKind kind = bickerPair
                         ? TuanziSocialKind.PlayfulBickerAndMakeup
-                        : (TuanziSocialKind)(_nextKindCursor++ % 5);
+                        : (TuanziSocialKind)(_nextKindCursor++ % 9);
                     return StartInteraction(a, b, kind);
                 }
             }
@@ -217,6 +219,17 @@ namespace TuanTuanTown.TuanziAI
         {
             float hopA = Mathf.Abs(Mathf.Sin(s.Elapsed * 6.5f)) * 0.14f;
             float hopB = Mathf.Abs(Mathf.Sin(s.Elapsed * 6.5f + 1.4f)) * 0.14f;
+            switch (s.Kind)
+            {
+                case TuanziSocialKind.MirrorHop: hopA = hopB = 1.7f * hopA; break;
+                case TuanziSocialKind.EchoSong: hopA *= .5f; hopB *= .5f; break;
+                case TuanziSocialKind.Wish: hopA = hopB = .04f * Mathf.Sin(s.Elapsed * Mathf.PI); break;
+                case TuanziSocialKind.JumpMatch:
+                    float wave = Mathf.Sin(s.Elapsed * 5.2f);
+                    hopA = Mathf.Max(0, wave) * .32f;
+                    hopB = Mathf.Max(0, -wave) * .32f;
+                    break;
+            }
             ApplySoftHop(s.ActorA, hopA);
             ApplySoftHop(s.ActorB, hopB);
 
@@ -314,6 +327,10 @@ namespace TuanTuanTown.TuanziAI
         {
             switch (kind)
             {
+                case TuanziSocialKind.MirrorHop: return "学我跳，三二一！";
+                case TuanziSocialKind.EchoSong: return "咕噜咕噜，啦啦啦～";
+                case TuanziSocialKind.Wish: return "一起许个小愿望？";
+                case TuanziSocialKind.JumpMatch: return "看谁跳得高！";
                 case TuanziSocialKind.MilkTeaBuddy: return "这杯三分糖超好喝~";
                 case TuanziSocialKind.PlazaBallPlay: return "嘿! 接住糖果球!";
                 case TuanziSocialKind.ShareBread: return "分你一半酥皮面包~";
@@ -327,6 +344,10 @@ namespace TuanTuanTown.TuanziAI
         {
             switch (kind)
             {
+                case TuanziSocialKind.MirrorHop: return "嘿！一模一样！";
+                case TuanziSocialKind.EchoSong: return "咕噜啦，接上啦！";
+                case TuanziSocialKind.Wish: return "希望明天也遇见你！";
+                case TuanziSocialKind.JumpMatch: return "这回轮到我啦！";
                 case TuanziSocialKind.MilkTeaBuddy: return "下次加双份波波嘛!";
                 case TuanziSocialKind.PlazaBallPlay: return "弹弹弹! 我接住啦!";
                 case TuanziSocialKind.ShareBread: return "呜哇你是天使团子!";
@@ -340,6 +361,10 @@ namespace TuanTuanTown.TuanziAI
         {
             switch (kind)
             {
+                case TuanziSocialKind.MirrorHop: return $"{nameA}和{nameB}玩起了镜子跳，连落地都同拍！";
+                case TuanziSocialKind.EchoSong: return $"{nameA}和{nameB}一唱一和，合编了一首团子歌。";
+                case TuanziSocialKind.Wish: return $"{nameA}和{nameB}悄悄交换了心愿。";
+                case TuanziSocialKind.JumpMatch: return $"{nameA}和{nameB}比起了跳高，裁判宣布并列第一！";
                 case TuanziSocialKind.MilkTeaBuddy: return $"{nameA}和{nameB}并排喝奶茶聊八卦，开心到直冒泡~";
                 case TuanziSocialKind.PlazaBallPlay: return $"{nameA}和{nameB}在广场拍糖果球弹跳，笑成两只汤圆！";
                 case TuanziSocialKind.ShareBread: return $"{nameA}偷偷分了半块热面包给{nameB}，治愈值爆表！";

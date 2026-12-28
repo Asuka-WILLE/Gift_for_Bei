@@ -685,7 +685,7 @@ namespace TuanTuanTown.GridBuilding
         {
             _owner = owner;
             string buildingId = owner != null && owner.Definition != null ? owner.Definition.buildingId : string.Empty;
-            _profile = ResolveProfile(buildingId);
+            _profile = ResolveProfile(FestivalCatalog.FamilyOf(buildingId));
             _interiorLayoutVersion++;
 
             int slotCount = _profile != null && _profile.Slots != null ? _profile.Slots.Length : 0;

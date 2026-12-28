@@ -429,7 +429,7 @@ namespace TuanTuanTown.TuanziAI
                 var b = buildings[i];
                 if (!TownBuildingRegistry.IsAlive(b) || b.IsHiddenForRelocation) continue;
                 if (requireConstructed && !b.IsConstructed) continue;
-                if (!string.IsNullOrEmpty(buildingId) && !string.Equals(b.BuildingId, buildingId, StringComparison.Ordinal)) continue;
+                if (!string.IsNullOrEmpty(buildingId) && b.BuildingId != buildingId && FestivalCatalog.FamilyOf(b.BuildingId) != buildingId) continue;
                 if (role.HasValue && b.BuildingRole != role.Value) continue;
 
                 Vector3 entrance = b.EntranceWorldPosition;

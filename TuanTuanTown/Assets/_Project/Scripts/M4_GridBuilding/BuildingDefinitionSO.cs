@@ -55,6 +55,7 @@ namespace TuanTuanTown.GridBuilding
 
         [Header("UI")]
         public Sprite thumbnail;
+        [NonSerialized] internal FestivalModels models;
 
         public BuildingLevelEntry GetLevelEntry(int level)
         {
@@ -65,6 +66,7 @@ namespace TuanTuanTown.GridBuilding
 
         public GameObject GetPrefab(int level, int variantIndex)
         {
+            if (models != null) return models.Template(this, level, variantIndex);
             var lv = GetLevelEntry(level);
             var vr = lv?.GetVariant(variantIndex);
             return vr != null ? vr.prefab : null;

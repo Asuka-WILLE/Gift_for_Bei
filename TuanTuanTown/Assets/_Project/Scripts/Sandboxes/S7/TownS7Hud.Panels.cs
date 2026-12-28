@@ -1090,12 +1090,12 @@ namespace TuanTuanTown.Sandbox.S7
                 case TownResourceType.Plank:
                     tier = "2★ 建材"; tierColor = CozyUiTheme.FromHex("#DCEEFF");
                     source = "「建材加工坊」加工（消耗 原木×2、石块×2）。";
-                    usage = "建造 2★~5★ 建筑与摩天轮奇观、解锁 3★/4★ 片区，以及制作手作饰品、盲盒与高阶工艺品。";
+                    usage = "建造 2★~5★ 建筑与奇观、解锁 3★/4★ 片区，以及制作手作饰品、盲盒与高阶工艺品。";
                     break;
                 case TownResourceType.Brick:
                     tier = "2★ 建材"; tierColor = CozyUiTheme.FromHex("#DCEEFF");
                     source = "建材加工坊或彩釉窑坊烧制（窑坊需先研究节能窑炉）。";
-                    usage = "建造 2★~5★ 建筑与摩天轮奇观、解锁 3★/4★ 片区，以及在「精致工艺厂」烧制高阶建材。";
+                    usage = "建造 2★~5★ 建筑与奇观、解锁 3★/4★ 片区，以及在「精致工艺厂」烧制高阶建材。";
                     break;
                 case TownResourceType.Strawberry:
                     tier = "2★ 农产"; tierColor = CozyUiTheme.FromHex("#FFDCE5");
@@ -1140,12 +1140,12 @@ namespace TuanTuanTown.Sandbox.S7
                 case TownResourceType.FineComponent:
                     tier = "4★ 工艺"; tierColor = CozyUiTheme.FromHex("#E6DCFF");
                     source = "研究精密装配，建造精致工艺厂，用木板和石砖装配。";
-                    usage = "奠基并推进 5★ 奇观「梦想摩天轮」各阶段建造，也可小卖部高价零售或交付订单。";
+                    usage = "奠基并推进 奇观各阶段建造，也可小卖部高价零售或交付订单。";
                     break;
                 case TownResourceType.FireworkPack:
                     tier = "4★ 庆典"; tierColor = CozyUiTheme.FromHex("#FFDCE5");
                     source = "「精致工艺厂」制作（消耗 木板×2、石砖×2，可搭手作饰品增产）。";
-                    usage = "推进「梦想摩天轮」终局竣工与全镇烟花庆典，也可在「团子小卖部」高价零售。";
+                    usage = "推进奇观终局竣工与全镇烟花庆典，也可在「团子小卖部」高价零售。";
                     break;
                 case TownResourceType.CreamCake:
                     tier = "4★ 奢品"; tierColor = CozyUiTheme.FromHex("#FFDCE5");
@@ -2038,9 +2038,9 @@ namespace TuanTuanTown.Sandbox.S7
                 pillInk = SkyTagInk;
                 return;
             }
-            if (buildingId == "B_DreamFerrisWheel")
+            if (FestivalCatalog.IsWonder(buildingId))
             {
-                desc = "5★ 梦想摩天轮";
+                desc = "4★ 小镇奇观";
                 pillLabel = "终局奇观";
                 pillBg = CozyUiTheme.FromHex("#F0E0FF");
                 pillInk = CozyUiTheme.FromHex("#6B3FA0");
@@ -2219,7 +2219,7 @@ namespace TuanTuanTown.Sandbox.S7
                 _variants[i].interactable = building.IsConstructed;
             }
 
-            bool isWonder = building.BuildingId == "B_DreamFerrisWheel";
+            bool isWonder = FestivalCatalog.IsWonder(building.BuildingId);
             _upgrade.interactable = !isWonder && building.IsConstructed && building.CurrentLevel < 4;
             _upgrade.GetComponentInChildren<Text>().text = isWonder
                 ? "查看奇观"

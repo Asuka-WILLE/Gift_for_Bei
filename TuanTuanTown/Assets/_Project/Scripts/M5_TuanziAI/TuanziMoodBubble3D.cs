@@ -1164,11 +1164,17 @@ namespace TuanTuanTown.TuanziAI
             return new Vector3(s * (1f + wobble), s * (1f - wobble), s);
         }
 
+        private static int _cameraFrame = -1;
+        private static Camera _frameCamera;
         private static Camera ResolveCamera(Camera camOverride)
         {
             if (camOverride != null) return camOverride;
 
+            if (Application.isPlaying && _cameraFrame == Time.frameCount && _frameCamera != null && _frameCamera.isActiveAndEnabled)
+                return _frameCamera;
             Camera mainCam = Camera.main;
+            _cameraFrame = Time.frameCount;
+            _frameCamera = mainCam;
             if (mainCam != null) return mainCam;
 
             int count = Camera.GetAllCameras(CameraScratch);

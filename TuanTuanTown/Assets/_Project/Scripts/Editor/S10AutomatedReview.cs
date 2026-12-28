@@ -612,7 +612,7 @@ namespace TuanTuanTown.Editor
             town.WorldLoop.SetTimeOfDay(0.24f, 1);
 
             Require(TownProgressionTracker.Achievements.Length >= 10, "成就数量不足 10 项");
-            Require(TownProgressionTracker.BuildingCatalog.Length == 24 &&
+            Require(TownProgressionTracker.BuildingCatalog.Length == 24 + FestivalCatalog.All.Length &&
                     TownProgressionTracker.ProfessionCatalog.Length == 18 &&
                     TownProgressionTracker.PlantCatalog.Length == 6 &&
                     TownProgressionTracker.EventCatalog.Length == 5 &&

@@ -22,7 +22,7 @@ namespace TuanTuanTown.WorldLoop
     }
 
     /// <summary>
-    /// Metadata and production-multiplier rules for the 13 expanded gentle comedic random events (6..18),
+    /// Metadata and production-multiplier rules for the expanded random events (6..24),
     /// keeping the original S8 baseline events (1..5) completely untouched.
     /// </summary>
     public static class WorldEventCatalogExtensions
@@ -54,7 +54,13 @@ namespace TuanTuanTown.WorldLoop
             new ExtendedWorldEventMeta(WorldEventType.FireflyEvening, "萤火虫夏夜",
                 "点点萤火飘浮在屋檐与草坪间，团子们开心哼歌心情柔和回升~", 60f, "浪漫夏夜"),
             new ExtendedWorldEventMeta(WorldEventType.MochiVolleyContest, "麻薯弹弹乐大赛",
-                "广场弹出圆滚滚糖果排球！轻抛团子接球连击，每 5 连击狂撒彩带！", 75f, "趣味竞技")
+                "广场弹出圆滚滚糖果排球！轻抛团子接球连击，每 5 连击狂撒彩带！", 75f, "趣味竞技"),
+            new ExtendedWorldEventMeta(WorldEventType.WoodFair, "松果伐木节", "松鼠带路找到一片好林子，伐木场效率提升 80%。", 50f, "邻里活动"),
+            new ExtendedWorldEventMeta(WorldEventType.GemRush, "彩石寻宝日", "石缝里闪着光，采石场效率翻倍。", 54f, "邻里活动"),
+            new ExtendedWorldEventMeta(WorldEventType.BuilderRelay, "筑巢接力赛", "团子排队传递木板，建材工坊效率提升 75%。", 58f, "邻里活动"),
+            new ExtendedWorldEventMeta(WorldEventType.SoupNight, "月光炖汤会", "夜市飘来暖香，温馨食堂效率翻倍。", 62f, "邻里活动"),
+            new ExtendedWorldEventMeta(WorldEventType.GlassDay, "彩窗艺术周", "工匠一起拼彩窗，精致工艺厂效率提升 60%。", 66f, "邻里活动"),
+            new ExtendedWorldEventMeta(WorldEventType.BerrySwap, "草莓交换会", "团子带着果篮来串门，草莓园效率翻倍。", 70f, "邻里活动")
         };
 
         public static ExtendedWorldEventMeta Find(WorldEventType type)
@@ -87,6 +93,12 @@ namespace TuanTuanTown.WorldLoop
             if (string.IsNullOrEmpty(buildingId)) return 1f;
             switch (type)
             {
+                case WorldEventType.WoodFair: return buildingId == "B_LumberCamp" ? 1.8f : 1f;
+                case WorldEventType.GemRush: return buildingId == "B_StoneQuarry" ? 2f : 1f;
+                case WorldEventType.BuilderRelay: return buildingId == "B_MaterialWorkshop" ? 1.75f : 1f;
+                case WorldEventType.SoupNight: return buildingId == "B_WarmCanteen" ? 2f : 1f;
+                case WorldEventType.GlassDay: return buildingId == "B_FineCraftFactory" ? 1.6f : 1f;
+                case WorldEventType.BerrySwap: return buildingId == "B_StrawberryOrchard" ? 2f : 1f;
                 case WorldEventType.HarvestMarket:
                     return buildingId == "B_ConvenienceStore" ? 1.40f : 1.0f;
                 case WorldEventType.MilkTeaBogo:

@@ -54,6 +54,22 @@ namespace TuanTuanTown.UIAudioPolish
         }
 
         // Static Encyclopedia catalogs (full 24 buildings, 19 resources, 18 professions, 6 plants, 5 events, 20 techs)
+        static TownProgressionTracker()
+        {
+            var buildings = new List<EncyclopediaEntryInfo>(BuildingCatalog);
+            foreach (var spec in FestivalCatalog.All)
+            {
+                bool wonder = spec.Family == FestivalCatalog.Wheel;
+                bool store = spec.Family == FestivalCatalog.Depot;
+                buildings.Add(new EncyclopediaEntryInfo {
+                    Id = spec.Id, Name = spec.Name, Tag = spec.Star + "★ " + (wonder ? "奇观" : store ? "仓库" : "住宅"),
+                    Description = wonder ? "分三阶段建成，可开启全镇烟花庆典。每镇限选一座奇观。" :
+                        (store ? "仓储容量" : "人口上限") + $" +{spec.Capacity}，每次升级再增加 {spec.Growth}。"
+                });
+            }
+            BuildingCatalog = buildings.ToArray();
+        }
+
         public static readonly EncyclopediaEntryInfo[] BuildingCatalog =
         {
             new EncyclopediaEntryInfo { Id = "B_TownPlaza", Name = "镇长广场", Tag = "1★ 核心", Description = "招募可爱新团子、查看星级考核与拉响集合铃的温馨地标。" },
@@ -79,7 +95,7 @@ namespace TuanTuanTown.UIAudioPolish
             new EncyclopediaEntryInfo { Id = "B_FineCraftFactory", Name = "精致工艺厂", Tag = "4★ 加工", Description = "研究精密装配，生产彩绘玻璃、精致构件与庆典烟花包。" },
             new EncyclopediaEntryInfo { Id = "B_OnsenBathhouse", Name = "露天温泉汤屋", Tag = "4★ 娱乐", Description = "4 座热气腾腾的露天汤池，团子顶毛巾露出 (^▽^) 极速放松。" },
             new EncyclopediaEntryInfo { Id = "B_ClawArcade", Name = "抓娃娃游乐厅", Tag = "4★ 娱乐", Description = "粉白糖果电玩厅，同时收获丰厚金币与海量快乐爱心。" },
-            new EncyclopediaEntryInfo { Id = "B_DreamFerrisWheel", Name = "梦想摩天轮奇观", Tag = "5★ 奇观", Description = "分 3 阶段竣工的巨型旋转摩天轮与庆典钟楼，点亮 5★ 烟花庆典！" }
+            new EncyclopediaEntryInfo { Id = "B_DreamFerrisWheel", Name = "梦想摩天轮奇观", Tag = "4★ 奇观", Description = "分 3 阶段竣工的巨型旋转摩天轮与庆典钟楼，点亮 5★ 烟花庆典！" }
         };
 
         public static readonly EncyclopediaEntryInfo[] ProfessionCatalog =
@@ -101,7 +117,7 @@ namespace TuanTuanTown.UIAudioPolish
             new EncyclopediaEntryInfo { Id = "Clerk", Name = "小卖部店员", Tag = "2★", Description = "戴着遮阳帽、拨动小算盘热情收银。" },
             new EncyclopediaEntryInfo { Id = "CraftMaster", Name = "精密工艺师", Tag = "4★", Description = "佩戴黄铜护目镜，打造彩绘玻璃与庆典烟花。" },
             new EncyclopediaEntryInfo { Id = "OnsenGuest", Name = "温泉泡汤客", Tag = "4★", Description = "头顶折叠小毛巾与圆滚滚柚子，享受露天汤池。" },
-            new EncyclopediaEntryInfo { Id = "CelebrationStar", Name = "庆典之星", Tag = "5★", Description = "戴上闪耀庆典小王冠，在摩天轮烟花下欢呼跳跃！" }
+            new EncyclopediaEntryInfo { Id = "CelebrationStar", Name = "庆典之星", Tag = "5★", Description = "戴上闪耀庆典小王冠，在奇观烟花下欢呼跳跃！" }
         };
 
         public static readonly EncyclopediaEntryInfo[] PlantCatalog =
@@ -123,7 +139,7 @@ namespace TuanTuanTown.UIAudioPolish
             new EncyclopediaEntryInfo { Id = "MysteriousVisitor", Name = "神秘隐藏团子来访", Tag = "奇遇事件", Description = "头戴奇妙帽子的流浪团子逛进广场，抓进广场或喂食即可免费收编！" }
         };
 
-        // Extended catalog of ALL 18 random events (keeps original EventCatalog at 5 for strict S10 baseline checks!)
+        // Extended catalog of all random events (keeps original EventCatalog at 5 for strict S10 baseline checks!)
         public static readonly EncyclopediaEntryInfo[] AllEventCatalog =
         {
             new EncyclopediaEntryInfo { Id = "AfternoonSleepyWave", Name = "午后集体犯困潮", Tag = "喜剧事件", Description = "催眠微风拂过，团子们原地流口水打盹，拎起摇醒或早操广播一键唤醒！" },
@@ -143,7 +159,13 @@ namespace TuanTuanTown.UIAudioPolish
             new EncyclopediaEntryInfo { Id = "BlindBoxCraze", Name = "盲盒抢购热潮", Tag = "商贸热潮", Description = "全镇疯抢隐藏款盲盒，手作坊与小卖部效率 +50%！" },
             new EncyclopediaEntryInfo { Id = "OnsenFreePass", Name = "温泉免票畅泡日", Tag = "温泉福利", Description = "露天温泉免费开放，全镇体力与心情恢复 +80%！" },
             new EncyclopediaEntryInfo { Id = "FireflyEvening", Name = "萤火虫夏夜", Tag = "浪漫夏夜", Description = "萤火飘满草坪与屋檐，团子们哼歌散步超治愈~" },
-            new EncyclopediaEntryInfo { Id = "MochiVolleyContest", Name = "麻薯弹弹乐大赛", Tag = "趣味竞技", Description = "广场弹出糖果排球，接球连击满 5 次狂撒彩带！" }
+            new EncyclopediaEntryInfo { Id = "MochiVolleyContest", Name = "麻薯弹弹乐大赛", Tag = "趣味竞技", Description = "广场弹出糖果排球，接球连击满 5 次狂撒彩带！" },
+            new EncyclopediaEntryInfo { Id = "WoodFair", Name = "松果伐木节", Tag = "邻里活动", Description = "松鼠带路找到一片好林子，伐木场效率提升 80%。" },
+            new EncyclopediaEntryInfo { Id = "GemRush", Name = "彩石寻宝日", Tag = "邻里活动", Description = "石缝里闪着光，采石场效率翻倍。" },
+            new EncyclopediaEntryInfo { Id = "BuilderRelay", Name = "筑巢接力赛", Tag = "邻里活动", Description = "团子排队传递木板，建材工坊效率提升 75%。" },
+            new EncyclopediaEntryInfo { Id = "SoupNight", Name = "月光炖汤会", Tag = "邻里活动", Description = "夜市飘来暖香，温馨食堂效率翻倍。" },
+            new EncyclopediaEntryInfo { Id = "GlassDay", Name = "彩窗艺术周", Tag = "邻里活动", Description = "工匠一起拼彩窗，精致工艺厂效率提升 60%。" },
+            new EncyclopediaEntryInfo { Id = "BerrySwap", Name = "草莓交换会", Tag = "邻里活动", Description = "团子带着果篮来串门，草莓园效率翻倍。" }
         };
 
         public static readonly EncyclopediaEntryInfo[] TechCatalog = BuildTechCatalog();
@@ -176,7 +198,7 @@ namespace TuanTuanTown.UIAudioPolish
             new AchievementDefinitionInfo { Id = "weather_friend", Title = "晴雨好伙伴", Description = "亲历太阳小雨（荷叶伞）或顽皮大风（打滚）天气", BadgeText = "天气" },
             new AchievementDefinitionInfo { Id = "event_witness", Title = "小镇奇遇记", Description = "亲历任意 1 次温和搞笑的小镇随机事件", BadgeText = "奇遇" },
             new AchievementDefinitionInfo { Id = "onsen_lover", Title = "热乎乎泡汤", Description = "建造露天温泉汤屋或迎接泡汤团子", BadgeText = "温泉" },
-            new AchievementDefinitionInfo { Id = "dream_graduation", Title = "五星梦想毕业", Description = "竣工 5★ 梦想摩天轮奇观并绽放全镇烟花庆典！", BadgeText = "5★" },
+            new AchievementDefinitionInfo { Id = "dream_graduation", Title = "五星梦想毕业", Description = "竣工任一奇观并绽放全镇烟花庆典！", BadgeText = "5★" },
             new AchievementDefinitionInfo { Id = "synergy_first", Title = "黄金拍档初体验", Description = "成功触发任意 1 组建筑邻接协同效应", BadgeText = "协同" },
             new AchievementDefinitionInfo { Id = "synergy_tea", Title = "下午茶黄金街角", Description = "把面包房/甜点屋建在咖啡馆或奶茶店旁", BadgeText = "商圈" },
             new AchievementDefinitionInfo { Id = "synergy_master_5", Title = "规划小能手", Description = "同时激活 5 组及以上建筑邻接协同", BadgeText = "规划" },
@@ -737,7 +759,7 @@ namespace TuanTuanTown.UIAudioPolish
         private void OnWonderStageAdvanced(WonderStageAdvancedEvent evt)
         {
             if (_isRestoringSave) return;
-            _discoveredBuildings.Add("B_DreamFerrisWheel");
+            // Construction events record the actual landmark ID.
             if (evt.IsComplete) TryUnlockAchievement("dream_graduation");
         }
 

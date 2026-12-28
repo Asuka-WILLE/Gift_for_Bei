@@ -49,7 +49,7 @@ namespace TuanTuanTown.WorldLoop
         private static readonly string[] CheerQuips =
         {
             "五星期观建成啦! (^▽^)",
-            "摩天轮和烟花好漂亮呀!",
+            "奇观和烟花好漂亮呀!",
             "梦想团团镇万岁~ (^▽^)",
             "哇塞! 烟花在头顶绽放啦!"
         };
@@ -127,9 +127,9 @@ namespace TuanTuanTown.WorldLoop
             switch (stage)
             {
                 case 0: return "尚未奠基";
-                case 1: return "阶段 1/3 · 地基与塔基脚手架";
-                case 2: return "阶段 2/3 · 支架钟楼与主轮框";
-                default: return "阶段 3/3 · 梦想摩天轮 & 庆典钟楼";
+                case 1: return "阶段 1/3 · 场地奠基";
+                case 2: return "阶段 2/3 · 主体成形";
+                default: return "阶段 3/3 · 盛大开幕";
             }
         }
 
@@ -218,12 +218,12 @@ namespace TuanTuanTown.WorldLoop
 
             if (!IsWonderPlaced)
             {
-                reason = "请先在地图上放置「团团梦想摩天轮」（地基阶段 1/3）";
+                reason = "请先在地图上放置「奇观」（地基阶段 1/3）";
                 return false;
             }
             if (_wonderStage >= 3)
             {
-                reason = "梦想摩天轮已全部建成！";
+                reason = "奇观已全部建成！";
                 return false;
             }
             if (_economy == null)
@@ -253,17 +253,17 @@ namespace TuanTuanTown.WorldLoop
 
             if (!TownBuildingRegistry.IsAlive(wonder))
             {
-                message = "请先放置「团团梦想摩天轮」地基！";
+                message = "请先放置「奇观」地基！";
                 return false;
             }
             if (!wonder.IsConstructed)
             {
-                message = "摩天轮地基仍在施工中，请待地基完工后再推进阶段！";
+                message = "奇观地基仍在施工中，请待地基完工后再推进阶段！";
                 return false;
             }
             if (_wonderStage >= 3)
             {
-                message = "「团团梦想摩天轮」已达最高 3/3 建成阶段！";
+                message = "「奇观」已达最高 3/3 建成阶段！";
                 return false;
             }
 
@@ -274,7 +274,7 @@ namespace TuanTuanTown.WorldLoop
                 ResourceAmount[] cost = GetNextStageCost(_wonderStage);
                 if (!bypassCostForDebug && _economy != null && !_economy.FreeBuildMode)
                 {
-                    if (!_economy.TrySpendResources(cost, $"摩天轮奇观阶段 {targetStage} 建造", out message))
+                    if (!_economy.TrySpendResources(cost, $"奇观阶段 {targetStage} 建造", out message))
                     {
                         EventBus.Publish(new EconomyActionFeedbackEvent(message, true, WonderWorldCenter + Vector3.up * 4f, true));
                         return false;
@@ -293,7 +293,7 @@ namespace TuanTuanTown.WorldLoop
 
                 if (complete)
                 {
-                    message = "终局奇观「团团梦想摩天轮 & 庆典钟楼」竣工！全镇烟花庆典开幕！";
+                    message = "小镇奇观竣工！全镇烟花庆典开幕！";
                     if (_economy != null)
                     {
                         _economy.TrySetStarLevelAtLeast(5, out _);
@@ -378,7 +378,7 @@ namespace TuanTuanTown.WorldLoop
             EnsureInitialized();
             if (!IsWonderComplete && !_hasGraduated && !_isEndlessSandbox)
             {
-                message = "请先建成 5★ 梦想摩天轮奇观（阶段 3/3）后再举办烟花庆典~";
+                message = "请先建成 5★ 奇观（阶段 3/3）后再举办烟花庆典~";
                 return false;
             }
             if (_isCelebrationActive)
@@ -437,7 +437,7 @@ namespace TuanTuanTown.WorldLoop
             EnsureInitialized();
             if (!_hasGraduated && _wonderStage < 3)
             {
-                EventBus.Publish(new EconomyActionFeedbackEvent("请先完成 5★ 梦想摩天轮奇观毕业后再进入无尽沙盒模式~", true, Vector3.zero, false));
+                EventBus.Publish(new EconomyActionFeedbackEvent("请先完成 5★ 奇观毕业后再进入无尽沙盒模式~", true, Vector3.zero, false));
                 return;
             }
             if (_isCelebrationActive) StopFireworksCelebration(showGraduationCard: false, clearVfxImmediate: true);
@@ -474,7 +474,7 @@ namespace TuanTuanTown.WorldLoop
         private ITownBuilding FindWonderBuilding()
         {
             if (TownBuildingRegistry.IsAlive(_cachedWonder) && !_cachedWonder.IsHiddenForRelocation &&
-                _cachedWonder.BuildingId == WonderBuildingId)
+                FestivalCatalog.IsWonder(_cachedWonder.BuildingId))
             {
                 return _cachedWonder;
             }
@@ -484,7 +484,7 @@ namespace TuanTuanTown.WorldLoop
             for (int i = 0; i < list.Count; i++)
             {
                 var b = list[i];
-                if (TownBuildingRegistry.IsAlive(b) && !b.IsHiddenForRelocation && b.BuildingId == WonderBuildingId)
+                if (TownBuildingRegistry.IsAlive(b) && !b.IsHiddenForRelocation && FestivalCatalog.IsWonder(b.BuildingId))
                 {
                     _cachedWonder = b;
                     break;
@@ -534,7 +534,7 @@ namespace TuanTuanTown.WorldLoop
         {
             InvalidateRotorCache();
             var wonder = FindWonderBuilding();
-            if (!TownBuildingRegistry.IsAlive(wonder) || wonder.GameObject == null) return;
+            if (!TownBuildingRegistry.IsAlive(wonder) || wonder.BuildingId != WonderBuildingId || wonder.GameObject == null) return;
 
             var transforms = wonder.GameObject.GetComponentsInChildren<Transform>(true);
             for (int i = 0; i < transforms.Length; i++)
@@ -731,7 +731,7 @@ namespace TuanTuanTown.WorldLoop
 
         private void OnBuildingCompleted(BuildingConstructionCompletedEvent evt)
         {
-            if (evt.BuildingId != WonderBuildingId) return;
+            if (!FestivalCatalog.IsWonder(evt.BuildingId)) return;
             if (_wonderStage < 1) _wonderStage = 1;
             InvalidateRotorCache();
             AcquireWheelRotor();
@@ -741,7 +741,7 @@ namespace TuanTuanTown.WorldLoop
 
         private void OnBuildingDemolished(BuildingDemolishedEvent evt)
         {
-            if (evt.BuildingId != WonderBuildingId) return;
+            if (!FestivalCatalog.IsWonder(evt.BuildingId)) return;
             if (_isCelebrationActive) StopFireworksCelebration(showGraduationCard: false, clearVfxImmediate: true);
             _cachedWonder = null;
             InvalidateRotorCache();
