@@ -544,6 +544,10 @@ namespace TuanTuanTown.Sandbox.S7
             });
             _choices[7].Add(new BuildChoice
             {
+                Name = "星愿邮局", Detail = "衣服与装饰", Activate = () => OpenWishes(), Icon = CozyUiIconId.Population
+            });
+            _choices[7].Add(new BuildChoice
+            {
                 Name = "建筑模板", Detail = "跨存档复用", Activate = OpenTemplates,
                 Selected = () => grid.CurrentMode == BuildToolMode.Template, Icon = CozyUiIconId.ToolTab
             });
@@ -739,6 +743,7 @@ namespace TuanTuanTown.Sandbox.S7
                 ShowBlueprint(required.Value);
                 return;
             }
+            if (MarketCatalog.Locked(choice.Decor?.decorId)) { OpenWishes(); return; }
             choice.Activate();
         }
 
@@ -934,7 +939,7 @@ namespace TuanTuanTown.Sandbox.S7
             else CozyHudWidgets.SetButtonTint(card.Button, locked ? MutedCard : Card);
 
             bool showCosts = false;
-            string detail = choice.Detail ?? string.Empty;
+            string detail = MarketCatalog.Locked(choice.Decor?.decorId) ? "星愿邮局解锁" : choice.Detail ?? string.Empty;
             Color detailColor = Subtle;
             var cost = Array.Empty<ResourceAmount>();
             if (locked)
@@ -1078,13 +1083,14 @@ namespace TuanTuanTown.Sandbox.S7
 
         private void Update()
         {
-            if (IsVisible && (!_journal || TopBar.parent.gameObject.activeInHierarchy) && Time.timeScale > 0f && Input.GetKeyDown(KeyCode.B)
+            if (!MarketOpen && IsVisible && (!_journal || TopBar.parent.gameObject.activeInHierarchy) && Time.timeScale > 0f && Input.GetKeyDown(KeyCode.B)
                 && (BlockBuildBarShortcut == null || !BlockBuildBarShortcut()))
             {
                 var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
                 if (selected == null || !selected.TryGetComponent(out InputField input) || !input.isFocused)
                     ToggleBuildBar();
             }
+            TickMarket();
             UpdateTemplates();
             Tick(Time.unscaledDeltaTime);
         }

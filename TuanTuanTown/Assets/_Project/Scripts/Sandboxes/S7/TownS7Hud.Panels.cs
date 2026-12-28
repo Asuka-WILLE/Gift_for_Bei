@@ -872,6 +872,7 @@ namespace TuanTuanTown.Sandbox.S7
             _assign = CozyHudWidgets.CircleGlyphButton(root, "增员", "+", TopLeft, TopLeft, new Vector2(194f, -204f), 28f,
                 Act(() => _town.Assign(_inspected)), _iconSet);
             _fill = PillButton(root, "补满", "补满", 230f, 204f, 62f, 28f, () => _town.FillJobs(_inspected), 12);
+            _lineButton = PillButton(root,"ProductionLine","切换生产",12,242,280,32,ChangeLine,13,Honey);
             _recruit = PillButton(root, "招募团子", "招募团子", 12f, 242f, 136f, 30f, () => _town.Recruit(out _, _inspected), 12, Honey);
             _rally = PillButton(root, "召集团子", "召集团子", 156f, 242f, 136f, 30f, () => _town.Rally(_inspected), 12);
         }
@@ -1836,7 +1837,9 @@ namespace TuanTuanTown.Sandbox.S7
             }
             else
             {
-                row.Details.text = FormatWorkplaceRecipeSummary(economy, b.Building.BuildingId);
+                var productionLine=economy.GetProductionState(b.Building);
+                row.Details.text = productionLine!=null && productionLine.Line>0 ? productionLine.LineName :
+                    FormatWorkplaceRecipeSummary(economy, b.Building.BuildingId);
                 row.Details.color = Subtle;
             }
 
@@ -2256,12 +2259,30 @@ namespace TuanTuanTown.Sandbox.S7
             ((RectTransform)_rally.transform).anchoredPosition = new Vector2(156f, -plazaY);
 
             _inspectJobs.text = $"岗位  {count}/{max}";
+            _assign.gameObject.SetActive(max>0);
+            _unassign.gameObject.SetActive(max>0);
+            _fill.gameObject.SetActive(max>0);
             _assign.interactable = _fill.interactable = building.IsConstructed && count < max;
             _unassign.interactable = count > 0;
             _recruit.gameObject.SetActive(plaza);
             _rally.gameObject.SetActive(plaza);
             _rally.interactable = economy.RallyCooldownRemaining <= 0f;
-            float targetHeight = plaza ? plazaY + 44f : jobsY + 42f;
+            bool station = building.BuildingId == MarketCatalog.Station;
+            bool line = building.BuildingId == MarketCatalog.Materials || building.BuildingId == MarketCatalog.Fine;
+            _lineButton.gameObject.SetActive(station || line);
+            if(station || line)
+            {
+                ((RectTransform)_lineButton.transform).anchoredPosition = new Vector2(12,-plazaY);
+                _lineButton.interactable = building.IsConstructed && (station || production != null);
+                _lineButton.GetComponentInChildren<Text>().text = station ? "打开回收站 · 库存换金币" :
+                    $"切换产线  ·  {production?.LineName ?? "联合生产"}";
+                if(station && building.IsConstructed)
+                {
+                    _inspectStatus.text="直接回收仓库物品 · 无需安排岗位";
+                    _inspectJobs.text=$"回收加成  +{(building.CurrentLevel-1)*10}%";
+                }
+            }
+            float targetHeight = plaza || station || line ? plazaY + 44f : jobsY + 42f;
             RectTransform inspectorRoot = _panels[Panel.Inspector];
             if (!Mathf.Approximately(inspectorRoot.sizeDelta.y, targetHeight))
                 inspectorRoot.sizeDelta = new Vector2(inspectorRoot.sizeDelta.x, targetHeight);

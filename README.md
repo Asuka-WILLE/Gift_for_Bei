@@ -3,11 +3,13 @@
 > **融合「物理抓扔解压互动」与「温馨吃喝住玩小镇经营」的 3D 休闲模拟经营游戏**  
 > 主角为 **长草颜团子**，PC（Windows）平台，基于 **团结引擎（Tuanjie / Unity URP）** 与 **Blender 5.3** 构建。
 
-> **当前正式版本 · [v1.6.0 建筑模板与自由奇观](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/tag/v1.6.0)（2026-12-28）**
+> **当前正式版本 · [v1.7.0 松果回收站与星愿衣橱](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/tag/v1.7.0)（2026-12-28）**
 
-[下载 Windows 64 位直玩包](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/download/v1.6.0/DaidaimengmengTuanTuanTown-v1.6.0-Win64.zip) · [查看建筑图样、配方和容量](Docs/Festival.md)
+[下载 Windows 64 位直玩包](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/download/v1.7.0/DaidaimengmengTuanTuanTown-v1.7.0-Win64.zip) · [查看建筑图样、配方和容量](Docs/Festival.md)
 
 完整解压后，在 `Daidaimengmeng_Win64` 文件夹中运行 `呆呆萌萌团团镇.exe`。新版沿用原存档位置，建议先备份或使用空槽。建造新建筑后请用新版读档。
+
+石砖堆满仓库时，点建材加工坊切到木板产线，或去松果回收站把多余石砖换成金币。打开「建造 → 工具 → 星愿邮局」可以收集衣服和装饰。[查看新玩法和抽取概率](Docs/Market.md)
 
 三星和四星新增 **5 款住宅、4 款仓库**。喜欢小巧的莓果圆屋，还是能住更多团子的松露山舍？两者都能满足三星升星任务中的住宅要求。四星解锁的四种奇观都可以重复建造，独立施工。喜欢一整条街的布局，可以用[建筑模板](Docs/BuildingTemplates.md)保存并跨存档复用。含多座奇观的存档请用 v1.6.0 或更新版本打开。
 
@@ -67,6 +69,7 @@
 | **S10** | ✅ 已过审合入 `main` | `M8_UI_Audio_Polish` 全套糖果风 UI、16 WAV + `AudioMixer` 5 分组昼夜 BGM/环境/音效、实时 3D 主菜单 `MainMenu.unity`、正式发售小镇 `Town_Release.unity`、团子换装起名、6 类图鉴 + 12 成就、纯净拍照模式、5 步新手引导、v4 兼容存档、Windows 64 位独立 `.exe` 打包与实机冒烟 | [12 项 S10 自动验收](ReviewCaptures/S10/S10_Verification_Report.md) · 100 团子 `357.7 FPS` · S1~S10 全量 **110/110 PASS** · `TuanTuanTown.exe` 冒烟 0 报错 |
 | **v1.1.0**（2026-12-14） | ✅ 已发布 | 超大四级地图（满级 `148×124` 格）与五分区村落群、Pack4 室内与三 Pass 半透明屋顶、团子入室工位作业（19 栋 37 工位 0 穿模）、20 套职业专属动作与 6 种个性步态、GitHub Release 免安装直玩包 | [S10 世界升级专项验收](ReviewCaptures/S10/S10_Verification_Report.md) · 20/20 动作 · 22/22 工位 · 6/6 步态 · 打包 0 Error（详见 [`CHANGELOG.md`](CHANGELOG.md#v110--超大地图与五分区村落pack4-室内与半透明屋顶20-套职业专属动作与-6-种个性步态2026-12-14)） |
 | **v1.2.0**（2026-12-22） | ✅ 已发布 | **奶油手帐焕新与第一视角三键**（挥手比心 `Space` / 助威加速 `E` / 打卡拍照入相册）、**新区一键规划与 20 项团子研究院科技树**（含新建筑莓果甜点屋 / 彩釉窑坊与自动化管理）、**8 项商业化精修**（10 组拟声配音、268 条语料去重、Pack4 室内精修、36 粒子 Juice 对象池、40 步撤销重做、3 槽轮转存档、4 档画质、4K / 21:9 适配）、**4 大玩法纵深**（12 组建筑协同、18 种随机事件、四季 4 节庆、32 项成就、10 种个性词条、5 类社交微互动、12 项委托 + 小镇日记、无情大手特投/救援/叠叠乐/排球） | [玩法纵深验收报告](ReviewCaptures/GameplayDepth/GAMEPLAY_DEPTH_REPORT.md) · [商业化精修验收报告](ReviewCaptures/CommercialPolish/COMMERCIAL_POLISH_REPORT.md) · [v1.2.0 完整版本说明](Docs/Update_2026-12-22_v1.2.0.md) · 13/13 自动化回归全绿（`195.1 ~ 211.2 FPS`，0 缺字）· Win64 `.exe`（`v1.2.0`）冒烟 0 Error |
+| **v1.7.0**（2026-12-28） | ✅ 已发布 | 产线切换、回收站、石砖订单和星愿衣橱 | [玩法说明](Docs/Market.md) |
 | **v1.6.0**（2026-12-28） | ✅ 已发布 | 建筑模板、奇观不限数量、排班分组、装饰分类与定点观看 | [模板指南](Docs/BuildingTemplates.md) |
 | **v1.5.0**（2026-12-28） | ✅ 已发布 | 奇观与新街坊，新增 12 款建筑、6 种事件和 4 种双人互动 | [更新说明](Docs/Festival.md) |
 

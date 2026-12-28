@@ -21,7 +21,7 @@ namespace TuanTuanTown.Editor
     public static class S10BuildPipeline
     {
         /// <summary>当前正式发布版本号（SemVer 2.0.0），与 ProjectSettings.bundleVersion、CHANGELOG.md 与 Git Tag v{X.Y.Z} 四处同步。</summary>
-        public const string ReleaseVersion = "1.6.0";
+        public const string ReleaseVersion = "1.7.0";
 
         public static readonly string[] RequiredRuntimeShaders =
         {
@@ -58,7 +58,8 @@ namespace TuanTuanTown.Editor
         public const string UrpVariantCollectionPath = "Assets/_Project/Settings/TuanTuanTown_URP_Variants.shadervariants";
 
         public static string ReleaseOutputDirectory =>
-            Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Builds", Environment.GetEnvironmentVariable("TT_TEMPLATE_BUILD") == "1" ? "Templates_Win64" :
+            Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Builds", Environment.GetEnvironmentVariable("TT_MARKET_BUILD") == "1" ? "Market_Win64" :
+                Environment.GetEnvironmentVariable("TT_TEMPLATE_BUILD") == "1" ? "Templates_Win64" :
                 Environment.GetEnvironmentVariable("TT_FESTIVAL_BUILD") == "1" ? "Festival_Win64" : "Daidaimengmeng_Win64"));
 
         public const string GameTitle = "呆呆萌萌团团镇";

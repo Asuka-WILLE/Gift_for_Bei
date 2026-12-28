@@ -799,6 +799,11 @@ namespace TuanTuanTown.GridBuilding
             EnsureInitialized();
             placed = null;
             var def = catalog != null ? catalog.FindDecoration(decorId) : null;
+            if (!_isRestoringState && !_isReplayingHistory && MarketCatalog.Locked(decorId))
+            {
+                failReason = PlacementFailReason.ZoneLocked;
+                return false;
+            }
             if (def == null)
             {
                 failReason = PlacementFailReason.MissingCatalog;

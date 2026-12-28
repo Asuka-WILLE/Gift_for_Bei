@@ -34,6 +34,35 @@ namespace TuanTuanTown.GridBuilding
                 models.owned.Add(copy);
                 catalog.buildings[i]=copy;
             }
+            foreach(bool mill in new[]{true,false})
+            {
+                var def=Instantiate(catalog.FindBuilding(MarketCatalog.Materials));
+                models.owned.Add(def);
+                def.buildingId=mill?MarketCatalog.Mill:MarketCatalog.Station;
+                def.displayName=mill?"松木加工厂":"松果回收站";
+                def.thumbnail=Resources.Load<Sprite>("Festival/"+def.buildingId);
+                def.category=mill?BuildingCategory.Workshop:BuildingCategory.Commerce;
+                def.primaryFootprint=new Vector2Int(3,3);
+                def.dropZoneLocalOffset=new Vector3(0,0,-2.65f);
+                def.meshYawOffset=0;
+                def.models=models;
+                catalog.buildings.Add(def);
+            }
+            foreach(var gift in MarketCatalog.Gifts)
+            {
+                if(gift.Clothing) continue;
+                var def=ScriptableObject.CreateInstance<DecorDefinitionSO>();
+                models.owned.Add(def);
+                def.decorId=gift.Id;
+                def.displayName=gift.Name;
+                def.thumbnail=Resources.Load<Sprite>("Festival/"+gift.Id);
+                def.category=gift.Style<2?DecorCategory.Flowers:gift.Style==8?DecorCategory.Greenery:DecorCategory.StreetProps;
+                def.subFootprint=Vector2Int.one*2;
+                def.prefab=new GameObject(gift.Id);
+                def.prefab.transform.SetParent(models.templates,false);
+                new Kit(models,def.prefab.transform).Souvenir(gift.Style);
+                catalog.decorations.Add(def);
+            }
             foreach(var item in FestivalCatalog.All)
             {
                 var def = Instantiate(catalog.FindBuilding(item.Family));
@@ -79,7 +108,8 @@ namespace TuanTuanTown.GridBuilding
 
         public GameObject Template(BuildingDefinitionSO def,int level,int variant)
         {
-            bool originalModel=FestivalCatalog.FamilyOf(def.buildingId)==def.buildingId;
+            bool shop=def.buildingId==MarketCatalog.Mill || def.buildingId==MarketCatalog.Station;
+            bool originalModel=!shop && FestivalCatalog.FamilyOf(def.buildingId)==def.buildingId;
             if(level==1 && originalModel)
                 return def.GetLevelEntry(level).GetVariant(variant).prefab;
             var key=(def.buildingId,level,variant);
@@ -87,7 +117,8 @@ namespace TuanTuanTown.GridBuilding
             var root=new GameObject(def.buildingId);
             root.transform.SetParent(templates,false);
             var kit=new Kit(this,root.transform);
-            if(!originalModel)
+            if(shop) kit.Shop(def.buildingId==MarketCatalog.Mill,level,variant);
+            else if(!originalModel)
                 kit.Build(def.buildingId,level,variant);
             else
             {
@@ -213,6 +244,247 @@ namespace TuanTuanTown.GridBuilding
                 if(level>=4) Tower(width-1.14f,1.74f,.79f,6.23f,roof);
                 Bake("Annex").localRotation=Quaternion.Euler(0,180,0);
             }
+            public void Shop(bool mill,int level,int variant)
+            {
+                int roof=(mill?13:5)+variant%3;
+                Box(0,.08f,0,5.6f,.16f,5.6f,8);
+                Hall(0,.7f,4,level>2?2:1,roof);
+                Box(0,1,-.67f,1.4f,1.9f,.18f,1);
+                Box(0,1.92f,-1.17f,4.6f,.18f,1.2f,roof);
+                for(int i=-4;i<=4;i++) Box(i*.5f,1.77f,-1.73f,.5f,.32f,.13f,i%2==0?0:roof);
+                foreach(int s in new[]{-1,1})
+                {
+                    Box(s*2,.95f,-1.48f,.16f,1.9f,.16f,1);
+                    if(mill)
+                    {
+                        for(int i=0;i<level+3;i++)
+                            Box(s*1.54f,.26f+i*.178f,-2.13f,1.66f,.15f,.76f,i%2==0?9:13);
+                    }
+                    else
+                    {
+                        Box(s*1.48f,.55f,-2.12f,1.26f,.87f,.94f,s<0?5:7);
+                        Box(s*1.48f,1.03f,-2.12f,1.39f,.15f,1.02f,0);
+                        Box(s*1.48f,1.12f,-2.12f,.82f,.04f,.36f,12);
+                        for(int i=0;i<3;i++) Box(s*1.48f,.54f,-2.61f,.52f,.08f,.04f,0,120*i);
+                    }
+                }
+                if(level%2==0) Tower(1.82f,1.5f,.69f,level+1,roof);
+                Bake("Shop");
+            }
+
+            public void Souvenir(int style)
+            {
+                Ring(0,0,0,.78f,.71f,.14f,style==5?6:0);
+                if(style==0 || style==1)
+                {
+                    Ring(0,.14f,0,.47f,.66f,.41f,13,16,true);
+                    for(int i=0;i<6;i++)
+                    {
+                        var p=Direction(i,6)*.4f;
+                        float h=.27f+.12f*(i%3);
+                        Ring(p.x,.55f,p.z,.08f,.06f,h,style==0?5:0);
+                        if(style==0){
+                            for(int j=0;j<6;j++){
+                                var d=Direction(j,6)*.135f;
+                                Ring(p.x+d.x,.52f+h,p.z+d.z,.09f,.08f,.1f,11,8);
+                            }
+                            Ring(p.x,.56f+h,p.z,.11f,.08f,.1f,2);
+                        }else Ring(p.x,.55f+h,p.z,.23f,.06f,.24f,i%2==0?4:9,12,true);
+                    }
+                }
+                if(style==2){
+                    Box(0,.92f,0,.12f,1.6f,.12f,13);
+                    for(int i=0;i<4;i++){
+                        var d=Direction(i,4);
+                        Box(d.x*.35f,1.56f+d.z*.35f,-.1f,.35f,.72f,.12f,i%2==0?5:2,-i*90+20);
+                    }
+                    Box(0,1.56f,-.21f,.22f,.22f,.14f,4,45);
+                }
+                if(style==3){
+                    Ring(0,.14f,0,.28f,.49f,.55f,11);
+                    Ring(0,.69f,0,.49f,.32f,.33f,11);
+                    foreach(int s in new[]{-1,1}){
+                        Box(s*.21f,1.24f,0,.19f,.74f,.2f,0,-s*12);
+                        Box(s*.21f,1.24f,-.11f,.1f,.56f,.04f,10,-s*12);
+                        Box(s*.16f,.72f,-.46f,.07f,.09f,.04f,1);
+                    }
+                    Box(0,.6f,-.5f,.09f,.09f,.04f,4,45);
+                }
+                if(style==4){
+                    Ring(0,.14f,0,.74f,.85f,.33f,7,24,true);
+                    Ring(0,.47f,0,.76f,.76f,.04f,3);
+                    Ring(0,.51f,0,.22f,.12f,.54f,0);
+                    Ring(0,1,0,.14f,.5f,.23f,7);
+                    Ring(0,1.23f,0,.44f,.04f,.4f,3);
+                }
+                if(style==5){
+                    Ring(0,.14f,0,.63f,.69f,.41f,6,16,true);
+                    Ring(0,.55f,0,.73f,.73f,.1f,2);
+                    Ring(0,.65f,0,.05f,.05f,1.18f,2);
+                    for(int i=0;i<5;i++){
+                        var d=Direction(i,5);
+                        Box(d.x*.24f,1.36f+d.z*.24f,0,.33f,.76f,.18f,2,-72*i);
+                    }
+                    Box(0,1.36f,-.13f,.43f,.43f,.1f,10,45);
+                }
+                if(style>=6) PostCollection(style);
+                Bake("Souvenir");
+            }
+
+            void PostCollection(int style)
+            {
+                void Orb(float x,float y,float z,float r,int color)
+                {
+                    for(int i=0;i<6;i++)
+                    {
+                        float a=i*Mathf.PI/6,b=(i+1)*Mathf.PI/6;
+                        Ring(x,y-r*Mathf.Cos(a),z,r*Mathf.Sin(a),r*Mathf.Sin(b),r*(Mathf.Cos(a)-Mathf.Cos(b)),color,12);
+                    }
+                }
+                void Pole(float x,float z,float h,int c)=>Ring(x,.14f,z,.05f,.05f,h,c,8);
+                switch(style)
+                {
+                    case 6:
+                        Ring(0,.14f,0,.37f,.31f,.3f,1);
+                        Ring(0,.44f,0,.39f,.39f,.98f,15);
+                        Ring(0,1.42f,0,.48f,.35f,.16f,4);
+                        Ring(0,1.58f,0,.35f,.1f,.11f,15);
+                        Box(0,1.24f,-.39f,.5f,.09f,.06f,12);
+                        Box(0,.87f,-.4f,.45f,.28f,.05f,0);
+                        Box(0,.89f,-.45f,.11f,.11f,.04f,2,45);
+                        break;
+                    case 7:
+                        for(int i=0;i<9;i++){
+                            var d=Direction(i,9)*.57f;
+                            Orb(d.x,.23f,d.z,.155f,i%2==0?1:13);
+                        }
+                        for(int j=-1;j<=1;j++){
+                            float x=j*.22f;
+                            Ring(x,.21f,0,.21f,.14f,.31f,15);
+                            Ring(x,.52f,0,.14f,0,j==0?.63f:.32f,9);
+                            Ring(x,.23f,-.13f,.14f,0,.54f,2);
+                        }
+                        break;
+                    case 8:
+                        Ring(0,.14f,0,.32f,.47f,.52f,13);
+                        Ring(0,.66f,0,.51f,.51f,.12f,9,16,true);
+                        Ring(0,.78f,0,.21f,.2f,.77f,5);
+                        Orb(0,1.56f,0,.2f,5);
+                        foreach(int s in new[]{-1,1}){
+                            Box(.28f*s,1.01f,0,.4f,.17f,.2f,5);
+                            Ring(.45f*s,.95f,0,.105f,.1f,s>0?.35f:.51f,5);
+                            Orb(.45f*s,s>0?1.3f:1.46f,0,.11f,8);
+                        }
+                        Orb(.08f,1.77f,-.03f,.12f,4);
+                        break;
+                    case 9:
+                        Orb(0,.59f,0,.49f,11);Orb(0,1.19f,0,.37f,11);
+                        Ring(0,.89f,0,.42f,.39f,.14f,15);
+                        Box(.2f,.8f,-.4f,.14f,.55f,.09f,15,16);
+                        Ring(0,1.47f,0,.4f,.4f,.06f,12);
+                        Ring(0,1.53f,0,.25f,.26f,.31f,7);
+                        Orb(0,1.23f,-.37f,.075f,9);
+                        foreach(int s in new[]{-1,1}){
+                            Orb(s*.14f,1.29f,-.337f,.044f,1);
+                            Box(s*.54f,.75f,0,.58f,.07f,.08f,13,25*s);
+                        }
+                        break;
+                    case 10:
+                        Box(0,.53f,0,1.38f,.76f,.79f,13);
+                        for(int i=-3;i<=3;i++){
+                            Box(i*.215f,1.61f,0,.217f,.15f,1.26f,i%2==0?0:15);
+                            Box(i*.215f,1.48f,-.59f,.217f,.2f,.1f,i%2==0?0:15);
+                            Orb(i*.18f,.99f,-.23f,.104f,i%3==0?8:15);
+                            Orb(i*.18f,1.05f,.04f,.11f,4);
+                        }
+                        foreach(int s in new[]{-1,1}) Pole(.65f*s,.28f,1.46f,1);
+                        Box(0,.62f,-.42f,.9f,.25f,.07f,0);
+                        Orb(0,.63f,-.49f,.115f,15);
+                        break;
+                    case 11:
+                        Ring(0,.14f,0,.4f,.08f,.38f,6);
+                        Ring(0,.52f,0,.09f,.29f,.45f,6);
+                        Ring(0,.97f,0,.74f,.74f,.09f,10,24,true);
+                        Orb(0,1.25f,.2f,.24f,11);
+                        Ring(0,1.44f,.2f,.17f,.08f,.09f,6);
+                        Box(-.25f,1.3f,.2f,.31f,.12f,.13f,11,-30);
+                        foreach(int s in new[]{-1,1}){
+                            Ring(.37f*s,1.06f,-.24f,.2f,.2f,.03f,6);
+                            Ring(.37f*s,1.09f,-.24f,.09f,.14f,.16f,11);
+                            Ring(.37f*s,1.25f,-.24f,.118f,.118f,.01f,13);
+                        }
+                        break;
+                    case 12:
+                        for(int i=-2;i<=2;i++) for(int j=-2;j<=2;j++)
+                            Box(i*.31f,.16f,j*.31f,.31f,.05f,.31f,(i+j)%2==0?0:4);
+                        Ring(0,.19f,0,.39f,.55f,.43f,13,16,true);
+                        Ring(0,.61f,0,.58f,.58f,.07f,1);
+                        for(int i=-5;i<=5;i++) Box(.49f*Mathf.Sin(i*.29f),.68f+.51f*Mathf.Cos(i*.29f),0,.19f,.077f,.08f,1,-i*16);
+                        Orb(-.24f,.75f,-.15f,.18f,15);Orb(.08f,.76f,-.19f,.15f,8);
+                        Box(.33f,.92f,.09f,.2f,.79f,.22f,2,-23);
+                        break;
+                    case 13:
+                        Ring(0,.14f,0,.26f,.35f,.4f,13,12,true);
+                        foreach(int s in new[]{-1,1}) Pole(.27f*s,0,.89f,1);
+                        Ring(0,.95f,0,.23f,.72f,.66f,4,16,true);
+                        Ring(0,1.61f,0,.72f,.72f,.39f,2,16,true);
+                        Ring(0,2,0,.72f,.49f,.38f,3,16,true);
+                        Ring(0,2.38f,0,.49f,.06f,.2f,6,16,true);
+                        break;
+                    case 14:
+                        foreach(int s in new[]{-1,1}) Pole(.61f*s,-.15f,.63f,12);
+                        Box(0,.66f,.23f,1.51f,1.04f,.49f,12);
+                        Box(0,1.21f,.23f,1.64f,.08f,.62f,2);
+                        Box(0,.73f,-.22f,1.57f,.19f,.57f,12);
+                        for(int i=-5;i<=5;i++){
+                            Box(.132f*i,.85f,-.24f,.124f,.07f,.54f,11);
+                            if(i%3!=0) Box(.132f*i-.06f,.91f,-.12f,.06f,.07f,.31f,12);
+                        }
+                        Box(0,.45f,-.7f,.93f,.15f,.31f,6);
+                        Box(0,.29f,-.7f,.64f,.31f,.17f,1);
+                        break;
+                    case 15:
+                        Ring(0,.14f,0,.9f,.88f,.22f,1,8);
+                        for(int i=0;i<6;i++){
+                            var d=Direction(i,6)*.64f;
+                            Pole(d.x,d.z,1.49f,15);
+                            Orb(d.x,1.41f,d.z,.12f,4);
+                        }
+                        Ring(0,1.6f,0,.95f,.49f,.31f,10,12,true);
+                        Ring(0,1.91f,0,.53f,.09f,.32f,4,12);
+                        Orb(0,2.26f,0,.1f,2);
+                        break;
+                    case 16:
+                        Orb(-.39f,.4f,0,.36f,11);Orb(.36f,.38f,0,.34f,11);
+                        Orb(0,.38f,-.27f,.32f,11);
+                        Orb(-.15f,.96f,0,.51f,7);
+                        Orb(-.16f,.79f,-.1f,.42f,3);
+                        Orb(-.32f,1.02f,-.47f,.055f,12);
+                        Orb(.12f,.85f,-.47f,.16f,7);
+                        Box(.48f,.91f,0,.65f,.26f,.27f,7,25);
+                        foreach(int s in new[]{-1,1}) Box(.68f,1.17f+.12f*s,0,.4f,.13f,.24f,3,37*s);
+                        for(int i=0;i<3;i++) Orb(-.16f+i*.14f,1.6f+i*.16f,0,.077f,3);
+                        break;
+                    case 17:
+                        Ring(0,.14f,0,.77f,.62f,.35f,6,8,true);
+                        Box(0,1.22f,0,.96f,1.58f,.96f,7);
+                        for(int i=0;i<12;i++){
+                            var d=Direction(i,12);
+                            Box(d.x*.37f,1.45f+d.z*.37f,-.5f,.065f,.11f,.06f,2,-i*30);
+                        }
+                        Box(0,1.57f,-.55f,.058f,.3f,.07f,0);
+                        Box(.11f,1.51f,-.55f,.28f,.058f,.07f,0,30);
+                        Box(0,.8f,-.52f,.29f,.46f,.08f,2);
+                        Ring(0,2,0,.85f,.68f,.17f,2,8);
+                        Ring(0,2.17f,0,.7f,.07f,1.01f,6,12,true);
+                        for(int i=0;i<5;i++){
+                            var d=Direction(i,5);
+                            Box(d.x*.13f,3.31f+d.z*.13f,0,.17f,.38f,.11f,2,-72*i);
+                        }
+                        break;
+                }
+            }
+
             public void Build(string id,int lv,int variant)
             {
                 int index=System.Array.FindIndex(FestivalCatalog.All,e=>e.Id==id);

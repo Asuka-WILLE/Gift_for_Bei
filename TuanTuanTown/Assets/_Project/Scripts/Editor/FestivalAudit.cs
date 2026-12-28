@@ -114,9 +114,11 @@ namespace TuanTuanTown.Editor
             Debug.Log("[FestivalAudit] RELEASE PASS: interactions, bonuses, construction, wonder graduation and save/load");
         }
 
-        public static void BakeIcons()
+        public static void BakeIcons() => RenderIcons(false);
+        public static void BakeMarketIcons() => RenderIcons(true);
+        static void RenderIcons(bool market)
         {
-            Run();
+            if(!market) Run();
             var owner=new GameObject("IconStudio");
             var catalog=UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GridBuildingCatalogSO>(S10ReleaseSetup.ReleaseGridCatalogPath));
             FestivalModels.Expand(catalog,owner.transform);
@@ -136,9 +138,19 @@ namespace TuanTuanTown.Editor
             var previous=RenderTexture.active;
             const string dir="Assets/_Project/Resources/Festival/";
             System.IO.Directory.CreateDirectory(dir);
-            foreach(var item in FestivalCatalog.All)
+            var ids=market?MarketCatalog.Gifts.Select(g=>g.Id).Concat(new[]{MarketCatalog.Mill,MarketCatalog.Station}):FestivalCatalog.All.Select(g=>g.Id);
+            foreach(var id in ids)
             {
-                var model=UnityEngine.Object.Instantiate(catalog.FindBuilding(item.Id).GetPrefab(item.Family==FestivalCatalog.Wheel?3:1,0));
+                var gift=MarketCatalog.Find(id);
+                GameObject model;
+                if(gift!=null && gift.Clothing)
+                {
+                    model=new GameObject(id);
+                    model.AddComponent<TuanTuanTown.TuanziAI.TuanziGarment>().Fit(gift);
+                    model.transform.rotation=Quaternion.Euler(0,180,0);
+                }
+                else model=UnityEngine.Object.Instantiate(gift!=null?catalog.FindDecoration(id).prefab:
+                    catalog.FindBuilding(id).GetPrefab(FestivalCatalog.IsWonder(id)?3:1,0));
                 model.transform.position=Vector3.up*300;
                 var renderers=model.GetComponentsInChildren<Renderer>();
                 var bounds=renderers[0].bounds;
@@ -156,7 +168,7 @@ namespace TuanTuanTown.Editor
                 RenderTexture.active=target;
                 pixels.ReadPixels(new Rect(0,0,256,256),0,0);
                 pixels.Apply();
-                string path=dir+item.Id+".png";
+                string path=dir+id+".png";
                 System.IO.File.WriteAllBytes(path,pixels.EncodeToPNG());
                 AssetDatabase.ImportAsset(path);
                 var importer=(TextureImporter)AssetImporter.GetAtPath(path);

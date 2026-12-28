@@ -29,7 +29,7 @@ namespace TuanTuanTown.EconomyProd
     }
 
     [DisallowMultipleComponent]
-    public class TownEconomyManager : MonoBehaviour, IEconomyService, ISaveable, ITownEconomySaveInfo, ITownProductionBoostService
+    public partial class TownEconomyManager : MonoBehaviour, IEconomyService, ISaveable, ITownEconomySaveInfo, ITownProductionBoostService
     {
         [Serializable]
         private class BuildingStateSave
@@ -39,12 +39,13 @@ namespace TuanTuanTown.EconomyProd
             public int cellX;
             public int cellY;
             public float progress;
-            public int cycles;
+            public int cycles, line;
         }
 
         [Serializable]
         private class EconomySavePayload
         {
+            public CollectionSave collection;
             public ResourceInventorySnapshot inventory;
             public bool freeBuildMode;
             public int mealsConsumed;
@@ -193,6 +194,7 @@ namespace TuanTuanTown.EconomyProd
 
         public void SetConfig(EconomyConfigSO newConfig, bool resetInventory = true)
         {
+            if(resetInventory) _collection=new CollectionSave();
             var previousInventory = resetInventory ? null : _inventory.CaptureSnapshot();
             config = newConfig;
             _initialized = false;
@@ -234,6 +236,7 @@ namespace TuanTuanTown.EconomyProd
                     }
                     rules.Add(rule);
                 }
+                AddMarketRules(rules,config);
                 config.buildingRules = rules.ToArray();
             }
             _inventory.ResetFromConfig(config);
@@ -394,7 +397,7 @@ namespace TuanTuanTown.EconomyProd
             for (int i = _pendingStates.Count - 1; i >= 0; i--)
             {
                 var p = _pendingStates[i];
-                bool match = p.instanceId == state.BuildingInstanceId && p.buildingId == state.BuildingId;
+                bool match = state.Building == null && p.instanceId == state.BuildingInstanceId && p.buildingId == state.BuildingId;
                 if (!match && state.Building != null)
                 {
                     var cell = state.Building.PrimaryCell;
@@ -404,6 +407,7 @@ namespace TuanTuanTown.EconomyProd
 
                 state.CycleProgress = p.progress;
                 state.CompletedCycles = p.cycles;
+                state.Line = Mathf.Clamp(p.line,0,2);
                 _pendingStates.RemoveAt(i);
                 return;
             }
@@ -1509,6 +1513,7 @@ namespace TuanTuanTown.EconomyProd
             EnsureInitialized();
             var p = new EconomySavePayload
             {
+                collection = _collection,
                 inventory = _inventory.CaptureSnapshot(),
                 freeBuildMode = freeBuildMode,
                 mealsConsumed = TotalMealsConsumed,
@@ -1535,7 +1540,7 @@ namespace TuanTuanTown.EconomyProd
                     cellX = s.Building.PrimaryCell.x,
                     cellY = s.Building.PrimaryCell.y,
                     progress = s.CycleProgress,
-                    cycles = s.CompletedCycles
+                    line = s.Line, cycles = s.CompletedCycles
                 });
             }
 
@@ -1606,7 +1611,8 @@ namespace TuanTuanTown.EconomyProd
                 foreach (var saved in payload.buildings)
                 {
                     var building = TownBuildingRegistry.FindByInstanceId(saved.instanceId);
-                    if (!TownBuildingRegistry.IsAlive(building) || building.BuildingId != saved.buildingId)
+                    if (!TownBuildingRegistry.IsAlive(building) || building.BuildingId != saved.buildingId ||
+                        building.PrimaryCell != new Vector2Int(saved.cellX,saved.cellY))
                     {
                         building = TownBuildingRegistry.FindByPrimaryCell(new Vector2Int(saved.cellX, saved.cellY));
                     }
@@ -1615,7 +1621,7 @@ namespace TuanTuanTown.EconomyProd
                         _states[building.InstanceId] = new BuildingProductionState(building)
                         {
                             CycleProgress = saved.progress,
-                            CompletedCycles = saved.cycles
+                            Line = Mathf.Clamp(saved.line,0,2), CompletedCycles = saved.cycles
                         };
                     }
                     else
@@ -1627,6 +1633,7 @@ namespace TuanTuanTown.EconomyProd
 
             _inventory.ResetFromConfig(config);
             RefreshWarehouseCapacity();
+            RestoreCollection(payload.collection);
             _inventory.RestoreSnapshot(payload.inventory);
             if (oldStar != CurrentStarLevel) EventBus.Publish(new StarLevelChangedEvent(oldStar, CurrentStarLevel));
             if (multiStar) _caravan.PublishUpdated("商队订单已读档");

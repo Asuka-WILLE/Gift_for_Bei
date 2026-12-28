@@ -74,7 +74,7 @@ namespace TuanTuanTown.Sandbox.S10
             _iconSet = iconSet;
 
             const float width = 306f;
-            const float height = 434f;
+            const float height = 476f;
             Image panel = CozyHudWidgets.Panel(canvasRoot, "S10_TuanziCustomizePanel", TopRight, TopRight,
                 new Vector2(-80f, -58f), new Vector2(width, height), CozyUiTheme.PanelCream, true, true);
             _root = panel.rectTransform;
@@ -174,6 +174,13 @@ namespace TuanTuanTown.Sandbox.S10
                     Vector2.zero, 14f, TuanziExpressionController.GetPresetColor(preset));
             }
 
+            MakePillBtn(_root,"Wardrobe","星愿衣橱   ·   穿衣 / 抽礼盒",11f,430f,284f,34f,()=>
+            {
+                if(_target==null) return;
+                var target=_target;
+                SetOpen(false);
+                _town.Hud.OpenWishes(target);
+            },CozyUiTheme.HighlightHoney);
             MakePillBtn(_root, "WatchBtn", "定点观看", 107f, 390f, 90f, 32f, () =>
             {
                 _town.WatchFromFixedCamera(_target);
@@ -274,6 +281,7 @@ namespace TuanTuanTown.Sandbox.S10
             EnsureValidTarget(_target);
             if (_target == null) return;
 
+            _target.Wear(null);
             _target.SetPlant(TuanziPlantId.Default);
             if (_target.Wardrobe != null)
             {

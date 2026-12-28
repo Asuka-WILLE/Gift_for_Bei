@@ -24,6 +24,7 @@ namespace TuanTuanTown.TuanziAI
             public string persistentId;
             public int instanceId;
             public string displayName;
+            public string outfitId;
             public Color bodyTint;
             public bool hasBodyTint;
             public Vector3 position;
@@ -1533,6 +1534,7 @@ namespace TuanTuanTown.TuanziAI
                 persistentId = PersistentId,
                 instanceId = SavedInstanceId,
                 displayName = DisplayName,
+                outfitId = OutfitId,
                 bodyTint = BodyTint,
                 hasBodyTint = _facade?.ExpressionController != null,
                 position = savePos,
@@ -1571,6 +1573,7 @@ namespace TuanTuanTown.TuanziAI
             try
             {
                 SetPersistentIdentity(payload.persistentId, payload.instanceId, payload.displayName);
+                FitGarment(payload.outfitId);
                 if (payload.hasBodyTint) _facade?.ExpressionController?.SetBodyTint(payload.bodyTint);
                 bool onMesh = TryFindNearestWalkablePosition(payload.position, BoundsMin, BoundsMax, out Vector3 safePos);
                 transform.position = safePos;

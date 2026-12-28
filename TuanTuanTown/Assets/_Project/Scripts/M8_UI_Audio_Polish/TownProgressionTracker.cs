@@ -67,6 +67,8 @@ namespace TuanTuanTown.UIAudioPolish
                         (store ? "仓储容量" : "人口上限") + $" +{spec.Capacity}，每次升级再增加 {spec.Growth}。"
                 });
             }
+            buildings.Add(new EncyclopediaEntryInfo { Id=MarketCatalog.Mill,Name="松木加工厂",Tag="2★ 加工",Description="只需原木即可生产木板。石砖满仓也能继续加工。" });
+            buildings.Add(new EncyclopediaEntryInfo { Id=MarketCatalog.Station,Name="松果回收站",Tag="2★ 交易",Description="选中建筑后可出售仓库物品。回收的金币可以在星愿邮局抽取衣服与装饰。" });
             BuildingCatalog = buildings.ToArray();
         }
 
@@ -83,7 +85,7 @@ namespace TuanTuanTown.UIAudioPolish
             new EncyclopediaEntryInfo { Id = "B_CozyBakery", Name = "温馨面包房", Tag = "1★ 料理", Description = "把小麦烘烤成香气扑鼻的软绵面包，兼作自助餐点。" },
             new EncyclopediaEntryInfo { Id = "B_ResearchInstitute", Name = "团子研究院", Tag = "2★ 科研", Description = "圆顶天文台与实验室，探索四条路线的 20 项科技。" },
             new EncyclopediaEntryInfo { Id = "B_StrawberryOrchard", Name = "草莓果园", Tag = "2★ 食材", Description = "玻璃阳光温室与红彤彤阶梯草莓田。" },
-            new EncyclopediaEntryInfo { Id = "B_MaterialWorkshop", Name = "建材加工坊", Tag = "2★ 加工", Description = "把原木与石块精加工为木板与石砖。" },
+            new EncyclopediaEntryInfo { Id = "B_MaterialWorkshop", Name = "建材加工坊", Tag = "2★ 加工", Description = "可联合生产，或点击切换产线，单独加工木板或石砖。" },
             new EncyclopediaEntryInfo { Id = "B_CraftWorkshop", Name = "手作杂货坊", Tag = "2★ 加工", Description = "制作手作饰品，研究手作模具后三星可制作团子盲盒。" },
             new EncyclopediaEntryInfo { Id = "B_ConvenienceStore", Name = "团子小卖部", Tag = "2★ 商业", Description = "敞开式甜品集市摊，零售商品赚取金币与爱心。" },
             new EncyclopediaEntryInfo { Id = "B_CornerCafe", Name = "街角咖啡馆", Tag = "2★ 娱乐", Description = "喝一杯奶泡拿铁，同时回复体力与心情，专治犯困！" },
@@ -92,7 +94,7 @@ namespace TuanTuanTown.UIAudioPolish
             new EncyclopediaEntryInfo { Id = "B_WarmCanteen", Name = "暖心大食堂", Tag = "3★ 餐饮", Description = "制作暖心料理，研究便当工艺后四星可做豪华便当。" },
             new EncyclopediaEntryInfo { Id = "B_CreamApartment", Name = "奶油公寓", Tag = "3★ 居住", Description = "高密度温馨多层公寓，大幅提升人口上限与休息效率。" },
             new EncyclopediaEntryInfo { Id = "B_GardenVilla", Name = "花园别墅", Tag = "4★ 居住", Description = "带花架与庭院喷泉的高阶宅邸，睡醒额外大幅回心情。" },
-            new EncyclopediaEntryInfo { Id = "B_FineCraftFactory", Name = "精致工艺厂", Tag = "4★ 加工", Description = "研究精密装配，生产彩绘玻璃、精致构件与庆典烟花包。" },
+            new EncyclopediaEntryInfo { Id = "B_FineCraftFactory", Name = "精致工艺厂", Tag = "4★ 加工", Description = "研究精密装配后，可用石砖单独烧制彩绘玻璃，或用木板生产构件和烟花包。" },
             new EncyclopediaEntryInfo { Id = "B_OnsenBathhouse", Name = "露天温泉汤屋", Tag = "4★ 娱乐", Description = "4 座热气腾腾的露天汤池，团子顶毛巾露出 (^▽^) 极速放松。" },
             new EncyclopediaEntryInfo { Id = "B_ClawArcade", Name = "抓娃娃游乐厅", Tag = "4★ 娱乐", Description = "粉白糖果电玩厅，同时收获丰厚金币与海量快乐爱心。" },
             new EncyclopediaEntryInfo { Id = "B_DreamFerrisWheel", Name = "梦想摩天轮奇观", Tag = "4★ 奇观", Description = "分 3 阶段竣工的巨型旋转摩天轮与庆典钟楼，点亮 5★ 烟花庆典！" }

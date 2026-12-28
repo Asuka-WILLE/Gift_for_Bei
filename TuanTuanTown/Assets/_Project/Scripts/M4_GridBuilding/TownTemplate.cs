@@ -145,6 +145,7 @@ namespace TuanTuanTown.GridBuilding
             }
             foreach(var p in t.decor)
             {
+                if(MarketCatalog.Locked(p.id)) return "请先在星愿礼盒解锁「"+MarketCatalog.Find(p.id).Name+"」";
                 var def=catalog.FindDecoration(p.id);
                 if(def==null) return invalid;
                 var extent=GridMath.GetRotatedSize(def.subFootprint,p.rotation);

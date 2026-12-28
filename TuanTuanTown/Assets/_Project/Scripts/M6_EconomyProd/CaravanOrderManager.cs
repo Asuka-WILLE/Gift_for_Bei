@@ -43,6 +43,7 @@ namespace TuanTuanTown.EconomyProd
             },
             new[]
             {
+                Template(2, "石桥修缮", Brick, 12, Wood, 2, 42),
                 Template(2, "河畔新屋", Plank, 4, Brick, 3, 30),
                 Template(2, "果园集市", Strawberry, 5, CraftGoods, 2, 27),
                 Template(2, "小镇伴手礼", CraftGoods, 3, Bread, 2, 28),
@@ -50,6 +51,7 @@ namespace TuanTuanTown.EconomyProd
             },
             new[]
             {
+                Template(3, "河岸铺路", Brick, 20, Bread, 2, 65),
                 Template(3, "奶茶野餐", Milk, 3, MilkTea, 2, 40),
                 Template(3, "山间庆典", BlindBox, 2, WarmMeal, 3, 46),
                 Template(3, "团子甜品会", MilkTea, 3, BlindBox, 2, 45),
@@ -57,6 +59,7 @@ namespace TuanTuanTown.EconomyProd
             },
             new[]
             {
+                Template(4, "钟楼扩建", Brick, 32, CraftGoods, 2, 96),
                 Template(4, "皇家彩窗订单", StainedGlass, 3, FineComponent, 2, 68),
                 Template(4, "温泉下午茶", CreamCake, 2, MilkTea, 2, 62),
                 Template(4, "花火祭筹备", FireworkPack, 2, BlindBox, 2, 72),
@@ -64,6 +67,7 @@ namespace TuanTuanTown.EconomyProd
             },
             new[]
             {
+                Template(5, "城墙翻新", Brick, 48, StainedGlass, 2, 148),
                 Template(5, "五星梦想巡游", FireworkPack, 3, CreamCake, 2, 95),
                 Template(5, "奇观庆典大单", StainedGlass, 3, DeluxeBento, 2, 92),
                 Template(5, "梦幻嘉年华", FineComponent, 3, FireworkPack, 2, 98),

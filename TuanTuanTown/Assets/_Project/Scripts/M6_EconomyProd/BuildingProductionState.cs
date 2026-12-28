@@ -11,6 +11,30 @@ namespace TuanTuanTown.EconomyProd
         public int BuildingInstanceId;
         public string BuildingId;
         public float CycleProgress;
+        public int Line;
+        internal static readonly ResourceAmount[] Timber={new ResourceAmount(TownResourceType.Wood,2)};
+        internal static readonly ResourceAmount[] Boards={new ResourceAmount(TownResourceType.Plank,2)};
+        static readonly ResourceAmount[] Rocks={new ResourceAmount(TownResourceType.Stone,2)};
+        static readonly ResourceAmount[] Bricks={new ResourceAmount(TownResourceType.Brick,2)};
+        static readonly ResourceAmount[] Glass={new ResourceAmount(TownResourceType.StainedGlass,2)};
+        static readonly ResourceAmount[] Parts={new ResourceAmount(TownResourceType.FineComponent,2),new ResourceAmount(TownResourceType.FireworkPack,1)};
+        public string LineName => Line==0 ? "联合生产" : BuildingId==MarketCatalog.Materials ?
+            (Line==1?"木材 → 木板":"石料 → 石砖") : (Line==1?"石砖 → 彩绘玻璃":"木板 → 构件、烟花");
+
+        public void SelectRecipe(ref ResourceAmount[] inputs,ref ResourceAmount[] outputs)
+        {
+            if(Line==0) return;
+            if(BuildingId==MarketCatalog.Materials)
+            {
+                inputs=Line==1?Timber:Rocks;
+                outputs=Line==1?Boards:Bricks;
+            }
+            if(BuildingId==MarketCatalog.Fine)
+            {
+                inputs=Line==1?Bricks:Boards;
+                outputs=Line==1?Glass:Parts;
+            }
+        }
         public int CompletedCycles;
         public int AssignedWorkerCount;
         public int ActiveWorkerCount;
@@ -84,6 +108,7 @@ namespace TuanTuanTown.EconomyProd
             bool useAdvanced = recipeUnlocked && CanRunAdvanced(rule, inventory, starLevel);
             var inputs = useAdvanced ? rule.advancedInputs : rule.inputs;
             var outputs = useAdvanced ? rule.advancedOutputs : rule.outputs;
+            SelectRecipe(ref inputs,ref outputs);
             if (outputs.Length > 0) LastOutputPerMinute = Mathf.Max(1, Mathf.RoundToInt(outputs[0].amount * haulMul)) * (CombinedEfficiencyMultiplier / cycle) * 60f;
 
             if (AssignedWorkerCount == 0)

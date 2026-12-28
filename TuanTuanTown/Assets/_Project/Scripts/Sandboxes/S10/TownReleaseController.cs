@@ -546,7 +546,7 @@ namespace TuanTuanTown.Sandbox.S10
         {
             bool typing = BlockShortcutsForTextInput;
             bool pauseOpen = _s10Hud != null && _s10Hud.PauseModal != null && _s10Hud.PauseModal.IsOpen;
-            bool modalOpen = _s10Hud != null && _s10Hud.IsAnyFullScreenModalOpen;
+            bool modalOpen = (Hud!=null && Hud.MarketOpen) || (_s10Hud != null && _s10Hud.IsAnyFullScreenModalOpen);
             bool transitioning = _s10Hud != null && _s10Hud.IsFadingOut;
             bool photoActive = _photoMode != null && _photoMode.IsPhotoModeActive;
             bool firstPerson = IsFirstPersonObservationActive;
@@ -603,6 +603,11 @@ namespace TuanTuanTown.Sandbox.S10
             base.Update();
 
             if (!Application.isPlaying) return;
+            if(Hud!=null && Hud.MarketOpen)
+            {
+                if(Input.GetKeyDown(KeyCode.Escape)) Hud.CloseMarket();
+                return;
+            }
 
             bool typing = BlockShortcutsForTextInput;
             bool transitioning = _s10Hud != null && _s10Hud.IsFadingOut;
