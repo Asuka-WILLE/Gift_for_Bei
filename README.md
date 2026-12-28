@@ -3,7 +3,13 @@
 > **融合「物理抓扔解压互动」与「温馨吃喝住玩小镇经营」的 3D 休闲模拟经营游戏**  
 > 主角为 **长草颜团子**，PC（Windows）平台，基于 **团结引擎（Tuanjie / Unity URP）** 与 **Blender 5.3** 构建。
 
-> **当前正式版本 · [v1.4.1 下载](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/tag/v1.4.1)（2026-12-28）** — 移除团子配音，保留文字气泡、动作和游戏音效
+> **当前正式版本 · [v1.5.0 奇观与新街坊](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/tag/v1.5.0)（2026-12-28）**
+
+[下载 Windows 64 位直玩包](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/download/v1.5.0/DaidaimengmengTuanTuanTown-v1.5.0-Win64.zip) · [查看建筑图样、配方和容量](Docs/Festival.md)
+
+完整解压后，在 `Daidaimengmeng_Win64` 文件夹中运行 `呆呆萌萌团团镇.exe`。新版沿用原存档位置，建议先备份或使用空槽。建造新建筑后请用新版读档。
+
+三星和四星新增 **5 款住宅、4 款仓库**。喜欢小巧的莓果圆屋，还是能住更多团子的松露山舍？两者都能满足三星升星任务中的住宅要求。四星可从梦想摩天轮、糖霜过山车、星光旋转木马和云朵城堡中任选一座奇观。
 
 **直达链接**：[v1.2.0 完整版本说明](Docs/Update_2026-12-22_v1.2.0.md) · [新区规划与 20 项科研](Docs/TownPlanning_2026-12-21.md) · [玩法纵深验收报告](ReviewCaptures/GameplayDepth/GAMEPLAY_DEPTH_REPORT.md) · [商业化精修验收报告](ReviewCaptures/CommercialPolish/COMMERCIAL_POLISH_REPORT.md) · [历史更新说明（2026-12-13）](Docs/Update_2026-12-13.md) · [配乐与音效](ArtSource/Audio/README.md)
 
@@ -20,7 +26,7 @@
 - **自主三围 AI、动态衣柜与喜剧吐槽（`M5_TuanziAI`）**：9 态自主状态机管理饱食、体力与心情三围（元气 `1.2×` 提速、饥饿 `0.5×` 含泪哭泣、困倦原地 `Slack_Sleep` 流口水打盹、心情差 `15s` 鼓腮小罢工）；支持 10 大职业与 23 款挂点配饰动态换装，以及不遮挡帽子的 3D 中文情绪/吐槽气泡。
 - **双轨排班与 1★ 经济生产闭环（`M6_EconomyProd` + `Town_MVP`）**：支持「手抓扔进光圈」与「建筑面板一键 `+` / `-`」双轨排班无缝同步；已跑通 1★ 资源产销（原木、小麦、软绵面包、金币）、建造/升级资源拦截、拆除 50% 返还与 1★ 阶段目标。
 
-- **完整昼夜、天气、事件、科技与五星奇观庆典（`M7_WorldLoop` + `Art_Pack3`）**：平滑轻昼夜与路灯暖光、晴/太阳小雨（荷叶伞）/顽皮大风（安全打滚）、5 个温和搞笑随机事件、研究院 4 项实用科技、露天温泉泡汤，以及 3 阶段竣工的可旋转 **5★ 梦想摩天轮奇观** 与全镇烟花毕业庆典（支持无缝进入无尽沙盒）。
+- **昼夜与小镇生活**　24 种随机事件轮流登场，团子之间有 9 种双人互动。研究院提供 20 项科研。四星奇观分三阶段建成，竣工后可举办全镇烟花庆典。
 - **糖果治愈 UI、AudioMixer 混音与个性化体验（`M8_UI_Audio_Polish` + `Town_Release`）**：实时 3D 微缩主菜单、5 分组 `AudioMixer`（昼夜双 BGM 交叉淡化 + 天气环境音 + Q 弹交互音效）、团子自定义起名/6 种头顶植物/6 种糖果淡染色、6 大类图鉴与 12 项治愈成就墙、一键纯净拍照（`H` 键导出洁净 PNG）、3 分钟 5 步轻量交互式新手引导与 `v4` 原子 JSON 存档（全版本兼容 `v1/v2/v3`）。
 
 | 实时 3D 主菜单与旋转摩天轮 | 100 团子 + 完整 UI 与音频实机压力 |
@@ -61,6 +67,7 @@
 | **S10** | ✅ 已过审合入 `main` | `M8_UI_Audio_Polish` 全套糖果风 UI、16 WAV + `AudioMixer` 5 分组昼夜 BGM/环境/音效、实时 3D 主菜单 `MainMenu.unity`、正式发售小镇 `Town_Release.unity`、团子换装起名、6 类图鉴 + 12 成就、纯净拍照模式、5 步新手引导、v4 兼容存档、Windows 64 位独立 `.exe` 打包与实机冒烟 | [12 项 S10 自动验收](ReviewCaptures/S10/S10_Verification_Report.md) · 100 团子 `357.7 FPS` · S1~S10 全量 **110/110 PASS** · `TuanTuanTown.exe` 冒烟 0 报错 |
 | **v1.1.0**（2026-12-14） | ✅ 已发布 | 超大四级地图（满级 `148×124` 格）与五分区村落群、Pack4 室内与三 Pass 半透明屋顶、团子入室工位作业（19 栋 37 工位 0 穿模）、20 套职业专属动作与 6 种个性步态、GitHub Release 免安装直玩包 | [S10 世界升级专项验收](ReviewCaptures/S10/S10_Verification_Report.md) · 20/20 动作 · 22/22 工位 · 6/6 步态 · 打包 0 Error（详见 [`CHANGELOG.md`](CHANGELOG.md#v110--超大地图与五分区村落pack4-室内与半透明屋顶20-套职业专属动作与-6-种个性步态2026-12-14)） |
 | **v1.2.0**（2026-12-22） | ✅ 已发布 | **奶油手帐焕新与第一视角三键**（挥手比心 `Space` / 助威加速 `E` / 打卡拍照入相册）、**新区一键规划与 20 项团子研究院科技树**（含新建筑莓果甜点屋 / 彩釉窑坊与自动化管理）、**8 项商业化精修**（10 组拟声配音、268 条语料去重、Pack4 室内精修、36 粒子 Juice 对象池、40 步撤销重做、3 槽轮转存档、4 档画质、4K / 21:9 适配）、**4 大玩法纵深**（12 组建筑协同、18 种随机事件、四季 4 节庆、32 项成就、10 种个性词条、5 类社交微互动、12 项委托 + 小镇日记、无情大手特投/救援/叠叠乐/排球） | [玩法纵深验收报告](ReviewCaptures/GameplayDepth/GAMEPLAY_DEPTH_REPORT.md) · [商业化精修验收报告](ReviewCaptures/CommercialPolish/COMMERCIAL_POLISH_REPORT.md) · [v1.2.0 完整版本说明](Docs/Update_2026-12-22_v1.2.0.md) · 13/13 自动化回归全绿（`195.1 ~ 211.2 FPS`，0 缺字）· Win64 `.exe`（`v1.2.0`）冒烟 0 Error |
+| **v1.5.0**（2026-12-28） | ✅ 已发布 | 奇观与新街坊，新增 12 款建筑、6 种事件和 4 种双人互动 | [更新说明](Docs/Festival.md) |
 
 ---
 
@@ -109,7 +116,7 @@
 | `M4_GridBuilding` | `TuanTuanTown.GridBuilding` | `2m/1m` 网格数据、建造预览/旋转/升级/搬迁/拆除、10 式铺路、12 地面刷涂、增量 NavMesh | `Core`、`Unity.AI.Navigation` | ✅ 已过审（S4，S6 接入可选扣费钩子） |
 | `M5_TuanziAI` | `TuanTuanTown.TuanziAI` | 9 态自主 AI、三围阈值与倍率、10 职业/23 配饰衣柜、3D 气泡、双轨劳动力协调器 | `Core`、`TuanziVisual` | ✅ 已过审（S5，S6 接入真面包消耗） |
 | `M6_EconomyProd` | `TuanTuanTown.EconomyProd` | 数据驱动配置、仓库上限、产销周期、建造成本与 50% 返还、招募与 1★ 目标、`ISaveable` | `Core` | ✅ 已过审（S6） |
-| `M7_WorldLoop` | `TuanTuanTown.WorldLoop` | 轻昼夜光照/路灯、晴/小雨/大风 3 天气、5 随机事件、研究院 4 项科技树、5★ 梦想摩天轮奇观与全镇烟花庆典、`ISaveable` | `Core`、`TuanziVisual`、`TuanziAI`、`EconomyProd` | ✅ 已过审（S8~S9） |
+| `M7_WorldLoop` | `TuanTuanTown.WorldLoop` | 轻昼夜光照/路灯、晴/小雨/大风 3 天气、24 种随机事件、20 项科研、四星奇观四选一与全镇烟花庆典、`ISaveable` | `Core`、`TuanziVisual`、`TuanziAI`、`EconomyProd` | ✅ 已过审（S8~S9） |
 | `M8_UI_Audio_Polish` | `TuanTuanTown.UIAudioPolish` | 糖果风全套 UI 皮肤、AudioMixer 5 分组音频系统、6 类图鉴 + 12 成就、5 步新手引导、纯净拍照模式与暂停设置面板 | `Core`、`WorldLoop`、`UnityEngine.UI`、`Unity.TextMeshPro` | ✅ 已过审（S10 正式发售） |
 
 ### 自定义 URP Shaders（`Assets/_Project/Art/Shaders/`）
@@ -177,7 +184,7 @@
 
 工程内为每个阶段配备了独立的编辑器构建与自动化实机渲染验收工具（位于团结引擎顶部菜单 `TuanTuanTown/`）：
 
-| 阶段 | 编辑器菜单入口 | 最新验收结果 | 100 团子 URP 实机性能 | 报告文件 |
+| 阶段 | 编辑器菜单入口 | 各阶段验收结果 | 100 团子 URP 实机性能 | 报告文件 |
 | --- | --- | --- | --- | --- |
 | **S1** | `TuanTuanTown/S1/1~2` | **17/17 PASS**（S6 回归只读复测通过） | `696.3 FPS`（S1 原测）/ `511.4 FPS`（S6 复测） | [`S1_Verification_Report.md`](ReviewCaptures/S1/S1_Verification_Report.md) |
 | **S2** | `TuanTuanTown/S2/1~2` | **7/7 PASS**（S6 回归只读复测通过） | — | [`S2_Verification_Report.md`](ReviewCaptures/S2/S2_Verification_Report.md) |
