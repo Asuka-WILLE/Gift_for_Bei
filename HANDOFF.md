@@ -1,6 +1,6 @@
 # 《呆呆萌萌团团镇》跨会话工程交接手册（HANDOFF）
 
-> **交接基准时间**　2026-12-28（**v1.7.0 松果回收站与星愿衣橱**）
+> **交接基准时间**　2026-12-29（**v1.8.0 星愿建筑与自由镇民**）
 > **适用对象**：后续接手开发的新会话 AI 代理、美术/程序协作者  
 > **核心原则**：严守 `.asmdef` 模块隔离边界与已过审回归基线，避免任何破坏性跨层引用或覆盖工程设置。  
 > **相关文档**：项目总览见 [`README.md`](README.md)，变更历史见 [`CHANGELOG.md`](CHANGELOG.md)，v1.2.0 版本说明见 [`Docs/Update_2026-12-22_v1.2.0.md`](Docs/Update_2026-12-22_v1.2.0.md)，代码审阅与缺陷排查指南见 [`REVIEW_AND_AUDIT_GUIDE.md`](REVIEW_AND_AUDIT_GUIDE.md)。
@@ -9,13 +9,21 @@
 
 ## 一、仓库与 Git 状态快照
 
-### v1.7.0 发布与复测
+### v1.8.0 发布与复测
 
-[发布页](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/tag/v1.7.0) · [配方与奖池](Docs/Market.md)
+[发布页](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/tag/v1.8.0) · [发布源码 e0452bc](https://github.com/Asuka-WILLE/Gift_for_Bei/commit/e0452bce1859effecb2c30e7dfe261d21b839156) · [奖池及迁移表](Docs/Market.md)
 
-- 设置 `TT_MARKET_BUILD=1` 后运行 `S10BuildPipeline.BuildWindowsRelease`，产物在 `Builds/Market_Win64/`。ZIP 内保留 `Daidaimengmeng_Win64/` 根目录。
-- 运行 `TuanTuanTown.Editor.MarketAudit.Run` 复测分产、满仓、回收、订单、抽取、穿衣与重载。旧档回归用下节的入口。模型变动后用 `FestivalAudit.BakeMarketIcons` 生成 26 张缩略图。
-- 保持奖励 ID 稳定。经济存档中的 `collection` 保存收藏与保底计数，建筑记录中的 `line` 保存产线，团子状态中的 `outfitId` 保存衣服。旧档缺少这些字段时默认空收藏、联合生产和原装扮。
+- Windows 包为 `DaidaimengmengTuanTuanTown-v1.8.0-Win64.zip`，大小 146169514 字节。SHA-256 为 `de1e13a82a1f5ae3482024d6808f3ecd234c5535fbf50620f47cb2b9217c500a`。
+- **版本差异**　GitHub 标签和压缩包为 v1.8.0，发布提交中的 `ReleaseVersion` 与 `bundleVersion` 仍为 1.7.0。核对下载包时以校验值为准。下次构建前按第 4.1 节同步版本。
+- 设置 `TT_RESERVE_BUILD=1`，执行 `TuanTuanTown.Editor.S10BuildPipeline.BuildWindowsRelease`，输出到 `Builds/Blueprint_Win64/`。打包时保留 `Daidaimengmeng_Win64/` 根目录。
+- `MarketCatalog.Migrate` 将旧服装 ID 转为图纸 ID。`TownEconomyManager.Market` 恢复收藏与保底进度。保留旧 ID 映射，无需恢复团子身上的 `outfitId`。普通建造、收藏入口和模板放置均需检查图纸。
+- `TownEconomyManager` 用 `customReserve` 和 `reservedResidents` 区分默认比例与固定人数，旧档采用 20%。固定 0 人是有效设置。自动补位不撤岗，只有玩家主动点「调至目标」才会为预留人数撤岗。
+- 复测入口均位于 `TuanTuanTown.Editor`。将 `TT_LEGACY_SLOT_1` 指向旧版存档副本，运行 `MarketAudit.VerifyBlueprints` 验证模型、抽卡、旧衣转换、重复奇观和旧档往返。运行 `LeisureAudit.Run` 与 `RosterAudit.Run` 检查乘坐、进食、睡眠、岗位恢复与排班界面。修改建筑模型后可运行 `FestivalAudit.BakeBlueprintIcons` 重生成 11 张图纸缩略图。
+- 已知问题为近距离观看摩天轮时，部分角度会被支架遮挡。
+
+### v1.7.0 历史版本
+
+[发布页](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/tag/v1.7.0) · [当时的奖池与配方](https://github.com/Asuka-WILLE/Gift_for_Bei/blob/v1.7.0/Docs/Market.md)。该版使用服装收藏和独立产线，复测旧行为请检出对应标签。
 
 ### v1.6.0 发布与复测
 
@@ -144,7 +152,7 @@
 | **S8** | `TuanTuanTown.Editor.S8AutomatedReview.VerifyOnlyFromBatchMode`（菜单 `TuanTuanTown/S8/2. Verify S8 & Capture URP Screenshots`） | 12 项 | [`ReviewCaptures/S8/S8_Verification_Report.md`](ReviewCaptures/S8/S8_Verification_Report.md) |
 | **S9** | `TuanTuanTown.Editor.S9AutomatedReview.VerifyOnlyFromBatchMode`（菜单 `TuanTuanTown/S9/2. Verify S9 & Capture URP Screenshots`） | 12 项 | [`ReviewCaptures/S9/S9_Verification_Report.md`](ReviewCaptures/S9/S9_Verification_Report.md) |
 | **S10** | `TuanTuanTown.Editor.S10AutomatedReview.VerifyOnlyFromBatchMode`（菜单 `TuanTuanTown/S10/4. Verify S10 & Capture URP Screenshots`） | 12 项 | [`ReviewCaptures/S10/S10_Verification_Report.md`](ReviewCaptures/S10/S10_Verification_Report.md) |
-| **Win64 打包** | `TuanTuanTown.Editor.S10BuildPipeline.BuildWindowsRelease`（菜单 `TuanTuanTown/S10/5. Build Windows 64-bit Release (.exe)`） | 独立成品 | `Builds/Daidaimengmeng_Win64/呆呆萌萌团团镇.exe`（仅打包 `[MainMenu.unity, Town_Release.unity]`；版本号取自 `S10BuildPipeline.ReleaseVersion`，当前 `1.7.0`） |
+| **Win64 打包** | `TuanTuanTown.Editor.S10BuildPipeline.BuildWindowsRelease`（菜单 `TuanTuanTown/S10/5. Build Windows 64-bit Release (.exe)`） | 独立成品 | `Builds/Daidaimengmeng_Win64/呆呆萌萌团团镇.exe`（仅打包 `[MainMenu.unity, Town_Release.unity]`；版本号取自 `S10BuildPipeline.ReleaseVersion`，v1.8.0 的实际输出目录及版本差异见第一节） |
 | **v1.2.0 玩法纵深** | `TuanTuanTown.Editor.GameplayDepthAudit.VerifyAllFromBatchMode` | 6 项 | [`ReviewCaptures/GameplayDepth/GAMEPLAY_DEPTH_REPORT.md`](ReviewCaptures/GameplayDepth/GAMEPLAY_DEPTH_REPORT.md) |
 | **v1.2.0 商业化精修** | `TuanTuanTown.Editor.CommercialPolishAudit.VerifyAllFromBatchMode` | 8 项 | [`ReviewCaptures/CommercialPolish/COMMERCIAL_POLISH_REPORT.md`](ReviewCaptures/CommercialPolish/COMMERCIAL_POLISH_REPORT.md) |
 | **门流专项** | `TuanTuanTown.Editor.S10AutomatedReview.AuditDoorFlowFromBatchMode` | 6 项 | 隔空开门零拉伸零穿墙专项审计 |
@@ -153,7 +161,7 @@
 
 ### 4.1.1 版本号规范（SemVer 2.0.0）
 
-发布新版本时，以下**四处版本号必须严格同步为同一 `MAJOR.MINOR.PATCH` 值**（当前均为 `1.7.0`）：
+发布新版本时，以下**四处版本号必须严格同步为同一 `MAJOR.MINOR.PATCH` 值**（v1.8.0 的已知差异见第一节）
 
 1. [`TuanTuanTown/ProjectSettings/ProjectSettings.asset`](TuanTuanTown/ProjectSettings/ProjectSettings.asset) 的 `bundleVersion`；
 2. [`S10BuildPipeline.cs`](TuanTuanTown/Assets/_Project/Scripts/Editor/S10BuildPipeline.cs) 的 `public const string ReleaseVersion`（打包时写入 `PlayerSettings.bundleVersion`）；
