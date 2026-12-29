@@ -800,6 +800,18 @@ namespace TuanTuanTown.GridBuilding
             }
         }
 
+        public bool HasVacantBed
+        {
+            get
+            {
+                if (!IsBuildingOperable() || _profile?.Slots == null || !_profile.HasVisibleInterior) return false;
+                PruneDeadOccupants();
+                for (int i=0; i<_slotOccupants.Length; i++)
+                    if (_slotOccupants[i]==null && _profile.Slots[i].Kind==WorkStationKind.CottageBed) return true;
+                return false;
+            }
+        }
+
         public bool TryReserveWorkStation(object worker, out WorkStationSlot slot, bool visitor = false)
         {
             slot = WorkStationSlot.Invalid;
@@ -1466,6 +1478,7 @@ namespace TuanTuanTown.GridBuilding
                 _spawnedStageGo.transform.localPosition = Vector3.zero;
                 _spawnedStageGo.transform.localRotation = Quaternion.identity;
                 _spawnedStageGo.transform.localScale = Vector3.one;
+                LeisureModels.FoodCounter(_spawnedStageGo.transform, _profile.InteriorKey);
                 DisableChildColliders(_spawnedStageGo);
                 _spawnedStageKey = _profile.InteriorKey;
                 EnsureCameraCollisionProxies();

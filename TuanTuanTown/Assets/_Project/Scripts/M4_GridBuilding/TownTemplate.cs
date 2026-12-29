@@ -127,6 +127,7 @@ namespace TuanTuanTown.GridBuilding
             foreach(var p in t.buildings)
             {
                 var def=catalog.FindBuilding(p.id);
+                if(MarketCatalog.Locked(p.id)) return "请先在星愿邮局解锁「"+MarketCatalog.Find(p.id).Name+"」";
                 if(def==null || p.level<1 || p.level>4) return invalid;
                 if(FestivalCatalog.IsWonder(p.id))
                 {

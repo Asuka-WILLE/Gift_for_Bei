@@ -261,6 +261,16 @@ namespace TuanTuanTown.Sandbox.S7
             if (_orders.Count <= 3) _ticketList.ResetScrollImmediate();
         }
 
+        private Text _reserveCount, _reserveCaption;
+        private Button _lessFree, _moreFree, _defaultFree;
+
+        private void ChangeReserve(int delta)
+        {
+            var economy = _town.Economy;
+            economy.SetReserveTarget(delta == 0 ? -1 : economy.ReserveTarget(_workers.Count) + delta);
+            RefreshOverview();
+        }
+
         private void BuildStaffPage()
         {
             var root = Page(Panel.Overview, "居民排班", "art_roster", out _staffInfo);
@@ -273,8 +283,14 @@ namespace TuanTuanTown.Sandbox.S7
             _showFacilities = J.ActionButton(root, _iconSet, "设施建筑", () => SetOverviewTab(OverviewTab.Facilities), 166, 69, 139, 34);
             _showWorkers = J.ActionButton(root, _iconSet, "全部员工", () => SetOverviewTab(OverviewTab.Workers), 312, 69, 139, 34);
             BuildStaffFilters(root);
-            J.Text(root, _iconSet, "双击同类建筑展开或收起，单栋可独立排班", 20, 430, 298, 30, 12, J.Muted);
-            _overviewScroll = J.List(root, "排班视口", 20, 147, 428, 276, 79, out _overviewScrollbar);
+            _reserveCaption = Label(root,"自由镇民预留","",20,141,151,28,13,Subtle,TextAnchor.MiddleLeft);
+            _lessFree = J.ActionButton(root,_iconSet,"−",()=>ChangeReserve(-1),174,141,32,28,false,16);
+            _reserveCount = Label(root,"预留人数","",206,141,46,28,15,CozyUiTheme.InkText,TextAnchor.MiddleCenter);
+            _moreFree = J.ActionButton(root,_iconSet,"+",()=>ChangeReserve(1),252,141,32,28,false,16);
+            _defaultFree = J.ActionButton(root,_iconSet,"默认20%",()=>ChangeReserve(0),291,141,74,28,false,12);
+            J.ActionButton(root,_iconSet,"调至目标",Act(()=>_town.Economy.ApplyReserveTarget()),372,141,79,28,true,12);
+            J.Text(root, _iconSet, "双击展开单栋 · 调至目标会调整已有岗位", 20, 430, 298, 30, 12, J.Muted);
+            _overviewScroll = J.List(root, "排班视口", 20, 176, 428, 247, 79, out _overviewScrollbar);
             _rosterEmpty = J.Text(root, _iconSet, "暂无记录", 20, 235, 430, 40, 16, J.Muted);
         }
 

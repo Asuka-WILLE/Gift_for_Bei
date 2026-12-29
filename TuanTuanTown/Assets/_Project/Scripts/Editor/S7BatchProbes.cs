@@ -153,7 +153,7 @@ namespace TuanTuanTown.Editor
             for (int i = 0; i < 5; i++) town.Workforce.AddWorker($"Probe worker {i}");
 
             Require(econ.PopulationCapacity == 8 && !econ.TryPromoteStarLevel(out _), "Cottage capacity and early promotion rejection");
-            Require(econ.TryAutoAssignIdleWorkers(out int assigned, out _) && assigned == 5, "Batch assignment count");
+            Require(econ.TryAutoAssignIdleWorkers(out int assigned, out _) && assigned == 4, "Keep one of six residents free");
             Require(prior.AssignedBuilding == farm && town.Workforce.GetAssignedWorkerCount(cottage) == 0 &&
                 town.Workforce.GetAssignedWorkerCount(unfinished) == 0, "Keep existing assignments and skip homes/unfinished sites");
             Require(town.Workforce.GetAssignedWorkerCount(lumber) > 0 && town.Workforce.GetAssignedWorkerCount(bakery) > 0 &&

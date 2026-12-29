@@ -16,18 +16,48 @@ namespace TuanTuanTown.EconomyProd
         private CollectionSave _collection=new CollectionSave();
         private bool _drawing;
         public bool Owns(string id)=>_collection.owned.Contains(id);
-        public int UntilFour=>10-_collection.sinceFour;
-        public int UntilFive=>50-_collection.sinceFive;
+        // Counts are consecutive misses, so a counter of 59 means the next draw is #60.
+        public const int FourLimit=10, FiveLimit=80, BoostStart=60;
+        public const int RollRange=1000000;
+        // Calibrated for a 10% long-run purple share after both guarantees.
+        const int PurpleBase=22741;
+        public int UntilFour=>FourLimit-_collection.sinceFour;
+        public int UntilFive=>FiveLimit-_collection.sinceFive;
+        public int NextDrawNumber=>_collection.sinceFive+1;
+        public float NextGoldPercent=>GoldThreshold(NextDrawNumber)/10000f;
+        public float NextPurplePercent=>PurpleThreshold(NextDrawNumber,UntilFour==1)/10000f;
+
+        public static int GoldThreshold(int drawNumber)
+        {
+            if(drawNumber>=FiveLimit) return RollRange;
+            return 12500+Mathf.Max(0,drawNumber-BoostStart+1)*10000;
+        }
+
+        public static int PurpleThreshold(int drawNumber,bool guarantee)
+        {
+            int remaining=RollRange-GoldThreshold(drawNumber);
+            return guarantee?remaining:Mathf.Min(PurpleBase,remaining);
+        }
+
+        public static int StarFromRoll(int drawNumber,bool guarantee,int roll)
+        {
+            int gold=GoldThreshold(drawNumber);
+            if(roll<gold) return 5;
+            return roll-gold<PurpleThreshold(drawNumber,guarantee)?4:3;
+        }
         public int OwnedCount=>_collection.owned.Count;
 
         void RestoreCollection(CollectionSave saved)
         {
             _collection=new CollectionSave();
             if(saved==null) return;
-            _collection.sinceFour=Mathf.Clamp(saved.sinceFour,0,9);
-            _collection.sinceFive=Mathf.Clamp(saved.sinceFive,0,49);
-            if(saved.owned!=null) foreach(var id in saved.owned)
+            _collection.sinceFour=Mathf.Clamp(saved.sinceFour,0,FourLimit-1);
+            _collection.sinceFive=Mathf.Clamp(saved.sinceFive,0,FiveLimit-1);
+            if(saved.owned!=null) foreach(var oldId in saved.owned)
+            {
+                var id=MarketCatalog.Migrate(oldId);
                 if(MarketCatalog.Find(id)!=null && !Owns(id)) _collection.owned.Add(id);
+            }
         }
 
         public struct Reveal
@@ -47,8 +77,7 @@ namespace TuanTuanTown.EconomyProd
                 int refund=0;
                 for(int i=0;i<count;i++)
                 {
-                    int roll=UnityEngine.Random.Range(0,100);
-                    int stars=UntilFive==1 || roll<3 ? 5 : UntilFour==1 || roll<20 ? 4 : 3;
+                    int stars=StarFromRoll(NextDrawNumber,UntilFour==1,UnityEngine.Random.Range(0,RollRange));
                     _collection.sinceFive=stars==5?0:_collection.sinceFive+1;
                     _collection.sinceFour=stars>=4?0:_collection.sinceFour+1;
                     choices.Clear();

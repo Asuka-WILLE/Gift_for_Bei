@@ -654,6 +654,7 @@ namespace TuanTuanTown.TuanziAI
         /// </summary>
         public void ForceExitInteriorImmediate(bool snapToNav)
         {
+            ResetBedPose();
             ITownBuilding oldBuilding = _indoorBuilding;
             ITownBuildingInterior oldInterior = _indoorInterior;
             Vector3 exitFallback = _indoorExitNavPos.sqrMagnitude > 0.0001f ? _indoorExitNavPos : _lastSafePosition;
@@ -2487,7 +2488,7 @@ namespace TuanTuanTown.TuanziAI
 
         private void AnchorAtIndoorStation(float dt)
         {
-            if (!_reservedStationSlot.IsValid) return;
+            if (!_reservedStationSlot.IsValid || AtBed) return;
             if (HandleExternalIndoorTeleportIfNeeded()) return;
             Vector3 stationPosition = GetSeatedSlotPosition();
             if ((transform.position - stationPosition).sqrMagnitude > 0.000001f &&
@@ -2625,7 +2626,7 @@ namespace TuanTuanTown.TuanziAI
                 bool staysInCurrentBuilding =
                     (newState == TuanziAIState.Working && ReferenceEquals(_assignedBuilding, _indoorBuilding)) ||
                     (newState == TuanziAIState.SeekRest && ReferenceEquals(_targetNeedBuilding, _indoorBuilding)) ||
-                    (newState == TuanziAIState.SeekFood && ReferenceEquals(_targetNeedBuilding, _indoorBuilding)) ||
+
                     (canSlackInside && (newState == TuanziAIState.SlackSleep || newState == TuanziAIState.PoutStrike));
 
                 if (!staysInCurrentBuilding)

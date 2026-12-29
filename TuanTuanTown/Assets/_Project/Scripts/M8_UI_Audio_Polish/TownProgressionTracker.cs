@@ -63,12 +63,12 @@ namespace TuanTuanTown.UIAudioPolish
                 bool store = spec.Family == FestivalCatalog.Depot;
                 buildings.Add(new EncyclopediaEntryInfo {
                     Id = spec.Id, Name = spec.Name, Tag = spec.Star + "★ " + (wonder ? "奇观" : store ? "仓库" : "住宅"),
-                    Description = wonder ? "分三阶段建成，可开启全镇烟花庆典。同款也可重复建造。" :
-                        (store ? "仓储容量" : "人口上限") + $" +{spec.Capacity}，每次升级再增加 {spec.Growth}。"
+                    Description = (MarketCatalog.Find(spec.Id)!=null ? "星愿邮局解锁图纸。" : "") + (wonder ? "分三阶段建成，可开启全镇烟花庆典。同款也可重复建造。" :
+                        (store ? "仓储容量" : "人口上限") + $" +{spec.Capacity}，每次升级再增加 {spec.Growth}。")
                 });
             }
             buildings.Add(new EncyclopediaEntryInfo { Id=MarketCatalog.Mill,Name="松木加工厂",Tag="2★ 加工",Description="只需原木即可生产木板。石砖满仓也能继续加工。" });
-            buildings.Add(new EncyclopediaEntryInfo { Id=MarketCatalog.Station,Name="松果回收站",Tag="2★ 交易",Description="选中建筑后可出售仓库物品。回收的金币可以在星愿邮局抽取衣服与装饰。" });
+            buildings.Add(new EncyclopediaEntryInfo { Id=MarketCatalog.Station,Name="松果回收站",Tag="2★ 交易",Description="选中建筑后可出售仓库物品。回收的金币可以在星愿邮局抽取特色建筑、奇观图纸与装饰。" });
             BuildingCatalog = buildings.ToArray();
         }
 

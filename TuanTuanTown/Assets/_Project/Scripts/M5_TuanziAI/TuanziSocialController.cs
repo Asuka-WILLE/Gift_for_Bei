@@ -75,7 +75,10 @@ namespace TuanTuanTown.TuanziAI
             for (int i = _active.Count - 1; i >= 0; i--)
             {
                 var s = _active[i];
-                if (s.ActorA == null || s.ActorB == null ||
+                if (s.ActorA == null || s.ActorB == null || s.ActorA.OnOuting || s.ActorB.OnOuting ||
+                    s.ActorA.CurrentState == TuanziAIState.SeekRest || s.ActorB.CurrentState == TuanziAIState.SeekRest ||
+                    s.ActorA.CurrentState == TuanziAIState.SeekFood || s.ActorB.CurrentState == TuanziAIState.SeekFood ||
+                    s.ActorA.IsActivelyWorking || s.ActorB.IsActivelyWorking ||
                     s.ActorA.CurrentState == TuanziAIState.GrabbedInterrupted ||
                     s.ActorB.CurrentState == TuanziAIState.GrabbedInterrupted)
                 {
@@ -151,6 +154,8 @@ namespace TuanTuanTown.TuanziAI
                     TuanziSocialKind kind = bickerPair
                         ? TuanziSocialKind.PlayfulBickerAndMakeup
                         : (TuanziSocialKind)(_nextKindCursor++ % 9);
+                    if(a.IsFreeResident && b.IsFreeResident && _nextKindCursor%3==1)
+                        kind=TuanziSocialKind.PlazaBallPlay;
                     return StartInteraction(a, b, kind);
                 }
             }
@@ -159,7 +164,7 @@ namespace TuanTuanTown.TuanziAI
 
         public bool StartInteraction(TuanziAIController a, TuanziAIController b, TuanziSocialKind kind, bool repositionClose = false)
         {
-            if (a == null || b == null || ReferenceEquals(a, b)) return false;
+            if (a == null || b == null || a.OnOuting || b.OnOuting || ReferenceEquals(a, b)) return false;
 
             if (repositionClose)
             {
@@ -175,6 +180,8 @@ namespace TuanTuanTown.TuanziAI
             if (dir.sqrMagnitude < 0.01f) dir = Vector3.right;
             dir.Normalize();
 
+            a.JoinGame(4.9f);
+            b.JoinGame(4.9f);
             // Gently face each other (zero arm stretch!)
             a.transform.rotation = Quaternion.LookRotation(dir);
             b.transform.rotation = Quaternion.LookRotation(-dir);
@@ -261,7 +268,7 @@ namespace TuanTuanTown.TuanziAI
 
         private static void ApplySoftHop(TuanziAIController t, float yOffset)
         {
-            if (t == null) return;
+            if (t == null || t.OnOuting || t.IsInsideOrTransitioningInterior || t.CurrentState == TuanziAIState.GrabbedInterrupted) return;
             var p = t.transform.position;
             p.y = yOffset;
             t.transform.position = p;
@@ -281,7 +288,8 @@ namespace TuanTuanTown.TuanziAI
 
         private bool IsSocialCandidate(TuanziAIController t)
         {
-            if (t == null || t.IsTemporaryVisitor || !t.gameObject.activeInHierarchy) return false;
+            if (t == null || t.IsTemporaryVisitor || !t.gameObject.activeInHierarchy || t.OnOuting || t.IsCelebrationCheering ||
+                (t.CurrentState!=TuanziAIState.Idle && t.CurrentState!=TuanziAIState.Wander)) return false;
             if (t.CurrentState == TuanziAIState.GrabbedInterrupted || t.IsSoakingInOnsen || t.IsWindTumbling || t.IsInsideBuildingInterior) return false;
             for (int i = 0; i < _active.Count; i++)
                 if (_active[i].ActorA == t || _active[i].ActorB == t) return false;

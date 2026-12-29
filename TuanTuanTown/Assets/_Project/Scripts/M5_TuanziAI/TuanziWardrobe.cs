@@ -278,6 +278,12 @@ namespace TuanTuanTown.TuanziAI
             }
         }
 
+        public void StowTools(bool stowed)
+        {
+            if (!_holdingSnack && _handRInstance!=null) _handRInstance.SetActive(!stowed);
+            if (_backInstance!=null) _backInstance.SetActive(!stowed);
+        }
+
         private bool _holdingSnack;
 
         public void SetSnackInHand(bool eating, string buildingId)
@@ -286,11 +292,56 @@ namespace TuanTuanTown.TuanziAI
             _holdingSnack = eating;
             var spec = professionCatalog.GetSpec(currentProfession);
             var props = spec?.buildingPropOverrides?.Find(entry => entry != null && entry.buildingId == buildingId);
-            var hand = eating ? professionCatalog.GetSpec(TuanziProfessionId.Chef)?.handRPrefab :
-                (props?.handRPrefab != null ? props.handRPrefab : spec?.handRPrefab);
             ClearSocket(SocketHandR);
-            EquipPrefabOnSocket(hand, SocketHandR);
-            if (eating && _handRInstance != null) _handRInstance.transform.localScale *= 0.62f;
+            if (!eating)
+            {
+                EquipPrefabOnSocket(props?.handRPrefab != null ? props.handRPrefab : spec?.handRPrefab, SocketHandR);
+                return;
+            }
+            var socket = GetSocketTransform(SocketHandR);
+            if (socket == null) return;
+            _handRInstance = new GameObject("HoneyRoll");
+            var roll = _handRInstance.transform;
+            roll.SetParent(socket, false);
+            if (buildingId=="B_MilkTeaShop")
+            {
+                TuanTuanTown.Core.LeisureSeat.Shape(roll,Vector3.zero,new Vector3(.16f,.115f,.16f),"E9A36B",0,PrimitiveType.Cylinder);
+                TuanTuanTown.Core.LeisureSeat.Shape(roll,Vector3.up*.114f,new Vector3(.19f,.018f,.19f),"FFEDCB",0,PrimitiveType.Cylinder);
+                TuanTuanTown.Core.LeisureSeat.Shape(roll,Vector3.up*.18f,new Vector3(.025f,.064f,.025f),"EF698A",12,PrimitiveType.Cylinder);
+                return;
+            }
+            if (buildingId=="B_WarmCanteen")
+            {
+                TuanTuanTown.Core.LeisureSeat.Shape(roll,Vector3.zero,new Vector3(.27f,.1f,.2f),"BA5343");
+                TuanTuanTown.Core.LeisureSeat.Shape(roll,Vector3.up*.046f,new Vector3(.25f,.12f,.18f),"FFF3D8",0,PrimitiveType.Sphere);
+                TuanTuanTown.Core.LeisureSeat.Shape(roll,Vector3.up*.098f,new Vector3(.066f,.04f,.066f),"F7714F",0,PrimitiveType.Sphere);
+                return;
+            }
+            for (int i=-1; i<=1; i++)
+                TuanTuanTown.Core.LeisureSeat.Shape(roll, Vector3.right*i*.085f, new Vector3(.148f,.17f,.185f)*(i==0?1:.86f),
+                    i==0?"FFC054":"ED8029", 0, PrimitiveType.Sphere);
+        }
+
+        public void PassSnack(Vector3 from, Vector3 door, float time)
+        {
+            if (!_holdingSnack || _handRInstance == null) return;
+            var snack = _handRInstance.transform;
+            Vector3 hand = snack.parent.position;
+            float t = Mathf.SmoothStep(0,1,time);
+            snack.position = (t < .52f ? Vector3.Lerp(from,door,t/.52f) :
+                Vector3.Lerp(door,hand,(t-.52f)/.48f)) + Vector3.up * (.13f*Mathf.Sin(Mathf.PI*t));
+        }
+
+        public void ReceiveSnack()
+        {
+            if (_holdingSnack && _handRInstance != null) _handRInstance.transform.localPosition = Vector3.zero;
+        }
+
+        public void SetBiteProgress(float seconds)
+        {
+            if (!_holdingSnack || _handRInstance == null) return;
+            float bites = Mathf.Floor((seconds + .72f) / 1.2f);
+            _handRInstance.transform.localScale = Vector3.one * Mathf.Max(.18f, 1f - bites * .27f);
         }
 
         private void ClearProfessionSockets()

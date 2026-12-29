@@ -41,6 +41,7 @@ namespace TuanTuanTown.Editor
             }
             foreach(var item in FestivalCatalog.All)
             {
+                if(MarketCatalog.Find(item.Id)!=null) continue;
                 if(item.Family==FestivalCatalog.Wheel && item.Id!="B_StarCarousel") continue;
                 var def=grid.Catalog.FindBuilding(item.Id);
                 if(def.thumbnail==null || town.Economy.Config.FindRule(item.Id)==null) throw new Exception("Missing "+item.Id);
@@ -116,7 +117,8 @@ namespace TuanTuanTown.Editor
 
         public static void BakeIcons() => RenderIcons(false);
         public static void BakeMarketIcons() => RenderIcons(true);
-        static void RenderIcons(bool market)
+        public static void BakeBlueprintIcons() => RenderIcons(true,true);
+        static void RenderIcons(bool market,bool blueprintsOnly=false)
         {
             if(!market) Run();
             var owner=new GameObject("IconStudio");
@@ -142,14 +144,9 @@ namespace TuanTuanTown.Editor
             foreach(var id in ids)
             {
                 var gift=MarketCatalog.Find(id);
+                if (blueprintsOnly && gift?.Building!=true) continue;
                 GameObject model;
-                if(gift!=null && gift.Clothing)
-                {
-                    model=new GameObject(id);
-                    model.AddComponent<TuanTuanTown.TuanziAI.TuanziGarment>().Fit(gift);
-                    model.transform.rotation=Quaternion.Euler(0,180,0);
-                }
-                else model=UnityEngine.Object.Instantiate(gift!=null?catalog.FindDecoration(id).prefab:
+                model=UnityEngine.Object.Instantiate(gift!=null && !gift.Building?catalog.FindDecoration(id).prefab:
                     catalog.FindBuilding(id).GetPrefab(FestivalCatalog.IsWonder(id)?3:1,0));
                 model.transform.position=Vector3.up*300;
                 var renderers=model.GetComponentsInChildren<Renderer>();

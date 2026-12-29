@@ -27,7 +27,18 @@ namespace TuanTuanTown.Core
             new FestivalCatalog("B_GlassVault","水晶穹顶库",Depot,4,210,65,14,26,90,StainedGlass,6),
             new FestivalCatalog("B_SugarCoaster","糖霜过山车",Wheel,4,0,0,34,22,165,FineComponent,10),
             new FestivalCatalog("B_StarCarousel","星光旋转木马",Wheel,4,0,0,30,18,155,CraftGoods,16),
-            new FestivalCatalog("B_CloudCastle","云朵城堡",Wheel,4,0,0,18,40,180,StainedGlass,12)
+            new FestivalCatalog("B_CloudCastle","云朵城堡",Wheel,4,0,0,18,40,180,StainedGlass,12),
+            new FestivalCatalog("B_MintMill","薄荷风车屋",Flat,3,8,3,22,9,68,Wheat,16),
+            new FestivalCatalog("B_BerryInn","草莓蛋糕屋",Flat,3,10,2,14,15,76,Strawberry,12),
+            new FestivalCatalog("B_HoneyBarn","蜂巢蜜仓",Depot,3,135,50,21,12,65,CraftGoods,6),
+            new FestivalCatalog("B_TeaVault","青瓷茶仓",Depot,3,115,65,12,21,74,Stone,25),
+            new FestivalCatalog("B_NightDome","星夜天文馆",Villa,4,16,4,25,22,125,FineComponent,6),
+            new FestivalCatalog("B_RoseManor","玫瑰花房",Villa,4,14,6,20,24,135,StainedGlass,8),
+            new FestivalCatalog("B_ShellPort","贝壳海运仓",Depot,4,220,65,32,16,110,CraftGoods,14),
+            new FestivalCatalog("B_MusicBox","风琴宝库",Depot,4,190,80,14,31,130,FineComponent,7),
+            new FestivalCatalog("B_StarGate","星轨天仪",Wheel,4,0,0,40,32,280,FineComponent,16),
+            new FestivalCatalog("B_SkyFleet","云端飞艇港",Wheel,4,0,0,48,26,260,CraftGoods,22),
+            new FestivalCatalog("B_CoralFalls","珊瑚水宫",Wheel,4,0,0,28,46,290,StainedGlass,18)
         };
 
         public static string FamilyOf(string id)

@@ -49,6 +49,7 @@ namespace TuanTuanTown.GridBuilding
                 var childCols = _visualGo.GetComponentsInChildren<Collider>(true);
                 for (int i = 0; i < childCols.Length; i++) childCols[i].enabled = false;
             }
+            if(Definition!=null) LeisureModels.Furnish(_visualGo,Definition.decorId);
             ConfigureNavigationAndColliders();
         }
 
@@ -91,6 +92,7 @@ namespace TuanTuanTown.GridBuilding
                 for (int i = 0; i < childCols.Length; i++) childCols[i].enabled = false;
             }
 
+            if(Definition!=null) LeisureModels.Furnish(_visualGo,Definition.decorId);
             ConfigureNavigationAndColliders();
             _bounceElapsed = 0f;
         }

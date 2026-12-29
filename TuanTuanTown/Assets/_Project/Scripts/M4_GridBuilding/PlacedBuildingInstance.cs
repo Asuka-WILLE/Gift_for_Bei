@@ -72,6 +72,7 @@ namespace TuanTuanTown.GridBuilding
         }
 
         // ITownBuildingInterior implementation (M0_Core decoupled contract)
+        public bool HasVacantBed => EnsureInteriorView().HasVacantBed;
         public BuildingInteriorView InteriorView => EnsureInteriorView();
         public Vector3 DoorThresholdWorldPosition => EnsureInteriorView().DoorThresholdWorldPosition;
         public Vector3 DoorThresholdSurfaceWorldPosition => EnsureInteriorView().DoorThresholdSurfaceWorldPosition;
@@ -552,8 +553,11 @@ namespace TuanTuanTown.GridBuilding
 
             if (CurrentLevel >= 3 && (BuildingId == "B_StarCarousel" || BuildingId == "B_SugarCoaster"))
                 _activeModelGo.AddComponent<FestivalRide>();
+            if (BuildingId=="B_MintMill" || (CurrentLevel>=3 && MarketCatalog.Find(BuildingId)!=null && FestivalCatalog.IsWonder(BuildingId)))
+                _activeModelGo.AddComponent<FestivalRide>().BindBlueprint(BuildingId);
             var interior = EnsureInteriorView();
             interior.Initialize(this);
+            LeisureModels.Vehicles(_activeModelGo,this);
             interior.BindExteriorModel(_activeModelGo);
         }
 

@@ -6,27 +6,46 @@ namespace TuanTuanTown.Core
     {
         public const string Mill="B_PineMill", Station="B_AcornExchange";
         public const string Materials="B_MaterialWorkshop", Fine="B_FineCraftFactory";
-        public const int Price=50;
+        public const int Price=6666;
         public sealed class Gift
         {
             public readonly string Id,Name,Color;
             public readonly int Stars,Style;
-            public bool Clothing => Id.StartsWith("Wear_");
+            public bool Building => Id.StartsWith("B_");
             public Gift(string id,string name,int stars,int style,string color)
             {Id=id;Name=name;Stars=stars;Style=style;Color=color;}
         }
+        public static string Migrate(string id)
+        {
+            switch(id)
+            {
+                case "Wear_Mint": return "B_MintMill";
+                case "Wear_Berry": return "B_BerryInn";
+                case "Wear_Honey": return "B_HoneyBarn";
+                case "Wear_Night": return "B_NightDome";
+                case "Wear_Rose": return "B_RoseManor";
+                case "Wear_Star": return "B_StarGate";
+                default: return id;
+            }
+        }
+
         public static readonly Gift[] Gifts={
-            new Gift("Wear_Mint","薄荷水手衫",3,0,"46ADAE"),
-            new Gift("Wear_Berry","草莓背带裙",3,1,"EF6A83"),
-            new Gift("Wear_Honey","蜂蜜小围裙",3,2,"E9A13E"),
+            new Gift("B_MintMill","薄荷风车屋",3,-1,"FFCC62"),
+            new Gift("B_BerryInn","草莓蛋糕屋",3,-1,"FFCC62"),
+            new Gift("B_HoneyBarn","蜂巢蜜仓",3,-1,"FFCC62"),
+            new Gift("B_TeaVault","青瓷茶仓",3,-1,"FFCC62"),
+            new Gift("B_NightDome","星夜天文馆",4,-1,"FFCC62"),
+            new Gift("B_RoseManor","玫瑰花房",4,-1,"FFCC62"),
+            new Gift("B_ShellPort","贝壳海运仓",4,-1,"FFCC62"),
+            new Gift("B_MusicBox","风琴宝库",4,-1,"FFCC62"),
+            new Gift("B_StarGate","星轨天仪",5,-1,"FFCC62"),
+            new Gift("B_SkyFleet","云端飞艇港",5,-1,"FFCC62"),
+            new Gift("B_CoralFalls","珊瑚水宫",5,-1,"FFCC62"),
             new Gift("D_Wish_Daisy","雏菊花篮",3,0,"F7BE47"),
             new Gift("D_Wish_Cap","莓果蘑菇",3,1,"EF6A83"),
             new Gift("D_Wish_Mint","薄荷风车",3,2,"46ADAE"),
-            new Gift("Wear_Night","夜航披肩",4,3,"485DA4"),
-            new Gift("Wear_Rose","玫瑰舞会裙",4,4,"B65585"),
             new Gift("D_Wish_Moon","月兔摆件",4,3,"8C82DD"),
             new Gift("D_Wish_Soda","海盐喷泉",4,4,"53BBDD"),
-            new Gift("Wear_Star","星河礼服",5,5,"6543AC"),
             new Gift("D_Wish_Star","星愿八音盒",5,5,"B489E7"),
             new Gift("D_Wish_Mail","红莓邮筒",3,6,"EF6A83"),
             new Gift("D_Wish_Camp","松果篝火",3,7,"F7BE47"),
@@ -46,7 +65,7 @@ namespace TuanTuanTown.Core
             foreach(var gift in Gifts) if(gift.Id==id) return gift;
             return null;
         }
-        public static bool Locked(string id) => id!=null && id.StartsWith("D_Wish_") &&
+        public static bool Locked(string id) => id!=null && (id.StartsWith("D_Wish_") || (id.StartsWith("B_") && Find(id)!=null)) &&
             (!(TownEconomyServiceRegistry.Current is IMarketCollection collection) || !collection.Owns(id));
     }
 }

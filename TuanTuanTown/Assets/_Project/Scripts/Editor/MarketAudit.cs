@@ -27,9 +27,44 @@ namespace TuanTuanTown.Editor
             public float Mood=>100;
         }
 
+        public static void VerifyBlueprints()
+        {
+            FestivalAudit.Run();
+            Run();
+            TemplateAudit.CheckLegacySave();
+        }
+
         public static void Run()
         {
             void Check(bool success,string reason){if(!success) throw new Exception(reason);}
+            Check(TownEconomyManager.GoldThreshold(59)==12500 && TownEconomyManager.GoldThreshold(60)==22500 &&
+                TownEconomyManager.GoldThreshold(79)==212500 && TownEconomyManager.GoldThreshold(80)==1000000,"Gold curve");
+            Check(TownEconomyManager.StarFromRoll(60,false,22499)==5 &&
+                TownEconomyManager.StarFromRoll(60,false,22500)==4 &&
+                TownEconomyManager.StarFromRoll(60,false,45241)==3 &&
+                TownEconomyManager.StarFromRoll(79,true,999999)==4 &&
+                TownEconomyManager.StarFromRoll(80,true,999999)==5,"Roll boundaries");
+
+            // One renewal cycle ends at the first gold. Track probability mass by purple misses.
+            double[] mass=new double[10];
+            mass[0]=1;
+            double length=0,purples=0;
+            for(int draw=1;draw<=80;draw++)
+            {
+                var next=new double[10];
+                double golden=TownEconomyManager.GoldThreshold(draw)/(double)TownEconomyManager.RollRange;
+                for(int misses=0;misses<10;misses++)
+                {
+                    double purple=TownEconomyManager.PurpleThreshold(draw,misses==9)/(double)TownEconomyManager.RollRange;
+                    length+=mass[misses];
+                    purples+=mass[misses]*purple;
+                    next[0]+=mass[misses]*purple;
+                    if(misses<9) next[misses+1]+=mass[misses]*(1-golden-purple);
+                }
+                mass=next;
+            }
+            Check(Math.Abs(purples/length-.1)<.000001 && Math.Abs(length-47.0929)<.001,"Long-run odds");
+            Debug.Log($"[Odds] purple={purples/length:P5} gold={1/length:P5} average={length:F4}");
             var town=GameplayDepthAudit.OpenReleaseTown(System.IO.Path.Combine(System.IO.Path.GetTempPath(),"Market-"+Guid.NewGuid()));
             town.Progression.SkipTutorial();
             town.S10Hud.ClearFadeImmediate();
@@ -72,6 +107,11 @@ namespace TuanTuanTown.Editor
             inv.Add(Brick,inv.GetCapacity(Brick),"Test");
             inv.Add(Wood,20,"Test");
             var workers=new List<ITownWorkerInfo>{new Worker()};
+            var millState=economy.GetProductionState(mill);
+            float seconds=economy.Config.FindRule(MarketCatalog.Mill).cycleSeconds;
+            millState.Step(seconds,economy.Config,inv,workers,4);
+            Check(millState.CycleProgress>0 && millState.CycleProgress<1,"Production pace");
+            Check(BuildingProductionState.PacedRate(MarketCatalog.Mill,6,4)>BuildingProductionState.PacedRate(MarketCatalog.Mill,3,4),"Staff growth");
             var line=economy.GetProductionState(materials);
             line.Line=1;
             int before=inv.GetAmount(Brick);
@@ -96,11 +136,18 @@ namespace TuanTuanTown.Editor
             string decor="D_Wish_Daisy";
             Check(!grid.TryPlaceDecor(decor,cell,0,out _,out _),"Locked decoration");
             var t=town.Tuanzis[0];
-            var id=t.PersistentId;
-            Check(!t.Wear("Wear_Star"),"Locked outfit");
+
+            foreach(var gift in MarketCatalog.Gifts.Where(g=>g.Building))
+                Check(!grid.TryPlaceBuilding(gift.Id,1,0,Site(grid.Catalog.FindBuilding(gift.Id).primaryFootprint),0,false,out _,out var denied) && denied==PlacementFailReason.ZoneLocked,"Locked "+gift.Id);
             inv.TrySpend(Gold,inv.GetAmount(Gold),"Test");
-            Check(!economy.Draw(1,out _) && economy.UntilFive==50,"No gold");
-            inv.Add(Gold,20000,"Test");
+            Check(!economy.Draw(1,out _) && economy.UntilFive==TownEconomyManager.FiveLimit,"No gold");
+            const int price=MarketCatalog.Price;
+            const int ten=10*price;
+            inv.Add(Gold,price-1,"Test");
+            Check(!economy.Draw(1,out _) && inv.GetAmount(Gold)==price-1 && economy.UntilFour==10,"Short on single");
+            inv.Add(Gold,ten-price,"Test");
+            Check(!economy.Draw(10,out _) && inv.GetAmount(Gold)==ten-1 && economy.UntilFive==TownEconomyManager.FiveLimit,"Short on ten");
+            inv.Add(Gold,1,"Test");
             hud.OpenExchange(station);
             Capture("Exchange");
             hud.OpenWishes(t);
@@ -108,7 +155,7 @@ namespace TuanTuanTown.Editor
             Capture("Wishes");
             void Click(string key)=>hud.RootRect.GetComponentsInChildren<Button>().First(b=>b.name==key).onClick.Invoke();
             Click("Ten");
-            Check(inv.GetAmount(Gold)>=19500 && inv.GetAmount(Gold)<=19600,"Ten draw cost");
+            Check(inv.GetAmount(Gold)<=100 && economy.OwnedCount>0,"Ten draw cost");
             hud.AnimateReveal(.72f);
             Capture("WishSky");
             var sky=hud.RootRect.GetComponentInChildren<TuanTuanTown.Sandbox.S7.WishSky>();
@@ -117,46 +164,44 @@ namespace TuanTuanTown.Editor
             Capture("Letter");
             Click("Skip");
             Capture("Reveal");
+            inv.Add(Gold,ten+price,"Test");
             int afterDraw=inv.GetAmount(Gold);
             Click("Again");
             int afterAgain=inv.GetAmount(Gold);
-            Check(afterDraw-afterAgain>=400 && afterDraw-afterAgain<=500,"Repeat draw cost");
+            Check(afterDraw-afterAgain>=ten-100 && afterDraw-afterAgain<=ten,"Repeat draw cost");
             Click("Skip");
             Check(inv.GetAmount(Gold)==afterAgain,"Skip cost");
             Click("View");
             Click("Post");
             Click("Once");
             Click("Skip");
-            Check(afterAgain-inv.GetAmount(Gold)>=40 && afterAgain-inv.GetAmount(Gold)<=50,"Single draw cost");
+            Check(afterAgain-inv.GetAmount(Gold)>=price-10 && afterAgain-inv.GetAmount(Gold)<=price,"Single draw cost");
             hud.CloseMarket();
             int gap=0,rareGap=0;
-            for(int i=0;i<20;i++)
+            for(int i=0;i<50 && economy.OwnedCount<MarketCatalog.Gifts.Length;i++)
             {
+                inv.Add(Gold,ten+price,"Test");
                 gold=inv.GetAmount(Gold);
                 Check(economy.Draw(10,out var results),"Draw");
-                Check(inv.GetAmount(Gold)==gold-500+results.Count(x=>x.Duplicate)*10,"Duplicate refund");
+                Check(inv.GetAmount(Gold)==gold-ten+results.Count(x=>x.Duplicate)*10,"Duplicate refund");
                 foreach(var r in results)
                 {
                     gap=r.Gift.Stars>=4?0:gap+1;
                     rareGap=r.Gift.Stars==5?0:rareGap+1;
-                    Check(gap<10 && rareGap<50,"Pity");
+                    Check(gap<TownEconomyManager.FourLimit && rareGap<TownEconomyManager.FiveLimit,"Pity");
                 }
             }
-            Check(economy.OwnedCount==MarketCatalog.Gifts.Length && t.Wear("Wear_Star"),"Unlock outfit");
-            var cam=town.CameraController.ControlledCamera;
-            var pos=cam.transform.position;
-            var rot=cam.transform.rotation;
-            var focus=t.transform.position+Vector3.up*.45f;
-            cam.transform.position=focus+t.transform.forward*1.75f+Vector3.up*.16f;
-            cam.transform.LookAt(focus);
-            Capture("Outfit");
-            cam.transform.SetPositionAndRotation(pos,rot);
+            Check(economy.OwnedCount==MarketCatalog.Gifts.Length,"Unlock blueprints");
             Check(grid.TryPlaceDecor(decor,cell,0,out _,out _),"Unlock decor");
+            foreach(var gift in MarketCatalog.Gifts.Where(g=>g.Building)) Place(gift.Id);
+            Place("B_StarGate");
+
             hud.OpenWishes(t);
+            Capture("BlueprintCollection");
             Click("Page");
             Capture("PostCollection");
             hud.CloseMarket();
-            foreach(var gift in MarketCatalog.Gifts.Where(g=>!g.Clothing && g.Style>=6))
+            foreach(var gift in MarketCatalog.Gifts.Where(g=>!g.Building && g.Style>=6))
                 Check(grid.TryPlaceDecor(gift.Id,Site(Vector2Int.one)*2,gift.Style%4,out _,out _),gift.Id);
             int decorCount=grid.DecorCount;
             int pity=economy.UntilFive, total=inv.GetAmount(Gold);
@@ -168,15 +213,27 @@ namespace TuanTuanTown.Editor
                 orders.GetActiveOrders(active);
                 Check(active.Any(o=>o.requirements.Any(a=>a.resource==Brick && a.amount>=10)),"Stone orders "+stars);
             }
+            int purplePity=economy.UntilFour;
             Check(town.Save("slot_1"),"Save");
-            t.Wear(null);
+
             economy.Draw(1,out _);
             Check(town.Load("slot_1"),"Load");
             Check(grid.DecorCount==decorCount,"Decor restore");
-            Check(economy.UntilFive==pity && economy.OwnedCount==MarketCatalog.Gifts.Length && total==inv.GetAmount(Gold),"Collection restore");
-            Check(town.Tuanzis.First(b=>b.PersistentId==id).OutfitId=="Wear_Star","Outfit restore");
+            Check(economy.UntilFour==purplePity && economy.UntilFive==pity && economy.OwnedCount==MarketCatalog.Gifts.Length && total==inv.GetAmount(Gold),"Collection restore");
+            Check(grid.GetAllBuildings().Count(b=>b.BuildingId=="B_StarGate")==2,"Repeated wonder restore");
+            var old=economy.CaptureStateJson();
+            var legacy=new[]{"Wear_Star","Wear_Mint","Wear_Berry","Wear_Honey","Wear_Night","Wear_Rose"};
+            foreach(var key in legacy)
+            {
+                string current=MarketCatalog.Migrate(key);
+                int index=old.IndexOf(current,System.StringComparison.Ordinal);
+                Check(index>=0,"Missing "+current);
+                old=old.Remove(index,current.Length).Insert(index,key);
+            }
+            Check(economy.TryRestoreStateJson(old) && legacy.All(key=>economy.Owns(MarketCatalog.Migrate(key))) &&
+                economy.UntilFive==pity && economy.UntilFour==purplePity,"Legacy conversion");
             Check(grid.GetAllBuildings().Any(b=>b.BuildingId==MarketCatalog.Materials && economy.GetProductionState(b)?.Line==1),"Recipe restore");
-            Debug.Log("[MarketAudit] PASS production, exchange, unlocks, attire, UI and reload");
+            Debug.Log("[MarketAudit] PASS production, exchange, blueprints, legacy conversion, UI and reload");
         }
     }
 }

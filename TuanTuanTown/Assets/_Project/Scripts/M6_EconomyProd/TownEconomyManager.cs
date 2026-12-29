@@ -49,6 +49,8 @@ namespace TuanTuanTown.EconomyProd
             public ResourceInventorySnapshot inventory;
             public bool freeBuildMode;
             public int mealsConsumed;
+            public bool customReserve;
+            public int reservedResidents;
             public int fallbackRations;
             public float rallyCooldown;
             public int currentStarLevel;
@@ -239,6 +241,7 @@ namespace TuanTuanTown.EconomyProd
                 AddMarketRules(rules,config);
                 config.buildingRules = rules.ToArray();
             }
+            _reservedResidents = -1;
             _inventory.ResetFromConfig(config);
             CurrentStarLevel = 1;
             _legacyStar = 0;
@@ -863,6 +866,7 @@ namespace TuanTuanTown.EconomyProd
         {
             EnsureInitialized();
             reason = string.Empty;
+            if (MarketCatalog.Locked(buildingId)) { reason="请先在星愿邮局解锁建筑图纸"; return false; }
             if (!config.enableMultiStarProgression) return true;
             int requiredStar = config.FindRule(buildingId)?.unlockStar ?? 1;
             if (requiredStar <= CurrentStarLevel)
@@ -878,6 +882,7 @@ namespace TuanTuanTown.EconomyProd
 
         public bool CanAffordBuild(string buildingId, int level, out string reason)
         {
+            if (MarketCatalog.Locked(buildingId)) { reason="请先在星愿邮局解锁建筑图纸"; return false; }
             if (freeBuildMode)
             {
                 reason = string.Empty;
@@ -1306,6 +1311,90 @@ namespace TuanTuanTown.EconomyProd
                 return false;
             }
 
+            assignedCount = FillAutomaticVacancies(workforce, out int free);
+            message = $"已安排 {assignedCount} 只上岗，剩余 {free} 只自由镇民";
+            PublishFeedback(message, false, null);
+            return assignedCount > 0;
+        }
+
+        public bool TryAutoAssignIdleWorkersSilent(out int assignedCount)
+        {
+            EnsureInitialized();
+            assignedCount = 0;
+            var workforce = TownWorkforceServiceRegistry.Current;
+            if (!TownWorkforceServiceRegistry.IsAlive(workforce)) return false;
+            assignedCount = FillAutomaticVacancies(workforce, out int free);
+            if (assignedCount > 0)
+                PublishFeedback($"智能排班补位 {assignedCount} 只，剩余 {free} 只自由镇民", false, null);
+            return assignedCount > 0;
+        }
+
+        private int _reservedResidents = -1;
+        public bool CustomReserve => _reservedResidents >= 0;
+        public int ReserveTarget(int population) => CustomReserve ?
+            Mathf.Min(_reservedResidents, population) : Mathf.RoundToInt(population * .2f);
+
+        public void SetReserveTarget(int count)
+        {
+            var wf = TownWorkforceServiceRegistry.Current;
+            if (!TownWorkforceServiceRegistry.IsAlive(wf)) return;
+            _reservedResidents = Mathf.Clamp(count, -1, wf.TotalWorkerCount);
+        }
+
+        // Only an explicit rebalance may free existing workers. Keep single-worker shops staffed first.
+        public void ApplyReserveTarget()
+        {
+            var wf = TownWorkforceServiceRegistry.Current;
+            if (!TownWorkforceServiceRegistry.IsAlive(wf)) return;
+            var workers = new List<ITownWorkerInfo>();
+            wf.GetAllWorkers(workers);
+            int free = 0;
+            var counts = new Dictionary<ITownBuilding,int>();
+            foreach (var w in workers)
+            {
+                var b = w.AssignedBuilding;
+                if (!TownBuildingRegistry.IsAlive(b)) { free++; continue; }
+                counts.TryGetValue(b,out int n);
+                counts[b] = n+1;
+            }
+            int target = ReserveTarget(workers.Count);
+            if (free < target)
+            {
+                while (free < target)
+                {
+                    ITownWorkerInfo pick = null;
+                    int most = 0;
+                    foreach (var w in workers)
+                    {
+                        var b = w.AssignedBuilding;
+                        if (!TownBuildingRegistry.IsAlive(b) || !counts.TryGetValue(b,out int n) || n <= most) continue;
+                        pick = w;
+                        most = n;
+                    }
+                    if (pick == null) break;
+                    var site = pick.AssignedBuilding;
+                    workers.Remove(pick);
+                    if (!wf.TryUnassignSpecificWorker(pick,out _)) continue;
+                    counts[site]--;
+                    free++;
+                }
+            }
+            else FillAutomaticVacancies(wf,out free);
+            PublishFeedback($"自由镇民 {free} 只 · 预留目标 {target} 只",false,null);
+        }
+
+        // Automatic fills alone never dismiss existing workers.
+        private readonly List<ITownWorkerInfo> _automaticRoster = new List<ITownWorkerInfo>();
+        private int FillAutomaticVacancies(IWorkforceService workforce, out int free)
+        {
+            workforce.GetAllWorkers(_automaticRoster);
+            free = 0;
+            foreach (var worker in _automaticRoster)
+                if (!TownBuildingRegistry.IsAlive(worker.AssignedBuilding)) free++;
+            int budget = free - ReserveTarget(_automaticRoster.Count);
+            _automaticRoster.Clear();
+            if (budget <= 0) return 0;
+            int assignedCount = 0;
             var candidates = new List<ITownBuilding>();
             foreach (var building in TownBuildingRegistry.Buildings)
             {
@@ -1320,67 +1409,25 @@ namespace TuanTuanTown.EconomyProd
             // Staff distinct production steps first, then fill the remaining slots in priority order.
             foreach (var building in candidates)
             {
+                if (assignedCount >= budget) break;
                 if (workforce.GetAssignedWorkerCount(building) != 0) continue;
                 if (CanScheduleAt(building) && workforce.TryAssignNextAvailableWorker(building, false, GetMaxWorkers(building), out _, out _)) assignedCount++;
             }
             foreach (var building in candidates)
             {
+                if (assignedCount >= budget) break;
                 if (!CanScheduleAt(building)) continue;
                 int maxWorkers = GetMaxWorkers(building);
                 int vacancies = maxWorkers - workforce.GetAssignedWorkerCount(building);
-                for (int i = 0; i < vacancies; i++)
+                for (int i = 0; i < vacancies && assignedCount < budget; i++)
                 {
                     if (!workforce.TryAssignNextAvailableWorker(building, false, maxWorkers, out _, out _)) break;
                     assignedCount++;
                 }
             }
 
-            message = assignedCount > 0 ? $"已安排 {assignedCount} 只空闲团子上岗" : "暂无空闲团子或可用岗位";
-            PublishFeedback(message, assignedCount == 0, null);
-            return assignedCount > 0;
-        }
-
-        /// <summary>Silent auto-assignment used by S8 SmartAutoSchedule tech (only publishes feedback when workers are assigned).</summary>
-        public bool TryAutoAssignIdleWorkersSilent(out int assignedCount)
-        {
-            EnsureInitialized();
-            assignedCount = 0;
-            var workforce = TownWorkforceServiceRegistry.Current;
-            if (!TownWorkforceServiceRegistry.IsAlive(workforce)) return false;
-
-            var candidates = new List<ITownBuilding>();
-            foreach (var building in TownBuildingRegistry.Buildings)
-            {
-                if (CanScheduleAt(building)) candidates.Add(building);
-            }
-            candidates.Sort((left, right) =>
-            {
-                int priority = config.FindRule(left.BuildingId).productionPriority.CompareTo(config.FindRule(right.BuildingId).productionPriority);
-                return priority != 0 ? priority : left.InstanceId.CompareTo(right.InstanceId);
-            });
-
-            foreach (var building in candidates)
-            {
-                if (workforce.GetAssignedWorkerCount(building) != 0) continue;
-                if (CanScheduleAt(building) && workforce.TryAssignNextAvailableWorker(building, false, GetMaxWorkers(building), out _, out _)) assignedCount++;
-            }
-            foreach (var building in candidates)
-            {
-                if (!CanScheduleAt(building)) continue;
-                int maxWorkers = GetMaxWorkers(building);
-                int vacancies = maxWorkers - workforce.GetAssignedWorkerCount(building);
-                for (int i = 0; i < vacancies; i++)
-                {
-                    if (!workforce.TryAssignNextAvailableWorker(building, false, maxWorkers, out _, out _)) break;
-                    assignedCount++;
-                }
-            }
-
-            if (assignedCount > 0)
-            {
-                PublishFeedback($"智能排班自动补位 {assignedCount} 只空闲团子", false, null);
-            }
-            return assignedCount > 0;
+            free -= assignedCount;
+            return assignedCount;
         }
 
         public bool TryPanelAssignSpecificWorker(ITownWorkerInfo worker, ITownBuilding building, out string message)
@@ -1517,6 +1564,8 @@ namespace TuanTuanTown.EconomyProd
                 inventory = _inventory.CaptureSnapshot(),
                 freeBuildMode = freeBuildMode,
                 mealsConsumed = TotalMealsConsumed,
+                customReserve = CustomReserve,
+                reservedResidents = _reservedResidents,
                 fallbackRations = TotalFallbackRations,
                 rallyCooldown = _rallyCooldownRemaining,
                 currentStarLevel = CurrentStarLevel,
@@ -1595,6 +1644,7 @@ namespace TuanTuanTown.EconomyProd
             EnsureInitialized();
             freeBuildMode = payload.freeBuildMode;
             TotalMealsConsumed = payload.mealsConsumed;
+            _reservedResidents = payload.customReserve ? Mathf.Max(0,payload.reservedResidents) : -1;
             TotalFallbackRations = payload.fallbackRations;
             _rallyCooldownRemaining = payload.rallyCooldown;
             int oldStar = CurrentStarLevel;

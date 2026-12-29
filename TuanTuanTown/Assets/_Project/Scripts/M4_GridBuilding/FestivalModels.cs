@@ -50,7 +50,7 @@ namespace TuanTuanTown.GridBuilding
             }
             foreach(var gift in MarketCatalog.Gifts)
             {
-                if(gift.Clothing) continue;
+                if(gift.Building) continue;
                 var def=ScriptableObject.CreateInstance<DecorDefinitionSO>();
                 models.owned.Add(def);
                 def.decorId=gift.Id;
@@ -496,6 +496,117 @@ namespace TuanTuanTown.GridBuilding
                 Box(0,.1f,0,5.4f,.2f,5.3f,8);
                 switch(id)
                 {
+                    case "B_MintMill":
+                        Tower(0,0,1.34f,3.2f+lv*.55f,5);
+                        Bake("MillHouse");
+                        float axle=2.87f+lv*.42f;
+                        for(int k=0;k<4;k++)
+                        {
+                            int first=vertices.Count;
+                            Box(0,.99f,0,.105f,2,.12f,1);
+                            Box(.24f,1.19f,0,.45f,1.36f,.09f,14);
+                            for(int r=0;r<5;r++) Box(.23f,.57f+r*.31f,-.07f,.48f,.055f,.06f,0);
+                            for(int n=first;n<vertices.Count;n++) vertices[n]=new Vector3(0,axle,-1.83f)+Quaternion.Euler(0,0,25+90*k)*vertices[n];
+                        }
+                        Box(0,axle,-1.94f,.45f,.45f,.24f,2,45);
+                        for(int j=0;j<vertices.Count;j++) vertices[j]-=Vector3.up*axle;
+                        Bake("Sails").localPosition=Vector3.up*axle;
+                        break;
+                    case "B_BerryInn":
+                        z=-1.76f;
+                        for(int k=0;k<=lv;k++)
+                        {
+                            float y=.2f+k*1.73f,r=1.78f-.22f*k;
+                            Ring(0,y,0,r,r,1.53f,k%2==0?10:0,24);
+                            Ring(0,y+1.5f,0,r+.13f,r+.13f,.24f,11,24);
+                            for(int i=0;i<12;i++)
+                            {
+                                var p=Direction(i,12)*r;
+                                Ring(p.x,y+1.3f,p.z,.08f,.26f,.42f,11,8);
+                                Ring(p.x,y+1.74f,p.z,.18f,.09f,.3f,15,8);
+                                if(i%2==0 && (k!=0 || i!=6)) Window(p.x,y+.83f,p.z);
+                            }
+                        }
+                        break;
+                    case "B_HoneyBarn":
+                        z=-1.32f;
+                        for(int k=-1;k<=1;k++)
+                        {
+                            float y=2.4f+lv*.55f-Mathf.Abs(k)*.76f;
+                            float d=k==0?-.32f:.52f;
+                            Ring(k*1.44f,.2f,d,1.04f,1.04f,y,9,6);
+                            for(int i=0;i<5;i++) Ring(k*1.44f,.25f+y*i/5,d,1.09f,1.09f,.09f,2,6);
+                            Ring(k*1.44f,y+.2f,d,1.24f,.3f,.85f,13,6,true);
+                            Ring(k*1.44f,y+1,d,.36f,.16f,.35f,2,6);
+                            if(k!=0) Window(k*1.44f,1.23f,d-1);
+                        }
+                        break;
+                    case "B_TeaVault":
+                        z=-1.64f;
+                        float rim=2.12f+.5f*lv;
+                        Ring(0,.16f,0,1.29f,1.78f,.94f,14);
+                        Ring(0,1.1f,0,1.78f,1.58f,rim-1.1f,5,24,true);
+                        Ring(0,rim,0,1.61f,1.61f,.21f,2);
+                        Ring(0,rim+.21f,0,1.78f,.4f,.56f,5);
+                        Ring(0,rim+.77f,0,.32f,.14f,.29f,2);
+                        Beam(new Vector3(-1.2f,1,0),new Vector3(-2.41f,rim+.35f,0),.62f,14);
+                        for(int k=0;k<10;k++)
+                        {
+                            Vector3 Handle(int i)=>new Vector3(1.46f+Mathf.Sin(i*.31416f)*1.06f,rim-.64f+.85f*Mathf.Cos(i*.31416f),0);
+                            Beam(Handle(k),Handle(k+1),.19f,2);
+                        }
+                        break;
+                    case "B_NightDome":
+                        z=-1.78f;
+                        float deck=2.15f+lv*.56f;
+                        Ring(0,.2f,0,1.84f,1.84f,deck,12,12);
+                        Ring(0,deck,0,2.1f,2.1f,.3f,2);
+                        Globe(0,deck+.31f,0,1.85f,1.76f,7,true);
+                        foreach(int s in new[]{-1,1})Window(s,1.38f,-1.51f);
+                        var eye=new Vector3(1.93f,deck+2.48f,-1.94f);
+                        Beam(new Vector3(0,deck+.56f,0),eye,.64f,1);
+                        Beam(eye,eye+new Vector3(.23f,.21f,-.23f),.86f,2);
+                        Beam(eye+new Vector3(.22f,.2f,-.22f),eye+new Vector3(.28f,.26f,-.28f),.65f,3);
+                        break;
+                    case "B_RoseManor":
+                        Hall(0,.24f,2.43f,floors,4);
+                        for(int s=-1;s<=1;s+=2)
+                        {
+                            Ring(s*1.64f,.18f,0,.98f,.98f,2.3f,3,10,true);
+                            Globe(s*1.64f,2.44f,0,1.12f,1.22f,10,true);
+                            for(int k=0;k<5;k++)
+                            {
+                                float x=s*(.86f+k*.36f);
+                                Ring(x,.19f,-1.48f,.26f,.27f,.57f,5,8);
+                                Globe(x,.81f,-1.48f,.23f,.23f,k%2==0?15:4);
+                            }
+                        }
+                        z=-1.08f;break;
+                    case "B_ShellPort":
+                        Hall(0,0,3.9f,1,7);
+                        for(int k=-4;k<=4;k++)
+                        {
+                            float h=2.7f+.41f*lv-.065f*k*k;
+                            Beam(new Vector3(0,1.7f,-.67f),new Vector3(.53f*k,h+.75f,0),.55f,k%2==0?10:0);
+                            Globe(.53f*k,h+.75f,0,.33f,.35f,k%2==0?10:0);
+                        }
+                        Globe(0,2.26f,-1.39f,.59f,.59f,11);
+                        break;
+                    case "B_MusicBox":
+                        Hall(0,0,4,1,6);
+                        for(int k=-4;k<=4;k++)
+                        {
+                            float h=2.32f+.32f*lv+.42f*Mathf.Abs(k);
+                            Ring(.45f*k,1.94f,0,.19f,.19f,h-1.94f,2,10);
+                            Ring(.45f*k,h,0,.23f,.23f,.14f,13,10);
+                            Ring(.45f*k,h+.14f,0,.16f,.16f,.02f,12,10);
+                        }
+                        for(int k=-7;k<=7;k++)
+                        {
+                            Box(.27f*k,1.98f,-1.49f,.25f,.6f,.23f,11);
+                            if(k%3!=0) Box(.27f*k+.12f,2.12f,-1.64f,.13f,.31f,.16f,12);
+                        }
+                        break;
                     case "B_BerryDome":
                         z=-1.6f;
                         Tower(0,0,1.6f,1.9f+lv*.74f,roof);
@@ -582,6 +693,16 @@ namespace TuanTuanTown.GridBuilding
                 Bake("Shell");
             }
 
+            void Globe(float x,float y,float z,float radius,float height,int color,bool dome=false)
+            {
+                for(int i=dome?0:-4;i<4;i++)
+                {
+                    float a=i*Mathf.PI/8,b=(i+1)*Mathf.PI/8;
+                    Ring(x,y+height*Mathf.Sin(a),z,radius*Mathf.Cos(a),radius*Mathf.Cos(b),
+                        height*(Mathf.Sin(b)-Mathf.Sin(a)),color,16);
+                }
+            }
+
             void Wonder(string id,int lv)
             {
                 Ring(0,0,0,5.55f,5.4f,.3f,13,32);
@@ -601,6 +722,88 @@ namespace TuanTuanTown.GridBuilding
                     }
                     Box(0,.91f,0,3,.96f,2,1);
                     Box(0,1.43f,0,3.4f,.16f,2.35f,roof);
+                }
+                else if(id=="B_StarGate")
+                {
+                    Ring(0,.44f,0,3.12f,2.5f,.64f,12,12);
+                    Ring(0,1.08f,0,2.58f,2.58f,.25f,2);
+                    Ring(0,1.33f,0,1.38f,.55f,2,7,12,true);
+                    Bake("Pedestal");
+                    var center=Vector3.up*5.8f;
+                    Globe(0,5.8f,0,1.46f,1.46f,3);
+                    for(int k=0;k<lv;k++)
+                    {
+                        var rot=Quaternion.Euler(42+k*48,k*56,23);
+                        Vector3 Orbit(int j)=>center+rot*Direction(j,36)*(2.55f+.54f*k);
+                        for(int j=0;j<36;j++) Beam(Orbit(j),Orbit(j+1),.13f,k==1?6:2);
+                        var p=Orbit(k*9+4);
+                        Globe(p.x,p.y,p.z,.49f,.49f,k==0?15:k==1?14:9);
+                    }
+                    Bake("Orrery");
+                    if(lv>=3)for(int k=0;k<8;k++)
+                    {
+                        var p=Direction(k,8)*4;
+                        Tower(p.x,p.z,.47f,2.05f,7);
+                    }
+                }
+                else if(id=="B_SkyFleet")
+                {
+                    Tower(0,0,1.9f,4.4f,7);
+                    Ring(0,3.3f,0,2.45f,2.45f,.38f,2);
+                    Bake("Mooring");
+                    for(int k=0;k<lv;k++)
+                    {
+                        var p=Direction(k,lv)*3.25f;
+                        float y=4.9f+1.47f*k;
+                        Beam(new Vector3(0,3.4f,0),new Vector3(p.x,y-1.42f,p.z),.13f,1);
+                        int start=vertices.Count;
+                        for(int j=-4;j<4;j++)
+                        {
+                            float a=j*Mathf.PI/8,b=(j+1)*Mathf.PI/8;
+                            Ring(0,2.45f*Mathf.Sin(a),0,1.08f*Mathf.Cos(a),1.08f*Mathf.Cos(b),
+                                2.45f*(Mathf.Sin(b)-Mathf.Sin(a)),4+k,16,true);
+                        }
+                        for(int i=start;i<vertices.Count;i++) vertices[i]=Quaternion.Euler(0,0,90)*vertices[i];
+                        Box(0,-1.32f,0,1.78f,.53f,.83f,13);
+                        for(int i=-1;i<=1;i++) Box(.48f*i,-1.29f,-.43f,.29f,.25f,.055f,3);
+                        Box(1.91f,.46f,0,.68f,1.1f,.21f,4+k,30);
+                        for(int i=start;i<vertices.Count;i++) vertices[i]=p+Vector3.up*y+Quaternion.Euler(0,360f*k/lv,0)*vertices[i];
+                    }
+                }
+                else if(id=="B_CoralFalls")
+                {
+                    Ring(0,.44f,0,4.76f,4.76f,.38f,3,32);
+                    for(int k=0;k<lv;k++)
+                    {
+                        float y=1.88f*k+.8f,r=3.47f-.96f*k;
+                        Ring(0,y,0,r*.65f,r,1.5f,14,24,true);
+                        Ring(0,y+1.5f,0,r+.22f,r+.22f,.19f,2,24);
+                        Ring(0,y+1.69f,0,r+.16f,r+.16f,.17f,3,24);
+                        for(int i=0;i<12;i++)
+                        {
+                            var p=Direction(i,12);
+                            Beam(p*(r+.12f)+Vector3.up*(y+1.8f),p*(r+.68f)+Vector3.up*y,.28f,3);
+                        }
+                    }
+                    for(int i=0;i<8;i++)
+                    {
+                        var p=Direction(i,8)*4.32f;
+                        int c=i%2==0?4:9;
+                        Ring(p.x,.78f,p.z,.2f,.12f,1.7f,c,8);
+                        for(int s=-1;s<=1;s+=2)
+                            Beam(p+Vector3.up*1.42f,p+new Vector3(s*.49f,2.13f,0),.21f,c);
+                        Globe(p.x,2.54f,p.z,.27f,.27f,11);
+                    }
+                    if(lv==3)
+                    {
+                        Bake("Reef");
+                        Globe(0,7.39f,0,1.03f,1.03f,11);
+                        for(int i=0;i<8;i++)
+                        {
+                            var p=Direction(i,8)*1.48f;
+                            Globe(p.x,7.26f+.42f*Mathf.Sin(i*2),p.z,.16f,.16f,2);
+                        }
+                    }
                 }
                 else if(id=="B_CloudCastle")
                 {
@@ -672,9 +875,8 @@ namespace TuanTuanTown.GridBuilding
                         {
                             Box(0,.36f,0,1.23f,.6f,1.06f,i==0?15:roof);
                             Box(0,.68f,0,1.28f,.14f,1.13f,2);
-                            Ring(0,.74f,0,.39f,.26f,.48f,0,10);
-                            Box(.07f,1.31f,0,.23f,.12f,.15f,8,35);
-                            for(int s=-1;s<=1;s+=2) Box(.14f*s,1,.34f,.07f,.1f,.07f,12);
+                            Box(0,.93f,-.43f,.96f,.46f,.12f,1);
+                            Box(0,.91f,.38f,.88f,.08f,.09f,12);
                             Bake("Cart").localPosition=FestivalRide.Track(-i*.36f);
                         }
                     }

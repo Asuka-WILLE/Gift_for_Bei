@@ -44,6 +44,17 @@ namespace TuanTuanTown.EconomyProd
         public bool IsBlockedByStorage;
         public float LastOutputPerMinute;
 
+        // Pace production independently of hunger, day length and the player's speed controls.
+        // Keep staple food flowing as population rises. Extra workers and upgrades still help.
+        public static float PacedRate(string id, float rate, int stars)
+        {
+            if (rate <= 0f) return 0f;
+            bool staple = id == "B_WheatFarm" || id == "B_CozyBakery";
+            float scale = staple ? .9f : stars <= 1 ? .82f : stars == 2 ? .72f : .65f;
+            float bonus = Mathf.Max(0f, rate - 2f);
+            return scale * (rate - bonus * (staple ? .15f : .42f));
+        }
+
         public BuildingProductionState(ITownBuilding building)
         {
             Building = building;
@@ -104,12 +115,15 @@ namespace TuanTuanTown.EconomyProd
 
             float levelMul = rule.GetLevelSpeedMultiplier(level);
             CombinedEfficiencyMultiplier = effSum * levelMul * worldSpeedMul * synergySpeedMul;
+            float rate = config.enableMultiStarProgression
+                ? PacedRate(BuildingId, CombinedEfficiencyMultiplier, starLevel)
+                : CombinedEfficiencyMultiplier;
             float cycle = Mathf.Max(0.1f, rule.cycleSeconds);
             bool useAdvanced = recipeUnlocked && CanRunAdvanced(rule, inventory, starLevel);
             var inputs = useAdvanced ? rule.advancedInputs : rule.inputs;
             var outputs = useAdvanced ? rule.advancedOutputs : rule.outputs;
             SelectRecipe(ref inputs,ref outputs);
-            if (outputs.Length > 0) LastOutputPerMinute = Mathf.Max(1, Mathf.RoundToInt(outputs[0].amount * haulMul)) * (CombinedEfficiencyMultiplier / cycle) * 60f;
+            if (outputs.Length > 0) LastOutputPerMinute = Mathf.Max(1, Mathf.RoundToInt(outputs[0].amount * haulMul)) * (rate / cycle) * 60f;
 
             if (AssignedWorkerCount == 0)
             {
@@ -124,7 +138,7 @@ namespace TuanTuanTown.EconomyProd
 
             if (CycleProgress < 1f)
             {
-                CycleProgress = Mathf.Min(1f, CycleProgress + dt * CombinedEfficiencyMultiplier / cycle);
+                CycleProgress = Mathf.Min(1f, CycleProgress + dt * rate / cycle);
             }
 
             if (CycleProgress < 1f)

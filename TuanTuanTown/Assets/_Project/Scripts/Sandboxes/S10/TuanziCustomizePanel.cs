@@ -174,7 +174,7 @@ namespace TuanTuanTown.Sandbox.S10
                     Vector2.zero, 14f, TuanziExpressionController.GetPresetColor(preset));
             }
 
-            MakePillBtn(_root,"Wardrobe","星愿衣橱   ·   穿衣 / 抽礼盒",11f,430f,284f,34f,()=>
+            MakePillBtn(_root,"Wardrobe","星愿邮局   ·   图纸与装饰",11f,430f,284f,34f,()=>
             {
                 if(_target==null) return;
                 var target=_target;
@@ -281,7 +281,7 @@ namespace TuanTuanTown.Sandbox.S10
             EnsureValidTarget(_target);
             if (_target == null) return;
 
-            _target.Wear(null);
+
             _target.SetPlant(TuanziPlantId.Default);
             if (_target.Wardrobe != null)
             {

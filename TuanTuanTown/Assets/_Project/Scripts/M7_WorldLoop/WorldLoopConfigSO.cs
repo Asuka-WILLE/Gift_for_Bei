@@ -162,7 +162,7 @@ namespace TuanTuanTown.WorldLoop
                 {
                     techId = TownTechId.SmartAutoSchedule,
                     title = "智能自动排班表",
-                    summary = "空岗自动补位空闲团子",
+                    summary = "自动补位，保留约两成自由镇民",
                     detail = "启用研究院自动排班系统，每 3 秒自动把空闲团子补位到有空缺的产线岗位。",
                     goldCost = 110,
                     heartCost = 12

@@ -12,7 +12,6 @@ namespace TuanTuanTown.Sandbox.S7
     public sealed partial class TownS7Hud
     {
         RectTransform _marketShade,_marketPage;
-        TuanziAIController _fitting;
         ITownBuilding _station;
         Button _lineButton;
         TownResourceType _goods=TownResourceType.Brick;
@@ -32,7 +31,6 @@ namespace TuanTuanTown.Sandbox.S7
             _opening=-1;
             if(_marketShade!=null) _marketShade.gameObject.SetActive(false);
             _station=null;
-            _fitting=null;
         }
 
         static readonly Color Moonlight=CozyUiTheme.FromHex("#FFEBB6");
@@ -90,7 +88,6 @@ namespace TuanTuanTown.Sandbox.S7
             _town.EnterGrabMode();
             _station=null;
             _albumPage=0;
-            _fitting=resident;
             if(resident!=null) Gallery(); else PostOffice();
         }
 
@@ -110,14 +107,15 @@ namespace TuanTuanTown.Sandbox.S7
             PillButton(_marketPage,"Close","返回小镇",937,24,114,38,CloseMarket,15,Pearl);
             Label(_marketPage,"Issue","S T A R    M A I L    ·    0 1",62,82,324,28,14,Moonlight,TextAnchor.MiddleLeft,true);
             Label(_marketPage,"Title","星愿邮局",58,109,386,85,68,Moonlight,TextAnchor.MiddleLeft,true);
-            Label(_marketPage,"Story","今夜，团子邮差捎来了星星的回信。",64,204,390,32,18,Pearl);
+            Label(_marketPage,"Story","本期来信含 8 款特色建筑、3 座奇观和 18 件装饰。",64,204,390,32,18,Pearl);
             Pill(_marketPage,"Rule",64,254,306,2,new Color(1,.86f,.54f,.48f),false);
             Label(_marketPage,"Guarantee",$"再抽至多  {economy.UntilFour}  次，必得四星或以上",64,268,374,30,17,Pearl,TextAnchor.MiddleLeft,true);
             for(int i=0;i<10;i++)
                 Label(_marketPage,"Stamp","★",60+32*i,301,26,30,20,i<10-economy.UntilFour?Saffron:new Color(.49f,.59f,.81f),TextAnchor.MiddleCenter);
             Label(_marketPage,"GoldPity",$"再抽至多  {economy.UntilFive}  次，必得五星",64,343,348,26,16,Moonlight);
             PillButton(_marketPage,"Collection",$"我的收藏   {economy.OwnedCount} / {MarketCatalog.Gifts.Length}     ·     抽取详情",62,395,306,41,Gallery,16,Pearl);
-            Label(_marketPage,"Odds","基础概率    三星 80%     四星 17%     五星 3%",64,453,390,26,14,Pearl);
+            Label(_marketPage,"Odds",$"下一抽    四星 {economy.NextPurplePercent:0.##}%    五星 {economy.NextGoldPercent:0.##}%",64,450,390,26,15,Pearl);
+            Label(_marketPage,"Boost","第 60 抽起五星概率递增，第 80 抽必得",64,474,400,24,13,Moonlight);
             PostButton("Once","寄一封信",1,60,510,Pearl);
             PostButton("Ten","寄十封信",10,297,510,Saffron);
             ApplyCanvasLayer();
@@ -148,16 +146,15 @@ namespace TuanTuanTown.Sandbox.S7
                 var gift=gifts[_albumPage*12+i];
                 bool owned=_town.Economy.Owns(gift.Id);
                 var tile=GiftTile(gift,owned,20+i%6*114,66+i/6*136,108,130,
-                    !owned?"未解锁":gift.Clothing?(_fitting!=null && _fitting.OutfitId==gift.Id?"穿着中":"换装"):"去放置");
+                    !owned?(gift.Building?"未解锁图纸":"未解锁"):gift.Building?(gift.Stars==5?"建造奇观":"建造建筑"):"去放置");
                 var button=CozyHudWidgets.AttachButton(tile.rectTransform,()=>UseGift(gift),tile.color);
                 button.interactable=owned;
             }
             var econ=_town.Economy;
-            Label(_marketPage,"Odds","三星 80%   ·   四星 17%   ·   五星 3%      同星级优先未拥有款，重复返 10 金币",22,342,676,24,14,Ink,TextAnchor.MiddleCenter);
-            Label(_marketPage,"Pity",$"至多 {econ.UntilFour} 抽得四星及以上   ·   至多 {econ.UntilFive} 抽得五星   ·   单抽与十连共享进度",22,368,676,24,14,BerryInk,TextAnchor.MiddleCenter,true);
-            if(_fitting!=null)
-                PillButton(_marketPage,"Remove","脱下衣服",22,416,134,42,()=>{_fitting.Wear(null);Gallery();});
-            else Label(_marketPage,"Tip","在团子换装屋穿衣",20,416,160,42,13,Subtle);
+            Label(_marketPage,"Odds","综合出率   四星约 10%    五星约 2.12%   ·   同星级优先新款，重复返 10 金币",22,333,676,24,14,Ink,TextAnchor.MiddleCenter);
+            Label(_marketPage,"Curve","五星基础 1.25%   ·   第 60 抽起每抽增加 1 个百分点   ·   第 80 抽必得",22,358,676,24,14,Ink,TextAnchor.MiddleCenter);
+            Label(_marketPage,"Pity",$"至多 {econ.UntilFour} 抽得四星及以上   ·   至多 {econ.UntilFive} 抽得五星   ·   单抽与十连共享进度",22,383,676,24,14,BerryInk,TextAnchor.MiddleCenter,true);
+            Label(_marketPage,"Tip","奇观需小镇四星",20,416,160,42,13,Subtle);
             PillButton(_marketPage,"Post","前往星愿邮局   ·   寄信抽取",191,413,332,48,PostOffice,16,Honey);
             ApplyCanvasLayer();
             TickMarket();
@@ -183,14 +180,14 @@ namespace TuanTuanTown.Sandbox.S7
 
         void UseGift(MarketCatalog.Gift gift)
         {
-            if(!gift.Clothing)
+            if (gift.Building && !_town.Economy.FreeBuildMode && _town.Economy.CurrentStarLevel < Mathf.Min(4,gift.Stars))
             {
-                CloseMarket();
-                _town.BeginPlaceDecor(gift.Id);
+                _balance.text="小镇需 "+Mathf.Min(4,gift.Stars)+" 星";
                 return;
             }
-            if(_fitting==null){_balance.text="请从团子换装屋进入";return;}
-            if(_fitting.Wear(gift.Id)) CloseMarket();
+            CloseMarket();
+            if(gift.Building) _town.BeginPlaceBuilding(gift.Id);
+            else _town.BeginPlaceDecor(gift.Id);
         }
 
         void OpenBox(int count)
@@ -215,8 +212,10 @@ namespace TuanTuanTown.Sandbox.S7
             {
                 var r=results[i];
                 best=Mathf.Max(best,r.Gift.Stars);
-                var tile=count==1?GiftTile(r.Gift,true,388,100,304,382,r.Duplicate?"重复  +10 金币":"首次获得"):
-                    GiftTile(r.Gift,true,91+i%5*182,82+i/5*218,170,206,r.Duplicate?"重复  +10 金币":"首次获得");
+                string status=r.Duplicate?"重复  +10 金币":!r.Gift.Building?"首次获得":
+                    r.Gift.Stars==5?"奇观图纸 · 小镇四星":r.Gift.Stars==4?"四星建筑图纸":"三星建筑图纸";
+                var tile=count==1?GiftTile(r.Gift,true,388,100,304,382,status):
+                    GiftTile(r.Gift,true,91+i%5*182,82+i/5*218,170,206,status);
                 tile.rectTransform.localRotation=Quaternion.Euler(0,0,count==1?0:(2-i%5)*1.1f);
                 var frame=tile.gameObject.AddComponent<Outline>();
                 frame.effectColor=r.Gift.Stars==5?Saffron:Pearl;
@@ -302,7 +301,6 @@ namespace TuanTuanTown.Sandbox.S7
         public void OpenExchange(ITownBuilding station)
         {
             _station=station;
-            _fitting=null;
             MarketPage($"松果回收站   ·   Lv{station.Level}");
             int n=0;
             for(int i=0;i<ResourceInventory.ResourceCount;i++)

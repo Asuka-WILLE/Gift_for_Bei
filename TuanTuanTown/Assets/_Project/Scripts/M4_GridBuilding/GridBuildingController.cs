@@ -567,6 +567,11 @@ namespace TuanTuanTown.GridBuilding
         {
             EnsureInitialized();
             placed = null;
+            if (!_isRestoringState && !_isReplayingHistory && MarketCatalog.Locked(buildingId))
+            {
+                failReason = PlacementFailReason.ZoneLocked;
+                return false;
+            }
             var def = catalog != null ? catalog.FindBuilding(buildingId) : null;
             if (def == null)
             {

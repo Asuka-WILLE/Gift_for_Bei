@@ -544,7 +544,7 @@ namespace TuanTuanTown.Sandbox.S7
             });
             _choices[7].Add(new BuildChoice
             {
-                Name = "星愿邮局", Detail = "衣服与装饰", Activate = () => OpenWishes(), Icon = CozyUiIconId.Population
+                Name = "星愿邮局", Detail = "图纸与装饰", Activate = () => OpenWishes(), Icon = CozyUiIconId.Population
             });
             _choices[7].Add(new BuildChoice
             {
@@ -743,7 +743,7 @@ namespace TuanTuanTown.Sandbox.S7
                 ShowBlueprint(required.Value);
                 return;
             }
-            if (MarketCatalog.Locked(choice.Decor?.decorId)) { OpenWishes(); return; }
+            if (MarketCatalog.Locked(choice.Decor?.decorId ?? choice.Building?.buildingId)) { OpenWishes(); return; }
             choice.Activate();
         }
 
@@ -942,7 +942,9 @@ namespace TuanTuanTown.Sandbox.S7
             string detail = MarketCatalog.Locked(choice.Decor?.decorId) ? "星愿邮局解锁" : choice.Detail ?? string.Empty;
             Color detailColor = Subtle;
             var cost = Array.Empty<ResourceAmount>();
-            if (locked)
+            if (MarketCatalog.Locked(choice.Building?.buildingId))
+                detail = "星愿邮局解锁";
+            else if (locked)
             {
                 detail = blueprint.HasValue ? "需" + ResearchNode.Find(blueprint.Value).Name : $"需 {choice.Building.unlockStar}★";
                 detailColor = SoftRed;

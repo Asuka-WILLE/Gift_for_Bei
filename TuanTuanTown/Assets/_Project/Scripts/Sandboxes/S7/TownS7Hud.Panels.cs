@@ -1637,6 +1637,16 @@ namespace TuanTuanTown.Sandbox.S7
                 if (!TownBuildingRegistry.IsAlive(worker.AssignedBuilding)) idle++;
             }
 
+            if (_reserveCount != null)
+            {
+                int target = economy.ReserveTarget(_workers.Count);
+                _reserveCaption.text = $"自由镇民 {idle} · 预留";
+                _reserveCount.text = target.ToString();
+                _lessFree.interactable = target > 0;
+                _moreFree.interactable = target < _workers.Count;
+                _defaultFree.interactable = economy.CustomReserve;
+            }
+
             // Partition into real workplaces (production/retail/service with worker slots) vs pure facilities.
             _workplaceRows.Clear();
             _facilityRows.Clear();
@@ -1733,7 +1743,7 @@ namespace TuanTuanTown.Sandbox.S7
                     _rosterEmpty.text = _staffMask != 0 && _overviewTab != OverviewTab.Workers ? "所选星级暂无建筑，点「全部」清除筛选" : "暂无记录";
                     _rosterEmpty.gameObject.SetActive(count == 0);
                 }
-                float viewH = _journal ? 276f : OverviewViewportHeight;
+                float viewH = _journal ? 247f : OverviewViewportHeight;
                 float contentHeight = _journal ? Mathf.Max(viewH, count * 79 - 7) : count > 0
                     ? Mathf.Max(OverviewViewportHeight, 2f + count * (OverviewRowHeight + OverviewRowGap) - OverviewRowGap + 4f)
                     : OverviewViewportHeight;
@@ -1928,7 +1938,8 @@ namespace TuanTuanTown.Sandbox.S7
 
             row.Details.rectTransform.sizeDelta = new Vector2(166f, 20f);
             string traitPrefix = worker is ITuanziTraitProvider tp ? $"[{tp.TraitsDisplayText}] " : string.Empty;
-            row.Details.text = assigned ? $"{traitPrefix}{worker.AssignedBuilding.DisplayName}" : $"{traitPrefix}待分配";
+            string duty = worker is TuanziAIController staff ? staff.FoodDuty : "";
+            row.Details.text = assigned ? $"{traitPrefix}{worker.AssignedBuilding.DisplayName}{(duty.Length>0 ? " · "+duty : "")}" : $"{traitPrefix}{(worker is TuanziAIController resident && resident.IsFreeResident ? resident.LeisureLabel : "待分配")}";
             row.Details.color = assigned ? Subtle : MilestoneCaramel;
 
             SetStatMeter(row, 0, worker.Satiety);

@@ -58,7 +58,9 @@ namespace TuanTuanTown.Editor
         public const string UrpVariantCollectionPath = "Assets/_Project/Settings/TuanTuanTown_URP_Variants.shadervariants";
 
         public static string ReleaseOutputDirectory =>
-            Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Builds", Environment.GetEnvironmentVariable("TT_MARKET_BUILD") == "1" ? "Market_Win64" :
+            Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Builds", Environment.GetEnvironmentVariable("TT_RESERVE_BUILD") == "1" ? "Blueprint_Win64" :
+                Environment.GetEnvironmentVariable("TT_LIFE_BUILD") == "1" ? "Life_Win64" :
+                Environment.GetEnvironmentVariable("TT_MARKET_BUILD") == "1" ? "Market_Win64" :
                 Environment.GetEnvironmentVariable("TT_TEMPLATE_BUILD") == "1" ? "Templates_Win64" :
                 Environment.GetEnvironmentVariable("TT_FESTIVAL_BUILD") == "1" ? "Festival_Win64" : "Daidaimengmeng_Win64"));
 

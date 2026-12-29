@@ -107,6 +107,8 @@ namespace TuanTuanTown.TuanziVisual
         private bool _hasPropAnchor;
         private Vector3 _propAnchorWorldPos;
         private float _blendWeight;
+        public bool Seated { get; set; }
+        public float MealSeconds { get; set; }
         private float _phase;
         private float _speedMultiplier = 1f;
         private float _flourishCooldown = 7.5f;
@@ -1143,7 +1145,7 @@ namespace TuanTuanTown.TuanziVisual
                     ApplyTelescopePeer(t, weight, allowParticles);
                     break;
                 case TuanziWorkMotionStyle.EatSnack:
-                    ApplySnack(t, weight);
+                    ApplySnack(MealSeconds, weight);
                     break;
                 case TuanziWorkMotionStyle.CozySleepBed:
                     ApplyCozySleepBed(t, weight, allowParticles);
@@ -1175,6 +1177,12 @@ namespace TuanTuanTown.TuanziVisual
                 case TuanziWorkMotionStyle.ArcadeOperate:
                     ApplyArcadeOperate(t, weight, allowParticles);
                     break;
+            }
+            if (Seated)
+            {
+                float kick = 10f * Mathf.Sin(t * 3.8f);
+                ApplyBone(_legUpperL,weight,Vector3.zero,new Vector3(-72f + kick,0,6),Vector3.one);
+                ApplyBone(_legUpperR,weight,Vector3.zero,new Vector3(-72f - kick,0,-6),Vector3.one);
             }
         }
 
@@ -1882,11 +1890,10 @@ namespace TuanTuanTown.TuanziVisual
             float dy = 0.008f + 0.012f * breath01;
             float sq = 0.94f + 0.08f * breath01;
 
-            // Shift pelvis slightly toward foot of bed (+Z) and recline pelvis+spine backward (-X) toward the pillow
-            // while keeping localPos.y >= 0 and legs extended comfortably forward along the mattress top.
-            ApplyBone(_pelvis, w, new Vector3(0f, dy, 0.048f), new Vector3(-42f + 2.5f * breath, 4f * sway, 8f + 3.5f * sway), SquashScale(sq));
-            ApplyBone(_spine, w, Vector3.zero, new Vector3(-26f + 2.5f * breath, 3f * sway, 6f + 2.5f * sway), Vector3.one);
-            ApplyBone(_head, w, Vector3.zero, new Vector3(16f - 2.5f * breath, 8f * sway, 14f + 4f * sway), Vector3.one);
+            // The bed controls the full body rotation. Keep breathing local to the mattress.
+            ApplyBone(_pelvis, w, new Vector3(0f, 0f, dy), Vector3.zero, SquashScale(sq));
+            ApplyBone(_spine, w, Vector3.zero, new Vector3(2f * breath, 0, 0), Vector3.one);
+            ApplyBone(_head, w, Vector3.zero, new Vector3(-2f * breath, 6f * sway, 3f), Vector3.one);
 
             ApplyArm(_armUpperL, _armLowerL, _sideSignL, w, liftUpDeg: 18f + 3f * breath, swingForwardDeg: 38f, elbowBendDeg: 38f);
             ApplyArm(_armUpperR, _armLowerR, _sideSignR, w, liftUpDeg: 18f + 3f * breath, swingForwardDeg: 38f, elbowBendDeg: 38f);
