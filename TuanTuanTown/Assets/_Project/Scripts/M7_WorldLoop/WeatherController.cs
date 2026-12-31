@@ -7,7 +7,7 @@ using UnityEngine;
 namespace TuanTuanTown.WorldLoop
 {
     /// <summary>
-    /// 3 Healing Weathers controller (GDD 5.1):
+    /// Weather and surface simulation. Snow melts into residual water.
     /// - Sunny: standard cozy lighting baseline.
     /// - SunShower: +50% farm/orchard production speed, gentle sunlit rain particles, and cute lotus-leaf umbrellas
     ///   cleanly mounted above outdoor Tuanzis (retracted cleanly when rain ends).
@@ -27,8 +27,14 @@ namespace TuanTuanTown.WorldLoop
         private readonly List<int> _pruneKeys = new List<int>(16);
         private readonly List<Transform> _waterwheels = new List<Transform>();
 
-        private ParticleSystem _rainParticles;
-        private ParticleSystem _windParticles;
+        private WeatherField _field;
+        private float _rain, _wind, _snow, _clock;
+        public float Wetness { get; private set; }
+        public float SnowCover { get; private set; }
+        public Vector3 Atmosphere => new Vector3(_rain, _snow, _wind);
+        private static readonly int SnowId = Shader.PropertyToID("_TTT_Snow");
+        private static readonly int DropsId = Shader.PropertyToID("_TTT_Drops");
+        private static readonly int WeatherTimeId = Shader.PropertyToID("_TTT_WeatherTime");
         private WorldWeatherType _currentWeather = WorldWeatherType.Sunny;
         private float _weatherRemainingSeconds = 110f;
         private float _windGustTimer = 5f;
@@ -49,6 +55,7 @@ namespace TuanTuanTown.WorldLoop
         {
             switch (weather)
             {
+                case WorldWeatherType.Snowfall: return "轻柔飘雪";
                 case WorldWeatherType.Sunny: return "晴朗微风";
                 case WorldWeatherType.SunShower: return "太阳小雨";
                 case WorldWeatherType.PlayfulWind: return "顽皮大风";
@@ -60,6 +67,7 @@ namespace TuanTuanTown.WorldLoop
         {
             switch (weather)
             {
+                case WorldWeatherType.Snowfall: return "雪花慢慢铺满草地，转晴后会融化";
                 case WorldWeatherType.SunShower: return "农田/果园产出 +50% · 户外团子顶荷叶伞";
                 case WorldWeatherType.PlayfulWind: return "工坊加工提效 +35% · 阵风吹得团子骨碌碌滚";
                 default: return "阳光明媚 · 小镇日常运转顺畅";
@@ -72,7 +80,6 @@ namespace TuanTuanTown.WorldLoop
             if (coordinator != null) workforce = coordinator;
             else if (workforce == null) workforce = FindObjectOfType<TownWorkforceCoordinator>();
 
-            EnsureParticleSystems();
             RefreshWaterwheels();
 
             if (!_initialized)
@@ -93,6 +100,7 @@ namespace TuanTuanTown.WorldLoop
 
         private void OnDestroy()
         {
+            _field?.Dispose();
             CleanupWeatherVisuals();
         }
 
@@ -100,15 +108,15 @@ namespace TuanTuanTown.WorldLoop
         {
             Shader.SetGlobalFloat(WindBoostId, 1f);
             Shader.SetGlobalFloat(RainId, 0f);
-            if (_rainParticles != null) _rainParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            if (_windParticles != null) _windParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            Shader.SetGlobalFloat(SnowId, 0);
+            Shader.SetGlobalFloat(DropsId, 0);
+            _field?.Hide();
             ClearAllUmbrellas();
         }
 
         public void StepSimulation(float simDt)
         {
             if (!_initialized) Initialize(config);
-            FollowActiveCamera();
             if (simDt <= 0f) return;
 
             if (config == null || config.autoCycleWeather)
@@ -121,6 +129,7 @@ namespace TuanTuanTown.WorldLoop
                 }
             }
 
+            AdvanceSurface(simDt);
             if (_currentWeather == WorldWeatherType.SunShower)
             {
                 _umbrellaSyncTimer -= simDt;
@@ -180,11 +189,16 @@ namespace TuanTuanTown.WorldLoop
             }
         }
 
-        public void RestoreWeatherState(WorldWeatherType weather, float remainingSeconds, float? windGustTimer = null)
+        public void RestoreWeatherState(WorldWeatherType weather, float remainingSeconds, float? windGustTimer = null, float wetness = 0, float snowCover = 0)
         {
             if (!_initialized) Initialize(config);
             WorldWeatherType old = _currentWeather;
             _currentWeather = weather;
+            Wetness = Mathf.Clamp01(wetness);
+            SnowCover = Mathf.Clamp01(snowCover);
+            _rain = IsRainActive ? 1 : 0;
+            _wind = IsWindActive ? 1 : 0;
+            _snow = weather == WorldWeatherType.Snowfall ? 1 : 0;
             _weatherRemainingSeconds = Mathf.Max(0.01f, remainingSeconds);
             if (windGustTimer.HasValue)
             {
@@ -229,6 +243,7 @@ namespace TuanTuanTown.WorldLoop
                 return scoreA.CompareTo(scoreB);
             });
 
+            if (candidates.Count == 0) return 0;
             int triggered = 0;
             int limit = Mathf.Clamp(maxAffected, 1, candidates.Count);
             for (int i = 0; i < limit; i++)
@@ -354,75 +369,46 @@ namespace TuanTuanTown.WorldLoop
             _lotusUmbrellas.Clear();
         }
 
+        private void AdvanceSurface(float dt)
+        {
+            _clock += dt;
+            bool snowing = _currentWeather == WorldWeatherType.Snowfall;
+            _snow = Mathf.MoveTowards(_snow, snowing ? 1 : 0, dt / 4);
+            _rain = Mathf.MoveTowards(_rain, IsRainActive ? 1 : 0, dt / 2);
+            _wind = Mathf.MoveTowards(_wind, IsWindActive ? 1 : 0, dt / 3);
+
+            // Snow stores water. Only the amount actually melted feeds the wet layer.
+            float before = SnowCover;
+            float meltSeconds = IsRainActive ? 24 : IsWindActive ? 85 : 62;
+            SnowCover = Mathf.Clamp01(before + dt * (snowing ? _snow / 75 : -1 / meltSeconds));
+            float melt = Mathf.Max(0, before - SnowCover);
+            Wetness = Mathf.Clamp01(Wetness + melt * 1.42f +
+                dt * (IsRainActive ? _rain / 18 : IsWindActive ? -1f / 36 : -1f / 76));
+            PublishSurface();
+        }
+
+        private void PublishSurface()
+        {
+            Shader.SetGlobalFloat(RainId, Wetness);
+            Shader.SetGlobalFloat(SnowId, SnowCover);
+            Shader.SetGlobalFloat(DropsId, _rain);
+            Shader.SetGlobalFloat(WeatherTimeId, _clock);
+            Shader.SetGlobalFloat(WindBoostId, 1 + _wind * (1.45f + .42f * Mathf.Sin(_clock * 1.8f)));
+            if (_field == null && (_rain + _snow + _wind > 0)) _field = new WeatherField(transform);
+            _field?.Update(_clock, _rain, _snow, _wind);
+        }
+
+        internal void SetTornado(Vector3 center, float strength)
+        {
+            if (_field == null && strength > 0) _field = new WeatherField(transform);
+            _field?.SetTornado(center, strength);
+        }
+
         private void ApplyWeatherVisualsImmediate()
         {
-            EnsureParticleSystems();
-
-            bool rain = _currentWeather == WorldWeatherType.SunShower;
-            bool wind = _currentWeather == WorldWeatherType.PlayfulWind;
-
-            if (_rainParticles != null)
-            {
-                if (rain)
-                {
-                    if (!_rainParticles.isPlaying) _rainParticles.Play();
-                    _rainParticles.Simulate(0.6f, true, false);
-                    _rainParticles.Play();
-                }
-                else
-                {
-                    _rainParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                }
-            }
-
-            if (_windParticles != null)
-            {
-                if (wind)
-                {
-                    if (!_windParticles.isPlaying) _windParticles.Play();
-                    _windParticles.Simulate(0.6f, true, false);
-                    _windParticles.Play();
-                }
-                else
-                {
-                    _windParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                }
-            }
-
-            Shader.SetGlobalFloat(RainId, rain ? 1f : 0f);
-            Shader.SetGlobalFloat(WindBoostId, wind ? 2.65f : 1.0f);
-
-            if (rain) SyncLotusUmbrellas();
+            PublishSurface();
+            if (IsRainActive) SyncLotusUmbrellas();
             else ClearAllUmbrellas();
-        }
-
-        private void FollowActiveCamera()
-        {
-            var cam = Camera.main;
-            if (cam == null) return;
-            Vector3 forward = cam.transform.forward;
-            float dist = cam.transform.position.y / Mathf.Max(0.22f, -forward.y);
-            Vector3 target = cam.transform.position + forward * Mathf.Clamp(dist, 4f, 95f);
-            if (_rainParticles != null)
-            {
-                _rainParticles.transform.position = new Vector3(target.x, 16f, target.z);
-            }
-            if (_windParticles != null)
-            {
-                _windParticles.transform.position = new Vector3(target.x - 28f, 3.2f, target.z);
-            }
-        }
-
-        private void EnsureParticleSystems()
-        {
-            if (_rainParticles == null)
-            {
-                _rainParticles = WorldLoopProceduralVisuals.CreateRainSystem(transform);
-            }
-            if (_windParticles == null)
-            {
-                _windParticles = WorldLoopProceduralVisuals.CreateWindSystem(transform);
-            }
         }
 
         private void RefreshWaterwheels()
@@ -465,6 +451,11 @@ namespace TuanTuanTown.WorldLoop
 
         private static WorldWeatherType PickNextWeather(WorldWeatherType current)
         {
+            var seasons = TownSeasonServiceRegistry.Current;
+            var season = TownSeasonServiceRegistry.IsAlive(seasons) ? seasons.CurrentSeason : TownSeason.Spring;
+            float snowChance = season == TownSeason.Winter ? .72f : season == TownSeason.Summer ? 0 : .105f;
+            if (current != WorldWeatherType.Snowfall && Random.value < snowChance)
+                return WorldWeatherType.Snowfall;
             if (current == WorldWeatherType.Sunny)
             {
                 return Random.value < 0.55f ? WorldWeatherType.SunShower : WorldWeatherType.PlayfulWind;

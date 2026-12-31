@@ -35,7 +35,8 @@ namespace TuanTuanTown.WorldLoop
         private bool _lastIsNight;
         private string _lastPhaseName = "晴朗白天";
         private float _lampRescanTimer;
-        private WorldWeatherType _weatherHint = WorldWeatherType.Sunny;
+        private Vector3 _atmosphere;
+        private float _cloudTime;
         private bool _rainbowBoostActive;
         private bool _initialized;
 
@@ -226,9 +227,9 @@ namespace TuanTuanTown.WorldLoop
             Shader.SetGlobalFloat(SkyWindSpeedId, 1f);
         }
 
-        public void SetWeatherVisualContext(WorldWeatherType weather, bool rainbowBoost)
+        public void SetWeatherVisualContext(Vector3 weather, bool rainbowBoost)
         {
-            _weatherHint = weather;
+            _atmosphere = weather;
             _rainbowBoostActive = rainbowBoost;
             ApplyLightingImmediate();
         }
@@ -238,6 +239,7 @@ namespace TuanTuanTown.WorldLoop
             if (!_initialized) Initialize(config);
             if (simDt <= 0f) return;
 
+            _cloudTime += simDt * (1 + 1.6f * _atmosphere.z);
             float daySec = config != null ? Mathf.Max(30f, config.dayDurationSeconds) : 360f;
             float next = _normalizedTime + (simDt / daySec);
             if (next >= 1f)
@@ -511,22 +513,18 @@ namespace TuanTuanTown.WorldLoop
             float cloudCover = 0.28f;
             float skyWindSpeed = 1.0f;
 
-            // Weather atmosphere nuance
-            if (_weatherHint == WorldWeatherType.SunShower)
-            {
-                fogCol = Color.Lerp(fogCol, new Color(0.68f, 0.84f, 0.96f, 1f), 0.30f);
-                worldTint *= new Color(0.95f, 0.98f, 1.02f, 1f);
-                sunIntensity *= 0.92f;
-                cloudCover = 0.62f;
-                fogStart = hasSky ? 62f : 80f;
-                fogEnd = hasSky ? 585f : 220f;
-            }
-            else if (_weatherHint == WorldWeatherType.PlayfulWind)
-            {
-                fogCol = Color.Lerp(fogCol, new Color(0.76f, 0.92f, 0.99f, 1f), 0.16f);
-                cloudCover = 0.42f;
-                skyWindSpeed = 2.6f;
-            }
+            // Follow precipitation, including the short overlap when weather changes.
+            float rain = _atmosphere.x, snow = _atmosphere.y, wind = _atmosphere.z;
+            fogCol = Color.Lerp(fogCol, new Color(.68f,.84f,.96f), .30f * rain);
+            fogCol = Color.Lerp(fogCol, new Color(.77f,.85f,.97f), .35f * snow);
+            fogCol = Color.Lerp(fogCol, new Color(.76f,.92f,.99f), .16f * wind);
+            worldTint *= Color.Lerp(Color.white, new Color(.95f,.98f,1.02f), rain);
+            worldTint *= Color.Lerp(Color.white, new Color(.92f,.96f,1.02f), snow);
+            sunIntensity *= 1 - .08f * rain - .16f * snow;
+            cloudCover = Mathf.Clamp01(cloudCover + .34f * rain + .54f * snow + .14f * wind);
+            skyWindSpeed += 1.6f * wind;
+            fogStart = Mathf.Lerp(Mathf.Lerp(fogStart, hasSky ? 62 : 80, rain), hasSky ? 38 : 56, snow);
+            fogEnd = Mathf.Lerp(Mathf.Lerp(fogEnd, hasSky ? 585 : 220, rain), hasSky ? 360 : 155, snow);
 
             if (_rainbowBoostActive)
             {
@@ -600,6 +598,7 @@ namespace TuanTuanTown.WorldLoop
             Shader.SetGlobalFloat(SkyDuskWeightId, duskWeight);
             Shader.SetGlobalFloat(SkyCloudCoverId, cloudCover);
             Shader.SetGlobalFloat(SkyWindSpeedId, skyWindSpeed);
+            Shader.SetGlobalFloat("_TTT_CloudTime", _cloudTime);
 
             // Streetlamp warm PointLights fade smoothly in at dusk/night
             float lampTargetIntensity = Mathf.Max(3.4f, config != null ? config.streetLampLightIntensity : 3.4f) *

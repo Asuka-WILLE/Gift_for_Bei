@@ -893,6 +893,37 @@ namespace TuanTuanTown.WorldLoop
             return fallbackOffset;
         }
 
+        private float _tornadoPulse;
+        private bool _tornadoVisible;
+
+        internal void UpdateTornado(WeatherController weather, float dt)
+        {
+            if (_activeEvent != WorldEventType.Tornado)
+            {
+                if (_tornadoVisible) weather.SetTornado(Vector3.zero, 0);
+                _tornadoVisible = false;
+                _tornadoPulse = 0;
+                return;
+            }
+
+            _tornadoVisible = true;
+            float t = 1 - _eventTimeRemaining / Mathf.Max(.01f, _eventDurationTotal);
+            float strength = Mathf.SmoothStep(0, 1, Mathf.Min(t, 1-t) * 6);
+            var center = ResolvePlazaSpot(Vector3.zero) + new Vector3(12*t-6, 0, -3.5f+1.6f*Mathf.Sin(t*6.28f));
+            weather.SetTornado(center, strength);
+            _tornadoPulse -= dt;
+            if (_tornadoPulse > 0 || strength < .5f || workforce == null) return;
+            _tornadoPulse = 1.8f;
+            foreach (var worker in workforce.Workers)
+            {
+                if (worker == null || !worker.isActiveAndEnabled || worker.IsWindTumbling ||
+                    worker.CurrentState == TuanziAIState.GrabbedInterrupted || worker.CurrentState == TuanziAIState.Working) continue;
+                var offset = worker.transform.position - center;
+                if (offset.sqrMagnitude > 10 || offset.sqrMagnitude < .01f) continue;
+                worker.TriggerWindTumble(Vector3.Cross(offset, Vector3.up).normalized, 1.2f, 2.5f, "跟着落叶转一圈~");
+            }
+        }
+
         private float GetDefaultDuration(WorldEventType type)
         {
             if (config == null) return 60f;
@@ -934,7 +965,8 @@ namespace TuanTuanTown.WorldLoop
                 WorldEventType.BuilderRelay,
                 WorldEventType.SoupNight,
                 WorldEventType.GlassDay,
-                WorldEventType.BerrySwap
+                WorldEventType.BerrySwap,
+                WorldEventType.Tornado
             };
             // A saved cursor reproduces a shuffled season without touching Unity's global RNG.
             var rng = new System.Random(7919 + _nextEventCursor / order.Length);

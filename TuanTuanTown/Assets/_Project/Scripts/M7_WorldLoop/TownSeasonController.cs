@@ -219,9 +219,13 @@ namespace TuanTuanTown.WorldLoop
             }
         }
 
-        public void FollowCamera(Camera cam)
+        public void FollowCamera(Camera cam, WorldWeatherType weather = WorldWeatherType.Sunny)
         {
             if (_ambientParticles == null || cam == null) return;
+            // Let emitted petals fade naturally. Winter snowfall belongs to the weather field.
+            var emission = _ambientParticles.emission;
+            emission.enabled = _season != TownSeason.Winter && weather != WorldWeatherType.Snowfall &&
+                               weather != WorldWeatherType.SunShower;
             Vector3 fwd = cam.transform.forward;
             float dist = cam.transform.position.y / Mathf.Max(0.25f, -fwd.y);
             Vector3 target = cam.transform.position + fwd * Mathf.Clamp(dist, 4f, 65f);

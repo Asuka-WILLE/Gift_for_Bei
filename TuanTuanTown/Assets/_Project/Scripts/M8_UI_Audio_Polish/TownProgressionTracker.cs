@@ -167,7 +167,8 @@ namespace TuanTuanTown.UIAudioPolish
             new EncyclopediaEntryInfo { Id = "BuilderRelay", Name = "筑巢接力赛", Tag = "邻里活动", Description = "团子排队传递木板，建材工坊效率提升 75%。" },
             new EncyclopediaEntryInfo { Id = "SoupNight", Name = "月光炖汤会", Tag = "邻里活动", Description = "夜市飘来暖香，温馨食堂效率翻倍。" },
             new EncyclopediaEntryInfo { Id = "GlassDay", Name = "彩窗艺术周", Tag = "邻里活动", Description = "工匠一起拼彩窗，精致工艺厂效率提升 60%。" },
-            new EncyclopediaEntryInfo { Id = "BerrySwap", Name = "草莓交换会", Tag = "邻里活动", Description = "团子带着果篮来串门，草莓园效率翻倍。" }
+            new EncyclopediaEntryInfo { Id = "BerrySwap", Name = "草莓交换会", Tag = "邻里活动", Description = "团子带着果篮来串门，草莓园效率翻倍。" },
+            new EncyclopediaEntryInfo { Id = "Tornado", Name = "小龙卷风", Tag = "自然奇遇", Description = "旋风卷起落叶穿过广场，附近的团子会打个滚。" }
         };
 
         public static readonly EncyclopediaEntryInfo[] TechCatalog = BuildTechCatalog();

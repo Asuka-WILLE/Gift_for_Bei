@@ -331,10 +331,11 @@ namespace TuanTuanTown.Sandbox.S10
                 ? TownSeasonServiceRegistry.Current.CurrentSeasonName + "·"
                 : string.Empty;
             _clock.text = seasonStr + world.DayNight.ShortClockText;
-            string sky = world.CurrentWeather == WorldWeatherType.SunShower ? "rain" :
+            string sky = world.CurrentWeather == WorldWeatherType.Snowfall ? "snow" :
+                world.CurrentWeather == WorldWeatherType.SunShower ? "rain" :
                 world.CurrentWeather == WorldWeatherType.PlayfulWind ? "wind" : world.IsNightTime ? "moon" : "sun";
             _weather.sprite = J.Art(sky);
-            _weather.color = sky == "sun" ? CozyUiTheme.FromHex("#CF8122") : J.Mint;
+            _weather.color = world.CurrentWeather == WorldWeatherType.Snowfall ? Color.white : sky == "sun" ? CozyUiTheme.FromHex("#CF8122") : J.Mint;
             for (int i = 0; i < 3; i++) J.Tint(_speeds[i], _town.SimSpeed == i + 1 ? J.Honey : Color.clear);
 
             if (_note.gameObject.activeSelf)

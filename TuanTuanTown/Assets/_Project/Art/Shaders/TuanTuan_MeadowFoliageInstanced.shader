@@ -158,10 +158,12 @@ Shader "TuanTuanTown/MeadowFoliageInstanced"
                 // Gentle micro wind sway, weighted by the blade height stored in vertex color G.
                 float swayWeight = input.color.g;
                 float windMul = _TTT_WorldLoopActive > 0.5h ? max(1.0, (float)_TTT_WindBoost) : 1.0;
-                float t = _Time.y * _WindSpeed * lerp(1.0, 1.85, saturate(windMul - 1.0));
+                float t = _Time.y * _WindSpeed;
                 float phase = instanceOrigin.x * 0.35 + instanceOrigin.z * 0.27 + instRnd * 1.1;
                 float2 wind = float2(sin(t + phase), cos(t * 0.83 + phase * 1.3)) * ((float)_WindStrength * windMul);
                 float pressure = TTFoot(instanceOrigin.xz);
+                wind.x += (windMul-1.) * (.047+.021*sin(phase-t));
+                positionWS.y = lerp(positionWS.y, instanceOrigin.y, _TTT_Snow*.68);
                 positionWS.xz += (wind*.58 + float2(.096,-.048)*pressure) * swayWeight * growth;
                 positionWS.y = lerp(positionWS.y, instanceOrigin.y, pressure*.81);
 
@@ -215,7 +217,8 @@ Shader "TuanTuanTown/MeadowFoliageInstanced"
 
                 half night = _TTT_WorldLoopActive * saturate((_TTT_NightGlowFactor-.1h)*.49h);
                 litCol *= 1.-TTCanopy(wp)*half3(.20,.14,.045)*(1.-night);
-                litCol *= 1.-_TTT_Rain*.1;
+                litCol *= 1.-_TTT_Rain*.18;
+                litCol = TTSnowLayer(litCol,wp,worldTint,shadowTerm,0,TTFoot(wp));
                 litCol = TTSettle(litCol,TTGroundContact(wp),TTFoot(wp),night,.6);
                 litCol = MixFog(litCol, input.fogFactor);
                 return half4(litCol, 1.0h);

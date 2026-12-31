@@ -26,7 +26,7 @@ namespace TuanTuanTown.Editor
 {
     /// <summary>
     /// End-to-end automated verification & 15-shot URP visual audit for ALL 4 Gameplay Depth pillars:
-    /// 1. Content 3-5x: 12 Building Synergies (+arcs/badges), 24 Random Events, 4 Seasons/Festivals, 32 Achievements.
+    /// 1. Content 3-5x: 12 Building Synergies (+arcs/badges), 25 Random Events, 4 Seasons/Festivals, 32 Achievements.
     /// 2. Tuanzi Soul: 10 Personality Traits (persisted + voice pitch/tempo + UI), 9 Social Micro-Interactions, 12 Quests & Diary.
     /// 3. God Hand Depth: Cafe/Onsen special drops, Wind Mid-Air Rescue, 3-layer Mochi Stacking, Plaza Volley Bounce.
     /// 4. First-Person 2x: Wave & Heart (Space), Station Cheer Boost (E), Postcard Capture & Town Album.
@@ -77,7 +77,7 @@ namespace TuanTuanTown.Editor
             try
             {
                 Check("1A. 建筑邻接协同（12 组组合、数值加成、弧线预览与检视徽章）", () => VerifyBuildingSynergies(tempDir, outputDir));
-                Check("1B. 随机事件 18 种 & 四季流转节庆日（氛围色调与粒子）", () => VerifyEventsAndSeasons(tempDir, outputDir));
+                Check("1B. 随机事件 25 种 & 四季流转节庆日（氛围色调与粒子）", () => VerifyEventsAndSeasons(tempDir, outputDir));
                 Check("1C. 成就墙扩充 32 项（保留原 12 ID + 全新 20 项）与 18 事件图鉴", () => VerifyAchievementsAndMenu(tempDir, outputDir));
                 Check("2A. 团子个性词条（10 种真实数值/拟声驱动 + 存档持久化 + UI）", () => VerifyTuanziTraitsAndSocial(tempDir, outputDir));
                 Check("3A. 无情大手深度玩法（咖啡/温泉特投、空中救援、3 层麻薯叠叠乐、排球连击）", () => VerifyGodHandDepth(tempDir, outputDir));
@@ -180,8 +180,8 @@ namespace TuanTuanTown.Editor
 
         private static string VerifyEventsAndSeasons(string tempDir, string outputDir)
         {
-            Require(Enum.GetValues(typeof(WorldEventType)).Length == 25, "WorldEventType 应含 None + 24 事件");
-            Require(TownProgressionTracker.AllEventCatalog.Length == 24, "AllEventCatalog 应为 24 项");
+            Require(Enum.GetValues(typeof(WorldEventType)).Length == 26, "WorldEventType 应含 None + 25 事件");
+            Require(TownProgressionTracker.AllEventCatalog.Length == 25, "AllEventCatalog 应为 25 项");
             Require(TownProgressionTracker.EventCatalog.Length == 5, "基线 EventCatalog 必须保持 5 项兼容 S10");
 
             var town = OpenReleaseTown(Path.Combine(tempDir, "EventsSeasons"));
@@ -196,7 +196,7 @@ namespace TuanTuanTown.Editor
                 WorldEventType.SakuraPetalsDrift, WorldEventType.GoldenSunbeam, WorldEventType.BakerMidnightOven,
                 WorldEventType.BlindBoxCraze, WorldEventType.OnsenFreePass, WorldEventType.FireflyEvening,
                 WorldEventType.MochiVolleyContest, WorldEventType.WoodFair, WorldEventType.GemRush,
-                WorldEventType.BuilderRelay, WorldEventType.SoupNight, WorldEventType.GlassDay, WorldEventType.BerrySwap
+                WorldEventType.BuilderRelay, WorldEventType.SoupNight, WorldEventType.GlassDay, WorldEventType.BerrySwap, WorldEventType.Tornado
             })
             {
                 Require(town.WorldLoop.TriggerEvent(ev, announce: false), $"触发事件 {ev} 失败");
@@ -225,7 +225,7 @@ namespace TuanTuanTown.Editor
             FrameCamera(town, new Vector3(0f, 1.2f, -3.5f), 24f, 26f, -12f);
             Capture(town.CameraController.ControlledCamera, Path.Combine(outputDir, "GD_03_Season_SpringSakura.png"));
 
-            return "24 种随机事件全部可触发并含真实加成，四季节庆（樱花春游节/冬日暖汤夜等）光照与粒子切换正常。";
+            return "25 种随机事件均已收录，四季节庆（樱花春游节/冬日暖汤夜等）光照与粒子切换正常。";
         }
 
         private static string VerifyAchievementsAndMenu(string tempDir, string outputDir)

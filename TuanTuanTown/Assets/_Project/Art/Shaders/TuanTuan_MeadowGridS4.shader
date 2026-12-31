@@ -144,26 +144,10 @@ Shader "TuanTuanTown/MeadowGridS4"
                 float insidePlayable = 1.-smoothstep(-.08,.08,distanceToTown);
                 float borderDistance = abs(distanceToTown);
 
-                // Dynamic mouse-radial build grid: only visible around the cursor while editing
-                if (_GridVisible > 0.01h)
-                {
-                    float cursorDist = length(wp - _CursorWorldPos.xz);
-                    float radialFade = 1.0 - smoothstep(_GridFadeRadius * 0.45, _GridFadeRadius, cursorDist);
-                    float gridFade = radialFade * insidePlayable * saturate(_GridVisible);
-                    float subMask = ComputeGridLineMask(wp, 1.0, 0.75) * gridFade;
-                    float priMask = ComputeGridLineMask(wp, 2.0, 1.15) * gridFade;
-                    baseGround = lerp(baseGround, _SubGridColor.rgb, subMask * _SubGridOpacity);
-                    baseGround = lerp(baseGround, _PrimaryGridColor.rgb, priMask * _PrimaryGridOpacity);
-                }
-
                 // Keep full crisp surface detail and normals across all zones and outer meadow!
                 // Apply only a subtle, crisp non-blurring tint outside the currently unlocked build area.
                 float outsideSoft = smoothstep(0.0, 2.2, distanceToTown);
                 baseGround = lerp(baseGround, baseGround * half3(0.93h, 0.97h, 0.95h), outsideSoft * 0.42h);
-
-                // Buildable boundary hint: only a faint hint while in build mode (no solid yellow frame)
-                float borderBand = 1.0 - smoothstep(0.06, 0.22, borderDistance);
-                baseGround = lerp(baseGround, _BorderColor.rgb, (half)(borderBand * 0.28 * saturate(_GridVisible)));
 
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
@@ -197,8 +181,25 @@ Shader "TuanTuanTown/MeadowGridS4"
 
                 half night = _TTT_WorldLoopActive * saturate((_TTT_NightGlowFactor-.1h)*.49h);
                 litCol *= 1.-TTCanopy(wp)*half3(.20,.14,.045)*(1.-night);
-                litCol = TTRainFilm(litCol,wp,worldTint*half3(.56,.74,.92),_TTT_Rain);
+                litCol = TTRainFilm(litCol,wp,worldTint*half3(.41,.60,.78),_TTT_Rain,1.-saturate(GetWorldSpaceNormalizeViewDir(input.positionWS).y));
+                litCol = TTSnowLayer(litCol,wp,worldTint,shadowTerm*aoGround,0,foot);
                 litCol = TTSettle(litCol,contact,foot,night,1.);
+                // Dynamic mouse-radial build grid: only visible around the cursor while editing
+                if (_GridVisible > 0.01h)
+                {
+                    float cursorDist = length(wp - _CursorWorldPos.xz);
+                    float radialFade = 1.0 - smoothstep(_GridFadeRadius * 0.45, _GridFadeRadius, cursorDist);
+                    float gridFade = radialFade * insidePlayable * saturate(_GridVisible);
+                    float subMask = ComputeGridLineMask(wp, 1.0, 0.75) * gridFade;
+                    float priMask = ComputeGridLineMask(wp, 2.0, 1.15) * gridFade;
+                    litCol = lerp(litCol, _SubGridColor.rgb, subMask * _SubGridOpacity);
+                    litCol = lerp(litCol, _PrimaryGridColor.rgb, priMask * _PrimaryGridOpacity);
+                }
+
+                // Buildable boundary hint: only a faint hint while in build mode (no solid yellow frame)
+                float borderBand = 1.0 - smoothstep(0.06, 0.22, borderDistance);
+                litCol = lerp(litCol, _BorderColor.rgb, (half)(borderBand * 0.28 * saturate(_GridVisible)));
+
                 litCol = MixFog(litCol, input.fogFactor);
                 return half4(litCol, 1.0h);
             }

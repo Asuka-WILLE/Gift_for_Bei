@@ -554,7 +554,12 @@ namespace TuanTuanTown.Sandbox.S7
             _choices[7].Add(new BuildChoice
             {
                 Name = "拆除", Detail = string.Empty, Activate = _town.BeginDemolish,
-                Selected = () => grid.CurrentMode == BuildToolMode.Demolish, Icon = CozyUiIconId.ToolTab
+                Selected = () => grid.CurrentMode == BuildToolMode.Demolish && !grid.DecorOnly, Icon = CozyUiIconId.ToolTab
+            });
+            _choices[7].Add(new BuildChoice
+            {
+                Name = "移除装饰", Detail = "点底座，保留道路", Activate = _town.BeginRemoveDecor,
+                Selected = () => grid.CurrentMode == BuildToolMode.Demolish && grid.DecorOnly, Icon = CozyUiIconId.DecorTab
             });
             _choices[7].Add(new BuildChoice
             {

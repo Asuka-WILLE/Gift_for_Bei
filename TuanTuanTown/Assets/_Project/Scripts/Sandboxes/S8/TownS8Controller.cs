@@ -151,6 +151,8 @@ namespace TuanTuanTown.Sandbox.S8
                 new DevDebugEntry { Label = "切夜景", Invoke = () => { worldLoop.SetTimeOfDay(0.84f); _worldHud?.Refresh(); }, IsActive = () => worldLoop.IsNightTime },
                 new DevDebugEntry { Label = "晴天", Invoke = () => { worldLoop.SetWeather(WorldWeatherType.Sunny); _worldHud?.Refresh(); }, IsActive = () => worldLoop.CurrentWeather == WorldWeatherType.Sunny },
                 new DevDebugEntry { Label = "太阳小雨", Invoke = () => { worldLoop.SetWeather(WorldWeatherType.SunShower); _worldHud?.Refresh(); }, IsActive = () => worldLoop.CurrentWeather == WorldWeatherType.SunShower },
+                new DevDebugEntry { Label = "飘雪", Invoke = () => { worldLoop.SetWeather(WorldWeatherType.Snowfall); _worldHud?.Refresh(); }, IsActive = () => worldLoop.CurrentWeather == WorldWeatherType.Snowfall },
+                new DevDebugEntry { Label = "小龙卷风", Invoke = () => { worldLoop.TriggerEvent(WorldEventType.Tornado); _worldHud?.Refresh(); }, IsActive = () => worldLoop.ActiveEvent == WorldEventType.Tornado },
                 new DevDebugEntry { Label = "顽皮大风", Invoke = () => { worldLoop.SetWeather(WorldWeatherType.PlayfulWind); worldLoop.TriggerWindGustNow(); _worldHud?.Refresh(); }, IsActive = () => worldLoop.CurrentWeather == WorldWeatherType.PlayfulWind },
                 new DevDebugEntry { Label = "犯困潮", Invoke = () => { worldLoop.TriggerEvent(WorldEventType.AfternoonSleepyWave); _worldHud?.Refresh(); }, IsActive = () => worldLoop.ActiveEvent == WorldEventType.AfternoonSleepyWave },
                 new DevDebugEntry { Label = "迷路商队", Invoke = () => { worldLoop.TriggerEvent(WorldEventType.LostCaravan); _worldHud?.Refresh(); }, IsActive = () => worldLoop.ActiveEvent == WorldEventType.LostCaravan },

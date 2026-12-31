@@ -393,8 +393,11 @@ namespace TuanTuanTown.GridBuilding
             PublishModeChanged();
         }
 
-        public void EnterDemolishMode()
+        public bool DecorOnly { get; private set; }
+
+        public void EnterDemolishMode(bool decorOnly = false)
         {
+            DecorOnly = decorOnly;
             EnsureInitialized();
             CancelActiveRelocation();
             SelectBuilding(null);
@@ -834,7 +837,7 @@ namespace TuanTuanTown.GridBuilding
             _decorations[id] = placed;
             _grid.OccupySubRect(subOrigin, rotSubSize, GridOccupantKind.Decor, id, asRoadOverlay: def.allowOverRoad);
 
-            if (def.blocksNavigation || _urbanPlanDepth > 0)
+            if (placed.BlocksNavigation || _urbanPlanDepth > 0)
             {
                 RequestPlacementNavMeshUpdate();
             }
@@ -851,17 +854,16 @@ namespace TuanTuanTown.GridBuilding
         {
             if (decor == null) return false;
             EnsureInitialized();
+            if (!_decorations.TryGetValue(decor.InstanceId, out var registered) || registered != decor) return false;
             string dId = decor.Definition != null ? decor.Definition.decorId : decor.name;
             Vector2Int cell = decor.SubOrigin;
-            bool blockedNav = decor.Definition != null && decor.Definition.blocksNavigation;
+            bool blockedNav = decor.BlocksNavigation;
 
             _grid.ClearInstance(decor.InstanceId);
             _decorations.Remove(decor.InstanceId);
 
-            if (Application.isPlaying) Destroy(decor.gameObject);
-            else DestroyImmediate(decor.gameObject);
-
-            if (blockedNav) navMeshManager.RequestIncrementalUpdate();
+            DestroyGridObject(decor.gameObject);
+            if (blockedNav) RequestPlacementNavMeshUpdate();
             EventBus.Publish(new DecorChangedEvent(null, dId, cell, false));
             return true;
         }
@@ -1133,18 +1135,7 @@ namespace TuanTuanTown.GridBuilding
                     break;
                 }
             }
-            if (target == null) return false;
-
-            bool blockedNav = target.Definition.blocksNavigation;
-            _grid.ClearInstance(target.InstanceId);
-            _decorations.Remove(target.InstanceId);
-
-            if (Application.isPlaying) Destroy(target.gameObject);
-            else DestroyImmediate(target.gameObject);
-
-            if (blockedNav) navMeshManager.RequestIncrementalUpdate();
-            EventBus.Publish(new DecorChangedEvent(null, decorId, subOrigin, false));
-            return true;
+            return TryRemoveDecor(target);
         }
 
         internal void ApplyGroundCellsForHistory(IReadOnlyList<TownBuildUndoManager.GroundCellDelta> deltas, bool useNewValue)
@@ -1542,7 +1533,15 @@ namespace TuanTuanTown.GridBuilding
 
         private void DemolishAt(Ray ray, Vector3 gp)
         {
-            float closest = Vector3.Distance(ray.origin, gp);
+            // In decor-only mode a footprint can be targeted even under a canopy or through a gate.
+            bool only = _mode == BuildToolMode.Demolish && DecorOnly;
+            _decorations.TryGetValue(_grid.GetOccupantAtWorld(gp), out var atBase);
+            if (only && atBase != null)
+            {
+                TryRemoveDecor(atBase);
+                return;
+            }
+            float closest = Vector3.Distance(ray.origin, gp) + .025f;
             Component selected = null;
 
             // Prefer the visible triangle. Keep a separate tolerant hit for narrow street furniture.
@@ -1558,13 +1557,13 @@ namespace TuanTuanTown.GridBuilding
             // Only cook meshes whose world bounds overlap this one click.
             void Test(Component owner)
             {
-                if (owner == null) return;
+                if (owner == null || !owner.gameObject.activeInHierarchy) return;
                 foreach (var r in owner.GetComponentsInChildren<MeshRenderer>())
                 {
                     if (!r.enabled || r.forceRenderingOff || (raycastCamera.cullingMask & (1 << r.gameObject.layer)) == 0 ||
                         !r.TryGetComponent<MeshFilter>(out var filter) || filter.sharedMesh == null) continue;
                     var bounds = r.bounds;
-                    if (owner is PlacedDecorInstance item && Slim(item))
+                    if (owner is PlacedDecorInstance item && (only || Slim(item)))
                     {
                         var padded = bounds;
                         // Roughly four screen pixels at normal zoom. Cap the world-space tolerance
@@ -1594,7 +1593,7 @@ namespace TuanTuanTown.GridBuilding
                     else DestroyImmediate(probe);
                 }
             }
-            foreach (var building in _buildings.Values) Test(building);
+            if (!only) foreach (var building in _buildings.Values) Test(building);
             foreach (var decor in _decorations.Values) Test(decor);
             if (selected is PlacedDecorInstance d) { TryRemoveDecor(d); return; }
             // A gap between fence slats should not demolish the house behind the fence.
@@ -1603,10 +1602,10 @@ namespace TuanTuanTown.GridBuilding
                 TryRemoveDecor(narrow);
                 return;
             }
+            if (only) return;
             if (selected is PlacedBuildingInstance b) { TryDemolishBuilding(b); return; }
-            // Road-overlay decorations own the base cell even if the ray missed every triangle.
-            if (_decorations.TryGetValue(_grid.GetOccupantAtWorld(gp),out var atBase) &&
-                atBase != null && atBase.gameObject.activeInHierarchy && Slim(atBase))
+            // Empty space between meshes still belongs to the decoration, including road overlays.
+            if (atBase != null && atBase.gameObject.activeInHierarchy)
             {
                 TryRemoveDecor(atBase);
                 return;

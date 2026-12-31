@@ -21,7 +21,7 @@ namespace TuanTuanTown.Editor
     public static class S10BuildPipeline
     {
         /// <summary>当前正式发布版本号（SemVer 2.0.0），与 ProjectSettings.bundleVersion、CHANGELOG.md 与 Git Tag v{X.Y.Z} 四处同步。</summary>
-        public const string ReleaseVersion = "1.7.0";
+        public const string ReleaseVersion = "1.9.0";
 
         public static readonly string[] RequiredRuntimeShaders =
         {

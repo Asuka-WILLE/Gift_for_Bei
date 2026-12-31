@@ -322,9 +322,11 @@ Shader "TuanTuanTown/SoftToonLit"
                 finalCol *= 1.-TTCanopy(wp)*half3(.20,.14,.045)*(1.-night);
                 half facing = saturate(N.y);
                 half wet = _TTT_Rain * facing * max(groundFace, pigment*.25);
-                finalCol = TTRainFilm(finalCol,wp,worldTint*half3(.56,.74,.92),wet);
+                finalCol = TTRainFilm(finalCol,wp,worldTint*half3(.41,.60,.78),wet,1.-saturate(V.y));
                 half nearFloor = 1.-smoothstep(.08,.54,y);
                 half foot = TTFoot(wp)*groundFace;
+                if (groundFace > .001 && _TTT_Snow > .001)
+                    finalCol = lerp(finalCol,TTSnowLayer(finalCol,wp,worldTint,lightTerm,1,foot),groundFace);
                 half ao = nearFloor*lerp(.95,.13,groundFace);
                 // Cool contact at the foot of a stone, fading toward the exposed top.
                 half edgeShade = _InlaidBase * (1.-smoothstep(.008,.081,y)) * (1.-.6*groundFace);

@@ -3,12 +3,13 @@ using UnityEngine;
 
 namespace TuanTuanTown.Core
 {
-    /// <summary>Three healing weather states managed by M7_WorldLoop.</summary>
+    /// <summary>Healing weather states managed by M7_WorldLoop.</summary>
     public enum WorldWeatherType
     {
         Sunny = 0,
         SunShower = 1,
-        PlayfulWind = 2
+        PlayfulWind = 2,
+        Snowfall = 3
     }
 
     /// <summary>Gentle comedic random events (zero destructive penalties) managed by M7_WorldLoop. 0..5 are original S8 baseline IDs.</summary>
@@ -38,7 +39,8 @@ namespace TuanTuanTown.Core
         BuilderRelay = 21,
         SoupNight = 22,
         GlassDay = 23,
-        BerrySwap = 24
+        BerrySwap = 24,
+        Tornado = 25
     }
 
     /// <summary>Practical Research Institute technologies unlocked with Gold + HappyHeart.</summary>

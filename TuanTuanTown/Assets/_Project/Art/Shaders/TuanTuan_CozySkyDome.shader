@@ -43,7 +43,7 @@ Shader "TuanTuanTown/CozySkyDome"
             float _TTT_SkyNightWeight;
             float _TTT_SkyDuskWeight;
             float _TTT_SkyCloudCover;
-            float _TTT_SkyWindSpeed;
+            float _TTT_CloudTime;
 
             struct Attributes
             {
@@ -150,7 +150,7 @@ Shader "TuanTuanTown/CozySkyDome"
                 float nightW = active > 0.5 ? saturate(_TTT_SkyNightWeight) : 0.0;
                 float duskW = active > 0.5 ? saturate(_TTT_SkyDuskWeight) : 0.0;
                 float cloudCover = active > 0.5 ? saturate(_TTT_SkyCloudCover) : 0.28;
-                float windSpd = active > 0.5 ? max(0.5, _TTT_SkyWindSpeed) : 1.0;
+                float cloudTime = active > 0.5 ? _TTT_CloudTime : _Time.y;
 
                 float3 sunDir = active > 0.5 && dot(_TTT_SkySunDir.xyz, _TTT_SkySunDir.xyz) > 0.01
                     ? normalize(_TTT_SkySunDir.xyz)
@@ -270,7 +270,7 @@ Shader "TuanTuanTown/CozySkyDome"
                 if (cloudMask > 0.001)
                 {
                     float2 skyUV = dir.xz / max(0.11, y + 0.13);
-                    float2 drift = float2(_Time.y * 0.014 * windSpd, _Time.y * 0.006 * windSpd);
+                    float2 drift = float2(.014,.006)*cloudTime;
                     float cBase = SkyFbm(skyUV * 0.62 + drift);
                     float cDetail = SkyFbm(skyUV * 1.48 - drift * 0.5 + float2(cBase, cBase) * 0.42);
                     float cBillow = SkyFbm(skyUV * 2.90 + float2(cDetail, cBase) * 0.55);
@@ -292,7 +292,7 @@ Shader "TuanTuanTown/CozySkyDome"
 
                     // Low banks of sunlit cumulus in the gaps between ridges.
                     // Wrap the angular cells at the seam, and drift with the weather.
-                    float az = atan2(dir.z,dir.x) * (18. / 6.2831853) + _Time.y*.009*windSpd;
+                    float az = atan2(dir.z,dir.x) * (18. / 6.2831853) + cloudTime*.009;
                     float cell = floor(az);
                     float seed = SkyHash21(float2(cell - 18.*floor(cell/18.),12.7));
                     float variant = frac(seed*19.38);

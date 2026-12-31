@@ -202,6 +202,7 @@ namespace TuanTuanTown.Sandbox.S7
         public void BeginPlaceDecor(string id) { gridBuilding.EnterPlaceDecorMode(id); UpdateGrabInput(); }
         public void BeginPaintGround(string id) { gridBuilding.EnterPaintGroundMode(id); UpdateGrabInput(); }
         public void BeginEraseRoad() { gridBuilding.EnterEraseRoadMode(); UpdateGrabInput(); }
+        public void BeginRemoveDecor() { gridBuilding.EnterDemolishMode(true); UpdateGrabInput(); }
         public void BeginDemolish() { gridBuilding.EnterDemolishMode(); UpdateGrabInput(); }
         public void EnterGrabMode() { gridBuilding.ExitBuildMode(); UpdateGrabInput(); }
 

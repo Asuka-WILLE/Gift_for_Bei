@@ -22,7 +22,7 @@ namespace TuanTuanTown.WorldLoop
     }
 
     /// <summary>
-    /// Metadata and production-multiplier rules for the expanded random events (6..24),
+    /// Metadata and production-multiplier rules for the expanded random events (6..25),
     /// keeping the original S8 baseline events (1..5) completely untouched.
     /// </summary>
     public static class WorldEventCatalogExtensions
@@ -60,7 +60,8 @@ namespace TuanTuanTown.WorldLoop
             new ExtendedWorldEventMeta(WorldEventType.BuilderRelay, "筑巢接力赛", "团子排队传递木板，建材工坊效率提升 75%。", 58f, "邻里活动"),
             new ExtendedWorldEventMeta(WorldEventType.SoupNight, "月光炖汤会", "夜市飘来暖香，温馨食堂效率翻倍。", 62f, "邻里活动"),
             new ExtendedWorldEventMeta(WorldEventType.GlassDay, "彩窗艺术周", "工匠一起拼彩窗，精致工艺厂效率提升 60%。", 66f, "邻里活动"),
-            new ExtendedWorldEventMeta(WorldEventType.BerrySwap, "草莓交换会", "团子带着果篮来串门，草莓园效率翻倍。", 70f, "邻里活动")
+            new ExtendedWorldEventMeta(WorldEventType.BerrySwap, "草莓交换会", "团子带着果篮来串门，草莓园效率翻倍。", 70f, "邻里活动"),
+            new ExtendedWorldEventMeta(WorldEventType.Tornado, "小龙卷风", "旋风卷起落叶穿过广场，附近的团子会打个滚。", 18f, "自然奇遇")
         };
 
         public static ExtendedWorldEventMeta Find(WorldEventType type)

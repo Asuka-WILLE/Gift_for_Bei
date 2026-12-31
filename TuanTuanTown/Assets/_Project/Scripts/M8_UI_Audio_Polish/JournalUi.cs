@@ -104,7 +104,7 @@ namespace TuanTuanTown.UIAudioPolish
         public static Sprite Art(string key)
         {
             if (Sprites.TryGetValue(key, out Sprite result) && result != null) return result;
-            Texture2D tex = Resources.Load<Texture2D>("CreamJournal/" + key);
+            Texture2D tex = Resources.Load<Texture2D>(key == "snow" ? "Festival/D_Wish_Snow" : "CreamJournal/" + key);
             if (tex == null) return null;
             int border = key == "paper" ? 96 : key == "flat" || key == "card" || key == "selected" ? 46 : 0;
             result = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), Vector2.one * .5f,

@@ -4,6 +4,25 @@
 
 ---
 
+## [v1.9.0] — 雨雪小镇与小团镇更新器（2026-12-31）
+
+[正式发布页](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/tag/v1.9.0) · [Windows 完整包](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/download/v1.9.0/DaidaimengmengTuanTuanTown-v1.9.0-Win64.zip) · [独立更新器](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/download/v1.9.0/TownUpdater.exe)
+
+### 新增
+
+- 新增飘雪天气，冬季出现概率更高。草地与道路有不同的积雪厚度，融雪后会留下水迹。地面湿度与积雪量随存档保存，旧存档缺少这两项时从零开始。
+- 小龙卷风加入随机事件。旋风会卷起落叶，附近空闲的团子可能被吹得打滚，建筑不会受到破坏。
+- 小团镇更新器支持检查 GitHub 正式版、校验下载包、备份旧版和替换失败时回滚。开发者可另选源码模式，以 Git 快进方式同步 main 分支。
+
+### 调整与修复
+
+- 雨天的地面逐渐湿润，低洼处形成水洼。雨停后涟漪消失，地面继续干燥。改进雨滴落地回弹、风带、落叶、草叶摆动和云层过渡。
+- 修复点击装饰空隙时漏选或误擦道路的问题。普通拆除支持按装饰占地格识别，另增「建造 → 工具 → 移除装饰」，仅移除装饰。清除后同步释放占地与寻路障碍。
+
+### 从 v1.8.0 升级
+
+保存并退出游戏，运行独立更新器，选择包含游戏主程序的文件夹。旧版没有版本标记，首次显示“当前版本未知”时请核对目标版本。游戏程序备份不包含玩家存档，建议升级前另行备份存档。
+
 ## [v1.8.0] — 星愿建筑与自由镇民（2026-12-29）
 
 [发布页与 Windows 直玩包](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/tag/v1.8.0) · [建筑图鉴、概率与存档转换表](Docs/Market.md)

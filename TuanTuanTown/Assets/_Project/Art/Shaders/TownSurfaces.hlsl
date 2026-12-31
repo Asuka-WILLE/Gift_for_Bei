@@ -97,17 +97,39 @@ half3 TTSettle(half3 col, half3 contact, half foot, half night, half ao)
     return col + half3(.285,.132,.035)*contact.b*night;
 }
 
-// Rain darkens porous surfaces. Pooled water picks up skylight and local concentric impacts.
-half3 TTRainFilm(half3 col, float2 p, half3 sky, half wet)
+half _TTT_Snow, _TTT_Drops;
+float _TTT_WeatherTime;
+
+// Fixed world-space hollows fill from the centre and drain in reverse.
+half3 TTRainFilm(half3 col, float2 p, half3 sky, half wet, half grazing)
 {
     if (wet < .001) return col;
-    float puddle = smoothstep(.52,.69,TTNoise(p*.87)+.14*TTNoise(p*4.));
-    float2 g = p*1.32;
-    float s = TTHash(floor(g));
-    float t = frac(_Time.y*1.6 + s*28.);
-    float2 d = frac(g)-.5+(float2(s,frac(s*13.))-.5)*.29;
-    float ring = (1.-smoothstep(.006,.029,abs(length(d)-t*.30)))*(1.-t)*smoothstep(.3,.67,s);
-    ring += TTStep(p).g*1.85;
-    return lerp(col, col*.73 + sky*(.022 + .125*puddle + ring*(.065+.26*puddle)),wet);
+    float basin = TTNoise(p*.53)*.7 + TTNoise(p*1.67)*.24 + TTNoise(p*5.)*.06;
+    float water = smoothstep(.81,.87,basin + wet*.23) * smoothstep(.28,.94,wet);
+    col *= lerp(1.,half3(.60,.72,.79),wet*(.62+.38*basin));
+    if (water < .001) return col;
+
+    float2 g = p*1.13;
+    float seed = TTHash(floor(g));
+    float t = frac(_TTT_WeatherTime*(.61+.6*seed)+seed*27.);
+    float2 d = frac(g)-.5+(float2(seed,frac(seed*13.))-.5)*.36;
+    float r = length(d);
+    float aa = max(.012, fwidth(r));
+    float ring = (1.-smoothstep(.004,.009+aa,abs(r-t*.31)))*(.012/aa);
+    float impact = ring*(1.-t)*_TTT_Drops + TTStep(p).g*.65;
+    float reflection = .074 + .24*grazing*grazing + .034*TTCanopy(p);
+    return lerp(col, lerp(col*.85,sky,reflection) + sky*impact*.21,water);
+}
+
+// Shared drifts bridge grass and paving. Paths warm first, compressed snow exposes the wet base.
+half3 TTSnowLayer(half3 col, float2 p, half3 tint, half light, half path, half foot)
+{
+    if (_TTT_Snow < .001) return col;
+    float drift = .54*TTNoise(p*.36+3.) + .32*TTNoise(p*1.36) + .14*TTNoise(p*5.9);
+    float depth = _TTT_Snow*1.04 + (drift-.5)*.88 - path*.31 - foot*.42;
+    half cover = smoothstep(.34,.65,depth) * (1.-foot*.56) * (1.-.32*path);
+    half3 ice = lerp(half3(.38,.56,.75),half3(.89,.94,.99),smoothstep(.4,1.1,depth));
+    ice *= tint * lerp(half3(.54,.66,.82),half3(1.,1.,1.),light);
+    return lerp(col,ice*(.84+.23*drift),cover);
 }
 #endif

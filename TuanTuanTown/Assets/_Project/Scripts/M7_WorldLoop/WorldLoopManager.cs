@@ -21,6 +21,7 @@ namespace TuanTuanTown.WorldLoop
             public int dayIndex = 1;
             public float normalizedTime = 0.22f;
             public int currentWeather;
+            public float wetness, snowCover;
             public float weatherTimeRemaining = 100f;
             public float windGustTimer = 4f;
             public int activeEvent;
@@ -191,9 +192,10 @@ namespace TuanTuanTown.WorldLoop
             float simDt = dt * Mathf.Max(0f, SimulationSpeedMultiplier);
             dayNight.StepSimulation(simDt);
             seasonController?.SyncWithDay(dayNight.DayIndex, publish: true);
-            seasonController?.FollowCamera(Camera.main);
+            seasonController?.FollowCamera(Camera.main, CurrentWeather);
             weather.StepSimulation(simDt);
             randomEvents.StepSimulation(simDt);
+            randomEvents.UpdateTornado(weather, simDt);
             techTree.StepSimulation(simDt);
             SyncLightingVisualContext();
         }
@@ -201,7 +203,7 @@ namespace TuanTuanTown.WorldLoop
         public void SyncLightingVisualContext()
         {
             if (dayNight == null) return;
-            dayNight.SetWeatherVisualContext(CurrentWeather, ActiveEvent == WorldEventType.RainbowHarvestFestival);
+            dayNight.SetWeatherVisualContext(weather != null ? weather.Atmosphere : Vector3.zero, ActiveEvent == WorldEventType.RainbowHarvestFestival);
         }
 
         public void SetTimeOfDay(float normalizedTime, int? dayIndex = null)
@@ -286,6 +288,7 @@ namespace TuanTuanTown.WorldLoop
                 dayIndex = dayNight.DayIndex,
                 normalizedTime = dayNight.NormalizedTime,
                 currentWeather = (int)weather.CurrentWeather,
+                wetness = weather.Wetness, snowCover = weather.SnowCover,
                 weatherTimeRemaining = weather.WeatherRemainingSeconds,
                 windGustTimer = weather.WindGustTimerRemaining,
                 activeEvent = activeEvent,
@@ -339,6 +342,7 @@ namespace TuanTuanTown.WorldLoop
                 (payload.researchRemaining > 0 && (!Enum.IsDefined(typeof(TownTechId), payload.activeTech) ||
                  Array.IndexOf(payload.unlockedTechs ?? Array.Empty<int>(), payload.activeTech) >= 0)) ||
                 payload.dayIndex < 1 || !IsFinite(payload.normalizedTime) || !IsFinite(payload.weatherTimeRemaining) ||
+                !IsFinite(payload.wetness) || !IsFinite(payload.snowCover) ||
                 !IsFinite(payload.eventTimeRemaining) || !IsFinite(payload.wakeupCooldownRemaining) ||
                 !Enum.IsDefined(typeof(WorldWeatherType), payload.currentWeather) ||
                 !Enum.IsDefined(typeof(WorldEventType), payload.activeEvent))
@@ -371,7 +375,7 @@ namespace TuanTuanTown.WorldLoop
             WorldLoopSavePayload payload = ParseAndValidatePayload(json);
 
             dayNight.SetTimeOfDay(payload.normalizedTime, payload.dayIndex, publishEvent: true);
-            weather.RestoreWeatherState((WorldWeatherType)payload.currentWeather, payload.weatherTimeRemaining, payload.windGustTimer);
+            weather.RestoreWeatherState((WorldWeatherType)payload.currentWeather, payload.weatherTimeRemaining, payload.windGustTimer, payload.wetness, payload.snowCover);
             techTree.RestoreSaveData(payload.unlockedTechs, payload.autoScheduleEnabled, payload.wakeupCooldownRemaining, payload.autoScheduleTimer,
                 payload.activeTech, payload.researchRemaining, payload.autoDelivery, payload.autoWake);
 

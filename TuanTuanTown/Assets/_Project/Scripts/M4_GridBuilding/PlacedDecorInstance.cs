@@ -53,6 +53,9 @@ namespace TuanTuanTown.GridBuilding
             ConfigureNavigationAndColliders();
         }
 
+        public bool BlocksNavigation => (Definition != null && Definition.blocksNavigation) ||
+            (_navObstacle != null && _navObstacle.enabled) || transform.Find("NavPier_L") != null;
+
         public Vector2Int RotatedSubSize =>
             Definition != null
                 ? GridMath.GetRotatedSize(Definition.subFootprint, RotationSteps)

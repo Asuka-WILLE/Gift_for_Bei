@@ -14,6 +14,82 @@ namespace TuanTuanTown.Editor
 {
     public static partial class S10AutomatedReview
     {
+        public static void BuildWeather()
+        {
+            ReviewWeather();
+            BuildJournalPlayer("Weather_Win64");
+        }
+
+        public static void ReviewWeather()
+        {
+            string output = Path.GetFullPath(Path.Combine(Application.dataPath, "../../ReviewCaptures/Weather"));
+            Directory.CreateDirectory(output);
+            var town = OpenReleaseTown(Path.Combine(Path.GetTempPath(), "Surface-" + Guid.NewGuid().ToString("N")));
+            town.S10Hud.ClearFadeImmediate();
+            town.Progression.SkipTutorial();
+            town.PhotoMode.EnterPhotoMode();
+            town.PhotoMode.ControlBar.gameObject.SetActive(false);
+            var cam = town.CameraController.ControlledCamera;
+            var pipeline = (UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
+            Debug.Log($"[Weather] {AssetDatabase.GetAssetPath(pipeline)} {pipeline.supportsMainLightShadows} {pipeline.shadowDistance} {pipeline.shadowCascadeCount} render={cam.GetUniversalAdditionalCameraData().renderShadows} shadows={QualitySettings.shadows}");
+            void Shot(string name, Vector3 pos, float distance, float pitch, float yaw, float time)
+            {
+                town.WorldLoop.SetTimeOfDay(time, 1);
+                FrameCamera(town, pos, distance, pitch, yaw);
+                town.RefreshFootfalls();
+                Canvas.ForceUpdateCanvases();
+                Capture(cam, Path.Combine(output, name+".png"));
+                Debug.Log($"[Weather] {name}");
+            }
+            var loop = town.WorldLoop;
+            var weather = loop.Weather;
+            void Sample(string name, float seconds)
+            {
+                weather.StepSimulation(seconds);
+                loop.SyncLightingVisualContext();
+                Shot(name, new Vector3(0,.75f,-3), 12, 32, -12, .45f);
+                Debug.Log($"[Weather] {name} wet={weather.Wetness} snow={weather.SnowCover}");
+            }
+            Sample("Dry",0);
+            loop.SetWeather(WorldWeatherType.SunShower,false);
+            Require(weather.Wetness == 0, "Instant wetness");
+            Sample("Drizzle",5);
+            Require(weather.Wetness > 0 && weather.Wetness < .4f,"No gradual wetting");
+            Sample("Rain",16);
+            loop.SetWeather(WorldWeatherType.Sunny,false);
+            Sample("AfterRain",6);
+            Require(weather.Wetness > .8f && Shader.GetGlobalFloat("_TTT_Drops")==0,"Wet ground needs independent decay");
+            weather.StepSimulation(72);
+            Require(weather.Wetness == 0,"Ground never dried");
+            loop.SetWeather(WorldWeatherType.Snowfall,false);
+            Sample("FirstSnow",32);
+            string save = loop.CaptureStateJson();
+            float depth = weather.SnowCover;
+            Sample("Snow",46);
+            Require(weather.SnowCover == 1 && depth > 0 && depth < 1,"Snow accumulation failed");
+            loop.RestoreStateJson(save);
+            Require(Mathf.Abs(weather.SnowCover-depth)<.001f,"Lost partial snow");
+            loop.SetWeather(WorldWeatherType.Sunny,false);
+            Sample("Melt",14);
+            Require(weather.SnowCover < depth && weather.Wetness > 0,"Melt did not feed wet ground");
+            loop.SetWeather(WorldWeatherType.PlayfulWind,false);
+            Sample("Wind",40);
+            Require(weather.Wetness == 0 && weather.SnowCover == 0, "Wind failed to dry the ground");
+            loop.TriggerEvent(WorldEventType.Tornado,false);
+            loop.StepSimulation(9);
+            Shot("Tornado",new Vector3(0,2,-2),17,22,32,.45f);
+            Require(loop.ActiveEvent==WorldEventType.Tornado,"Tornado missing");
+            loop.StepSimulation(10);
+            Require(loop.ActiveEvent==WorldEventType.None,"Tornado never ended");
+            foreach(var shaderName in new[]{"MeadowGridS4","SoftToonLit","MeadowFoliageInstanced","Weather"})
+            {
+                var shader = Shader.Find("TuanTuanTown/"+shaderName);
+                Require(shader && !ShaderUtil.ShaderHasError(shader), "Invalid shader " + shaderName);
+            }
+            town.PhotoMode.ExitPhotoMode();
+            Debug.Log("[Weather] PASS");
+        }
+
         public static void ReviewSurfaces()
         {
             string output = Path.GetFullPath(Path.Combine(Application.dataPath, "../../ReviewCaptures/Transitions"));
@@ -44,6 +120,7 @@ namespace TuanTuanTown.Editor
             Shot("Cottage",new Vector3(-10.5f,1.55f,3.2f),13,26,21,.48f);
             Shot("Resident",new Vector3(-3,.53f,-6.9f),5.7f,26,56,.48f);
             town.WorldLoop.Weather.SetWeather(WorldWeatherType.SunShower, 85f, false);
+            town.WorldLoop.Weather.StepSimulation(20);
             Shot("Rain",new Vector3(0,.75f,-3),10,30,-12,.45f);
             Require(Shader.GetGlobalFloat("_TTT_Rain") > .99f, "Sun shower did not wet the ground");
             var worker = town.Tuanzis[0];
@@ -56,6 +133,8 @@ namespace TuanTuanTown.Editor
             Require(At(worker.transform.position).r > .75f && At(prev).r < .15f, "Foot pressure did not follow the worker");
             worker.transform.position = prev;
             town.WorldLoop.Weather.SetWeather(WorldWeatherType.Sunny, 85f, false);
+            Require(Shader.GetGlobalFloat("_TTT_Rain") > .99f, "Wetness vanished at switch");
+            town.WorldLoop.Weather.StepSimulation(80);
             Require(Shader.GetGlobalFloat("_TTT_Rain") == 0f, "Rain film survived clear weather");
             Require(town.GridBuilding.MeadowFoliage.InstanceCount > 0, "Missing meadow instancing");
             Require(Shader.GetGlobalTexture("_TTT_Foundations") != null, "Missing ground contacts");

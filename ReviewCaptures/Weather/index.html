@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>团团镇 · 天气对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:3vh 4vw;max-width:1400px;background:#fffaef;color:#344942;font:16px/1.6 "Microsoft YaHei",sans-serif}
+header,nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}h1{font-size:clamp(20px,3vw,29px);margin:0}a{color:#356557}
+nav{margin:18px 0}button{cursor:pointer;font:inherit;padding:6px 16px;border:1px solid #d9ded2;border-radius:22px;background:white;color:inherit}
+button[aria-pressed=true]{background:#296354;color:white;border-color:#296354}
+figure{position:relative;margin:0;overflow:hidden;border-radius:16px;aspect-ratio:16/9;background:#e0efdd;--cut:35%}
+img{position:absolute;inset:0;width:100%}#left{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+span{position:absolute;top:4%;color:white;background:#19342edb;border-radius:9px;padding:4px 12px}#tag{right:2%}#dry{left:2%}
+input{position:absolute;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+i{position:absolute;height:100%;left:var(--cut);width:3px;background:white;pointer-events:none}
+i:after{content:'↔';position:absolute;top:48%;left:-17px;background:white;text-align:center;border-radius:50%;width:36px;height:36px;font:24px/36px sans-serif}
+figure:focus-within{outline:3px solid #398b79}figure.single :is(i,input,#dry,#left){display:none}p{margin:12px 0}
+</style>
+<header><h1>团团镇 · 天气对照</h1><a id="full" href="Rain.png">查看原图 ↗</a></header>
+<nav aria-label="选择天气"></nav>
+<figure><img id="right" alt="所选天气" src="Rain.png"><img id="left" alt="干燥地面" src="Dry.png"><span id="dry">晴天</span><span id="tag"></span><i></i><input aria-label="拖动对比晴天和所选天气" type="range" min="0" max="100" value="35"></figure>
+<p aria-live="polite"></p>
+<script>
+const $=s=>document.querySelector(s), view=$('figure'), range=$('input');
+range.oninput=()=>view.style.setProperty('--cut',range.value+'%');
+for(const [key,title,caption] of [
+ ['Drizzle','初雨','雨刚下了约 5 秒，草地和铺路石开始变深。'],
+ ['Rain','持续降雨','地表逐渐吸饱水，低处出现小水洼和涟漪。'],
+ ['AfterRain','雨后','雨停 6 秒后，地面仍然湿润，新的雨滴涟漪已经消失。'],
+ ['FirstSnow','初积雪','草地上先出现薄雪，路面上还有大片裸露的石砖。'],
+ ['Snow','厚积雪','持续降雪后，草叶逐渐压低，铺路石保留轮廓。'],
+ ['Melt','融雪','从部分积雪的存档转晴，积雪退去的地方留下水迹。'],
+ ['Wind','大风','低空的弧形风带、飞叶和草叶一起表现风向。'],
+ ['Tornado','小龙卷风','从另一个角度看广场。旋风会带起落叶，让附近空闲的团子打滚，约 18 秒后消散。']
+]){
+ const button=document.createElement('button');
+ button.textContent=title;
+ button.onclick=()=>{
+  for(const b of document.querySelectorAll('button'))b.setAttribute('aria-pressed',b===button);
+  const single=key==='Tornado';
+  view.classList.toggle('single',single);
+  $('#right').src=$('#full').href=key+'.png';
+  $('#tag').textContent=title;
+  $('p').textContent=(single?'':'左右拖动白线对比晴天。')+caption;
+ };
+ $('nav').append(button);
+}
+document.querySelectorAll('button')[1].click();
+</script></html>

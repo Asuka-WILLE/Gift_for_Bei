@@ -16,8 +16,6 @@ namespace TuanTuanTown.WorldLoop
         private static Mesh _rainbowArchMesh;
         private static Material _lotusLeafMat;
         private static Material _lotusStemMat;
-        private static Material _rainParticleMat;
-        private static Material _windParticleMat;
         private static Material _haloMat;
         private static Material _caravanWoodMat;
         private static Material _caravanAwningMat;
@@ -356,107 +354,6 @@ namespace TuanTuanTown.WorldLoop
                 _rainbowArchMesh.RecalculateNormals();
                 _rainbowArchMesh.RecalculateBounds();
             }
-        }
-
-        // -------------------------------------------------------------------
-        // 3. Weather Particle Systems (SunShower Rain & PlayfulWind Gusts)
-        // -------------------------------------------------------------------
-
-        public static ParticleSystem CreateRainSystem(Transform parent)
-        {
-            if (_rainParticleMat == null)
-            {
-                _rainParticleMat = CreateCachedTransparentUnlitMat("S8_RainStreakMat", new Color(0.84f, 0.95f, 1.0f, 0.62f));
-            }
-
-            var go = new GameObject("S8_SunShowerRain");
-            go.transform.SetParent(parent, false);
-            go.transform.position = new Vector3(0f, 16f, 0f);
-
-            var ps = go.AddComponent<ParticleSystem>();
-            var main = ps.main;
-            main.playOnAwake = false;
-            main.loop = true;
-            main.duration = 2f;
-            main.startLifetime = 1.45f;
-            main.startSpeed = 14.5f;
-            main.startSize = 0.08f;
-            main.maxParticles = 420;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.startColor = new Color(0.88f, 0.96f, 1.0f, 0.72f);
-
-            var emission = ps.emission;
-            emission.rateOverTime = 240f;
-
-            var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(68f, 1f, 56f);
-            shape.rotation = new Vector3(95f, 12f, 0f);
-
-            var renderer = go.GetComponent<ParticleSystemRenderer>();
-            renderer.renderMode = ParticleSystemRenderMode.Stretch;
-            renderer.lengthScale = 6.5f;
-            renderer.velocityScale = 0.05f;
-            renderer.sharedMaterial = _rainParticleMat;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-
-            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            return ps;
-        }
-
-        public static ParticleSystem CreateWindSystem(Transform parent)
-        {
-            if (_windParticleMat == null)
-            {
-                _windParticleMat = CreateCachedTransparentUnlitMat("S8_WindSwirlMat", new Color(0.98f, 1f, 0.94f, 0.36f));
-            }
-
-            var go = new GameObject("S8_PlayfulWindSwirl");
-            go.transform.SetParent(parent, false);
-            go.transform.position = new Vector3(-20f, 3.2f, 0f);
-
-            var ps = go.AddComponent<ParticleSystem>();
-            var main = ps.main;
-            main.playOnAwake = false;
-            main.loop = true;
-            main.duration = 2f;
-            main.startLifetime = 3.2f;
-            main.startSpeed = 12.5f;
-            main.startSize = new ParticleSystem.MinMaxCurve(0.045f, 0.105f);
-            main.maxParticles = 220;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(0.95f, 1.00f, 0.92f, 0.75f),
-                new Color(1.00f, 0.85f, 0.90f, 0.75f));
-
-            var size = ps.sizeOverLifetime;
-            size.enabled = true;
-            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
-                new Keyframe(0, 0), new Keyframe(.22f, 1), new Keyframe(.68f, .85f), new Keyframe(1, 0)));
-
-            var emission = ps.emission;
-            emission.rateOverTime = 28f;
-
-            var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(2f, 5.5f, 56f);
-            shape.rotation = new Vector3(0f, 90f, 0f);
-
-            var vel = ps.velocityOverLifetime;
-            vel.enabled = true;
-            vel.orbitalY = 0.25f;
-
-            var renderer = go.GetComponent<ParticleSystemRenderer>();
-            renderer.renderMode = ParticleSystemRenderMode.Stretch;
-            renderer.lengthScale = 3.4f;
-            renderer.velocityScale = 0.045f;
-            renderer.sharedMaterial = _windParticleMat;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-
-            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            return ps;
         }
 
         // -------------------------------------------------------------------
