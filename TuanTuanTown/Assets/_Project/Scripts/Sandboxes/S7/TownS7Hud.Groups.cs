@@ -53,7 +53,7 @@ namespace TuanTuanTown.Sandbox.S7
         }
 
         private readonly Dictionary<string,StaffGroup> _staffGroups = new Dictionary<string,StaffGroup>();
-        private readonly Button[] _staffStars = new Button[5];
+        private readonly Button[] _staffStars = new Button[6];
         private int _staffMask;
         private readonly HashSet<string> _expandedStaff = new HashSet<string>();
         private string _lastStaffClick;
@@ -107,9 +107,9 @@ namespace TuanTuanTown.Sandbox.S7
                 int star=i;
                 string caption=i==0 ? "全部" : i+"★";
                 _staffStars[i]=PillButton(root,"排班星级"+i,caption,
-                    (_journal?20:12)+i*63,_journal?110:115,57,26,()=>ToggleStaffStar(star),13);
+                    (_journal?20:12)+i*54,_journal?110:115,49,26,()=>ToggleStaffStar(star),13);
             }
-            _filterHint=Label(root,"筛选提示","可多选",329,_journal?110:115,70,26,12,Subtle,TextAnchor.MiddleCenter);
+            _filterHint=Label(root,"筛选提示","可多选",348,_journal?110:115,70,26,12,Subtle,TextAnchor.MiddleCenter);
         }
 
         private void ToggleStaffStar(int star)
@@ -135,7 +135,7 @@ namespace TuanTuanTown.Sandbox.S7
             {
                 string id=b.Building.BuildingId;
                 var rule=economy.Config?.FindRule(id);
-                int star=Mathf.Clamp(rule?.unlockStar ?? 1,1,4);
+                int star=FestivalCatalog.IsWonder(id)?5:Mathf.Clamp(rule?.unlockStar ?? 1,1,4);
                 if (show && _staffMask!=0 && (_staffMask & (1<<star))==0) continue;
                 if (!_staffGroups.TryGetValue(id,out var group))
                 {

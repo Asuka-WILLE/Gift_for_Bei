@@ -10,6 +10,9 @@ namespace TuanTuanTown.Sandbox.S10
 
         public static string GetReleaseSaveDirectory()
         {
+#if TOWN_COMMUTE_QA
+            return CommuteProbe.SaveFolder;
+#else
             var current = Path.Combine(Application.persistentDataPath, "Release", "Saves");
 #if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
             // Windows derives the root from productName. Keep existing towns in place after the rename.
@@ -24,6 +27,7 @@ namespace TuanTuanTown.Sandbox.S10
             }
 #endif
             return current;
+#endif
         }
 
         public static string GetReleaseScreenshotsDirectory()

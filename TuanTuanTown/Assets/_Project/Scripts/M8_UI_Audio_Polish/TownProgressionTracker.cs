@@ -62,7 +62,7 @@ namespace TuanTuanTown.UIAudioPolish
                 bool wonder = spec.Family == FestivalCatalog.Wheel;
                 bool store = spec.Family == FestivalCatalog.Depot;
                 buildings.Add(new EncyclopediaEntryInfo {
-                    Id = spec.Id, Name = spec.Name, Tag = spec.Star + "★ " + (wonder ? "奇观" : store ? "仓库" : "住宅"),
+                    Id = spec.Id, Name = spec.Name, Tag = (wonder ? 5 : spec.Star) + "★ " + (wonder ? "奇观" : store ? "仓库" : "住宅"),
                     Description = (MarketCatalog.Find(spec.Id)!=null ? "星愿邮局解锁图纸。" : "") + (wonder ? "分三阶段建成，可开启全镇烟花庆典。同款也可重复建造。" :
                         (store ? "仓储容量" : "人口上限") + $" +{spec.Capacity}，每次升级再增加 {spec.Growth}。")
                 });
@@ -97,7 +97,7 @@ namespace TuanTuanTown.UIAudioPolish
             new EncyclopediaEntryInfo { Id = "B_FineCraftFactory", Name = "精致工艺厂", Tag = "4★ 加工", Description = "研究精密装配后，可用石砖单独烧制彩绘玻璃，或用木板生产构件和烟花包。" },
             new EncyclopediaEntryInfo { Id = "B_OnsenBathhouse", Name = "露天温泉汤屋", Tag = "4★ 娱乐", Description = "4 座热气腾腾的露天汤池，团子顶毛巾露出 (^▽^) 极速放松。" },
             new EncyclopediaEntryInfo { Id = "B_ClawArcade", Name = "抓娃娃游乐厅", Tag = "4★ 娱乐", Description = "粉白糖果电玩厅，同时收获丰厚金币与海量快乐爱心。" },
-            new EncyclopediaEntryInfo { Id = "B_DreamFerrisWheel", Name = "梦想摩天轮奇观", Tag = "4★ 奇观", Description = "分 3 阶段竣工的巨型旋转摩天轮与庆典钟楼，点亮 5★ 烟花庆典！" }
+            new EncyclopediaEntryInfo { Id = "B_DreamFerrisWheel", Name = "梦想摩天轮奇观", Tag = "5★ 奇观", Description = "分 3 阶段竣工的巨型旋转摩天轮与庆典钟楼，点亮 5★ 烟花庆典！" }
         };
 
         public static readonly EncyclopediaEntryInfo[] ProfessionCatalog =

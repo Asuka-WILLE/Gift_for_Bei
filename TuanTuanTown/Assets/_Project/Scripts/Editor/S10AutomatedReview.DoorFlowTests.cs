@@ -70,7 +70,7 @@ namespace TuanTuanTown.Editor
 
             var report = new StringBuilder();
             report.AppendLine("# Door Flow Runtime Audit (R3-03 / R3-06)");
-            report.AppendLine($"- **Time**: {DateTime.Now:yyyy-MM-dd HH:mm:ss} | Tuanjie `{Application.unityVersion}`");
+            report.AppendLine($"- **Time**: {DateTime.Now:yyyy-MM-dd HH:mm:ss} | Unity `{Application.unityVersion}`");
             report.AppendLine("- **Mode**: Real `TuanziAIController.StepSimulation` + real physics proxies + real M2 paw solve (EditMode batch entry)");
             report.AppendLine();
 
@@ -1074,6 +1074,7 @@ namespace TuanTuanTown.Editor
                     Require(ctx.interior.IsDoorClearForPassage && doorAfter >= 0.94f - 1e-3f,
                         $"健康入场穿门槛时门未完全让行: open={doorAfter:F3}, clear={ctx.interior.IsDoorClearForPassage}");
                     crossedIn = true;
+                    bakeryFrame?.Invoke("enter");
                 }
                 if (phaseBefore == "OpeningDoor" && phaseAfter == "WalkingIn")
                 {
@@ -1142,6 +1143,7 @@ namespace TuanTuanTown.Editor
                     Require(Mathf.Abs(reported - measured) <= 0.005f,
                         $"摆动阶段 facade 报告与实际手部距离不一致: reported={reported:F4}m, actual={measured:F4}m");
                     swingContactFrames++;
+                    if(swingContactFrames==2) bakeryFrame?.Invoke("open");
                     swingContactVerified = true;
                     if (measured > swingContactMax) swingContactMax = measured;
                 }
@@ -1193,6 +1195,17 @@ namespace TuanTuanTown.Editor
             Require(stationLockFree, "健康入场抵达工位后门通道锁仍被占用");
 
             // Work at station: stay seated, door closes smoothly after release, no lock re-acquired.
+            if(bakeryFrame!=null){
+                for(int tick=1;tick<=102;tick++)
+                {
+                    DoorFlowTopUpNeeds(ai);
+                    ai.StepSimulation(DoorFlowDt);
+                    // StepSimulation already samples the motion driver once per edit-mode tick.
+                    Require(DoorFlowPhase(ai)=="AtStation" && ai.IsInsideBuildingInterior,"Left bakery station");
+                    studyMotion?.Invoke(tick);
+                    if(tick==18 || tick==52) bakeryFrame(tick==18?"work":"lift");
+                }
+            }
             bool doorClosedAtWork = false;
             int workSteps = 0;
             for (int i = 0; i < 60; i++)
@@ -1276,6 +1289,7 @@ namespace TuanTuanTown.Editor
             Require(DoorFlowFlatDistance(finalPos, ctx.interior.DoorThresholdWorldPosition) >= 0.40f,
                 $"健康退出最终位置距门槛过近: {finalPos}");
 
+            bakeryFrame?.Invoke("exit");
             bool doorClosedAfterExit = false;
             for (int i = 0; i < 60; i++)
             {

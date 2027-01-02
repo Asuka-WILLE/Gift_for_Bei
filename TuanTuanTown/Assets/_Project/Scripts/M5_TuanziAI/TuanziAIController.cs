@@ -16,7 +16,7 @@ namespace TuanTuanTown.TuanziAI
     [RequireComponent(typeof(TuanziVisualFacade))]
     [RequireComponent(typeof(TuanziWardrobe))]
     [RequireComponent(typeof(NavMeshAgent))]
-    public partial class TuanziAIController : MonoBehaviour, ISaveable, ITownWorkerInfo
+    public partial class TuanziAIController : MonoBehaviour, ISaveable, ITownWorkerInfo, IStationMotion
     {
         [Serializable]
         internal sealed class TuanziSavePayload
@@ -36,6 +36,9 @@ namespace TuanTuanTown.TuanziAI
             public float mood;
             public string assignedBuildingId;
             public int assignedBuildingInstanceId;
+            public int homeInstanceId;
+            public bool nappedThisShift;
+            public string homeBuildingId;
             public int workCyclesCompleted;
             public float workCycleProgress;
             public int primaryTrait;
@@ -73,6 +76,7 @@ namespace TuanTuanTown.TuanziAI
         private TuanziMoodBubble3D _moodBubble;
         private NavMeshAgent _agent;
         private ITownBuilding _assignedBuilding;
+        private ITownBuilding _home;
         private BuildingDropZone _reservedDropZone;
         private ITownBuilding _targetNeedBuilding;
         private ITownBuilding _pendingDropBuilding;
@@ -98,6 +102,9 @@ namespace TuanTuanTown.TuanziAI
         private bool _patioVisit;
         private Vector3 _patioPosition;
         private bool _replanned;
+        private Vector3 _bypassPoint;
+        private float _bypassSeconds;
+        private bool _waitingForMesh;
         private bool _pendingDropIsCareVisit;
         private bool _initialized;
         private bool _eventsBound;
@@ -119,8 +126,12 @@ namespace TuanTuanTown.TuanziAI
         private float _windTumbleTimer;
         private float _windTumbleDuration;
         private Vector3 _windTumbleDir = Vector3.right;
+        private Vector3 _windRollAxis;
+        private float _windRecovery;
+        public bool IsRecoveringFromWind => _windRecovery > 0;
         private float _windTumbleSpeed;
         private float _windTumbleRollAngle;
+        private float _windTumbleLandingAngle;
         private float _windTumbleBaseYaw;
         private Vector3 _windTumbleGroundPos;
 
@@ -173,6 +184,10 @@ namespace TuanTuanTown.TuanziAI
         private bool _locomotionProfileAssigned;
         public bool WasInterruptedFromSlack { get; private set; }
         public TuanziVisualFacade VisualFacade => _facade;
+        Transform IStationMotion.RightWorkGrip => _facade ? _facade.HandRPropPivot : null;
+        Transform IStationMotion.LeftWorkGrip => _facade ? _facade.HandLPropPivot : null;
+        float IStationMotion.Recline => _recline;
+        float IStationMotion.WorkPhaseSeconds => _facade?.WorkMotionDriver?.CurrentWorkPhase ?? 0f;
         public TuanziWardrobe Wardrobe => _wardrobe;
         public TuanziMoodBubble3D MoodBubble => _moodBubble;
         public NavMeshAgent Agent => _agent;
@@ -214,6 +229,8 @@ namespace TuanTuanTown.TuanziAI
         // S6 meal tracking (real bread consumption / dry-ration fallback)
         private bool _mealEvaluatedForVisit;
         private bool _mealUsedFallback;
+        private bool _homeAfterMeal;
+        private bool _nappedThisShift;
         private float _mealMoodGainRemaining;
 
         // Null-safe config shortcuts
@@ -309,6 +326,12 @@ namespace TuanTuanTown.TuanziAI
             if (!_initialized)
             {
                 EnsureInitialized();
+            }
+            if (_waitingForMesh)
+            {
+                if (!TryFindNearestWalkablePosition(transform.position, BoundsMin, BoundsMax, out var startPoint)) return;
+                transform.position = _prevFramePos = _lastSafePosition = startPoint;
+                ApplyAgentModeForState(_state);
             }
             StepSimulation(Time.deltaTime);
         }
@@ -694,9 +717,13 @@ namespace TuanTuanTown.TuanziAI
             dir.Normalize();
 
             _windTumbleDir = dir;
+            // A wall bounce changes travel, not the instantaneous rotation of the body.
+            _windRollAxis = Vector3.Cross(Vector3.up, dir);
             _windTumbleDuration = Mathf.Clamp(duration, 0.6f, 4.0f);
             _windTumbleTimer = _windTumbleDuration;
             _windTumbleSpeed = Mathf.Clamp(speed, 1.5f, 8.0f);
+            float expectedRoll = _windTumbleSpeed * _windTumbleDuration * ((1.18f + .35f) * .5f) * 220f;
+            _windTumbleLandingAngle = Mathf.Round(expectedRoll / 360f) * 360f;
             _windTumbleRollAngle = 0f;
             _windTumbleBaseYaw = transform.eulerAngles.y;
             _windTumbleGroundPos = transform.position;
@@ -729,6 +756,7 @@ namespace TuanTuanTown.TuanziAI
         public void EndWindTumble(bool snapToNav = true)
         {
             if (_windTumbleTimer <= 0f && !snapToNav) return;
+            _windRecovery = 12f;
             _windTumbleTimer = 0f;
             _windTumbleRollAngle = 0f;
 
@@ -1137,11 +1165,14 @@ namespace TuanTuanTown.TuanziAI
             }
 
             float hopY = Mathf.Abs(Mathf.Sin(progress * Mathf.PI * 3.0f)) * 0.92f;
-            Vector3 rollAxis = Vector3.Cross(Vector3.up, _windTumbleDir);
+            Vector3 rollAxis = _windRollAxis;
             if (rollAxis.sqrMagnitude < 0.0001f) rollAxis = Vector3.forward;
             rollAxis.Normalize();
             _windTumbleRollAngle += curSpeed * dt * 220f;
-            Quaternion rollRot = Quaternion.AngleAxis(_windTumbleRollAngle, rollAxis) * Quaternion.Euler(0f, _windTumbleBaseYaw, 0f);
+            // Ease the body back upright before restoring agent control at ground level.
+            float settle = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.78f, 1f, progress));
+            float angle = Mathf.Lerp(_windTumbleRollAngle, _windTumbleLandingAngle, settle);
+            Quaternion rollRot = Quaternion.AngleAxis(angle, rollAxis) * Quaternion.Euler(0f, _windTumbleBaseYaw, 0f);
             // Roll around the Tuanzi's body center (y=0.48m) so head/sprout never dips below the ground plane.
             const float bodyCenterHeight = 0.48f;
             transform.rotation = rollRot;
@@ -1217,11 +1248,14 @@ namespace TuanTuanTown.TuanziAI
             ResetEditModeDoorStepGuard();
 
             float simDt = dt * Mathf.Max(0f, SimulationSpeedMultiplier);
+            _windRecovery = Mathf.Max(0f, _windRecovery - simDt);
             FirstPersonViewContext.ActiveSimulationTimeScale = Mathf.Max(0f, SimulationSpeedMultiplier);
             _serveTime=Mathf.Max(0,_serveTime-simDt);
             _nextOuting-=simDt;
             if(OnOuting)
             {
+                // In edit mode the released door still needs its remaining closing ticks.
+                StepEditModeClosingDoorIfNeeded(simDt);
                 StepOuting(dt,simDt);
                 needs.ClampAll();
                 _prevFramePos=transform.position;
@@ -1444,6 +1478,7 @@ namespace TuanTuanTown.TuanziAI
         public void OnNavMeshUpdated()
         {
             if (_state == TuanziAIState.GrabbedInterrupted) return;
+            _bypassSeconds = 0f;
             if (_boarded || _seatedMeal) return;
             if (IsInsideOrTransitioningInterior || IsSoakingInOnsen || _windTumbleTimer > 0f)
             {
@@ -1563,6 +1598,9 @@ namespace TuanTuanTown.TuanziAI
                 mood = needs.mood,
                 assignedBuildingId = TownBuildingRegistry.IsAlive(_assignedBuilding) ? _assignedBuilding.BuildingId : string.Empty,
                 assignedBuildingInstanceId = TownBuildingRegistry.IsAlive(_assignedBuilding) ? _assignedBuilding.InstanceId : 0,
+                nappedThisShift = _nappedThisShift,
+                homeInstanceId = TownBuildingRegistry.IsAlive(_home) ? _home.InstanceId : 0,
+                homeBuildingId = TownBuildingRegistry.IsAlive(_home) ? _home.BuildingId : string.Empty,
                 workCyclesCompleted = WorkCyclesCompleted,
                 workCycleProgress = _workCycleProgress,
                 primaryTrait = (int)PrimaryTrait,
@@ -1626,6 +1664,12 @@ namespace TuanTuanTown.TuanziAI
                     _wardrobe.PreferCustomPlant = payload.preferCustomPlant || restoredPlant != TuanziPlantId.Default;
                 }
                 SetPlant(restoredPlant);
+
+                _nappedThisShift = payload.nappedThisShift;
+                _homeAfterMeal = false;
+                _home = payload.homeInstanceId > 0 ? TownBuildingRegistry.FindByInstanceId(payload.homeInstanceId) : null;
+                if (!TownBuildingRegistry.IsAlive(_home) || _home.BuildingId != payload.homeBuildingId ||
+                    _home.BuildingRole != TownBuildingRole.Residence) _home = null;
 
                 ITownBuilding restoredBuilding = ResolveRestoredBuilding(
                     payload.assignedBuildingInstanceId,
@@ -1926,7 +1970,12 @@ namespace TuanTuanTown.TuanziAI
                 _needActionArrived = false;
                 ShowQuipInternal(PickCategoryQuip(QuipCategory.FullHappy, new[] { "吃饱饱! 又有力气啦!" }), BubbleIcon.Sparkle, BubbleTone.Happy);
 
-                if (needs.IsPouting(needsConfig))
+                if (_homeAfterMeal && IsBuildingOperational(_home) &&
+                    HasOperationalInterior(_home, out var bedroom) && bedroom.HasVacantBed)
+                {
+                    StartRestVisit(_home, "HomeAfterMeal");
+                }
+                else if (needs.IsPouting(needsConfig))
                 {
                     EnterState(TuanziAIState.PoutStrike, "StillPoutingAfterMeal");
                 }
@@ -2045,6 +2094,9 @@ namespace TuanTuanTown.TuanziAI
                     _gettingUp = true;
                 if (AtBed)
                 {
+                    // Remember a real stay, never an attempted visit or a temporary overflow bed.
+                    if (!TownBuildingRegistry.IsAlive(_home)) _home = _targetNeedBuilding;
+                    _nappedThisShift = false;
                     _recline = Mathf.MoveTowards(_recline, _gettingUp ? 0 : 1, simDt / 1.15f);
                     PoseOnBed();
                 }
@@ -2183,6 +2235,7 @@ namespace TuanTuanTown.TuanziAI
             {
                 if (_state != TuanziAIState.SeekRest && _state != TuanziAIState.SlackSleep)
                 {
+                    if (_state == TuanziAIState.Working && TryEatBeforeLongWalkHome()) return true;
                     if (!TryStartSeekRest("LowStamina"))
                     {
                         EnterState(TuanziAIState.SlackSleep, "ExhaustedSlackSleep");
@@ -2209,13 +2262,18 @@ namespace TuanTuanTown.TuanziAI
 
         private bool TryTriggerPlayfulSlack(float simDt)
         {
-            if (_grabWakeGraceTimer > 0f) return false;
+            // A nap during doorway traversal aborts entry. Repeated workplace naps
+            // can also refill stamina indefinitely and prevent the trip home.
+            if (_grabWakeGraceTimer > 0f || IsTransitioningInterior) return false;
+            bool onShift = _state == TuanziAIState.Working && IsBuildingOperational(_home);
+            if (onShift && _nappedThisShift) return false;
             _slackCheckTimer += simDt;
             if (_slackCheckTimer < SlackCheckInterval) return false;
 
             _slackCheckTimer = 0f;
             if (needs.stamina < 50f && UnityEngine.Random.value < SlackChanceBelowHalfStamina * ComputeTraitSlackChanceMul())
             {
+                if (onShift) _nappedThisShift = true;
                 EnterState(TuanziAIState.SlackSleep, "PlayfulSlacking");
                 ShowQuipInternal(PickCategoryQuip(QuipCategory.Sleepy, new[] { "偷偷打个盹~ zzz" }), BubbleIcon.Sleep, BubbleTone.Sleep);
                 return true;
@@ -2223,9 +2281,29 @@ namespace TuanTuanTown.TuanziAI
             return false;
         }
 
-        private bool TryStartSeekFood(string reason)
+        // On very long routes the hungry speed penalty can double the walk.
+        // Use the ordinary food service before leaving if it is close and stocked.
+        private bool TryEatBeforeLongWalkHome()
         {
-            var foodBuilding = FindFoodBuilding();
+            if (!IsBuildingOperational(_home) || !HasOperationalInterior(_home, out var room) ||
+                !room.HasVacantBed || !IsBuildingOperational(_assignedBuilding)) return false;
+            float distance = XZDistance(transform.position, _home.EntranceWorldPosition);
+            float hungry = needsConfig != null ? needsConfig.hungryThreshold : 25f;
+            float walkSeconds = distance / Mathf.Max(.1f, BaseMoveSpeed * PersonalMoveSpeedMultiplier * .78f);
+            float cost = walkSeconds * MoveSatietyDrain * .5f * (GetWorldLoopModifiers()?.SatietyDrainMultiplier ?? 1f);
+            if (needs.satiety - cost >= hungry || cost < hungry * .5f) return false;
+            var service = TownEconomyServiceRegistry.Current;
+            var food = FindFoodBuilding();
+            if (!IsBuildingOperational(food) || XZDistance(transform.position, food.EntranceWorldPosition) > distance * .2f ||
+                !TownEconomyServiceRegistry.IsAlive(service) || !service.CanConsumeCareAtBuilding(food)) return false;
+            if (!TryStartSeekFood("MealBeforeCommute", food)) return false;
+            _homeAfterMeal = true;
+            return true;
+        }
+
+        private bool TryStartSeekFood(string reason, ITownBuilding foodBuilding = null)
+        {
+            foodBuilding ??= FindFoodBuilding();
             if (!IsBuildingOperational(foodBuilding)) return false;
 
             _targetNeedBuilding = foodBuilding;
@@ -2280,6 +2358,10 @@ namespace TuanTuanTown.TuanziAI
 
         private ITownBuilding FindRestBuilding(bool allowCafe = true, bool allowOnsen = true)
         {
+            // A returning resident prefers their own house. Never reserve a bed while away.
+            if (needs.IsExhausted(needsConfig) && IsBuildingOperational(_home) &&
+                HasOperationalInterior(_home, out var homeRoom) && homeRoom.HasVacantBed)
+                return _home;
             ITownBuilding cottage = null, vacant = null;
             float closest = float.MaxValue, available = float.MaxValue;
             foreach (var house in TownBuildingRegistry.Buildings)
@@ -2483,11 +2565,13 @@ namespace TuanTuanTown.TuanziAI
             _state = newState;
             _patioVisit = false;
             _stateTimer = 0f;
+            _bypassSeconds = 0f;
             _stuckTimer = 0f;
             _replanned = false;
             _pendingAnimResync = false;
             _prevFramePos = transform.position;
 
+            if (newState != TuanziAIState.SeekFood) _homeAfterMeal = false;
             if (oldState == TuanziAIState.SeekFood || newState == TuanziAIState.SeekFood)
             {
                 EndTakeaway();
@@ -2842,6 +2926,7 @@ namespace TuanTuanTown.TuanziAI
 
             if (state == TuanziAIState.GrabbedInterrupted)
             {
+                _waitingForMesh = false;
                 if (_agent.enabled && _agent.isOnNavMesh)
                 {
                     _agent.ResetPath();
@@ -2852,8 +2937,15 @@ namespace TuanTuanTown.TuanziAI
                 return;
             }
 
+            _waitingForMesh = false;
             if (!_agent.enabled)
             {
+                // Scene residents can awaken before the runtime NavMeshSurface is registered.
+                if (Application.isPlaying && !NavMesh.SamplePosition(transform.position, out _, 1.5f, _walkableAreaMask))
+                {
+                    _waitingForMesh = true;
+                    return;
+                }
                 _agent.enabled = true;
             }
 
@@ -3041,9 +3133,36 @@ namespace TuanTuanTown.TuanziAI
                 targetOnNav = sampled;
             }
 
+            if (_bypassSeconds > 0f)
+            {
+                if (XZDistance(transform.position, _bypassPoint) > .38f) targetOnNav = _bypassPoint;
+                else _bypassSeconds = 0f;
+            }
             if (!_agent.pathPending && (!_agent.hasPath || (targetOnNav - _agent.destination).sqrMagnitude > 0.09f))
             {
                 _agent.SetDestination(targetOnNav);
+            }
+        }
+
+        // A complete NavMesh path can still be blocked by a stationary resident.
+        // Walk around the queue on the mesh, then resume the original destination.
+        private void TryBypassQueue()
+        {
+            Vector3 here = transform.position;
+            Vector3 forward = Vector3.ProjectOnPlane(_agent.steeringTarget - here, Vector3.up);
+            if (forward.sqrMagnitude < .01f) forward = Vector3.ProjectOnPlane(_currentMoveTarget - here, Vector3.up);
+            if (forward.sqrMagnitude < .01f) return;
+            forward.Normalize();
+            Vector3 side = Vector3.Cross(Vector3.up, forward);
+            for (int i = 0; i < 6; i++)
+            {
+                Vector3 probe = here + side * (i % 2 == 0 ? 1.25f : -1.25f) + forward * (1.1f - i / 2);
+                if (!NavMesh.SamplePosition(probe, out var hit, .45f, _walkableAreaMask) ||
+                    !IsInsideBoundsXZ(hit.position, BoundsMin, BoundsMax) ||
+                    NavMesh.Raycast(here, hit.position, out _, _walkableAreaMask)) continue;
+                _bypassPoint = hit.position;
+                _bypassSeconds = Mathf.Clamp(2.2f / Mathf.Max(.1f, _agent.speed), .45f, 2f);
+                break;
             }
         }
 
@@ -3067,6 +3186,7 @@ namespace TuanTuanTown.TuanziAI
                 return;
             }
 
+            _bypassSeconds = Mathf.Max(0f, _bypassSeconds - dt);
             float movedSpeed = dt > 0.0001f ? XZDistance(transform.position, _prevFramePos) / dt : 0f;
             if (movedSpeed < Mathf.Min(StuckSpeedThreshold, _agent.speed * 0.35f) || _agent.isStopped || !_agent.updatePosition)
             {
@@ -3074,6 +3194,7 @@ namespace TuanTuanTown.TuanziAI
                 if (!_replanned && _stuckTimer >= 0.65f)
                 {
                     _replanned = true;
+                    if (_bypassSeconds <= 0 && _agent.hasPath && !_agent.pathPending) TryBypassQueue();
                     _agent.ResetPath();
                     _agent.updatePosition = true;
                     _agent.isStopped = false;
@@ -3201,10 +3322,11 @@ namespace TuanTuanTown.TuanziAI
         public TuanziWorkMotionStyle ResolveWorkMotionStyle()
         {
             string bId = TownBuildingRegistry.IsAlive(_assignedBuilding) ? _assignedBuilding.BuildingId : null;
-            switch (bId)
+            switch (FestivalCatalog.FamilyOf(bId))
             {
                 case "B_LumberCamp":
                 case "B_GlazeKiln":
+                case TuanTuanTown.Core.MarketCatalog.Mill:
                 case "B_MaterialWorkshop":
                     return TuanziWorkMotionStyle.HammerStrike;
                 case "B_StoneQuarry":

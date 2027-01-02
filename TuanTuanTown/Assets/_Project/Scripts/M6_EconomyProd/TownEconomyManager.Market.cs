@@ -123,6 +123,7 @@ namespace TuanTuanTown.EconomyProd
             if(price<=0 || !station.IsConstructed || station.IsHiddenForRelocation ||
                 TownBuildingRegistry.FindByInstanceId(station.InstanceId)!=station) return false;
             if(!_inventory.TryTrade(new[]{new ResourceAmount(item,amount)},price,0,"松果回收站",out var changes)) return false;
+            if(station.GameObject)station.GameObject.GetComponentInChildren<IRecyclingDisplay>()?.OnRecycled(item);
             foreach(var change in changes) EventBus.Publish(change);
             return true;
         }

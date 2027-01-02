@@ -3,6 +3,17 @@ using UnityEngine;
 
 namespace TuanTuanTown.Core
 {
+    // Optional animation clock for scenery that reacts to a specific worker.
+    public interface IStationMotion
+    {
+        bool IsAtOutdoorStation { get; }
+        bool IsInsideBuildingInterior { get; }
+        float WorkPhaseSeconds { get; }
+        Transform RightWorkGrip { get; }
+        Transform LeftWorkGrip { get; }
+        float Recline { get; }
+    }
+
     /// <summary>Read-only view of a worker (Tuanzi) exposed by M5_TuanziAI to M6_EconomyProd / UI.</summary>
     public interface ITownWorkerInfo
     {

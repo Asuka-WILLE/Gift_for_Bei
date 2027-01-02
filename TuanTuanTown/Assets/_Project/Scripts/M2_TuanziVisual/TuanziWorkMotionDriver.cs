@@ -1134,6 +1134,9 @@ namespace TuanTuanTown.TuanziVisual
                     break;
                 case TuanziWorkMotionStyle.ResearchObserve:
                     ApplyResearchObserve(t, weight, allowParticles);
+                    float experiment=Mathf.Repeat(t,2.6f)/2.6f;
+                    if(experiment<.66f)
+                        AimResearchProp(false,weight,experiment<.38f?.18f+.12f*Mathf.Sin(37*t):.69f+.21f*Mathf.Sin(13*t));
                     break;
                 case TuanziWorkMotionStyle.CheerPlay:
                     ApplyCheerPlay(t, weight, allowParticles);
@@ -1143,6 +1146,8 @@ namespace TuanTuanTown.TuanziVisual
                     break;
                 case TuanziWorkMotionStyle.TelescopePeer:
                     ApplyTelescopePeer(t, weight, allowParticles);
+                    float observation=Mathf.Repeat(t,3.6f)/3.6f;
+                    if(observation>=.52f && observation<.82f) AimResearchProp(true,weight,.46f);
                     break;
                 case TuanziWorkMotionStyle.EatSnack:
                     ApplySnack(MealSeconds, weight);
@@ -2755,6 +2760,18 @@ namespace TuanTuanTown.TuanziVisual
         /// positive <paramref name="liftUpDeg"/> ALWAYS lifts upward toward +Y;
         /// positive <paramref name="swingForwardDeg"/> ALWAYS reaches forward toward +Z (in front of face/tummy).
         /// </summary>
+        // Rotate the existing shoulder chain without scaling bones or detaching sockets.
+        private void AimResearchProp(bool left,float weight,float elevation)
+        {
+            var shoulder=(left?_armUpperL:_armUpperR).Transform;
+            var hand=left?HandLPropPivot:HandRPropPivot;
+            if(!hand || !shoulder || !hand.IsChildOf(shoulder)) return;
+            var arm=hand.position-shoulder.position;
+            if(arm.sqrMagnitude<.00001f) return;
+            Vector3 direction=transform.forward+transform.up*elevation+transform.right*(left?-.28f:.28f);
+            shoulder.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(arm,direction),weight)*shoulder.rotation;
+        }
+
         private void ApplyArm(BoneSlot upper, BoneSlot lower, float sideSign, float w, float liftUpDeg, float swingForwardDeg, float elbowBendDeg)
         {
             float yawY = -sideSign * swingForwardDeg;

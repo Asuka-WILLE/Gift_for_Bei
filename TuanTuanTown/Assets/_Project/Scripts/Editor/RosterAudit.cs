@@ -87,6 +87,10 @@ namespace TuanTuanTown.Editor
                 throw new Exception("Facility grouping");
             hud.SetPanelOpen(TownS7Hud.Panel.Overview,false);
             if(!hud.BuildBarExpanded) hud.ToggleBuildBar();
+            hud.SelectCategory(8);
+            Click(hud.BuildBar,"筛选4");
+            if(hud.BuildChoiceCount(15)!=7 || hud.BuildChoiceCount(8)==0) throw new Exception("Wonder category");
+            Capture("WonderTab");
             hud.SelectCategory(5);
             int[] categories={5,11,10,9,12,13,14,3};
             for(int i=0;i<categories.Length;i++)

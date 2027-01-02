@@ -232,7 +232,8 @@ namespace TuanTuanTown.WorldLoop
             {
                 var w = workers[i];
                 if (w == null || !w.gameObject.activeInHierarchy) continue;
-                if (w.CurrentState == TuanziAIState.GrabbedInterrupted || w.IsWindTumbling) continue;
+                if (w.CurrentState == TuanziAIState.GrabbedInterrupted || w.IsWindTumbling ||
+                    w.IsRecoveringFromWind || w.IsInsideOrTransitioningInterior || w.OnOuting || w.IsSoakingInOnsen) continue;
                 candidates.Add(w);
             }
 

@@ -27,7 +27,7 @@ namespace TuanTuanTown.Editor
             grid.EnforceEconomyCosts=false;
             grid.SetUnlockedZoneTier(grid.MaxTier);
             var rect=grid.Grid.UnlockedPrimaryRect;
-            foreach(var id in new[]{"E_Prop_ParkBench","E_Prop_SwingSet","B_DreamFerrisWheel","B_SugarCoaster","B_MushroomCottage","B_CozyBakery"})
+            foreach(var id in new[]{"E_Prop_ParkBench","E_Prop_SwingSet","B_DreamFerrisWheel","B_SugarCoaster","B_StarCarousel","B_MushroomCottage","B_CozyBakery"})
             {
                 bool ok=false;
                 foreach(var c in rect.allPositionsWithin)

@@ -17,7 +17,18 @@ namespace TuanTuanTown.TuanziAI
         public bool OnOuting=>!ReferenceEquals(_outing,null);
         public string LeisureLabel=>_outing==null?"自由镇民":!_boarded?"去玩耍":
             _outing.Kind==LeisureKind.Bench?(_outing.Companion!=null && _outing.Companion.Seated?"长椅聊天":"长椅小憩"):
+            _outing.Kind==LeisureKind.Carnival?CarnivalLabel(_outing.Ride?.BuildingId):
             _outing.Kind==LeisureKind.Swing?"荡秋千":_outing.Kind==LeisureKind.Wheel?"乘摩天轮":"坐过山车";
+
+        static string CarnivalLabel(string id){
+            switch(id){
+                case "B_StarCarousel":return "坐旋转木马";
+                case "B_SkyFleet":return "乘飞艇";
+                case "B_StarGate":return "环游星轨";
+                case "B_CoralFalls":return "漂流赏珊瑚";
+                default:return "乘云梯";
+            }
+        }
 
         internal void JoinGame(float duration)
         {

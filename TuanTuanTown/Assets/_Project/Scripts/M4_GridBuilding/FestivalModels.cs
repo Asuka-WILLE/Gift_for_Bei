@@ -5,7 +5,7 @@ using UnityEngine;
 namespace TuanTuanTown.GridBuilding
 {
     // One inactive library per town. Each static shell is one mesh with palette UVs.
-    public sealed class FestivalModels : MonoBehaviour
+    public sealed partial class FestivalModels : MonoBehaviour
     {
         readonly Dictionary<(string,int,int),GameObject> cache = new Dictionary<(string,int,int),GameObject>();
         readonly List<Object> owned = new List<Object>();
@@ -28,9 +28,39 @@ namespace TuanTuanTown.GridBuilding
                 var original=catalog.buildings[i];
                 if(original==null) continue;
                 var id=original.buildingId;
-                if(id!="B_MushroomCottage" && id!=FestivalCatalog.Flat && id!=FestivalCatalog.Villa && id!=FestivalCatalog.Depot) continue;
+                if(!HasCustomModel(id) && id!="B_MushroomCottage" && id!=FestivalCatalog.Flat && id!=FestivalCatalog.Villa && id!=FestivalCatalog.Depot) continue;
                 var copy=Instantiate(original);
                 copy.models=models;
+                if(HasCustomModel(id))
+                {
+                    copy.meshYawOffset=0;
+                    string[] names=id=="B_DreamFerrisWheel" ? new[]{"樱红庆典摩天轮","薄荷海风摩天轮","星梦紫罗兰摩天轮","暖金嘉年华摩天轮"}
+                        : id=="B_BerryKitchen" ? new[]{"莓果纸杯屋","薄荷蝴蝶饼","砖窑长棍坊","可颂焦糖店"}
+                        : id=="B_OnsenBathhouse" ? new[]{"桧木樱花汤屋","红叶秋枫温泉","翠竹清雾汤池","星夜板岩温泉"}
+                        : id=="B_TuanziWarehouse" ? new[]{"木箱货栈","双塔桶仓","冰晶冷库","礼品寄送站"}
+                        : id=="B_TownPlaza" ? new[]{"草莓金钟亭","天蓝钟楼","翡翠喷泉","樱花庆典"}
+                        : id=="B_ClawArcade" ? new[]{"兔子糖屋","飞碟港","马戏帐篷","青蛙池"}
+                        : id=="B_GlazeKiln" ? new[]{"龙窑盖碗","青花瓶窑","赤陶杯坊","莲瓣花窑"}
+                        : id=="B_MaterialWorkshop" ? new[]{"砖瓦场","木板厂","玻璃棚","钢管吊场"}
+                        : id=="B_FineCraftFactory" ? new[]{"黄铜铃厂","八音盒厂","琉璃工场","蝶翼饰品厂"}
+                        : id=="B_ResearchInstitute" ? new[]{"行星天文台","种子温室","晶簇实验室","风向观测站"}
+                        : id=="B_WarmCanteen" ? new[]{"竹笼包子铺","渔家鲜味馆","南瓜炖菜屋","红顶便当亭"}
+                        : id=="B_GardenVilla" ? new[]{"玫瑰庄园","莲池水榭","松林木屋","月光穹顶"}
+                        : id=="B_CreamApartment" ? new[]{"草莓千层","航海公寓","红砖书楼","空中花园"}
+                        : id=="B_CraftWorkshop" ? new[]{"钟表工坊","晶石工坊","青釉陶坊","灯彩作坊"}
+                        : id=="B_StoneQuarry" ? new[]{"紫晶洞","蓝钢井架","翡翠洗矿槽","赤岩矿道"}
+                        : id=="B_MushroomCottage" ? new[]{"红伞小屋","双菇书舍","苔藓花房","星月菇塔"}
+                        : id=="B_ConvenienceStore" ? new[]{"田园鲜蔬","玩具车站","渔港小铺","彩铅文具屋"}
+                        : id=="B_MilkTeaShop" ? new[]{"青瓷茶壶","竹影抹茶亭","鲜橙茶铺","珍珠贝屋"}
+                        : id=="B_LumberCamp" ? new[]{"松木山舍","水轮锯坊","树洞木工房","吊运阁楼"}
+                        : id=="B_DairyRanch" ? new[]{"奶瓶工坊","连排牛舍","奶酪熟成坊","山谷钟楼"}
+                        : id=="B_StrawberryOrchard" ? new[]{"莓果小屋","花藤长廊","露天果酱铺","树冠采果台"}
+                        : id=="B_WheatFarm" ? new[]{"风车磨坊","水车梯田","红顶谷仓","双塔粮站"}
+                        : id=="B_CornerCafe" ? new[]{"焦糖咖啡杯","海盐灯塔","枫叶书屋","藤蔓温室"}
+                        : new[]{"麦香风车","莓果蛋糕","栗子林舍","月光钟楼"};
+                    foreach(var entry in copy.levels)
+                        for(int v=0;v<entry.variants.Length;v++) entry.variants[v].variantDisplayName=names[v];
+                }
                 models.owned.Add(copy);
                 catalog.buildings[i]=copy;
             }
@@ -39,6 +69,9 @@ namespace TuanTuanTown.GridBuilding
                 var def=Instantiate(catalog.FindBuilding(MarketCatalog.Materials));
                 models.owned.Add(def);
                 def.buildingId=mill?MarketCatalog.Mill:MarketCatalog.Station;
+                string[] marketNames=mill?new[]{"松林压板房","原木垛棚","锯齿排气厂","双筒木场"}:new[]{"松果收购亭","瓶罐回收场","纸箱打包站","铜秤寄卖行"};
+                foreach(var entry in def.levels)
+                    for(int v=0;v<entry.variants.Length;v++)entry.variants[v].variantDisplayName=marketNames[v];
                 def.displayName=mill?"松木加工厂":"松果回收站";
                 def.thumbnail=Resources.Load<Sprite>("Festival/"+def.buildingId);
                 def.category=mill?BuildingCategory.Workshop:BuildingCategory.Commerce;
@@ -70,6 +103,9 @@ namespace TuanTuanTown.GridBuilding
                 def.buildingId=item.Id;
                 def.displayName=item.Name+(item.Family==FestivalCatalog.Wheel ? "·奇观" : "");
                 def.unlockStar=item.Star;
+                if(RideNames.TryGetValue(item.Id,out var labels) || ResidenceNames.TryGetValue(item.Id,out labels) || ManorNames.TryGetValue(item.Id,out labels) || WarehouseNames.TryGetValue(item.Id,out labels))
+                    foreach(var entry in def.levels)
+                        for(int v=0;v<entry.variants.Length;v++)entry.variants[v].variantDisplayName=labels[v];
                 def.meshYawOffset=0;
                 def.thumbnail=Resources.Load<Sprite>("Festival/"+item.Id);
                 def.models=models;
@@ -80,6 +116,38 @@ namespace TuanTuanTown.GridBuilding
                 catalog.buildings.Add(def);
             }
         }
+
+        internal static readonly Dictionary<string,string[]> WarehouseNames=new Dictionary<string,string[]>{
+            ["B_CargoHall"]=new[]{"锯齿采光仓","青瓦拱廊","邮政钟楼","吊架货场"},
+            ["B_HoneyBarn"]=new[]{"圆顶蜂巢","六角花塔","双烟囱蜜坊","薰衣草蜂箱"},
+            ["B_TeaVault"]=new[]{"翘檐茶阁","青花瓷瓮","翠竹晒堂","紫藤茶寮"},
+            ["B_SkyDepot"]=new[]{"蓝翼飞艇","庆典气球","双艇云港","顺风帆塔"},
+            ["B_GlassVault"]=new[]{"冰蓝穹顶","紫晶石林","碧玉金字塔","粉晶三冠"},
+            ["B_ShellPort"]=new[]{"珍珠贝楼","蓝帆双灯塔","珊瑚码头","潮汐螺港"},
+            ["B_MusicBox"]=new[]{"铜管琴厅","双钟宝库","紫罗兰号角","弦琴阁"},
+            ["B_GrainTwins"]=new[]{"麦穗筒仓","稻草粮囤","钢架粮塔","金穗磨坊"},
+        };
+        internal static readonly Dictionary<string,string[]> RideNames=new Dictionary<string,string[]>{
+            ["B_SugarCoaster"]=new[]{"草莓奶霜","薄荷弯月","星糖三叶","焦糖飞梭"},
+            ["B_StarCarousel"]=new[]{"白马舞厅","海豚圆舞","星兔乐园","飞龙马戏团"},
+            ["B_CloudCastle"]=new[]{"桃心云堡","冰川城垒","蘑菇王庭","浮石城邦"},
+            ["B_StarGate"]=new[]{"日晷星环","双月轨道","彗星花冠","黄铜仪台"},
+            ["B_SkyFleet"]=new[]{"红帆舰队","蓝鲸飞艇","花篮气球","齿轮飞舟"},
+            ["B_CoralFalls"]=new[]{"扇贝喷泉","海螺旋宫","水母花园","鲸尾瀑布"},
+        };
+        internal static readonly Dictionary<string,string[]> ManorNames=new Dictionary<string,string[]>{
+            ["B_LilacCourt"]=new[]{"飞檐紫藤廊","绯花拱舍","青瓦叠院","双塔花庭"},
+            ["B_HoneyHaven"]=new[]{"蜂巢大树","树梢木屋","松针绿屋","花冠树屋"},
+            ["B_NightDome"]=new[]{"观测圆顶","环星尖塔","极光星楼","水晶行星台"},
+            ["B_RoseManor"]=new[]{"蔷薇花廊","玫瑰苗圃","紫晶花塔","层叠花坛"},
+            ["B_PearlTower"]=new[]{"环礁灯塔","贝壳湾","白帆楼","海螺塔"},
+        };
+        internal static readonly Dictionary<string,string[]> ResidenceNames=new Dictionary<string,string[]>{
+            ["B_PineLodge"]=new[]{"松冠山房","红伞菌舍","雪岭壁炉","护林瞭望阁"},
+            ["B_MintMill"]=new[]{"薄荷格帆","海湾六叶","田野三翼","薰衣草花轮"},
+            ["B_BerryInn"]=new[]{"奶油千层","巧克力方塔","薄荷马卡龙","莓紫杯盏"},
+            ["B_BerryDome"]=new[]{"草莓花帽","蓝莓尖塔","金橘暖阁","樱桃双子"},
+        };
 
         void Setup()
         {
@@ -106,18 +174,58 @@ namespace TuanTuanTown.GridBuilding
             }
         }
 
+        internal static bool HasCustomModel(string id) => IsShopModel(id) || id=="B_DreamFerrisWheel" || id=="B_BerryKitchen" || id=="B_OnsenBathhouse" || id=="B_TuanziWarehouse" || id=="B_TownPlaza" || id=="B_ClawArcade" || id=="B_GlazeKiln" || id=="B_MaterialWorkshop" || id=="B_FineCraftFactory" || id=="B_ResearchInstitute" || id=="B_WarmCanteen" || id=="B_GardenVilla" || id=="B_CreamApartment" || id=="B_CraftWorkshop" || id=="B_StoneQuarry" || id=="B_MushroomCottage" || id=="B_ConvenienceStore" || id=="B_LumberCamp" || id=="B_WheatFarm" || id=="B_StrawberryOrchard" || id=="B_DairyRanch";
+        internal static bool IsShopModel(string id) => id=="B_CozyBakery" || id=="B_CornerCafe" || id=="B_MilkTeaShop";
+
         public GameObject Template(BuildingDefinitionSO def,int level,int variant)
         {
             bool shop=def.buildingId==MarketCatalog.Mill || def.buildingId==MarketCatalog.Station;
             bool originalModel=!shop && FestivalCatalog.FamilyOf(def.buildingId)==def.buildingId;
-            if(level==1 && originalModel)
+            bool bakery=def.buildingId=="B_CozyBakery";
+            if(level==1 && originalModel && !HasCustomModel(def.buildingId))
                 return def.GetLevelEntry(level).GetVariant(variant).prefab;
             var key=(def.buildingId,level,variant);
             if(cache.TryGetValue(key,out var existing)) return existing;
             var root=new GameObject(def.buildingId);
             root.transform.SetParent(templates,false);
             var kit=new Kit(this,root.transform);
-            if(shop) kit.Shop(def.buildingId==MarketCatalog.Mill,level,variant);
+            if(def.buildingId=="B_WheatFarm") kit.WheatFarm(variant,level);
+            else if(def.buildingId=="B_StrawberryOrchard") kit.Orchard(variant,level);
+            else if(def.buildingId=="B_DairyRanch") kit.DairyRanch(variant,level);
+            else if(def.buildingId=="B_LumberCamp") kit.Timber(variant,level);
+            else if(def.buildingId=="B_MilkTeaShop") kit.TeaHouse(variant,level);
+            else if(def.buildingId=="B_ConvenienceStore") kit.Grocer(variant,level);
+            else if(def.buildingId=="B_MushroomCottage") kit.Cottage(variant,level);
+            else if(def.buildingId=="B_StoneQuarry") kit.Quarry(variant,level);
+            else if(def.buildingId=="B_CraftWorkshop") kit.Atelier(variant,level);
+            else if(def.buildingId=="B_WarmCanteen") kit.Canteen(variant,level);
+            else if(def.buildingId=="B_ResearchInstitute") kit.Lab(variant,level);
+            else if(def.buildingId=="B_FineCraftFactory") kit.Factory(variant,level);
+            else if(def.buildingId=="B_MaterialWorkshop") kit.Materials(variant,level);
+            else if(def.buildingId=="B_GlazeKiln") kit.Kiln(variant,level);
+            else if(def.buildingId=="B_ClawArcade") kit.Arcade(variant,level);
+            else if(def.buildingId=="B_TownPlaza") kit.Plaza(variant,level);
+            else if(def.buildingId=="B_TuanziWarehouse") kit.Depot(variant,level);
+            else if(def.buildingId=="B_OnsenBathhouse") kit.Onsen(variant,level);
+            else if(def.buildingId=="B_BerryKitchen") kit.Sweets(variant,level);
+            else if(def.buildingId=="B_DreamFerrisWheel") kit.Carnival(variant,level);
+            else if(def.buildingId=="B_GardenVilla") kit.Villa(variant,level);
+            else if(def.buildingId=="B_CreamApartment") kit.Apartment(variant,level);
+            else if(bakery) kit.BakeryShell(variant,level);
+            else if(def.buildingId=="B_CornerCafe") kit.CafeShell(variant,level);
+            else if(def.buildingId=="B_LilacCourt")kit.LilacCourt(variant,level);
+            else if(def.buildingId=="B_HoneyHaven")kit.HoneyHaven(variant,level);
+            else if(def.buildingId=="B_NightDome")kit.NightDome(variant,level);
+            else if(def.buildingId=="B_RoseManor")kit.RoseManor(variant,level);
+            else if(def.buildingId=="B_PearlTower")kit.PearlTower(variant,level);
+            else if(WarehouseNames.ContainsKey(def.buildingId))kit.SpecialDepot(def.buildingId,variant,level);
+            else if(def.buildingId==MarketCatalog.Mill)kit.PineMill(variant,level);
+            else if(shop)kit.Exchange(variant,level);
+            else if(def.buildingId=="B_PineLodge")kit.PineLodge(variant,level);
+            else if(def.buildingId=="B_MintMill")kit.MintMill(variant,level);
+            else if(def.buildingId=="B_BerryInn")kit.BerryInn(variant,level);
+            else if(def.buildingId=="B_BerryDome") kit.BerryDome(variant,level);
+            else if(RideNames.ContainsKey(def.buildingId))kit.Attraction(def.buildingId,variant,level);
             else if(!originalModel)
                 kit.Build(def.buildingId,level,variant);
             else
@@ -132,7 +240,7 @@ namespace TuanTuanTown.GridBuilding
             return root;
         }
 
-        sealed class Kit
+        sealed partial class Kit
         {
             readonly FestivalModels bank;
             readonly Transform root;
@@ -179,6 +287,7 @@ namespace TuanTuanTown.GridBuilding
             Transform Bake(string name)
             {
                 var mesh=new Mesh{name=name};
+                if(vertices.Count>65535) mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
                 mesh.SetVertices(vertices);mesh.SetUVs(0,uv);mesh.SetTriangles(indices,0);mesh.RecalculateNormals();
                 bank.owned.Add(mesh);
                 var go=new GameObject(name);

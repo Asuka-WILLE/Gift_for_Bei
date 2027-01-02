@@ -1,9 +1,11 @@
 # 《呆呆萌萌团团镇》（TuanTuanTown）
 
 > **融合「物理抓扔解压互动」与「温馨吃喝住玩小镇经营」的 3D 休闲模拟经营游戏**  
-> 主角为 **长草颜团子**，PC（Windows）平台，基于 **团结引擎（Tuanjie / Unity URP）** 与 **Blender 5.3** 构建。
+> 主角为 **长草颜团子**，PC（Windows）平台，基于 **Unity 2022.3.62f3 LTS（URP）** 与 **Blender 5.3** 构建。
 
-> **当前正式版本 · [v1.9.0 雨雪小镇与小团镇更新器](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/tag/v1.9.0)（2026-12-31）**
+> **当前源码版本 · v2.0.0（Unity 国际版）**
+
+> **旧版下载 · [v1.9.0 雨雪小镇与小团镇更新器](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/tag/v1.9.0)（2026-12-31）**
 
 [下载 Windows 64 位完整包](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/download/v1.9.0/DaidaimengmengTuanTuanTown-v1.9.0-Win64.zip) · [单独下载小团镇更新器](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/download/v1.9.0/TownUpdater.exe) · [更新日志](CHANGELOG.md) · [更新器使用说明](Tools/TownUpdater/README.md)
 
@@ -57,7 +59,7 @@
 
 | 组件 | 版本 / 规格 | 说明 |
 | --- | --- | --- |
-| **游戏引擎** | 团结引擎 `1.6.14`（Unity `2022.3.61t15`） | 工程目录位于 [`TuanTuanTown/`](TuanTuanTown/) |
+| **游戏引擎** | Unity `2022.3.62f3`（`96770f904ca7`） | 工程目录位于 [`TuanTuanTown/`](TuanTuanTown/) |
 | **渲染管线** | URP `14.1.0`（`com.unity.render-pipelines.universal`） | `URP_TuanTuanTown`，MSAA 4x，SRP Batcher 启用 |
 | **寻路导航** | `com.unity.ai.navigation` `1.1.5` | 支持运行期增量 NavMesh 烘焙（Walkable `2.8` / Road `1.0`） |
 | **3D 美术工具** | Blender `5.3` | 程序化 Python 建模、四视图渲染自检与 FBX 导出流水线 |
@@ -105,14 +107,14 @@
 │   ├── Characters/Tuanzi/      # Tuanzi_Base.fbx、FaceAtlas/Body/Sprout 贴图
 │   ├── Pack1/                  # 228 个 Pack1 FBX（Buildings/80, Roads/51, Animals/20, Accessories/23 等）
 │   └── Pack2/                  # 217 个 Pack2 FBX（Buildings/192, Accessories/12, StreetProps/10, Lamps/3）
-├── TuanTuanTown/               # 团结引擎（Unity URP）主工程
+├── TuanTuanTown/               # Unity URP 主工程
 │   ├── Assets/_Project/
 │   │   ├── Art/                # 导入材质、贴图、模型与 10 个 TuanTuanTown/* URP Shader
 │   │   ├── Prefabs/            # Tuanzi Prefab 变体与 228 个 Pack1 Prefab
 │   │   ├── Scenes/             # Town_MVP.unity 与 Tests/Test_S1~S6_*.unity 沙盒
 │   │   ├── ScriptableObjects/  # EconomyConfig_S6.asset、目录与配置资产
 │   │   └── Scripts/            # M0~M8 模块代码、Sandboxes/S1~S6 与 Editor 自动化验收脚本
-│   ├── Packages/               # Unity/Tuanjie 包清单（URP 14.1.0, AI Navigation 1.1.5 等）
+│   ├── Packages/               # Unity 包清单（URP 14, AI Navigation 1.1.5 等）
 │   └── ProjectSettings/        # EditorBuildSettings（已注册 6 个场景）与工程配置
 ├── Docs/                       # 游戏策划文档（GDD）、模块化开发进度规划、新区规划（TownPlanning_2026-12-21）与各版本更新说明（Update_*）
 ├── ReviewCaptures/             # S1~S10 自动化验收报告（.md）与 1280x720 实机 URP 截图
@@ -158,11 +160,11 @@
 无需安装或启动编辑器，直接双击仓库根目录下已打包并通过实机冒烟的独立可执行文件即可开玩：
 
 - **成品路径**：`Builds/Daidaimengmeng_Win64/呆呆萌萌团团镇.exe`（默认窗口 `1280×720` 启动，直入实时 3D 微缩主菜单，支持在设置内切换全屏/分辨率与 5 通道音量）
-- *(注：`Builds/` 已加入 `.gitignore` 不提交入 Git 仓库，保留于本地磁盘供直接运行；如需重打，可在团结引擎内执行菜单 `TuanTuanTown/S10/5. Build Windows 64-bit Release (.exe)`。)*
+- *(注：`Builds/` 已加入 `.gitignore` 不提交入 Git 仓库，保留于本地磁盘供直接运行；如需重打，可在 Unity 内执行菜单 `TuanTuanTown/S10/5. Build Windows 64-bit Release (.exe)`。)*
 
-### 在团结引擎编辑器中打开
+### 在 Unity 编辑器中打开
 
-1. 使用 **团结引擎 `1.6.14`（Unity `2022.3.61t15`）** 打开工程目录 [`TuanTuanTown/`](TuanTuanTown/)。
+1. 使用 **Unity `2022.3.62f3`（`96770f904ca7`）** 打开工程目录 [`TuanTuanTown/`](TuanTuanTown/)。
 2. 在 Project 窗口打开 [`TuanTuanTown/Assets/_Project/Scenes/MainMenu.unity`](TuanTuanTown/Assets/_Project/Scenes/MainMenu.unity)（或直接打开 [`Town_Release.unity`](TuanTuanTown/Assets/_Project/Scenes/Town_Release.unity) / 任意阶段沙盒 `Scenes/Tests/Test_S*.unity`）。
 3. 点击顶部 **Play** 按钮即可立即试玩 1★→5★ 完整正式版。
 
@@ -204,7 +206,7 @@
 
 ## 七、自动化验收与编辑器菜单
 
-工程内为每个阶段配备了独立的编辑器构建与自动化实机渲染验收工具（位于团结引擎顶部菜单 `TuanTuanTown/`）：
+工程内为每个阶段配备了独立的编辑器构建与自动化实机渲染验收工具（位于 Unity 顶部菜单 `TuanTuanTown/`）：
 
 | 阶段 | 编辑器菜单入口 | 各阶段验收结果 | 100 团子 URP 实机性能 | 报告文件 |
 | --- | --- | --- | --- | --- |

@@ -46,7 +46,7 @@ namespace TuanTuanTown.Editor
             string temp = Path.Combine(Path.GetTempPath(), "TuanTuanTown-S7-Verify-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(output);
             var report = new StringBuilder("# S7 自动化验收\n\n");
-            report.AppendLine($"- {DateTime.Now:yyyy-MM-dd HH:mm:ss} | Tuanjie {Application.unityVersion}");
+            report.AppendLine($"- {DateTime.Now:yyyy-MM-dd HH:mm:ss} | Unity {Application.unityVersion}");
             report.AppendLine($"- {SystemInfo.graphicsDeviceName} · {SystemInfo.graphicsDeviceType} · {SystemInfo.graphicsDeviceVersion}");
             report.AppendLine("- URP 相机直接渲染 1280×720。场景在编辑器内存中演练，存档写入临时目录。");
             report.AppendLine();

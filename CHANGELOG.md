@@ -4,6 +4,12 @@
 
 ---
 
+## [v2.0.0] — 国际版 Unity、建筑升级与团子通勤
+
+- 工程迁移至 Unity 2022.3.62f3 LTS，移除团结专属包，调整包源与启动画面。旧版工程请用独立目录保留，避免两种编辑器共用缓存。
+- 建筑随等级增加室内陈设、店面装饰与工作道具，加入不同造型、动物活动和团子的工位互动。
+- 团子记住入住的住宅，下班优先回原住宅。改进门口避让、长途返程和风后恢复，保留旧存档的兼容路径。
+
 ## [v1.9.0] — 雨雪小镇与小团镇更新器（2026-12-31）
 
 [正式发布页](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/tag/v1.9.0) · [Windows 完整包](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/download/v1.9.0/DaidaimengmengTuanTuanTown-v1.9.0-Win64.zip) · [独立更新器](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/download/v1.9.0/TownUpdater.exe)

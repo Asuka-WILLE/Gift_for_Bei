@@ -1877,8 +1877,10 @@ namespace TuanTuanTown.TuanziAI
                 {
                     _isYieldingInDoorwayOrCorridor = false;
                     _corridorYieldTimer = 0f;
-                    transform.position = _indoorDoorOuterPos;
-                    _indoorSegStartPos = _indoorDoorOuterPos;
+                    // Outward-swinging doors route through the centre of the step.
+                    // Continue from the point just reached, not the off-axis pull stance.
+                    transform.position = target;
+                    _indoorSegStartPos = target;
                     _indoorSegmentIndex = 5;
                     _indoorMoveTimer = 0f;
                     _indoorLastTrackedPos = transform.position;
@@ -2556,7 +2558,9 @@ namespace TuanTuanTown.TuanziAI
             }
             _agent.updatePosition = false;
             _agent.updateRotation = false;
-            _agent.avoidancePriority = 20;
+            // The stopped agent remains outside while the actor moves inside.
+            // Through traffic must not queue behind this invisible doorway anchor.
+            _agent.avoidancePriority = 99;
         }
 
         private void RestoreNavAgentAfterIndoor(Vector3 safeWalkablePos)

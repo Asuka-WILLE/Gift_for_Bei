@@ -41,7 +41,7 @@ namespace TuanTuanTown.Editor
             Directory.CreateDirectory(outputDir);
 
             var report = new StringBuilder("# 《呆呆萌萌团团镇》玩法纵深与情感留存 4 大支柱验收报告\n\n");
-            report.AppendLine($"- **验收时间**：{DateTime.Now:yyyy-MM-dd HH:mm:ss} | Tuanjie `{Application.unityVersion}`");
+            report.AppendLine($"- **验收时间**：{DateTime.Now:yyyy-MM-dd HH:mm:ss} | Unity `{Application.unityVersion}`");
             report.AppendLine($"- **图形设备**：{SystemInfo.graphicsDeviceName} ({SystemInfo.graphicsDeviceType})");
             report.AppendLine();
 

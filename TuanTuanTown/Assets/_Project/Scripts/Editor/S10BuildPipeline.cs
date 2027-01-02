@@ -21,7 +21,7 @@ namespace TuanTuanTown.Editor
     public static class S10BuildPipeline
     {
         /// <summary>当前正式发布版本号（SemVer 2.0.0），与 ProjectSettings.bundleVersion、CHANGELOG.md 与 Git Tag v{X.Y.Z} 四处同步。</summary>
-        public const string ReleaseVersion = "1.9.0";
+        public const string ReleaseVersion = "2.0.0";
 
         public static readonly string[] RequiredRuntimeShaders =
         {
@@ -58,7 +58,8 @@ namespace TuanTuanTown.Editor
         public const string UrpVariantCollectionPath = "Assets/_Project/Settings/TuanTuanTown_URP_Variants.shadervariants";
 
         public static string ReleaseOutputDirectory =>
-            Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Builds", Environment.GetEnvironmentVariable("TT_RESERVE_BUILD") == "1" ? "Blueprint_Win64" :
+            Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Builds", Environment.GetEnvironmentVariable("TT_WONDER_TAB") == "1" ? "WonderTab_Win64" :
+                Environment.GetEnvironmentVariable("TT_RESERVE_BUILD") == "1" ? "Blueprint_Win64" :
                 Environment.GetEnvironmentVariable("TT_LIFE_BUILD") == "1" ? "Life_Win64" :
                 Environment.GetEnvironmentVariable("TT_MARKET_BUILD") == "1" ? "Market_Win64" :
                 Environment.GetEnvironmentVariable("TT_TEMPLATE_BUILD") == "1" ? "Templates_Win64" :
@@ -263,7 +264,7 @@ namespace TuanTuanTown.Editor
 
             PlayerSettings.SplashScreen.backgroundColor = new Color(0.984f, 0.957f, 0.894f, 1f);
             PlayerSettings.SplashScreen.unityLogoStyle = PlayerSettings.SplashScreen.UnityLogoStyle.DarkOnLight;
-            PlayerSettings.SplashScreen.drawMode = PlayerSettings.SplashScreen.DrawMode.TuanjieLogoBelow;
+            PlayerSettings.SplashScreen.drawMode = PlayerSettings.SplashScreen.DrawMode.UnityLogoBelow;
             PlayerSettings.SplashScreen.animationMode = PlayerSettings.SplashScreen.AnimationMode.Static;
             PlayerSettings.SplashScreen.blurBackgroundImage = false;
             PlayerSettings.SplashScreen.overlayOpacity = 0.1f;
@@ -275,7 +276,7 @@ namespace TuanTuanTown.Editor
                     PlayerSettings.SplashScreenLogo.Create(3.25f, logoSprite)
                 };
             }
-            Debug.Log($"[S10Build] Cream-Journal Splash Screen configured (logo={(logoSprite != null)}, bg={(bgSprite != null)}, DarkOnLight + TuanjieLogoBelow).");
+            Debug.Log($"[S10Build] Cream-Journal Splash Screen configured (logo={(logoSprite != null)}, bg={(bgSprite != null)}, DarkOnLight + UnityLogoBelow).");
         }
 
         [MenuItem("TuanTuanTown/S10/5. Build Windows 64-bit Release (.exe)", false, 124)]
@@ -368,7 +369,7 @@ namespace TuanTuanTown.Editor
     /// <summary>
     /// Strips unused uber-shader variants of "Universal Render Pipeline/Lit" during Standalone builds.
     /// All TuanTuanTown geometry renders with lightweight custom TuanTuanTown/* shaders (SoftToonLit/Glow/FaceDecal/MeadowGridS4);
-    /// keeping only the minimal base variant of URP/Lit prevents the 2.3M variant limit error in Tuanjie 2022.3 while keeping
+    /// keeping only the minimal base variant of URP/Lit prevents the 2.3M variant limit error in Unity 2022.3 while keeping
     /// fallback safety intact.
     /// </summary>
     internal sealed class S10UrpLitShaderStripper : IPreprocessShaders

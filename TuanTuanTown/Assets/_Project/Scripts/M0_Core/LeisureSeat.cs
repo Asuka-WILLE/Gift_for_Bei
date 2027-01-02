@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace TuanTuanTown.Core
 {
-    public enum LeisureKind { Bench, Swing, Coaster, Wheel }
+    public enum LeisureKind { Bench, Swing, Coaster, Wheel, Carnival }
 
     // A reservation stays with a specific seat, even while its vehicle moves.
     [ExecuteAlways]
@@ -38,8 +38,8 @@ namespace TuanTuanTown.Core
         public Transform Pivot;
         public GameObject Guest { get; private set; }
         public bool Seated {get;private set;}
-        public bool Vehicle=>Kind==LeisureKind.Coaster || Kind==LeisureKind.Wheel;
-        public float GuestScale=>Kind==LeisureKind.Wheel?.50f:Kind==LeisureKind.Coaster?.75f:Kind==LeisureKind.Swing?.73f:.86f;
+        public bool Vehicle=>Kind==LeisureKind.Coaster || Kind==LeisureKind.Wheel || Kind==LeisureKind.Carnival;
+        public float GuestScale=>Kind==LeisureKind.Carnival?.65f:Kind==LeisureKind.Wheel?.50f:Kind==LeisureKind.Coaster?.75f:Kind==LeisureKind.Swing?.73f:.86f;
         public bool Open=>isActiveAndEnabled && Venue!=null && (!Vehicle ||
             (TownBuildingRegistry.IsAlive(Ride) && Ride.IsConstructed && !Ride.IsHiddenForRelocation && Ride.Level>=3));
         public Vector3 Approach=>Vehicle ? Ride.EntranceWorldPosition :

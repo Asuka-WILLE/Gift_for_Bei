@@ -402,7 +402,7 @@ namespace TuanTuanTown.Sandbox.S9
                 if (!wonder.IsWonderPlaced)
                 {
                     _wonderStageDetail.text = "4★ 可建造多座奇观，同款不限数量";
-                    _wonderCostText.text = "在建筑栏选择奇观，查看各自的地基费用。";
+                    _wonderCostText.text = "在「建筑 → 5★奇观」查看各自的地基费用。";
                     _advanceStageBtn.interactable = false;
                     _advanceStageLabel.text = "尚未奠基";
                 }

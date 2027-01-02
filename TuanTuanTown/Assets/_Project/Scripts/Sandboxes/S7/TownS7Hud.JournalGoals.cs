@@ -370,7 +370,13 @@ namespace TuanTuanTown.Sandbox.S7
             if (star >= _town.Economy.MaxStarLevel || _pendingKind == MilestoneKind.Wonder)
             {
                 SetPanelOpen(Panel.Milestones, false);
-                ShowJournalWonder?.Invoke();
+                var wonder = TuanTuanTown.Core.TownWonderServiceRegistry.Current;
+                if (_pendingKind == MilestoneKind.Wonder && (wonder == null || wonder.WonderStage == 0))
+                {
+                    SelectCategory(WonderCategory);
+                    if (!_buildBarExpanded) ToggleBuildBar();
+                }
+                else ShowJournalWonder?.Invoke();
                 return;
             }
             switch (_pendingKind)

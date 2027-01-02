@@ -59,7 +59,7 @@ namespace TuanTuanTown.Editor
             Directory.CreateDirectory(output);
 
             var report = new StringBuilder("# S10 自动化验收报告（M8_UI_Audio_Polish · 音频混音器 · 主菜单 · 换装起名 · 图鉴成就 · 拍照模式 · 新手引导 · 100 团子稳定性）\n\n");
-            report.AppendLine($"- **验收时间**：{DateTime.Now:yyyy-MM-dd HH:mm:ss} | Tuanjie `{Application.unityVersion}`");
+            report.AppendLine($"- **验收时间**：{DateTime.Now:yyyy-MM-dd HH:mm:ss} | Unity `{Application.unityVersion}`");
             report.AppendLine($"- **图形设备**：{SystemInfo.graphicsDeviceName} · {SystemInfo.graphicsDeviceType} · {SystemInfo.graphicsDeviceVersion}");
             report.AppendLine("- **渲染配置**：URP 实机 1280×720（MSAA 4x / SSAO / Post-Processing），存档与拍照输出隔离写入临时目录。");
             report.AppendLine();
@@ -612,8 +612,14 @@ namespace TuanTuanTown.Editor
             town.WorldLoop.SetTimeOfDay(0.24f, 1);
 
             Require(TownProgressionTracker.Achievements.Length >= 10, "成就数量不足 10 项");
-            Require(TownProgressionTracker.BuildingCatalog.Length == 24 + FestivalCatalog.All.Length &&
-                    TownProgressionTracker.ProfessionCatalog.Length == 18 &&
+            var buildingIds = new HashSet<string>(TownProgressionTracker.BuildingCatalog.Select(entry => entry.Id));
+            Require(buildingIds.Count == TownProgressionTracker.BuildingCatalog.Length &&
+                    buildingIds.Count == 24 + FestivalCatalog.All.Length + 2 &&
+                    buildingIds.Contains(MarketCatalog.Mill) && buildingIds.Contains(MarketCatalog.Station) &&
+                    FestivalCatalog.All.All(spec => buildingIds.Contains(spec.Id)) &&
+                    !buildingIds.Any(string.IsNullOrWhiteSpace),
+                $"建筑图鉴条目缺失或重复，实际独立条目 {buildingIds.Count}");
+            Require(TownProgressionTracker.ProfessionCatalog.Length == 18 &&
                     TownProgressionTracker.PlantCatalog.Length == 6 &&
                     TownProgressionTracker.EventCatalog.Length == 5 &&
                     TownProgressionTracker.TechCatalog.Length == ResearchNode.All.Length,

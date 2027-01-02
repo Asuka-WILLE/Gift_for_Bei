@@ -70,6 +70,7 @@ namespace TuanTuanTown.TuanziAI
                     return TuanziProfessionId.Farmer;
                 case "B_LumberCamp":
                 case "B_GlazeKiln":
+                case TuanTuanTown.Core.MarketCatalog.Mill:
                 case "B_MaterialWorkshop":
                     return TuanziProfessionId.Lumber;
                 case "B_BerryKitchen":

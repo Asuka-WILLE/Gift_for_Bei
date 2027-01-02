@@ -586,13 +586,23 @@ namespace TuanTuanTown.Editor
         // 19 DETAILED PACK4 INTERIOR DIORAMA STAGES (local space: -Z front, +Z back)
         // =========================================================================
 
-        private static MeshDraft BuildBakeryInterior()
+        [MenuItem("TuanTuanTown/Studies/Bake early bakery stages")]
+        public static void BakeBakeryStages()
+        {
+            string path=ResourcesDir+"/Bakery";
+            EnsureFolder(path);
+            for(int level=1;level<=2;level++)
+                SaveMeshAsset(BuildBakeryInterior(level),"Stage"+level,path+"/Stage"+level+".asset");
+            AssetDatabase.SaveAssets();
+        }
+
+        private static MeshDraft BuildBakeryInterior(int level = 4)
         {
             // B_CozyBakery room cavity: x in [-1.52..+1.52], z in [-0.62..+1.52], solid stone plinth top y=0.50 -> yTop=0.52
             var d = new MeshDraft();
             const float fy = 0.52f;
             d.AddFloorPlanks(2.50f, 1.66f, 0.42f, fy, 6, SwHoneyOak, SwGoldenPine, SwChestnut);
-            d.AddWovenRug(new Vector3(0.0f, fy + 0.006f, 0.06f), 1.24f, 0.62f, SwQuiltCoral, SwLinenWhite);
+            if (level >= 3) d.AddWovenRug(new Vector3(0.0f, fy + 0.006f, 0.06f), 1.24f, 0.62f, SwQuiltCoral, SwLinenWhite);
 
             // Hero RPG vaulted brick hearth oven strictly inside back-left (x=-0.68, z=0.88, front z=0.57)
             // Calibrated stone hearth base (top y=fy+0.46) & slate ledge (top y=fy+0.486 -> 1.006m) so bread peel & loaf enter cleanly above ledge!
@@ -650,6 +660,8 @@ namespace TuanTuanTown.Editor
             d.AddCylinderOriented(ovenPos + new Vector3(-0.505f, 0.02f, -0.08f), ovenPos + new Vector3(-0.485f, 0.84f, -0.06f), 0.014f, 0.014f, 7, SwChestnut);
             d.AddFullBeveledBox(ovenPos + new Vector3(-0.508f, 0.13f, -0.08f), new Vector3(0.016f, 0.19f, 0.14f), Quaternion.Euler(0f, 0f, -3f), SwHoneyOak, 0.004f);
 
+            if (level == 1) return d;
+
             // Detailed kneading & checkout counter strictly inside back-right (x=0.66, z=0.82)
             Vector3 ctr = new Vector3(0.66f, fy, 0.82f);
             d.AddFullBeveledBox(ctr + new Vector3(0f, 0.34f, 0f), new Vector3(0.96f, 0.68f, 0.48f), Quaternion.identity, SwCedarWarm, 0.025f);
@@ -662,19 +674,29 @@ namespace TuanTuanTown.Editor
             d.AddCylinderOriented(ctr + new Vector3(-0.08f, 0.76f, -0.14f), ctr + new Vector3(0.10f, 0.76f, -0.08f), 0.028f, 0.028f, 8, SwChestnut);
             // Scored golden sourdough loaf + compact brass bakery cash register on right corner
             d.AddSphere(ctr + new Vector3(0.02f, 0.77f, 0.12f), 0.10f, 9, 6, SwBreadCrust, 0.62f);
-            d.AddDetailedCashRegister(ctr + new Vector3(0.32f, 0.735f, 0.02f), 180f, 0.78f);
+            if (level >= 3) d.AddDetailedCashRegister(ctr + new Vector3(0.32f, 0.735f, 0.02f), 180f, 0.78f);
 
-            d.AddGlowingLantern(new Vector3(0.02f, fy + 1.48f, 0.96f), 0.78f, SwGlowWarmLamp);
+            if (level >= 3) d.AddGlowingLantern(new Vector3(0.02f, fy + 1.48f, 0.96f), 0.78f, SwGlowWarmLamp);
             return d;
         }
 
-        private static MeshDraft BuildCafeInterior()
+        [MenuItem("TuanTuanTown/Studies/Bake early cafe stages")]
+        public static void BakeCafeStages()
+        {
+            string path=ResourcesDir+"/Cafe";
+            EnsureFolder(path);
+            for(int level=1;level<=2;level++)
+                SaveMeshAsset(BuildCafeInterior(level),"Stage"+level,path+"/Stage"+level+".asset");
+            AssetDatabase.SaveAssets();
+        }
+
+        private static MeshDraft BuildCafeInterior(int level=4)
         {
             // B_CornerCafe raised deck top y=0.80 -> yTop=0.82 (all horizontal bounds already 0-pierce clean!)
             var d = new MeshDraft();
             const float fy = 0.82f;
             d.AddFloorPlanks(3.00f, 1.85f, 0.85f, fy, 7, SwCreamWood, SwGoldenPine, SwDarkWalnut);
-            d.AddWovenRug(new Vector3(0.0f, fy + 0.006f, 0.36f), 1.48f, 0.76f, SwQuiltMint, SwLinenWhite);
+            if(level>=2) d.AddWovenRug(new Vector3(0.0f, fy + 0.006f, 0.36f), 1.48f, 0.76f, SwQuiltMint, SwLinenWhite);
 
             Vector3 bar = new Vector3(-0.60f, fy, 1.34f);
             d.AddFullBeveledBox(bar + new Vector3(0f, 0.38f, 0f), new Vector3(1.46f, 0.76f, 0.62f), Quaternion.identity, SwChestnut, 0.025f);
@@ -698,13 +720,14 @@ namespace TuanTuanTown.Editor
             d.AddFullBeveledBox(vit + new Vector3(0f, 0.36f, 0f), new Vector3(1.06f, 0.72f, 0.60f), Quaternion.identity, SwHoneyOak, 0.025f);
             d.AddFramePanel(vit + new Vector3(0f, 0.34f, -0.29f), 0.84f, 0.48f, 0.03f, 0.06f, Quaternion.identity, SwDarkWalnut, SwGoldenPine);
             d.AddFullBeveledBox(vit + new Vector3(0f, 0.74f, 0f), new Vector3(1.10f, 0.06f, 0.64f), Quaternion.identity, SwCreamWood, 0.015f);
-            d.AddDetailedCashRegister(vit + new Vector3(-0.24f, 0.77f, -0.02f), 180f, 0.92f);
+            if(level==1) return d;
+            if(level>=3) d.AddDetailedCashRegister(vit + new Vector3(-0.24f, 0.77f, -0.02f), 180f, 0.92f);
             // Lathed tiered pastry cake stand + berry cake on right
             d.AddLathed(vit + new Vector3(0.28f, 0.77f, 0.02f), new[] { 0.09f, 0f, 0.03f, 0.02f, 0.03f, 0.10f, 0.17f, 0.12f, 0.16f, 0.14f }, 12, SwLinenWhite);
             d.AddCylinder(vit + new Vector3(0.28f, 0.91f, 0.02f), 0.12f, 0.12f, 0.10f, 10, SwBerryPink);
             d.AddSphere(vit + new Vector3(0.28f, 1.02f, 0.02f), 0.04f, 7, 5, SwFlourCream);
 
-            d.AddGlowingLantern(new Vector3(0.16f, fy + 1.44f, 1.44f), 0.82f, SwGlowWarmLamp);
+            if(level>=3) d.AddGlowingLantern(new Vector3(0.16f, fy + 1.44f, 1.44f), 0.82f, SwGlowWarmLamp);
             return d;
         }
 

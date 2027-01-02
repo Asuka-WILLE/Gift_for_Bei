@@ -917,6 +917,7 @@ namespace TuanTuanTown.WorldLoop
             foreach (var worker in workforce.Workers)
             {
                 if (worker == null || !worker.isActiveAndEnabled || worker.IsWindTumbling ||
+                    worker.IsRecoveringFromWind || worker.IsInsideOrTransitioningInterior || worker.OnOuting || worker.IsSoakingInOnsen ||
                     worker.CurrentState == TuanziAIState.GrabbedInterrupted || worker.CurrentState == TuanziAIState.Working) continue;
                 var offset = worker.transform.position - center;
                 if (offset.sqrMagnitude > 10 || offset.sqrMagnitude < .01f) continue;

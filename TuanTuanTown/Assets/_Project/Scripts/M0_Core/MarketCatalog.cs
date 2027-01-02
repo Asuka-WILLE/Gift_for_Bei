@@ -1,5 +1,6 @@
 namespace TuanTuanTown.Core
 {
+    public interface IRecyclingDisplay { void OnRecycled(TownResourceType item); }
     public interface IMarketCollection { bool Owns(string id); }
 
     public static class MarketCatalog

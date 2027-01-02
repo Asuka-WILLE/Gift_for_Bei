@@ -84,15 +84,16 @@ namespace TuanTuanTown.Sandbox.S7
         private static Color IncomeProdText => CozyUiTheme.FromHex("#3A6D46");
 
         // Acceptance index mapping is preserved (0/1/2 building stars, 3 decoration subset, 4 roads,
-        // 5 all decorations, 6 ground, 7 tools, 8 4★~5★ Pack3 buildings). These names are internal only.
-        private static readonly string[] Categories = { "1★建筑", "2★建筑", "3★建筑", "街景小品", "道路", "全部装饰", "地表刷", "工具", "4★~5★建筑", "路灯", "树木", "花草", "街具", "景观", "动物" };
+        // 5 all decorations, 6 ground, 7 tools, 8 four-star buildings, 15 wonders). These names are internal only.
+        private const int WonderCategory = 15;
+        private static readonly string[] Categories = { "1★建筑", "2★建筑", "3★建筑", "街景小品", "道路", "全部装饰", "地表刷", "工具", "4★建筑", "路灯", "树木", "花草", "街具", "景观", "动物", "5★奇观" };
         private static readonly string[] TabNames = { "建筑", "道路", "装饰", "地表", "工具" };
         private static readonly CozyUiIconId[] TabIcons =
         {
             CozyUiIconId.BuildTab, CozyUiIconId.RoadTab, CozyUiIconId.DecorTab, CozyUiIconId.GroundTab, CozyUiIconId.ToolTab
         };
         private static readonly string[] StarChipLabels = { "1★", "2★", "3★" };
-        private static readonly string[] StarChipLabels5 = { "1★", "2★", "3★", "4★+" };
+        private static readonly string[] StarChipLabels5 = { "1★", "2★", "3★", "4★", "5★奇观" };
         private static readonly string[] DecorChipLabels = { "全部", "花草", "树木", "路灯", "街具", "景观", "动物", "街景精选" };
         private static readonly string[] BrushChipLabels = { "1 格", "2 格", "3 格" };
         private static readonly string[] NoChipLabels = Array.Empty<string>();
@@ -485,9 +486,10 @@ namespace TuanTuanTown.Sandbox.S7
         {
             for (int i = 0; i < _choices.Length; i++) _choices[i] = new List<BuildChoice>();
             var grid = _town.GridBuilding;
+            grid.EnsureFestivalCatalog();
             foreach (var building in grid.Catalog.buildings)
             {
-                int cat = building.unlockStar >= 4 ? 8 : Mathf.Clamp(building.unlockStar - 1, 0, 2);
+                int cat = FestivalCatalog.IsWonder(building.buildingId) ? WonderCategory : building.unlockStar >= 4 ? 8 : Mathf.Clamp(building.unlockStar - 1, 0, 2);
                 _choices[cat].Add(new BuildChoice
                 {
                     Name = building.displayName,
@@ -510,7 +512,7 @@ namespace TuanTuanTown.Sandbox.S7
                 };
                 _choices[5].Add(choice);
                 int category = 9 + (int)decor.category;
-                if (category >= 9 && category < _choices.Length) _choices[category].Add(choice);
+                if (category >= 9 && category < WonderCategory) _choices[category].Add(choice);
                 if (pack2.Contains(decor.decorId)) _choices[3].Add(choice);
             }
 
@@ -760,10 +762,10 @@ namespace TuanTuanTown.Sandbox.S7
                 _tab = 0;
                 _starFilter = _category;
             }
-            else if (_category == 8)
+            else if (_category == 8 || _category == WonderCategory)
             {
                 _tab = 0;
-                _starFilter = 3;
+                _starFilter = _category == WonderCategory ? 4 : 3;
             }
             else if (_category == 3 || _category >= 9)
             {
@@ -795,7 +797,7 @@ namespace TuanTuanTown.Sandbox.S7
         private void SelectTab(int tab)
         {
             _tab = Mathf.Clamp(tab, 0, TabNames.Length - 1);
-            int buildCat = _starFilter == 3 ? 8 : _starFilter;
+            int buildCat = _starFilter == 4 ? WonderCategory : _starFilter == 3 ? 8 : _starFilter;
             _category = _tab == 0 ? buildCat : _tab == 1 ? 4 : _tab == 2 ? DecorTabs[_decorFilter] : _tab == 3 ? 6 : 7;
             _buildScroll?.ResetScrollImmediate();
             RefreshBuildBar();
@@ -805,7 +807,7 @@ namespace TuanTuanTown.Sandbox.S7
         {
             if (_tab == 0)
             {
-                int maxChip = (_town != null && _town.Economy != null && _town.Economy.MaxStarLevel >= 4) ? 3 : 2;
+                int maxChip = (_town != null && _town.Economy != null && _town.Economy.MaxStarLevel >= 4) ? 4 : 2;
                 _starFilter = Mathf.Clamp(index, 0, maxChip);
                 SelectTab(0);
             }
@@ -841,7 +843,7 @@ namespace TuanTuanTown.Sandbox.S7
                 _chipLabels[i].text = chipLabels[i];
                 if (!_journal)
                 {
-                    float w = _tab == 2 ? 68 : ChipWidth;
+                    float w = _tab == 2 ? 68 : _tab == 0 && i == 4 ? 60 : ChipWidth;
                     var rect = (RectTransform)_chips[i].transform;
                     rect.anchoredPosition = _tab == 2 ? new Vector2(10+i*74,-35) : new Vector2(ChipStartX+i*(ChipWidth+ChipGap),-5);
                     rect.sizeDelta = new Vector2(w,26);
@@ -884,7 +886,7 @@ namespace TuanTuanTown.Sandbox.S7
                 case 0:
                     if (_town != null && _town.Economy != null && _town.Economy.MaxStarLevel >= 4)
                     {
-                        count = 4;
+                        count = StarChipLabels5.Length;
                         return StarChipLabels5;
                     }
                     count = 3;

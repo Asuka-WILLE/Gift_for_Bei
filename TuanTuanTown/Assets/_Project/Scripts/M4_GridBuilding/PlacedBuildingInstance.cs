@@ -443,6 +443,15 @@ namespace TuanTuanTown.GridBuilding
             }
         }
 
+        internal void RefreshLibraryModel(GridBuildingCatalogSO library)
+        {
+            if(!library || !Definition || !FestivalModels.HasCustomModel(BuildingId)) return;
+            var current=library.FindBuilding(BuildingId);
+            if(!current || !current.models || current==Definition) return;
+            Definition=current;
+            if(IsConstructed) RebuildModelVisual();
+        }
+
         public void RehydrateRuntime(int assignedId, GridBuildingConfigSO config, System.Action<PlacedBuildingInstance> onCompleted)
         {
             InstanceId = assignedId;
@@ -551,13 +560,41 @@ namespace TuanTuanTown.GridBuilding
                 childColliders[i].enabled = false;
             }
 
-            if (CurrentLevel >= 3 && (BuildingId == "B_StarCarousel" || BuildingId == "B_SugarCoaster"))
-                _activeModelGo.AddComponent<FestivalRide>();
-            if (BuildingId=="B_MintMill" || (CurrentLevel>=3 && MarketCatalog.Find(BuildingId)!=null && FestivalCatalog.IsWonder(BuildingId)))
+            if (CurrentLevel>=3 && FestivalModels.RideNames.ContainsKey(BuildingId))
+                _activeModelGo.AddComponent<FestivalRide>().BindBlueprint(BuildingId,CurrentVariant);
+            if (BuildingId=="B_MintMill")
                 _activeModelGo.AddComponent<FestivalRide>().BindBlueprint(BuildingId);
             var interior = EnsureInteriorView();
             interior.Initialize(this);
             LeisureModels.Vehicles(_activeModelGo,this);
+            if(BuildingId==MarketCatalog.Station && Definition.models!=null)
+                _activeModelGo.AddComponent<ExchangeBelt>().Bind();
+            if(BuildingId=="B_HoneyHaven" && Definition.models!=null)
+                _activeModelGo.AddComponent<HavenBee>().Bind(CurrentLevel);
+            if(BuildingId=="B_StrawberryOrchard" && Definition.models!=null)
+                _activeModelGo.AddComponent<OrchardYard>().Bind(interior,CurrentLevel);
+            if(BuildingId=="B_DairyRanch" && Definition.models!=null)
+                _activeModelGo.AddComponent<RanchYard>().Bind(interior);
+            if(BuildingId=="B_WheatFarm" && Definition.models!=null)
+                _activeModelGo.AddComponent<HarvestYard>().Bind(interior,CurrentVariant,CurrentLevel);
+            if((BuildingId==MarketCatalog.Mill || BuildingId=="B_MaterialWorkshop") && Definition.models!=null)
+                _activeModelGo.AddComponent<BuildingSupplies>().Bind(interior);
+            if(BuildingId=="B_GlazeKiln" && Definition.models!=null)
+                _activeModelGo.AddComponent<GlazeStudio>().Bind(interior);
+            if(BuildingId=="B_TownPlaza" && Definition.models!=null)
+                _activeModelGo.AddComponent<PlazaChime>().Bind(interior);
+            if((BuildingId=="B_TuanziWarehouse" || FestivalModels.WarehouseNames.ContainsKey(BuildingId)) && Definition.models!=null)
+                _activeModelGo.AddComponent<LoadingDock>().Bind(interior);
+            if(BuildingId=="B_BerryKitchen" && Definition.models!=null)
+                _activeModelGo.AddComponent<PastryShift>().Bind(interior,true);
+            if(BuildingId=="B_StoneQuarry" && Definition.models!=null)
+                _activeModelGo.AddComponent<QuarryShift>().Bind(interior,CurrentVariant,CurrentLevel);
+            if(BuildingId=="B_LumberCamp" && Definition.models!=null)
+                _activeModelGo.AddComponent<TimberBench>().Bind(interior);
+            if(BuildingId=="B_ConvenienceStore" && Definition.models!=null)
+                _activeModelGo.AddComponent<StockKeeper>().Bind(interior);
+            if((FestivalModels.IsShopModel(BuildingId) || BuildingId=="B_LumberCamp" || BuildingId=="B_ConvenienceStore" || BuildingId=="B_MushroomCottage" || BuildingId=="B_CraftWorkshop" || BuildingId=="B_WarmCanteen" || BuildingId=="B_ResearchInstitute" || BuildingId=="B_FineCraftFactory" || (BuildingId==MarketCatalog.Mill || BuildingId=="B_MaterialWorkshop") || BuildingId=="B_GlazeKiln" || BuildingId=="B_ClawArcade" || BuildingId=="B_TownPlaza" || (BuildingId=="B_TuanziWarehouse" || FestivalModels.WarehouseNames.ContainsKey(BuildingId)) || BuildingId=="B_BerryKitchen" || FestivalModels.ManorNames.ContainsKey(BuildingId) || BuildingId=="B_GardenVilla" || FestivalModels.ResidenceNames.ContainsKey(BuildingId) || BuildingId=="B_CreamApartment") && Definition.models!=null)
+                Definition.models.FurnishShop(_activeModelGo,BuildingId);
             interior.BindExteriorModel(_activeModelGo);
         }
 

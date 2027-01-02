@@ -91,11 +91,22 @@ namespace TuanTuanTown.GridBuilding
 
         public static void Vehicles(GameObject model,ITownBuilding building)
         {
+            if(building.Level>=3 && FestivalModels.RideNames.ContainsKey(building.BuildingId)){
+                foreach(Transform vehicle in model.transform)
+                    if(vehicle.name=="RideCar")
+                        Seat(vehicle,building.BuildingId=="B_SugarCoaster"?Vector3.up*.65f:Vector3.zero,building.BuildingId=="B_SugarCoaster"?LeisureKind.Coaster:LeisureKind.Carnival,model.transform,building);
+                return;
+            }
             if(building.Level<3 || (building.BuildingId!="B_SugarCoaster" && building.BuildingId!=FestivalCatalog.Wheel)) return;
             foreach(var part in model.GetComponentsInChildren<Transform>(true))
             {
                 if(part.name=="Cart") Seat(part,new Vector3(0,.65f,0),LeisureKind.Coaster,model.transform,building);
                 if(!part.name.StartsWith("Gondola_")) continue;
+                if(part.parent && part.parent.name=="WheelRotor" && part.GetComponent<MeshFilter>()?.sharedMesh?.name==part.name)
+                {
+                    Seat(part,new Vector3(0,-1.16f,-.036f),LeisureKind.Wheel,model.transform,building).transform.localRotation=Quaternion.Euler(0,180,0);
+                    continue;
+                }
                 // The imported pivot has an FBX axis conversion. Construct the open cabin in world-up space.
                 var cabin=new GameObject("OpenCabin").transform;
                 cabin.SetParent(part,false);

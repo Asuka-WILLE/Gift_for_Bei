@@ -55,7 +55,7 @@ namespace TuanTuanTown.Editor
             Directory.CreateDirectory(output);
 
             var report = new StringBuilder("# S9 自动化验收报告（Art_Pack3、4★~5★ 经营扩充、摩天轮奇观、烟花庆典与无尽沙盒）\n\n");
-            report.AppendLine($"- **验收时间**：{DateTime.Now:yyyy-MM-dd HH:mm:ss} | Tuanjie `{Application.unityVersion}`");
+            report.AppendLine($"- **验收时间**：{DateTime.Now:yyyy-MM-dd HH:mm:ss} | Unity `{Application.unityVersion}`");
             report.AppendLine($"- **图形设备**：{SystemInfo.graphicsDeviceName} · {SystemInfo.graphicsDeviceType} · {SystemInfo.graphicsDeviceVersion}");
             report.AppendLine("- **渲染配置**：URP 实机 1280×720（MSAA 4x / SSAO / Post-Processing），存档隔离写入临时目录。");
             report.AppendLine();

@@ -102,11 +102,12 @@ namespace TuanTuanTown.Sandbox.S7
             }
             for (int i = 0; i < count; i++)
             {
-                float w = _tab == 2 ? 98 : 58;
+                bool five = _tab == 0 && count == 5;
+                float w = five ? (i == 4 ? 72 : 41) : _tab == 2 ? 98 : 58;
                 var r = (RectTransform)_chips[i].transform;
                 r.sizeDelta = new Vector2(w, 34);
                 r.anchoredPosition = _tab == 2 ? new Vector2(19 + i * 104, -54)
-                    : new Vector2(806 - (w + 6) * (count - i), -13);
+                    : five ? new Vector2(545 + i * 47, -13) : new Vector2(806 - (w + 6) * (count - i), -13);
                 _chipLabels[i].rectTransform.sizeDelta = r.sizeDelta;
                 J.Tint(_chips[i], ChipActive(i) ? J.Honey : J.Sand);
             }

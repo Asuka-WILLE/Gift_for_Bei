@@ -254,6 +254,7 @@ namespace TuanTuanTown.GridBuilding
                 int id = b.InstanceId > 0 ? b.InstanceId : ++maxId;
                 if (id > maxId) maxId = id;
                 b.RehydrateRuntime(id, cfg, OnBuildingConstructionFinished);
+                b.RefreshLibraryModel(catalog);
                 _buildings[id] = b;
                 _grid.OccupyPrimary(b.PrimaryOrigin, b.RotatedPrimarySize, GridOccupantKind.Building, id);
             }
@@ -309,6 +310,8 @@ namespace TuanTuanTown.GridBuilding
                 catalog.FindBuilding(FestivalCatalog.All[0].Id) != null) return;
             catalog = Instantiate(catalog);
             FestivalModels.Expand(catalog, transform);
+            foreach(var placed in _buildings.Values)
+                if(placed) placed.RefreshLibraryModel(catalog);
         }
 
         public void SetCatalog(GridBuildingCatalogSO newCatalog)

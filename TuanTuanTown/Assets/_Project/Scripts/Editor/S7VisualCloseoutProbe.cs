@@ -1090,7 +1090,7 @@ namespace TuanTuanTown.Editor
         private static void WriteReport(int code)
         {
             var report = new StringBuilder("# S7 视觉收尾只读探针报告\n\n");
-            report.AppendLine($"- {DateTime.Now:yyyy-MM-dd HH:mm:ss} · Tuanjie {Application.unityVersion} · {SystemInfo.graphicsDeviceName} · {SystemInfo.graphicsDeviceType}");
+            report.AppendLine($"- {DateTime.Now:yyyy-MM-dd HH:mm:ss} · Unity {Application.unityVersion} · {SystemInfo.graphicsDeviceName} · {SystemInfo.graphicsDeviceType}");
             report.AppendLine($"- 入口 `TuanTuanTown.Editor.S7VisualCloseoutProbe.VerifyInPlayModeFromBatchMode`（Play 模式 · 只读 · 不保存场景）");
             report.AppendLine($"- 输出目录 `{OutputDirectory}`；固定步长 {(_appliedCaptureFramerate > 0 ? $"captureFramerate={_appliedCaptureFramerate}（已复原为 {_previousCaptureFramerate}）" : "关闭")}");
             report.AppendLine();

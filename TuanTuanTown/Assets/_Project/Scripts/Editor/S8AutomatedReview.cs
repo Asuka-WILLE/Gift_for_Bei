@@ -53,7 +53,7 @@ namespace TuanTuanTown.Editor
             Directory.CreateDirectory(output);
 
             var report = new StringBuilder("# S8 自动化验收报告（轻昼夜、治愈天气、随机事件与研究院科技树）\n\n");
-            report.AppendLine($"- **验收时间**：{DateTime.Now:yyyy-MM-dd HH:mm:ss} | Tuanjie `{Application.unityVersion}`");
+            report.AppendLine($"- **验收时间**：{DateTime.Now:yyyy-MM-dd HH:mm:ss} | Unity `{Application.unityVersion}`");
             report.AppendLine($"- **图形设备**：{SystemInfo.graphicsDeviceName} · {SystemInfo.graphicsDeviceType} · {SystemInfo.graphicsDeviceVersion}");
             report.AppendLine("- **渲染配置**：URP 实机 1280×720（MSAA 4x / SSAO / Post-Processing），存档隔离写入临时目录。");
             report.AppendLine();

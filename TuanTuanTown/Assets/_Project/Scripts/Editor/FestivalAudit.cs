@@ -201,7 +201,7 @@ namespace TuanTuanTown.Editor
                     throw new Exception("Invalid catalog "+item.Id);
                 if(item.Capacity>0 && rule.GetWarehouseBonus(2)+rule.GetPopulationBonus(2)!=item.Capacity+item.Growth)
                     throw new Exception("Invalid capacity "+item.Id);
-                for(int lv=1;lv<=(FestivalCatalog.IsWonder(item.Id)?3:4);lv++)
+                for(int lv=1;lv<=4;lv++)
                 for(int v=0;v<4;v++)
                 {
                     var model=def.GetPrefab(lv,v);
@@ -218,7 +218,14 @@ namespace TuanTuanTown.Editor
             }
             foreach(var id in new[]{"B_MushroomCottage",FestivalCatalog.Flat,FestivalCatalog.Villa,FestivalCatalog.Depot})
                 for(int level=2;level<=4;level++)
-                    if(!catalog.FindBuilding(id).GetPrefab(level,0).transform.Find("Annex")) throw new Exception(id);
+                    {
+                        string part=id==FestivalCatalog.Flat?"Residence":id==FestivalCatalog.Villa?"Manor":id==FestivalCatalog.Depot?"Freight":"CottageShell";
+                        var def=catalog.FindBuilding(id);
+                        var shell=def.GetPrefab(level,0).transform.Find(part);
+                        var prev=def.GetPrefab(level-1,0).transform.Find(part);
+                        if(!shell || !prev || shell==prev || shell.GetComponent<MeshFilter>().sharedMesh.vertexCount==prev.GetComponent<MeshFilter>().sharedMesh.vertexCount)
+                            throw new Exception(id+" no geometry growth at level "+level);
+                    }
             for(int i=19;i<=24;i++)
                 if(WorldEventCatalogExtensions.Find((WorldEventType)i)==null ||
                    !Array.Exists(TownProgressionTracker.AllEventCatalog,x=>x.Id==((WorldEventType)i).ToString()))

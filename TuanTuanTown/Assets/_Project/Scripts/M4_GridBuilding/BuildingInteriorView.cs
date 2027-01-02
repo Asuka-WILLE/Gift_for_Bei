@@ -722,7 +722,7 @@ namespace TuanTuanTown.GridBuilding
             for (int i = 0; i < renderers.Length; i++)
             {
                 var r = renderers[i];
-                if (r == null) continue;
+                if (r == null || (IsTieredBakery && r.GetComponentInParent<BakeryRabbits>() != null)) continue;
                 var orig = r.sharedMaterials;
                 if (orig == null || orig.Length == 0) continue;
 
@@ -955,7 +955,7 @@ namespace TuanTuanTown.GridBuilding
 
         // Pack1 bakery shells omit the decorative door. Keep the actual entrance and sill
         // present at all distances, independently of the expensive interior stage.
-        private bool PermanentEntrance => _profile?.InteriorKey == "Bakery";
+        private bool PermanentEntrance => _profile?.InteriorKey == "Bakery" || IsTieredShop || HasCottageRoom || HasAtelier || HasFlat || HasCanteen || HasLab || HasFactory || HasArcade || HasDepot || HasSweets || HasVilla;
 
         private DisplayVisualState ComputeDesiredDisplayState(Camera cam)
         {
@@ -1337,7 +1337,10 @@ namespace TuanTuanTown.GridBuilding
                         leafColGo.layer = 2; // Ignore Raycast (ignored by click-pick, hit by FP SphereCast!)
                         leafColGo.transform.SetParent(_doorHingePivot, false);
                         var box = leafColGo.AddComponent<BoxCollider>();
-                        box.center = new Vector3(0.40f, 0.66f, 0f);
+                        // Mirror the offset with the hinge, but give PhysX a positive box transform.
+                        leafColGo.transform.localPosition = new Vector3(0.40f, 0.66f, 0f);
+                        leafColGo.transform.localScale = _profile.DoorHingeRight ? new Vector3(-1f, 1f, 1f) : Vector3.one;
+                        box.center = Vector3.zero;
                         box.size = new Vector3(0.80f, 1.32f, 0.12f);
                         _doorLeafProxy = leafColGo.transform;
                     }
@@ -1439,6 +1442,12 @@ namespace TuanTuanTown.GridBuilding
             if (existing != null)
             {
                 _interiorRoot = existing;
+                // Release scenes can already contain a saved stage. Rebuild it on the
+                // first fit so we don't draw it underneath the current model.
+                if(_profile!=null && !string.IsNullOrEmpty(_profile.InteriorKey)){
+                    var saved=existing.Find("Stage_"+_profile.InteriorKey);
+                    if(saved) _spawnedStageGo=saved.gameObject;
+                }
             }
             else
             {
@@ -1453,40 +1462,96 @@ namespace TuanTuanTown.GridBuilding
             _interiorRoot.gameObject.SetActive(false);
         }
 
+        private int _stageLevel,_stageVariant;
+        private bool HasCanteen => _owner && _owner.BuildingId=="B_WarmCanteen" && _owner.Definition && _owner.Definition.models!=null;
+        private bool HasLab => _owner && _owner.BuildingId=="B_ResearchInstitute" && _owner.Definition && _owner.Definition.models!=null;
+        private bool HasFactory => _owner && _owner.BuildingId=="B_FineCraftFactory" && _owner.Definition && _owner.Definition.models!=null;
+        private bool HasArcade => _owner && _owner.BuildingId=="B_ClawArcade" && _owner.Definition && _owner.Definition.models!=null;
+        private bool HasDepot => _owner && (_owner.BuildingId=="B_TuanziWarehouse" || FestivalModels.WarehouseNames.ContainsKey(_owner.BuildingId)) && _owner.Definition && _owner.Definition.models!=null;
+        private bool HasSweets => _owner && _owner.BuildingId=="B_BerryKitchen" && _owner.Definition && _owner.Definition.models!=null;
+        private bool HasVilla => _owner && (_owner.BuildingId=="B_GardenVilla" || FestivalModels.ManorNames.ContainsKey(_owner.BuildingId)) && _owner.Definition && _owner.Definition.models!=null;
+        private bool HasFlat => _owner && (_owner.BuildingId=="B_CreamApartment" || FestivalModels.ResidenceNames.ContainsKey(_owner.BuildingId)) && _owner.Definition && _owner.Definition.models!=null;
+        private bool HasAtelier => _owner && _owner.BuildingId=="B_CraftWorkshop" && _owner.Definition && _owner.Definition.models!=null;
+        private bool HasCottageRoom => _owner && _owner.BuildingId=="B_MushroomCottage" && _owner.Definition && _owner.Definition.models!=null;
+        private bool IsTieredBakery => IsTieredShop && _owner.BuildingId=="B_CozyBakery";
+        private bool IsTieredShop => _owner!=null && FestivalModels.IsShopModel(_owner.BuildingId) &&
+            _owner.Definition!=null && _owner.Definition.models!=null;
+
         private void EnsureInteriorStageSpawned()
         {
             if (_profile == null || string.IsNullOrEmpty(_profile.InteriorKey)) return;
-            if (_spawnedStageGo != null && string.Equals(_spawnedStageKey, _profile.InteriorKey, StringComparison.Ordinal))
+            bool openWorkshop=_owner && _owner.Definition && (_owner.BuildingId=="B_TownPlaza" || _owner.BuildingId=="B_GlazeKiln" || _owner.BuildingId==MarketCatalog.Station || _owner.BuildingId==MarketCatalog.Mill || _owner.BuildingId=="B_MaterialWorkshop" || _profile.InteriorKey=="LumberCamp" || _profile.InteriorKey=="Shop") && _owner.Definition.models!=null;
+            string stageKey = openWorkshop?"Open_"+_profile.InteriorKey:_profile.InteriorKey;
+            bool tiered=IsTieredShop || HasCottageRoom || HasAtelier || HasFlat || HasCanteen || HasLab || HasFactory || HasArcade || HasDepot || HasSweets || HasVilla;
+            bool sameFit=!tiered || (_stageLevel==_owner.CurrentLevel && _stageVariant==_owner.CurrentVariant);
+            if (_spawnedStageGo != null && sameFit && string.Equals(_spawnedStageKey, stageKey, StringComparison.Ordinal))
             {
                 return;
             }
 
+            _stageLevel=tiered?_owner.CurrentLevel:0;
+            _stageVariant=tiered?_owner.CurrentVariant:0;
             if (_spawnedStageGo != null)
             {
+                _spawnedStageGo.SetActive(false);
                 if (Application.isPlaying) Destroy(_spawnedStageGo);
                 else DestroyImmediate(_spawnedStageGo);
                 _spawnedStageGo = null;
             }
 
             EnsureInteriorRoot();
+            if(openWorkshop)
+            {
+                // This open shed carries its own working tools, including when the roof is visible.
+                _spawnedStageGo=new GameObject("Stage_"+_profile.InteriorKey);
+                _spawnedStageGo.transform.SetParent(_interiorRoot,false);
+                _spawnedStageKey=stageKey;
+                EnsureCameraCollisionProxies();
+                return;
+            }
             var reg = GetRegistry();
             var prefab = reg != null ? reg.FindInteriorStagePrefab(_profile.InteriorKey) : null;
             if (prefab != null)
             {
                 _spawnedStageGo = Instantiate(prefab, _interiorRoot, false);
                 _spawnedStageGo.name = $"Stage_{_profile.InteriorKey}";
-                _spawnedStageGo.transform.localPosition = Vector3.zero;
+                // Move the churns and hay out of the diagonal walk to the left milking stall.
+                _spawnedStageGo.transform.localPosition = _profile.InteriorKey=="DairyRanch" && _owner.Definition.models!=null
+                    ? RanchYard.SupplyOffset : Vector3.zero;
                 _spawnedStageGo.transform.localRotation = Quaternion.identity;
                 _spawnedStageGo.transform.localScale = Vector3.one;
-                LeisureModels.FoodCounter(_spawnedStageGo.transform, _profile.InteriorKey);
+                if(HasCanteen)
+                    _owner.Definition.models.FitCanteen(_spawnedStageGo.transform,this,_owner.CurrentVariant,_owner.CurrentLevel);
+                if(HasLab)
+                    _owner.Definition.models.FitLab(_spawnedStageGo.transform,this,_owner.CurrentVariant,_owner.CurrentLevel);
+                if(HasFactory)
+                    _owner.Definition.models.FitFactory(_spawnedStageGo.transform,this,_owner.CurrentVariant,_owner.CurrentLevel);
+                if(HasArcade)
+                    _owner.Definition.models.FitArcade(_spawnedStageGo.transform,this,_owner.CurrentVariant,_owner.CurrentLevel);
+                if(HasDepot)
+                    _owner.Definition.models.FitDepot(_owner.BuildingId,_spawnedStageGo.transform,this,_owner.CurrentVariant,_owner.CurrentLevel);
+                if(HasSweets)
+                    _owner.Definition.models.FitSweets(_spawnedStageGo.transform,this,_owner.CurrentVariant,_owner.CurrentLevel);
+                if(HasVilla)
+                    _owner.Definition.models.FitVilla(_owner.BuildingId,_spawnedStageGo.transform,this,_owner.CurrentVariant,_owner.CurrentLevel);
+                if(HasFlat)
+                    _owner.Definition.models.FitFlat(_owner.BuildingId,_spawnedStageGo.transform,this,_owner.CurrentVariant,_owner.CurrentLevel);
+                if(HasAtelier)
+                    _owner.Definition.models.FitAtelier(_spawnedStageGo.transform,this,_owner.CurrentVariant,_owner.CurrentLevel);
+                if(HasCottageRoom)
+                    _owner.Definition.models.FurnishCottage(_spawnedStageGo.transform,this,_owner.CurrentVariant,_owner.CurrentLevel);
+                if(IsTieredShop)
+                    _owner.Definition.models.FurnishPantry(_spawnedStageGo.transform,_owner.BuildingId,_owner.CurrentVariant,_owner.CurrentLevel);
+                if(!HasSweets && !HasCanteen && (!IsTieredBakery || _owner.CurrentLevel>=3) && !(IsTieredShop && _profile.InteriorKey=="MilkTea"))
+                    LeisureModels.FoodCounter(_spawnedStageGo.transform, _profile.InteriorKey);
                 DisableChildColliders(_spawnedStageGo);
-                _spawnedStageKey = _profile.InteriorKey;
+                _spawnedStageKey = stageKey;
                 EnsureCameraCollisionProxies();
             }
             else if (Application.isPlaying)
             {
                 _spawnedStageGo = BuildMinimalFallbackStage(_interiorRoot);
-                _spawnedStageKey = _profile.InteriorKey;
+                _spawnedStageKey = stageKey;
             }
         }
 
@@ -1580,6 +1645,10 @@ namespace TuanTuanTown.GridBuilding
                     CreateCircularRoomCamProxies(new Vector2(0f, 0.32f), 1.36f, floorY, 2.28f, 12);
                     return;
                 case "MilkTea":
+                    if(IsTieredShop){
+                        CreateRectRoomCamProxies(-1.819f,1.819f,-1.543f,2.005f,.43f,2.442f);
+                        return;
+                    }
                     // Circular rotunda centered at (0, 0.30), inner radius 1.88m
                     CreateCircularRoomCamProxies(new Vector2(0f, 0.30f), 1.88f, floorY, 2.52f, 14);
                     return;
@@ -1623,7 +1692,7 @@ namespace TuanTuanTown.GridBuilding
                     CreateRectRoomCamProxies(-2.55f, 2.55f, -1.50f, 2.25f, 0.64f, 2.85f);
                     return;
                 case "Warehouse":
-                    CreateRectRoomCamProxies(-2.05f, 2.05f, 0.05f, 2.75f, 1.04f, 2.75f);
+                    CreateRectRoomCamProxies(-2.05f, 2.05f, 0.05f, 2.75f, HasDepot?.22f:1.04f, 2.75f);
                     return;
                 case "LumberCamp":
                     // Open-air timber pavilion: overhead roof canopy cap + 4 corner timber posts
@@ -1789,8 +1858,14 @@ namespace TuanTuanTown.GridBuilding
                     CreateCamProxyBox("CamProxy_BakeryOven_VaultBack", new Vector3(-0.68f, 1.24f, 1.12f), new Vector3(0.86f, 0.54f, 0.14f));
                     CreateCamProxyBox("CamProxy_BakeryOven_VaultTop", new Vector3(-0.68f, 1.56f, 0.88f), new Vector3(0.86f, 0.16f, 0.58f));
                     CreateCamProxyBox("CamProxy_BakeryOven_Chimney", new Vector3(-0.68f, 1.84f, 0.94f), new Vector3(0.34f, 0.38f, 0.34f));
+                    if(IsTieredBakery && _owner.CurrentLevel==1)
+                    {
+                        CreateCamProxyBox("CamProxy_BakeryShelf",new Vector3(.66f,1.26f,1.29f),new Vector3(1.12f,.07f,.42f));
+                        return;
+                    }
                     // Kneading & checkout counter (1.02x0.52m) + cash register
                     CreateCamProxyBox("CamProxy_BakeryCounter", new Vector3(0.66f, fy + 0.37f, 0.82f), new Vector3(1.02f, 0.74f, 0.52f));
+                    if(IsTieredBakery && _owner.CurrentLevel==2) return;
                     CreateCamProxyBox("CamProxy_BakeryRegister", new Vector3(0.98f, fy + 0.86f, 0.84f), new Vector3(0.30f, 0.24f, 0.26f));
                     return;
                 }
@@ -1801,12 +1876,20 @@ namespace TuanTuanTown.GridBuilding
                     CreateCamProxyBox("CamProxy_CafeBar", new Vector3(-0.60f, fy + 0.41f, 1.34f), new Vector3(1.52f, 0.82f, 0.66f));
                     CreateCamProxyBox("CamProxy_CafeEspressoMachine", new Vector3(-0.84f, fy + 1.06f, 1.38f), new Vector3(0.58f, 0.50f, 0.38f));
                     CreateCamProxyBox("CamProxy_CafeCheckout", new Vector3(0.86f, fy + 0.385f, 1.32f), new Vector3(1.10f, 0.77f, 0.64f));
+                    if(IsTieredShop && _owner.CurrentLevel<3) return;
                     CreateCamProxyBox("CamProxy_CafeRegister", new Vector3(0.62f, fy + 0.90f, 1.30f), new Vector3(0.34f, 0.28f, 0.28f));
                     return;
                 }
                 case "MilkTea":
                 {
                     const float fy = 0.43f;
+                    if(IsTieredShop){
+                        CreateCamProxyBox("CamProxy_MilkTeaBar",new Vector3(0,.862f,.894f),new Vector3(2.68f,.856f,.753f));
+                        CreateCamProxyBox("CamProxy_MilkTeaRegister",new Vector3(.867f,1.497f,.901f),new Vector3(.46f,.442f,.373f));
+                        if(_owner.CurrentLevel>=2) CreateCamProxyBox("CamProxy_MilkTeaDispensers",new Vector3(-1.247f+.151f*_owner.CurrentLevel,1.54f,1.13f),new Vector3(.302f*_owner.CurrentLevel,.512f,.209f));
+                        for(int s=-1;s<=1;s+=2) CreateCamProxyBox("CamProxy_Side"+s,new Vector3(s*1.518f,.857f,.922f),new Vector3(.489f,.856f,1.317f));
+                        return;
+                    }
                     // Tea bar (1.94x0.52m) + dispensers + register
                     CreateCamProxyBox("CamProxy_MilkTeaBar", new Vector3(0.00f, fy + 0.39f, 0.86f), new Vector3(1.94f, 0.78f, 0.52f));
                     CreateCamProxyBox("CamProxy_MilkTeaDispensers", new Vector3(-0.56f, fy + 0.94f, 0.88f), new Vector3(0.76f, 0.34f, 0.26f));
@@ -1827,6 +1910,11 @@ namespace TuanTuanTown.GridBuilding
                 case "Shop":
                 {
                     const float fy = 0.22f;
+                    if(_owner.Definition.models!=null){
+                        CreateCamProxyBox("CamProxy_ShopCheckout",new Vector3(-.58f,1.071f,1.54f),new Vector3(2.019f,1.707f,.586f));
+                        CreateCamProxyBox("CamProxy_ShopShelf",new Vector3(1.334f,1.07f,.876f),new Vector3(.574f,1.706f,1.735f));
+                        return;
+                    }
                     CreateCamProxyBox("CamProxy_ShopCheckout", new Vector3(-0.70f, fy + 0.385f, 1.34f), new Vector3(1.38f, 0.77f, 0.68f));
                     CreateCamProxyBox("CamProxy_ShopRegister", new Vector3(-0.82f, fy + 0.93f, 1.36f), new Vector3(0.42f, 0.34f, 0.34f));
                     CreateCamProxyBox("CamProxy_ShopShelf", new Vector3(1.21f, fy + 0.68f, 0.96f), new Vector3(0.48f, 1.36f, 1.46f));
@@ -1907,6 +1995,12 @@ namespace TuanTuanTown.GridBuilding
                 }
                 case "Warehouse":
                 {
+                    if(HasDepot){
+                        CreateCamProxyBox("StockWall",new Vector3(0,1.204f,2.208f),new Vector3(3.81f,2.01f,.594f));
+                        CreateCamProxyBox("TallyDesk",new Vector3(1.126f,.639f,1.191f),new Vector3(1.187f,.832f,.66f));
+                        CreateCamProxyBox("Crates",new Vector3(-1.035f,.694f,1.154f),new Vector3(1.024f,.95f,.419f));
+                        return;
+                    }
                     const float fy = 1.04f;
                     CreateCamProxyBox("CamProxy_WarehouseCrates", new Vector3(-0.66f, fy + 0.56f, 1.58f), new Vector3(1.36f, 1.12f, 0.80f));
                     CreateCamProxyBox("CamProxy_WarehouseDesk", new Vector3(0.84f, fy + 0.38f, 1.52f), new Vector3(1.18f, 0.76f, 0.66f));
@@ -1970,6 +2064,27 @@ namespace TuanTuanTown.GridBuilding
             col.size = size;
         }
 
+        internal float RestPose(int index)=>TryReadStationPhase(index,out _)?((IStationMotion)_slotOccupants[index]).Recline:0;
+
+        internal Transform WorkGrip(int index,bool left=false)
+        {
+            if(!TryReadStationPhase(index,out _)) return null;
+            var motion=(IStationMotion)_slotOccupants[index];
+            return left?motion.LeftWorkGrip:motion.RightWorkGrip;
+        }
+
+        internal bool TryReadOutdoorPhase(int index,out float phase)=>TryReadStationPhase(index,out phase,true);
+
+        internal bool TryReadStationPhase(int index,out float phase,bool outdoorOnly=false)
+        {
+            phase=0;
+            if(_slotOccupants==null || index<0 || index>=_slotOccupants.Length ||
+                !(_slotOccupants[index] is IStationMotion actor) ||
+                (actor is UnityEngine.Object instance && !instance) || !(actor.IsAtOutdoorStation || (!outdoorOnly && actor.IsInsideBuildingInterior))) return false;
+            phase=actor.WorkPhaseSeconds;
+            return true;
+        }
+
         private void PruneDeadOccupants()
         {
             if (_slotOccupants == null) return;
@@ -2004,12 +2119,18 @@ namespace TuanTuanTown.GridBuilding
             // The level-one A-frame has a solid log stack under its roof.
             // Keep the approach and working stance on the clear apron outside it.
             if (_owner != null && _owner.BuildingId == "B_LumberCamp" &&
-                _owner.CurrentLevel == 1 && _owner.CurrentVariant == 1)
+                _owner.Definition.models==null && _owner.CurrentLevel == 1 && _owner.CurrentVariant == 1)
             {
                 var stand = new Vector3((index - 1) * 1.13f, .15f, -2.12f);
                 def = new LocalSlotDef(stand, Vector3.forward, def.Kind, false,
                     stand + new Vector3(0,.58f,.81f), stand, .15f);
             }
+            if(IsTieredBakery && index==1 && _owner.CurrentLevel==1)
+                def=new LocalSlotDef(new Vector3(.72f,.52f,.51f), Vector3.forward,def.Kind,true,
+                    new Vector3(.66f,1.33f,1.24f),new Vector3(.225f,.52f,.225f),.52f);
+            if(IsTieredBakery && index==2 && _owner.CurrentLevel>=3)
+                def=new LocalSlotDef(new Vector3(1.06f,.02f,-2.04f),Vector3.right,def.Kind,false,
+                    new Vector3(1.56f,.91f,-2.04f),new Vector3(1.06f,.02f,-2.54f),.02f);
             Vector3 worldPos = transform.TransformPoint(def.LocalPos);
             Vector3 facing = transform.TransformDirection(def.LocalFacing);
             facing.y = 0f;
@@ -2073,7 +2194,7 @@ namespace TuanTuanTown.GridBuilding
         {
             if (s_profiles == null) BuildProfiles();
             if (buildingId == "B_BerryKitchen") buildingId = "B_CozyBakery";
-            if (buildingId == "B_GlazeKiln") buildingId = "B_MaterialWorkshop";
+            if (buildingId == MarketCatalog.Mill || buildingId == "B_GlazeKiln") buildingId = "B_MaterialWorkshop";
             if (!string.IsNullOrEmpty(buildingId) && s_profiles.TryGetValue(buildingId, out var p))
             {
                 return p;
@@ -2220,7 +2341,7 @@ namespace TuanTuanTown.GridBuilding
                     {
                         new LocalSlotDef(new Vector3(-0.68f, 0.22f,  0.30f), Vector3.forward, WorkStationKind.LumberSawbuck, true, new Vector3(-0.68f, 0.80f, 1.20f), new Vector3(-0.12f, 0.22f, -0.10f), 0.22f),
                         new LocalSlotDef(new Vector3( 0.76f, 0.22f,  0.28f), new Vector3(0.18f, 0f, 0.98f), WorkStationKind.LumberSawbuck, true, new Vector3( 0.90f, 0.78f, 1.18f), new Vector3( 0.08f, 0.22f, -0.10f), 0.22f),
-                        new LocalSlotDef(new Vector3(-0.04f, 0.15f, -0.78f), Vector3.forward, WorkStationKind.WarehouseCrates, false, new Vector3( 0.15f, 0.64f, 1.64f), new Vector3(-0.04f, 0.15f, -0.78f), 0.15f)
+                        new LocalSlotDef(new Vector3(1.484f,.15f,-2.164f),Vector3.forward,WorkStationKind.WarehouseCrates,false,new Vector3(1.484f,.88f,-1.088f),new Vector3(.68f,.15f,-2.385f),.15f)
                     }
                 },
                 ["B_StoneQuarry"] = new BuildingInteriorProfile
@@ -2274,9 +2395,9 @@ namespace TuanTuanTown.GridBuilding
                     MinFrontCutY = 0.42f,
                     Slots = new[]
                     {
-                        new LocalSlotDef(new Vector3(-0.95f, 0.12f,  0.08f), Vector3.forward, WorkStationKind.RanchPen, false, new Vector3(-0.95f, 0.56f, 1.05f), new Vector3(-0.55f, 0.12f, -1.10f), 0.12f),
-                        new LocalSlotDef(new Vector3( 0.85f, 0.12f,  0.18f), Vector3.forward, WorkStationKind.RanchPen, false, new Vector3( 1.05f, 0.56f, 1.15f), new Vector3( 0.55f, 0.12f, -1.10f), 0.12f),
-                        new LocalSlotDef(new Vector3( 0.00f, 0.12f, -0.88f), Vector3.forward, WorkStationKind.RanchPen, false, new Vector3(-0.45f, 0.56f, 1.05f), new Vector3( 0.00f, 0.12f, -1.35f), 0.12f)
+                        new LocalSlotDef(new Vector3(-1.69f,.12f,-.794f),Vector3.forward,WorkStationKind.RanchPen,false,RanchYard.Stop(0)+Vector3.up*.44f,new Vector3(-0.88f,.12f,-2.18f),.12f),
+                        new LocalSlotDef(new Vector3(0f,.12f,-1.404f),Vector3.forward,WorkStationKind.RanchPen,false,RanchYard.Stop(1)+Vector3.up*.44f,new Vector3(0f,.12f,-2.05f),.12f),
+                        new LocalSlotDef(new Vector3(1.69f,.12f,-.794f),Vector3.forward,WorkStationKind.RanchPen,false,RanchYard.Stop(2)+Vector3.up*.44f,new Vector3(0.88f,.12f,-2.18f),.12f)
                     }
                 },
                 ["B_CraftWorkshop"] = new BuildingInteriorProfile
@@ -2301,6 +2422,10 @@ namespace TuanTuanTown.GridBuilding
                         new LocalSlotDef(new Vector3(-2.34f, 0.56f,  1.08f), new Vector3(0.48f, 0f, 0.88f), WorkStationKind.CraftBench, true, new Vector3(-1.72f, 1.12f, 2.00f), new Vector3(-2.12f, 0.56f,  0.88f), 0.56f),
                         new LocalSlotDef(new Vector3(-0.74f, 0.56f,  1.16f), Vector3.forward, WorkStationKind.CraftBench, true, new Vector3(-0.80f, 1.28f, 2.06f), new Vector3(-0.88f, 0.56f,  0.88f), 0.56f)
                     }
+                },
+                [MarketCatalog.Station] = new BuildingInteriorProfile{
+                    InteriorKey="Exchange",HasVisibleInterior=true,UsesCutawayShell=true,
+                    CutWallHeight=2.55f,MinFrontCutY=.42f,Slots=new LocalSlotDef[0]
                 },
                 ["B_MaterialWorkshop"] = new BuildingInteriorProfile
                 {

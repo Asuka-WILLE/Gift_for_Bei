@@ -75,7 +75,7 @@ namespace TuanTuanTown.Editor
         }
 
         /// <summary>
-        /// Verifier half of the restart probe. Run it in a separate Tuanjie process after the
+        /// Verifier half of the restart probe. Run it in a separate Unity process after the
         /// writer process exits, with the same TTT_S7_RESTART_DIR. It loads only the dedicated
         /// closeout slot and proves the writer PID differs before rebuilding a cold world.
         /// SaveProbeTown is used instead of Town_S7 because its deterministic fixture can call

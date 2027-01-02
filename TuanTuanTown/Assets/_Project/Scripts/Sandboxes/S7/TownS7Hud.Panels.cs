@@ -2055,7 +2055,7 @@ namespace TuanTuanTown.Sandbox.S7
             }
             if (FestivalCatalog.IsWonder(buildingId))
             {
-                desc = "4★ 小镇奇观";
+                desc = "5★ 奇观 · 四星可建";
                 pillLabel = "终局奇观";
                 pillBg = CozyUiTheme.FromHex("#F0E0FF");
                 pillInk = CozyUiTheme.FromHex("#6B3FA0");
