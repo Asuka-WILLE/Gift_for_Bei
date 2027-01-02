@@ -3,15 +3,13 @@
 > **融合「物理抓扔解压互动」与「温馨吃喝住玩小镇经营」的 3D 休闲模拟经营游戏**  
 > 主角为 **长草颜团子**，PC（Windows）平台，基于 **Unity 2022.3.62f3 LTS（URP）** 与 **Blender 5.3** 构建。
 
-> **当前源码版本 · v2.0.0（Unity 国际版）**
+> **[v2.0.0 · 建筑焕新与团子通勤](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/tag/v2.0.0)**
 
-> **旧版下载 · [v1.9.0 雨雪小镇与小团镇更新器](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/tag/v1.9.0)（2026-12-31）**
+[Windows 64 位完整包](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/download/v2.0.0/DaidaimengmengTuanTuanTown-v2.0.0-Win64.zip) · [新版更新器 TownUpdater.exe](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/download/v2.0.0/TownUpdater.exe) · [更新日志](CHANGELOG.md) · [使用说明](Tools/TownUpdater/README.md)
 
-[下载 Windows 64 位完整包](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/download/v1.9.0/DaidaimengmengTuanTuanTown-v1.9.0-Win64.zip) · [单独下载小团镇更新器](https://github.com/Asuka-WILLE/Gift_for_Bei/releases/download/v1.9.0/TownUpdater.exe) · [更新日志](CHANGELOG.md) · [更新器使用说明](Tools/TownUpdater/README.md)
+**首次游玩**　完整解压 ZIP，进入 `Daidaimengmeng_Win64`，运行 `呆呆萌萌团团镇.exe`。无需安装 Unity 或 Hub。
 
-**首次游玩**　完整解压 ZIP，进入 `Daidaimengmeng_Win64`，运行 `呆呆萌萌团团镇.exe`。包内附带 `小团镇更新器.exe`。
-
-**从 v1.8.0 升级**　先保存进度并退出游戏。下载上方的 `TownUpdater.exe`，放进旧版游戏所在目录，或打开后用「选择目录」定位到含游戏 exe 的文件夹。点击「检查更新」，确认目标版本后安装。v1.8.0 没有版本标记，首次提示“当前版本未知”是正常现象。旧程序会保留在「旧版备份」，存档沿用原位置。升级前建议另行备份存档。
+**从 v1.9.0 升级**　先保存并退出游戏，另行备份存档。请下载本次发布的 `TownUpdater.exe`，改名为 `小团镇更新器.exe` 并替换旧游戏目录里的同名程序。启动新版更新器，选择包含 `呆呆萌萌团团镇.exe` 的目录，点击「检查更新」，确认目标为 v2.0.0 后安装。旧版更新器无法安装国际版 Unity 的运行库。旧游戏文件保存在「旧版备份」，存档沿用原路径。
 
 **雨雪与风**　小雨会让草地和石板逐渐变湿。雨停之后，水洼慢慢退去。冬季更容易飘雪，路面积雪比草地更早消融。风会带起落叶，偶尔还有小龙卷风从广场穿过，让附近的团子打个滚。
 

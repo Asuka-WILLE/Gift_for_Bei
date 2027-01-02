@@ -1,16 +1,16 @@
-﻿param([string]$Version='v1.9.0+local')
+﻿param([string]$Version='v2.0.0+local')
 $ErrorActionPreference='Stop'
 if ($Version -notmatch '^v\d+\.\d+\.\d+(\+local)?$') { throw 'Expected vX.Y.Z or vX.Y.Z+local' }
 & "$PSScriptRoot\Build.ps1"
 $builds=(Resolve-Path "$PSScriptRoot\..\..\Builds").Path
-$game=(Resolve-Path "$builds\TownUpdate_Win64").Path
-$parts=@('呆呆萌萌团团镇.exe','呆呆萌萌团团镇_Data','MonoBleedingEdge','TuanjieCrashHandler64.exe','TuanjiePlayer.dll')
+$game=(Resolve-Path "$builds\Daidaimengmeng_Win64").Path
+$parts=@('呆呆萌萌团团镇.exe','呆呆萌萌团团镇_Data','MonoBleedingEdge','UnityCrashHandler64.exe','UnityPlayer.dll')
 foreach ($part in $parts) { if (!(Test-Path -LiteralPath (Join-Path $game $part))) {throw "Missing $part"} }
 Copy-Item -LiteralPath "$builds\TownUpdater\小团镇更新器.exe" -Destination $game -Force
 Set-Content -LiteralPath "$game\town-version.txt" -Value $Version -Encoding ASCII -NoNewline
 $parts+=@('小团镇更新器.exe','town-version.txt')
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zipName=if ($Version.EndsWith('+local')) { '小团镇-天气与装饰修复版-Win64.zip' } else { "DaidaimengmengTuanTuanTown-$Version-Win64.zip" }
+$zipName=if ($Version.EndsWith('+local')) { '小团镇-Unity本地版-Win64.zip' } else { "DaidaimengmengTuanTuanTown-$Version-Win64.zip" }
 $target=Join-Path $builds $zipName
 $temp=Join-Path $builds ("town-"+[guid]::NewGuid().ToString('N')+".zip")
 $archive=[IO.Compression.ZipFile]::Open($temp,[IO.Compression.ZipArchiveMode]::Create)

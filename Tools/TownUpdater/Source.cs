@@ -41,7 +41,7 @@ namespace TownUpdater
             if (Git(root,"status --porcelain --untracked-files=normal") != "")
                 throw new IOException("检测到本地改动，请先提交或暂存到 git stash 后再更新。");
             if (File.Exists(Path.Combine(root,"TuanTuanTown","Temp","UnityLockfile")))
-                throw new IOException("请先关闭团结引擎中的项目。");
+                throw new IOException("请先关闭 Unity 2022.3.62f3 中的项目。");
         }
 
         internal static string Sync(string root, Action<string> report)
@@ -65,7 +65,7 @@ namespace TownUpdater
             Git(root,"branch backup/town-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + " HEAD");
             Git(root,"merge --ff-only --no-overwrite-ignore " + target);
             if (Git(root,"rev-parse HEAD") != target) throw new IOException("更新结果不一致，请检查 Git 状态。");
-            return "已更新源码至 " + target.Substring(0,8) + "。游戏需要在团结引擎中重新打包。";
+            return "已更新源码至 " + target.Substring(0,8) + "。游戏需要在 Unity 2022.3.62f3 中重新打包。";
         }
     }
 }

@@ -18,8 +18,9 @@ namespace TownUpdater
         internal const string Remote = "https://github.com/" + Repo + ".git";
         internal const string Game = "呆呆萌萌团团镇";
         internal const string Marker = "town-version.txt";
-        static readonly string[] Parts = { Game + ".exe", Game + "_Data", "MonoBleedingEdge", "TuanjiePlayer.dll", "TuanjieCrashHandler64.exe" };
-        static readonly string[] Managed = Parts.Concat(new[]{Marker}).ToArray();
+        static readonly string[] LegacyParts = { Game + ".exe", Game + "_Data", "MonoBleedingEdge", "TuanjiePlayer.dll", "TuanjieCrashHandler64.exe" };
+        static readonly string[] Parts = { Game + ".exe", Game + "_Data", "MonoBleedingEdge", "UnityPlayer.dll", "UnityCrashHandler64.exe" };
+        static readonly string[] Managed = Parts.Union(LegacyParts).Concat(new[]{Marker}).ToArray();
 
         internal sealed class Asset
         {
@@ -138,12 +139,13 @@ namespace TownUpdater
                 }
                 report("正在解压并检查游戏文件…");
                 string stage = Path.Combine(work,"new");
-                Extract(archive,stage);
+                bool legacy = Parse(release.tag_name).Major < 2;
+                Extract(archive,stage,legacy);
                 File.WriteAllText(Path.Combine(stage,Marker),release.tag_name);
                 CheckRoot(root);
                 if (Installed(root) != current) throw new IOException("本地版本已变化，请重新检查。");
                 report("正在备份并替换游戏…");
-                return Swap(root,stage);
+                return Swap(root,stage,legacy);
             }
             finally
             {
@@ -151,8 +153,9 @@ namespace TownUpdater
             }
         }
 
-        internal static void Extract(string archive, string stage)
+        internal static void Extract(string archive, string stage, bool legacy = false)
         {
+            var parts = legacy ? LegacyParts : Parts;
             long total = 0;
             using (var zip = ZipFile.OpenRead(archive))
             foreach (var entry in zip.Entries)
@@ -163,17 +166,18 @@ namespace TownUpdater
                 if (segments.Length < 2 || segments[0] != "Daidaimengmeng_Win64" ||
                     segments.Any(s => s.Length == 0 || s.EndsWith(".") || s.EndsWith(" ") || s.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
                     throw new IOException("压缩包中含无效路径。");
-                if (!Parts.Contains(segments[1])) continue;
+                if (!parts.Contains(segments[1])) continue;
                 if (entry.Length > 4L*1024*1024*1024 - total) throw new IOException("解压内容超出上限。");
                 total += entry.Length;
                 string path = Path.Combine(stage,String.Join("\\",segments.Skip(1)));
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 entry.ExtractToFile(path);
             }
-            foreach (var part in Parts)
+            foreach (var part in parts)
             {
                 string path = Path.Combine(stage,part);
-                if (!Directory.Exists(path) && !File.Exists(path)) throw new IOException("发行包缺少 " + part);
+                bool directory = part == Game+"_Data" || part == "MonoBleedingEdge";
+                if (directory ? !Directory.Exists(path) : !File.Exists(path)) throw new IOException("发行包缺少 " + part);
             }
             if (!File.Exists(Path.Combine(stage,Game+"_Data","Managed","TuanTuanTown.GridBuilding.dll")) ||
                 !File.Exists(Path.Combine(stage,Game+"_Data","globalgamemanagers")))
@@ -186,7 +190,7 @@ namespace TownUpdater
             else File.Move(from,to);
         }
 
-        internal static string Swap(string root, string stage)
+        internal static string Swap(string root, string stage, bool legacy = false)
         {
             string backup = Path.Combine(root,"旧版备份",DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
             Directory.CreateDirectory(backup);
@@ -200,7 +204,7 @@ namespace TownUpdater
                     Move(src,dest);
                     moved.Push(Tuple.Create(dest,src));
                 }
-                foreach (var name in Managed.Reverse())
+                foreach (var name in (legacy ? LegacyParts : Parts).Concat(new[]{Marker}).Reverse())
                 {
                     string src = Path.Combine(stage,name), dest = Path.Combine(root,name);
                     Move(src,dest);
